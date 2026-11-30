@@ -64,6 +64,7 @@ $has_sidebar = $metadata || $website || $franchises || $timelines;
             <?php if ( ! empty( $data['original_title'] ) && $data['original_title'] !== $title ) { ?><p class="original-title"><?php echo esc_html( $data['original_title'] ); ?></p><?php } ?>
             <?php if ( $genres ) { ?><div class="chips"><?php echo $genres; ?></div><?php } ?>
             <?php echo $lead; ?>
+            <?php get_template_part( 'parts/amazon-affiliate', null, array( 'record' => $record ) ); ?>
         </div>
     </header>
 

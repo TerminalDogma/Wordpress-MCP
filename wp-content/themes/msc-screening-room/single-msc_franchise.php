@@ -29,6 +29,7 @@ while ( have_posts() ) {
                 </p>
                 <?php msc_screen_chips( $record ); ?>
                 <?php get_template_part( 'parts/timeline-links', null, array( 'timelines' => $timeline_links, 'link_to_header' => true ) ); ?>
+                <?php get_template_part( 'parts/amazon-affiliate', null, array( 'record' => $record ) ); ?>
             </div>
             <div class="franchise-poster">
                 <?php echo Presentation::image( $record ); Attribution::collect_image( $record ); Attribution::collect_media( (array) ( $data['featured_image'] ?? array() ), $data['title'] ); ?>

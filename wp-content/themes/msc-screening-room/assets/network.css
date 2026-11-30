@@ -53,3 +53,52 @@ body.single-msc_streaming .detail-hero{grid-template-columns:minmax(180px,300px)
 .credit-overflow > summary:hover, .credit-overflow > summary:focus-visible { border-color: var(--accent); }
 .credit-overflow[open] > summary { margin-bottom: .8rem; }
 .credit-overflow:not([open]) .credit-show-less, .credit-overflow[open] .credit-show-more { display: none; }
+
+.amazon-affiliate {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-top: 20px;
+}
+
+.amazon-affiliate-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 56px;
+    padding: 10px 14px;
+    border: 1px solid #dce0e4;
+    border-radius: 6px;
+    background: #fff;
+    color: #232f3e;
+}
+
+.amazon-affiliate-link:hover {
+    background: #f5f7f8;
+    border-color: #89949e;
+}
+
+.amazon-affiliate-link:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+}
+
+.amazon-affiliate-link img {
+    display: block;
+    width: 100px;
+    height: auto;
+}
+
+.amazon-affiliate .amazon-affiliate-disclosure {
+    flex: 1 1 225px;
+    max-width: 340px;
+    margin: 0;
+    color: inherit;
+    font-size: .75rem;
+    line-height: 1.5;
+}
+
+.amazon-affiliate-disclosure span {
+    display: block;
+}

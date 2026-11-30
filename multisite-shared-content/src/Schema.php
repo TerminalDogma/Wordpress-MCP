@@ -2,7 +2,7 @@
 namespace MSC;
 
 final class Schema {
-	public const BUILTIN_VERSION = 20;
+	public const BUILTIN_VERSION = 21;
 	private static array $types = array();
 	public static function all(): array {
 		return get_network_option( get_current_network_id(), 'msc_schemas', self::defaults() );
@@ -86,7 +86,7 @@ final class Schema {
 		}
 		unset( $fields );
 		foreach ( array( 'msc_show' => &$show, 'msc_episode' => &$episode, 'msc_movie' => &$movie, 'msc_game' => &$game ) as $type => &$fields ) { $fields += EntityCatalog::fields( $type ) + ReviewScores::fields( $type ); } unset( $fields );
-		return array(
+		$schemas = array(
 			DogBreeds::TYPE => DogBreeds::schema( $common ),
 			'msc_show' => array( 'label' => 'TV Shows', 'slug' => 'shows', 'archive' => true, 'noindex' => true, 'default_status' => 'draft', 'fields' => $show ),
 			'msc_episode' => array( 'label' => 'Episodes', 'slug' => 'episodes', 'archive' => true, 'noindex' => true, 'default_status' => 'draft', 'fields' => $episode ),
@@ -94,6 +94,15 @@ final class Schema {
 			'msc_person' => array( 'label' => 'People', 'slug' => 'people', 'archive' => true, 'noindex' => true, 'default_status' => 'draft', 'fields' => $person ),
 			'msc_game' => array( 'label' => 'Video Games', 'slug' => 'games', 'archive' => true, 'noindex' => true, 'default_status' => 'draft', 'fields' => $game ),
 		) + EntityCatalog::schemas( $common ) + Comics::schemas( $common ) + Franchises::schemas( $common ) + Timelines::schemas( $common );
+		foreach ( AmazonAffiliate::TYPES as $type ) {
+			$schemas[ $type ]['fields']['amazon_affiliate_url'] = array(
+				'type' => 'url',
+				'format' => 'amazon_affiliate_url',
+				'label' => 'Amazon affiliate link',
+				'instructions' => 'Paste your Amazon Associates product link or Amazon short link. Leave blank to hide the badge.',
+			);
+		}
+		return $schemas;
 	}
 	/** Add new built-ins and missing fields once, retaining saved schema choices. */
 	public static function upgrade_defaults(): void {
@@ -115,7 +124,8 @@ final class Schema {
 					// The 1.4 upgrade adds only Episode external IDs to already upgraded schemas.
 					$new_movie_field = 'msc_movie' === $type && ( ( $previous_version < 15 && isset( MovieEditorial::fields()[ $key ] ) ) || ( $previous_version < 16 && 'film_budget_url' === $key ) );
 					$new_breed_field = DogBreeds::TYPE === $type && ( $previous_version < 19 || ( $previous_version < 20 && isset( $breed_rating_fields[ $key ] ) ) );
-					if ( ! $new_movie_field && ! $new_breed_field && ! ( $previous_version < 14 && 'msc_movie' === $type && 'cast_roles' === $key ) && ! ( $previous_version < 12 && 'msc_franchise' === $type ) && ! ( $previous_version < 11 && 'msc_comic' === $type && 'story_arcs' === $key ) && $previous_version >= 3 && ( 'msc_episode' !== $type || 'external_ids' !== $key ) && ! ( $previous_version < 6 && isset( EntityCatalog::fields( $type )[ $key ] ) ) && ! ( $previous_version < 7 && 'trailers' === $key ) && ! ( $previous_version < 9 && isset( ReviewScores::fields( $type )[ $key ] ) ) ) { continue; }
+					$new_affiliate_field = $previous_version < 21 && 'amazon_affiliate_url' === $key;
+					if ( ! $new_movie_field && ! $new_breed_field && ! $new_affiliate_field && ! ( $previous_version < 14 && 'msc_movie' === $type && 'cast_roles' === $key ) && ! ( $previous_version < 12 && 'msc_franchise' === $type ) && ! ( $previous_version < 11 && 'msc_comic' === $type && 'story_arcs' === $key ) && $previous_version >= 3 && ( 'msc_episode' !== $type || 'external_ids' !== $key ) && ! ( $previous_version < 6 && isset( EntityCatalog::fields( $type )[ $key ] ) ) && ! ( $previous_version < 7 && 'trailers' === $key ) && ! ( $previous_version < 9 && isset( ReviewScores::fields( $type )[ $key ] ) ) ) { continue; }
 					if ( array_key_exists( $key, $schemas[ $type ]['fields'] ) ) {
 						$existing = &$schemas[ $type ]['fields'][ $key ];
 						if ( isset( $field['taxonomy'] ) && ! array_key_exists( 'taxonomy', $existing ) && $existing['type'] === $field['type'] ) { $existing['taxonomy'] = $field['taxonomy']; }
@@ -187,6 +197,12 @@ final class Schema {
 	}
 	public static function sanitize( array $field, $value ) {
 		$type = $field['type'];
+		if ( 'amazon_affiliate_url' === ( $field['format'] ?? '' ) ) {
+			if ( null === $value || ( is_string( $value ) && '' === trim( $value ) ) ) { return ''; }
+			$url = AmazonAffiliate::url( $value );
+			if ( ! $url ) { throw new \InvalidArgumentException( 'Enter an HTTPS Amazon product link or Amazon short link.' ); }
+			return $url;
+		}
 		if ( 'movie_editorial_link' === ( $field['format'] ?? '' ) ) {
 			if ( '' === $value || null === $value ) { return ''; }
 			$url = MovieEditorial::link( $value );

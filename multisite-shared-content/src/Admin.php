@@ -83,6 +83,7 @@ final class Admin {
 		} else {
 			$input_type = array( 'date' => 'date', 'time' => 'time', 'integer' => 'number', 'number' => 'number', 'url' => 'url' )[ $type ] ?? 'text';
 			echo '<input class="large-text" step="any" type="' . esc_attr( $input_type ) . '" id="' . esc_attr( $id ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( self::text( $value ) ) . '">';
+			if ( ! empty( $field['instructions'] ) ) { echo '<p class="description">' . esc_html( $field['instructions'] ) . '</p>'; }
 			if ( 'relationship' === $type ) { echo '<p class="description">Permanent global UUID of the related record.</p>'; }
 		}
 	}

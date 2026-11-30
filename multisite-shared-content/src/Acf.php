@@ -39,7 +39,8 @@ final class Acf {
 				elseif ( in_array( $definition['type'], array( 'select', 'multiselect', 'timezone' ), true ) ) { $choices = 'timezone' === $definition['type'] ? \DateTimeZone::listIdentifiers() : ( $definition['options'] ?? array() ); $field['choices'] = $choices ? array_combine( $choices, $choices ) : array(); $field['allow_null'] = 1; }
 				if ( 'multiselect' === $definition['type'] && ! empty( $field['choices'] ) ) { $field['type'] = 'select'; $field['multiple'] = 1; $field['ui'] = 1; }
 				if ( 'richtext' === $definition['type'] ) { $field['tabs'] = 'visual'; $field['toolbar'] = 'basic'; $field['media_upload'] = 0; }
-				if ( ! empty( $definition['multiline'] ) ) { $field['type'] = 'textarea'; $field['rows'] = 4; $field['new_lines'] = ''; $field['instructions'] = $definition['instructions'] ?? ''; }
+				if ( ! empty( $definition['multiline'] ) ) { $field['type'] = 'textarea'; $field['rows'] = 4; $field['new_lines'] = ''; }
+				if ( ! empty( $definition['instructions'] ) ) { $field['instructions'] = $definition['instructions']; }
 				if ( 'date' === $definition['type'] ) { $field['display_format'] = 'Y-m-d'; $field['return_format'] = 'Y-m-d'; }
 				if ( 'time' === $definition['type'] ) { $field['display_format'] = 'H:i:s'; $field['return_format'] = 'H:i:s'; }
 				if ( in_array( $definition['type'], array( 'relationship', 'relationship_list' ), true ) ) { $field['post_type'] = array( $definition['target'] ); $field['return_format'] = 'id'; $field['multiple'] = 'relationship_list' === $definition['type'] ? 1 : 0; $field['allow_null'] = 1; }

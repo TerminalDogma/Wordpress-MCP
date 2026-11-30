@@ -33,7 +33,7 @@ final class EditorLayout {
 				(bool) preg_match( '/^(?:rotten_tomatoes|metacritic|opencritic|score)_/', $key ) => 'Aggregate review scores',
 				in_array( $key, array( 'title', 'original_title', 'content', 'excerpt', 'editorial_synopsis' ), true ) => 'Overview',
 				in_array( $field['type'], array( 'media', 'media_list' ), true ) || in_array( $key, array( 'trailers', 'trailer_source_url' ), true ) => 'Artwork and trailers',
-				in_array( $key, array( 'release_history', 'additional_release_dates', 'watch_options', 'release_dates' ), true ) => 'Release history and availability',
+				in_array( $key, array( 'release_history', 'additional_release_dates', 'watch_options', 'release_dates', 'amazon_affiliate_url' ), true ) => 'Release history and availability',
 				in_array( $key, array( 'movie_faq', 'rating_reason', 'franchise_context', 'post_credits_count', 'film_budget', 'film_budget_url', 'domestic_opening', 'worldwide_gross', 'box_office_currency', 'box_office_url' ), true ) => 'Optional editorial details',
 				in_array( $key, array( 'slug', 'external_ids', 'additional_metadata', 'platform_ids', 'film_logline', 'seo_title', 'seo_description' ), true ) => 'Additional settings',
 				default => 'Catalog details',

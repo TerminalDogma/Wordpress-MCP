@@ -13,6 +13,7 @@ $page = $issue ? null : \MSC\Comics::issue_page( $r, $_GET );
         <?php msc_screen_chips( $r ); ?>
         <dl class="facts comic-facts"><?php foreach ( array( 'publisher' => 'Publisher', 'start_year' => 'First year', 'end_year' => 'Final year', 'volume' => 'Run / volume', 'release_date' => 'On-sale date', 'cover_date' => 'Cover date', 'page_count' => 'Pages', 'price' => 'Cover price', 'expected_issues' => 'Issues in arc' ) as $key => $label ) { if ( ! isset( $d[ $key ] ) || '' === $d[ $key ] ) { continue; } $value = 'release_date' === $key ? wp_date( 'M j, Y', strtotime( $d[ $key ] . ' 12:00:00 UTC' ), new DateTimeZone( 'UTC' ) ) : $d[ $key ]; ?><div><dt><?php echo esc_html( $label ); ?></dt><dd><?php echo esc_html( $value ); ?></dd></div><?php } ?></dl>
         <?php if ( $parent ) { ?><p class="comic-parent-link"><a href="<?php echo esc_url( \MSC\Presentation::url( $parent ) ); ?>#comic-issues">All issues of <?php echo esc_html( $parent['data']['title'] ); ?></a></p><?php } ?>
+        <?php get_template_part( 'parts/amazon-affiliate', null, array( 'record' => $r ) ); ?>
     </div>
 </section>
 <?php

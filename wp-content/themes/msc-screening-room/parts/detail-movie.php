@@ -99,6 +99,7 @@ $hero_scores = $research ? array_filter( $scores, static fn( $row ) => 'editoria
                     <?php } ?>
                 </div>
             <?php } ?>
+            <?php get_template_part( 'parts/amazon-affiliate', null, array( 'record' => $record ) ); ?>
         </div>
     </header>
 
