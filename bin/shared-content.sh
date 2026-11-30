@@ -100,6 +100,7 @@ case "${1:-setup}" in
     wp --url="$site_a_url" eval-file /msc-tests/catalog.php
     wp --url="$site_a_url" eval-file /msc-tests/presentation.php
     wp --url="$site_a_url" eval-file /msc-tests/paragraph-spacing.php
+    wp --url="$site_a_url" eval-file /msc-tests/article-title-links.php
     wp --url="$site_a_url" eval-file /msc-tests/omdb.php
     wp --url="$site_a_url" eval-file /msc-tests/open-import.php
     wp --url="$site_a_url" eval-file /msc-tests/movie-search.php
