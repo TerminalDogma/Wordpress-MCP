@@ -68,9 +68,22 @@ final class Presentation {
 		$d = $r['data']; $url = self::artwork( $r, $size )['url'] ?? Media::url( array(), $size );
 		return $url ? '<img class="' . esc_attr( $class ) . '" src="' . esc_url( $url ) . '" alt="' . esc_attr( $d['title'] ?? '' ) . '" loading="lazy" decoding="async">' : '<div class="art-placeholder ' . esc_attr( $class ) . '" aria-label="No image available"><span>' . esc_html( mb_substr( $d['title'] ?? '?', 0, 1 ) ) . '</span></div>';
 	}
-	public static function card( array $r ): void {
+	public static function card( array $r, bool $filmography = false ): void {
 		$label = array( 'msc_movie' => 'Movie', 'msc_show' => 'TV Show', 'msc_episode' => 'Episode', 'msc_person' => 'Person', 'msc_game' => 'Video Game' )[ $r['type'] ] ?? ( EntityCatalog::definitions()[ $r['type'] ][1] ?? ( Comics::singular( $r['type'] ) ?: 'Content' ) );
-		echo '<article class="catalog-card type-' . esc_attr( $r['type'] ) . '"><a href="' . esc_url( self::url( $r ) ) . '">' . '<span class="catalog-card-media">' . self::image( $r, 'card-art', 'medium_large' ) . ReviewScores::badge( $r ) . '</span><div class="card-copy"><span class="eyebrow">' . esc_html( $label ) . '</span><h3>' . esc_html( $r['data']['title'] ?? '' ) . '</h3><p>' . esc_html( Overview::summary( $r, 16 ) ) . '</p></div></a>' . Attribution::collect( $r, array( 'title', Overview::source( $r['type'], $r['data'] ) ) ) . Attribution::collect_image( $r ) . '</article>';
+		$fields = array( 'title' );
+		echo '<article class="catalog-card type-' . esc_attr( $r['type'] ) . ( $filmography ? ' filmography-card' : '' ) . '"><a href="' . esc_url( self::url( $r ) ) . '">';
+		echo '<span class="catalog-card-media">' . self::image( $r, 'card-art', $filmography ? 'medium' : 'medium_large' ) . ReviewScores::badge( $r ) . '</span>';
+		echo '<div class="card-copy"><span class="eyebrow">' . esc_html( $label ) . '</span><h3>' . esc_html( $r['data']['title'] ?? '' ) . '</h3>';
+		if ( $filmography ) {
+			if ( ! empty( $r['credit_character'] ) ) {
+				echo '<p class="credit-character">' . esc_html( $r['credit_character'] ) . '</p>';
+			}
+			echo '<p class="credit-roles">' . esc_html( implode( ' · ', $r['credit_roles'] ) ) . '</p>';
+		} else {
+			echo '<p>' . esc_html( Overview::summary( $r, 16 ) ) . '</p>';
+			$fields[] = Overview::source( $r['type'], $r['data'] );
+		}
+		echo '</div></a>' . Attribution::collect( $r, $fields ) . Attribution::collect_image( $r ) . '</article>';
 	}
 	public static function credits( array $r, bool $compact = false, bool $crew_cards = false ): void {
 		$crew = array();
@@ -166,6 +179,9 @@ final class Presentation {
 		$meta = array( 'relation' => 'OR' );
 		foreach ( array_keys( $credit_roles ) as $field ) { $meta[] = array( 'key' => 'msc_' . $field, 'value' => $person, 'compare' => 'LIKE' ); }
 		$posts = get_posts( array( 'post_type' => array( 'msc_movie', 'msc_show', 'msc_episode' ), 'post_status' => 'publish', 'posts_per_page' => 100, 'meta_query' => $meta, 'orderby' => 'title', 'order' => 'ASC' ) );
+		if ( ! $posts ) { return array(); }
+		$profile = Plugin::store()->resolved( $person );
+		$names = array_unique( array_map( array( PersonIdentity::class, 'name' ), array( $profile['data']['title'] ?? '', $profile['global']['title'] ?? '' ) ) );
 		$result = array();
 		foreach ( $posts as $post ) {
 			$global = Plugin::store()->by_post( $post->ID );
@@ -175,7 +191,18 @@ final class Presentation {
 			foreach ( $credit_roles as $field => $label ) {
 				if ( in_array( $person, (array) ( $r['data'][ $field ] ?? array() ), true ) ) { $roles[] = $label; }
 			}
-			if ( $roles ) { $r['credit_roles'] = $roles; $result[] = $r; }
+			if ( ! $roles ) { continue; }
+			$r['credit_roles'] = $roles;
+			if ( in_array( 'Actor', $roles, true ) && ! empty( $r['data']['cast_roles'] ) ) {
+				$characters = CastRoles::by_actor( $r['data']['cast_roles'] );
+				foreach ( $names as $name ) {
+					if ( isset( $characters[ $name ] ) ) {
+						$r['credit_character'] = $characters[ $name ];
+						break;
+					}
+				}
+			}
+			$result[] = $r;
 		}
 		return $result;
 	}

@@ -28,6 +28,11 @@ add_action( 'wp_enqueue_scripts', static function () {
     wp_enqueue_script( 'msc-timelines', get_template_directory_uri() . '/assets/timelines.js', array(), MSC_VERSION, true );
 }, 30 );
 add_action( 'wp_enqueue_scripts', static function () {
+    if ( is_singular( 'msc_person' ) ) {
+        wp_enqueue_style( 'msc-filmography', get_template_directory_uri() . '/assets/filmography.css', array( 'msc-reviews' ), MSC_VERSION );
+    }
+}, 30 );
+add_action( 'wp_enqueue_scripts', static function () {
     if ( msc_screen_movie_view() || is_singular( 'msc_show' ) ) {
         wp_enqueue_style( 'msc-title-details', get_template_directory_uri() . '/assets/title-details.css', array( 'msc-reviews' ), MSC_VERSION );
     }

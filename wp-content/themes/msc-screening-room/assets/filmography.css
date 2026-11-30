@@ -1,0 +1,82 @@
+.filmography-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+    gap: 12px 24px;
+}
+
+.filmography .catalog-card.filmography-card {
+    border-bottom: 1px solid var(--line);
+    padding: 0;
+}
+
+.filmography-card > a {
+    display: grid;
+    grid-template-columns: 60px minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+    height: 100%;
+    padding: 8px 0;
+}
+
+.filmography-card .card-art {
+    display: block;
+}
+
+.filmography-card .card-art.art-placeholder {
+    display: grid;
+}
+
+.filmography-card .art-placeholder span {
+    font-size: 28px;
+}
+
+.filmography .filmography-card .card-copy {
+    padding: 0 !important;
+    overflow-wrap: anywhere;
+}
+
+.filmography .filmography-card .card-copy h3 {
+    font-size: 17px;
+    margin: 0;
+}
+
+.filmography-card .card-copy .eyebrow {
+    display: block;
+    margin: 0 0 4px;
+}
+
+.filmography-card .card-copy .credit-character {
+    margin: 3px 0 0;
+    color: var(--text);
+    font-size: 13px;
+}
+
+.filmography-card .card-copy .credit-roles {
+    margin: 4px 0 0;
+    font-size: 10px;
+}
+
+.filmography-card .catalog-card-media .item-score-badge {
+    right: 3px;
+    bottom: 3px;
+    max-width: none;
+    padding: 2px 4px;
+}
+
+.filmography-card .catalog-card-media .item-score-badge strong {
+    font-size: 13px;
+}
+
+.filmography-card .item-score-badge small {
+    font-size: 9px;
+    margin-left: 1px;
+}
+
+.filmography-card .item-score-badge :is(.score-source, .score-award) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
