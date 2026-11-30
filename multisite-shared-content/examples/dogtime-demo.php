@@ -156,6 +156,21 @@ Database::lock( 'dogtime-demo-' . $site, static function () use ( $site, $seed_d
     };
     $seed_articles( $news, 'Dog News', false );
     $seed_articles( $guides, 'Health Guides', true );
+
+    $preview_slug = 'doberman-pinscher-preview';
+    if ( ! $find_seed( 'page', '_dogtime_seed_preview', $preview_slug ) && ! get_page_by_path( $preview_slug ) ) {
+        $breed = $find_seed( DogBreeds::TYPE, '_dogtime_seed_breed', 'doberman-pinscher' ) ?: ( get_page_by_path( 'doberman-pinscher', OBJECT, DogBreeds::TYPE )->ID ?? 0 );
+        $preview = wp_insert_post( wp_slash( array(
+            'post_type' => 'page',
+            'post_title' => 'Doberman Pinscher',
+            'post_name' => $preview_slug,
+            'post_status' => 'publish',
+            'post_content' => file_get_contents( $seed_dir . '/doberman-preview.html' ),
+            'page_template' => 'template-dogtime-breed-preview.php',
+            'meta_input' => array( '_dogtime_seed_preview' => $preview_slug, '_dogtime_preview_breed' => $breed ),
+        ) ), true );
+        if ( is_wp_error( $preview ) ) { throw new RuntimeException( $preview->get_error_message() ); }
+    }
 } );
 
 $GLOBALS['wp_rewrite']->init();

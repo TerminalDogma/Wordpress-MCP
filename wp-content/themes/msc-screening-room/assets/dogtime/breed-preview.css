@@ -1,0 +1,241 @@
+.dogtime-breed-preview {
+    --breed-accent: var(--evolve-media-theme--color--primary, #a61c20);
+    --breed-line: #e3e3e3;
+    --breed-panel: #f5f6f7;
+    margin-block: clamp(1.5rem, 4vw, 3rem);
+}
+
+.dogtime-breed-preview .dogtime-breadcrumbs {
+    justify-content: space-between;
+    margin-block-end: .8rem;
+    font-weight: 600;
+}
+
+.dogtime-breed-preview-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    align-items: stretch;
+    border-top: .25rem solid var(--breed-accent);
+    background: var(--breed-panel);
+}
+
+.dogtime-breed-preview-intro {
+    align-self: center;
+    padding: clamp(1.25rem, 3.5vw, 2.6rem);
+}
+
+.dogtime-breed-preview-intro h1 {
+    margin: 0 0 .65rem;
+    font-size: clamp(2.2rem, 4.8vw, 4rem);
+    line-height: 1.03;
+    overflow-wrap: break-word;
+}
+
+.dogtime-breed-preview-intro p {
+    max-width: 39ch;
+    margin: 0;
+    font-size: clamp(1rem, .9rem + .35vw, 1.25rem);
+    line-height: 1.6;
+}
+
+.dogtime-breed-preview-hero figure {
+    min-height: 0;
+    margin: 0;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+}
+
+.dogtime-breed-preview-hero img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 48%;
+}
+
+.dogtime-breed-preview h2 {
+    margin: 0 0 .55rem;
+    font-size: clamp(1.55rem, 2.2vw, 2.05rem);
+    line-height: 1.22;
+}
+
+.dogtime-breed-preview-facts {
+    margin-block: 1.5rem;
+}
+
+.dogtime-breed-preview-facts dl {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.4fr);
+    margin: 0;
+    border: 1px solid var(--breed-line);
+}
+
+.dogtime-breed-preview-facts dl > div {
+    padding: .65rem .8rem;
+    border-inline-start: 1px solid var(--breed-line);
+}
+
+.dogtime-breed-preview-facts dl > div:first-child { border-inline-start: 0; }
+
+.dogtime-breed-preview-facts dt {
+    color: #595959;
+    font-size: .81rem;
+    font-weight: 600;
+}
+
+.dogtime-breed-preview-facts dd {
+    margin: .15rem 0 0;
+    font-size: .96rem;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.dogtime-breed-preview-jump {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .45rem 1rem;
+    padding-block: .75rem;
+    border-block: 1px solid var(--breed-line);
+    font-size: .9rem;
+}
+
+.dogtime-breed-preview-jump > span { font-weight: 700; }
+.dogtime-breed-preview-jump ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dogtime-breed-preview-jump a { font-weight: 600; }
+.dogtime-breed-preview-jump a:hover { text-decoration: underline; }
+
+.dogtime-breed-preview-layout {
+    display: grid;
+    gap: clamp(1.5rem, 5vw, 3.5rem);
+    margin-block: 1.8rem;
+}
+.dogtime-breed-preview-layout.has-ratings {
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 20rem);
+}
+
+.dogtime-breed-preview-copy {
+    max-width: 74ch;
+    font-size: 1.02rem;
+    line-height: 1.55;
+}
+
+.dogtime-breed-preview-copy [id],
+.dogtime-breed-preview-ratings { scroll-margin-top: 1.5rem; }
+.dogtime-breed-preview-copy h2:not(:first-child) {
+    margin-top: 1.55rem;
+    padding-top: .85rem;
+    border-top: 1px solid var(--breed-line);
+}
+.dogtime-breed-preview-copy p { margin: 0 0 .7rem; }
+.dogtime-breed-preview-copy ul {
+    margin: 0 0 .65rem;
+    padding-inline-start: 1.25rem;
+}
+.dogtime-breed-preview-copy li { margin-block-end: .45rem; }
+.dogtime-breed-preview-copy li::marker { color: var(--breed-accent); }
+.dogtime-breed-preview-copy .dogtime-breed-preview-urgent {
+    padding: .65rem .9rem;
+    border-inline-start: .2rem solid var(--breed-accent);
+    background: #f9eeee;
+}
+
+.dogtime-breed-preview-ratings {
+    align-self: start;
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--breed-line);
+    border-top: .2rem solid var(--breed-accent);
+    background: var(--breed-panel);
+}
+.dogtime-breed-preview-ratings > p {
+    margin-bottom: .75rem;
+    color: #595959;
+    font-size: .88rem;
+    line-height: 1.45;
+}
+
+.dogtime-breed-preview-ratings details,
+.dogtime-preview-solo-score { border-top: 1px solid #d8d8d8; }
+
+.dogtime-breed-preview-ratings summary,
+.dogtime-preview-solo-score {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    min-height: 2.65rem;
+    font-size: .97rem;
+    font-weight: 700;
+}
+
+.dogtime-breed-preview-ratings summary { cursor: pointer; list-style: none; }
+.dogtime-breed-preview-ratings summary::-webkit-details-marker { display: none; }
+
+.dogtime-breed-preview-ratings summary::after {
+    content: "";
+    width: .44rem;
+    height: .44rem;
+    margin-inline-start: auto;
+    border: solid var(--breed-accent);
+    border-width: 0 .125rem .125rem 0;
+    transform: rotate(45deg);
+}
+
+.dogtime-breed-preview-ratings details[open] summary::after { transform: rotate(225deg); }
+
+.dogtime-preview-score {
+    margin-inline-start: auto;
+    font-size: .86rem;
+    color: var(--breed-accent);
+}
+
+.dogtime-breed-preview-ratings summary:has(.dogtime-preview-score)::after { margin-inline-start: .15rem; }
+
+.dogtime-breed-preview-ratings dl { margin: 0 0 .65rem; }
+.dogtime-breed-preview-ratings dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: .45rem;
+    padding: .28rem 0;
+    font-size: .82rem;
+}
+.dogtime-breed-preview-ratings dd { margin: 0; font-weight: 700; }
+
+.dogtime-breed-preview-related {
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--breed-line);
+}
+.dogtime-breed-preview-related ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: .6rem 1rem;
+    max-width: 58rem;
+    margin: 0;
+    padding-inline-start: 1.1rem;
+    font-size: .92rem;
+    font-weight: 600;
+}
+
+@media (max-width: 820px) {
+    .dogtime-breed-preview-facts dl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .dogtime-breed-preview-facts dl > div { border-bottom: 1px solid var(--breed-line); }
+    .dogtime-breed-preview-facts dl > div:nth-child(3n + 1) { border-inline-start: 0; }
+    .dogtime-breed-preview-facts dl > div:nth-last-child(-n + 3) { border-bottom: 0; }
+    .dogtime-breed-preview-layout.has-ratings { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 520px) {
+    .dogtime-breed-preview-hero { grid-template-columns: minmax(0, 1fr); }
+    .dogtime-breed-preview-facts dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dogtime-breed-preview-facts dl > div:nth-child(n) { border: solid var(--breed-line); border-width: 0 0 1px 1px; }
+    .dogtime-breed-preview-facts dl > div:nth-child(2n + 1) { border-inline-start: 0; }
+    .dogtime-breed-preview-facts dl > div:nth-last-child(-n + 2) { border-bottom: 0; }
+}

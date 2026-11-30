@@ -19,6 +19,9 @@ add_action( 'wp_enqueue_scripts', static function () {
         wp_enqueue_style( 'dogtime-breed-card', $base . 'breed-card.css', array( 'dogtime-site' ), $version );
     }
     wp_enqueue_style( 'dogtime', get_template_directory_uri() . '/assets/dogtime.css', array( 'dogtime-curated-content' ), $version );
+    if ( is_page_template( 'template-dogtime-breed-preview.php' ) ) {
+        wp_enqueue_style( 'dogtime-breed-preview', $base . 'breed-preview.css', array( 'dogtime' ), (string) filemtime( __DIR__ . '/../assets/dogtime/breed-preview.css' ) );
+    }
     wp_enqueue_script( 'dogtime-controls', $base . 'controls.js', array(), $version, true );
 }, 30 );
 
