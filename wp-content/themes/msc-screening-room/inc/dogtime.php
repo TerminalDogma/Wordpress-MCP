@@ -7,9 +7,19 @@ function msc_dogtime_site(): bool {
 }
 
 add_action( 'wp_enqueue_scripts', static function () {
-    if ( msc_dogtime_site() || is_singular( DogBreeds::TYPE ) || is_post_type_archive( DogBreeds::TYPE ) ) {
-        wp_enqueue_style( 'dogtime', get_template_directory_uri() . '/assets/dogtime.css', array( 'network-presentation' ), (string) filemtime( __DIR__ . '/../assets/dogtime.css' ) );
+    if ( ! msc_dogtime_site() ) { return; }
+
+    $base = get_template_directory_uri() . '/assets/dogtime/';
+    $version = filemtime( __DIR__ . '/../assets/dogtime.css' );
+    wp_enqueue_style( 'dogtime-theme', $base . 'theme-dogtime.css', array(), $version );
+    wp_enqueue_style( 'dogtime-site', $base . 'site.css', array( 'dogtime-theme' ), $version );
+    wp_enqueue_style( 'dogtime-curated-content', $base . 'curated-content.css', array( 'dogtime-site' ), $version );
+    if ( is_singular( DogBreeds::TYPE ) ) {
+        wp_enqueue_style( 'dogtime-breed-statistics', $base . 'breed-statistics.css', array( 'dogtime-site' ), $version );
+        wp_enqueue_style( 'dogtime-breed-card', $base . 'breed-card.css', array( 'dogtime-site' ), $version );
     }
+    wp_enqueue_style( 'dogtime', get_template_directory_uri() . '/assets/dogtime.css', array( 'dogtime-curated-content' ), $version );
+    wp_enqueue_script( 'dogtime-controls', $base . 'controls.js', array(), $version, true );
 }, 30 );
 
 function msc_dogtime_filter( string $key ): string {
@@ -19,7 +29,7 @@ function msc_dogtime_filter( string $key ): string {
 add_action( 'pre_get_posts', static function ( WP_Query $query ) {
     if ( is_admin() || ! $query->is_main_query() || ! $query->is_post_type_archive( DogBreeds::TYPE ) || $query->is_feed() ) { return; }
     $query->set( 'orderby', array( 'title' => 'ASC', 'ID' => 'ASC' ) );
-    $query->set( 'posts_per_page', 24 );
+    $query->set( 'posts_per_page', 9 );
     $query->set( 'has_password', false );
     $query->set( 's', msc_dogtime_filter( 'breed_q' ) );
     $query->set( 'search_columns', array( 'post_title' ) );
@@ -28,6 +38,15 @@ add_action( 'pre_get_posts', static function ( WP_Query $query ) {
         $query->set( 'meta_query', array( array( 'key' => 'msc_breed_group', 'value' => $group ) ) );
     }
 } );
+
+function msc_dogtime_logo(): string {
+    return get_template_directory_uri() . '/assets/dogtime/logo.svg';
+}
+
+function msc_dogtime_icon( string $id, string $class ): void {
+    $url = get_template_directory_uri() . '/assets/dogtime/icons.svg#' . $id;
+    echo '<svg class="' . esc_attr( $class ) . '" aria-hidden="true"><use href="' . esc_url( $url ) . '"></use></svg>';
+}
 
 function msc_dogtime_photo( WP_Post $post, string $size = 'medium_large', bool $priority = false, bool $decorative = false ): string {
     $id = get_post_thumbnail_id( $post );
@@ -48,21 +67,6 @@ function msc_dogtime_photo( WP_Post $post, string $size = 'medium_large', bool $
     return wp_get_attachment_image( $id, $size, false, $attrs );
 }
 
-function msc_dogtime_breed_card( WP_Post $post ): void {
-    $facts = array_filter( array( get_post_meta( $post->ID, 'msc_breed_group', true ), get_post_meta( $post->ID, 'msc_size', true ) ) );
-    ?>
-    <article class="dog-breed-card">
-        <a href="<?php echo esc_url( get_permalink( $post ) ); ?>">
-            <?php if ( $photo = msc_dogtime_photo( $post, 'medium', false, true ) ) : ?><div class="dog-breed-card-art"><?php echo $photo; ?></div><?php endif; ?>
-            <div class="dog-breed-card-label">
-                <?php if ( $facts ) : ?><p class="dog-kicker"><?php echo esc_html( implode( ' · ', $facts ) ); ?></p><?php endif; ?>
-                <h3><?php echo esc_html( get_the_title( $post ) ); ?></h3>
-            </div>
-        </a>
-    </article>
-    <?php
-}
-
 function msc_dogtime_stories( string $category, int $count, array $extra = array() ): array {
     return get_posts( $extra + array(
         'post_type' => 'post',
@@ -72,21 +76,26 @@ function msc_dogtime_stories( string $category, int $count, array $extra = array
     ) );
 }
 
-function msc_dogtime_story( WP_Post $post, bool $with_image = true, bool $lead = false ): void {
-    $category = ( is_search() || is_tag() ) ? ( get_the_category( $post->ID )[0]->name ?? '' ) : '';
-    $photo = $with_image ? msc_dogtime_photo( $post, $lead ? 'large' : 'medium_large', $lead, true ) : '';
+function msc_dogtime_story( WP_Post $post, bool $with_image = true, bool $excerpt = false ): void {
+    $title = get_the_title( $post );
+    $permalink = get_permalink( $post );
+    $photo = $with_image ? msc_dogtime_photo( $post, 'medium_large', false, true ) : '';
     ?>
-    <article class="dog-story-card<?php echo $lead ? ' dog-story-feature' : ''; ?>">
-        <a href="<?php echo esc_url( get_permalink( $post ) ); ?>">
-            <?php if ( $photo ) : ?><div class="dog-story-art"><?php echo $photo; ?></div><?php endif; ?>
-            <div class="dog-story-copy">
-                <?php if ( $category ) : ?><p class="dog-kicker"><?php echo esc_html( $category ); ?></p><?php endif; ?>
-                <h3><?php echo esc_html( get_the_title( $post ) ); ?></h3>
-                <?php if ( $lead ) : ?><p><?php echo esc_html( get_the_excerpt( $post ) ); ?></p><?php endif; ?>
-            </div>
-        </a>
+    <article class="wp-block-xwp-curated-content__card is-image-style-default">
+        <?php if ( $photo ) : ?>
+            <figure class="wp-block-xwp-curated-content__card-thumbnail"><a href="<?php echo esc_url( $permalink ); ?>" tabindex="-1" aria-hidden="true"><?php echo $photo; ?></a></figure>
+        <?php endif; ?>
+        <div class="wp-block-xwp-curated-content__card-header">
+            <div class="h3 wp-block-xwp-curated-content__card-title"><a rel="bookmark" href="<?php echo esc_url( $permalink ); ?>"><?php echo esc_html( $title ); ?></a></div>
+        </div>
+        <?php if ( $excerpt ) : ?><div class="wp-block-xwp-curated-content__card-excerpt"><?php echo esc_html( wp_trim_words( get_the_excerpt( $post ), 24 ) ); ?></div><?php endif; ?>
     </article>
     <?php
+}
+
+function msc_dogtime_collection( string $label, array $posts, string $layout, bool $excerpt = false ): void {
+    if ( ! $posts ) { return; }
+    get_template_part( 'parts/dogtime/cards', null, compact( 'label', 'posts', 'layout', 'excerpt' ) );
 }
 
 function msc_dogtime_breed_link( WP_Term $tag ): string {
@@ -96,3 +105,33 @@ function msc_dogtime_breed_link( WP_Term $tag ): string {
     }
     return (string) get_tag_link( $tag->term_id );
 }
+
+function msc_dogtime_breed_facts( array $data ): array {
+    return array_filter( array(
+        'Dog Breed Group' => $data['breed_group_display'] ?? $data['breed_group'] ?? '',
+        'Height' => $data['height'] ?? '',
+        'Weight' => $data['weight'] ?? '',
+        'Life Span' => $data['lifespan'] ?? '',
+    ) );
+}
+
+function msc_dogtime_breed_card( WP_Post $breed ): void {
+    $title = get_the_title( $breed );
+    $url = get_permalink( $breed );
+    ?>
+    <article class="wp-block-xwp-curated-content__card is-image-style-default">
+        <?php if ( $photo = msc_dogtime_photo( $breed, 'medium_large', false, true ) ) : ?>
+            <figure class="wp-block-xwp-curated-content__card-thumbnail"><a href="<?php echo esc_url( $url ); ?>" tabindex="-1" aria-hidden="true"><?php echo $photo; ?></a></figure>
+        <?php endif; ?>
+        <div class="wp-block-xwp-curated-content__card-header"><div class="h3 wp-block-xwp-curated-content__card-title"><a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $title ); ?></a></div></div>
+    </article>
+    <?php
+}
+
+add_filter( 'posts_where', static function ( string $where, WP_Query $query ): string {
+    if ( is_admin() || ! $query->is_main_query() || ! $query->is_post_type_archive( DogBreeds::TYPE ) ) { return $where; }
+    $letter = strtoupper( msc_dogtime_filter( 'breed_letter' ) );
+    if ( ! preg_match( '/^[A-Z]$/D', $letter ) ) { return $where; }
+    global $wpdb;
+    return $where . $wpdb->prepare( " AND {$wpdb->posts}.post_title LIKE %s", $wpdb->esc_like( $letter ) . '%' );
+}, 10, 2 );

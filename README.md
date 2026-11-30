@@ -72,7 +72,7 @@ export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
 sh bin/shared-content.sh dogtime-demo
 ```
 
-Open [Site E](http://localhost:8080/site-e/) using the port in your local WordPress URL. The installer creates the site if needed and seeds 20 Dog Breed profiles, 36 fictional Dog News posts and 24 Health Guides. Repeat the command to add missing samples. The catalog uses bundled breed photos and requires no external API calls.
+Open [Site E](http://localhost:8080/site-e/) using the port in your local WordPress URL. The installer creates the site if needed and seeds 20 Dog Breed profiles, 36 fictional Dog News posts and 24 Health Guides. Repeat the command to add missing samples and upgrade previous seed profiles to the current DogTime layout and breed information. The upgrade preserves editorial edits and local overrides. The catalog uses bundled breed photos and requires no external API calls.
 
 Edit profiles from **Dog Breeds** in the Site E dashboard. Breed fields use the same Shared Content and ACF workflow as the other catalogs. Manage site participation in **Network Admin → Shared Content → Sites and Content Types**. News and health guides are ordinary WordPress posts with breed tags.
 

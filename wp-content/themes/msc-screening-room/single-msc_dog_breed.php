@@ -5,77 +5,78 @@ use MSC\DogBreeds;
 get_header();
 the_post();
 $breed = get_post();
-?>
-<nav class="dog-crumbs" aria-label="Breadcrumb"><a href="<?php echo esc_url( home_url( '/' ) ); ?>">Home</a><span aria-hidden="true">/</span><a href="<?php echo esc_url( get_post_type_archive_link( DogBreeds::TYPE ) ); ?>">Dog Breeds</a></nav>
-<?php if ( post_password_required() ) : ?>
-    <div class="dog-page-heading"><h1><?php the_title(); ?></h1><?php the_content(); ?></div>
-<?php else :
-    $record = msc_screen_record();
-    $data = $record['data'] ?? array();
-    $sections = array_intersect_key( DogBreeds::SECTIONS, array_filter( $data ) );
-    $traits = array_intersect_key( DogBreeds::TRAITS, array_filter( $data ) );
-    $tag = get_term_by( 'slug', sanitize_title( get_the_title() ), 'post_tag' ) ?: get_term_by( 'slug', $breed->post_name, 'post_tag' );
-    $news = $tag ? msc_dogtime_stories( 'dog-news', 4, array( 'tag_id' => $tag->term_id ) ) : array();
-    $guides = $tag ? msc_dogtime_stories( 'health-guides', 4, array( 'tag_id' => $tag->term_id ) ) : array();
+if ( post_password_required() ) {
+    ?><article class="alignwide"><h1><?php the_title(); ?></h1><?php the_content(); ?></article><?php
+    get_footer();
+    return;
+}
 
-    $reference = $data['breed_reference'] ?? '';
-    if ( preg_match( '~^https?://~i', $reference ) ) {
-        Attribution::collect_html( 'Breed reference', '<div><a href="' . esc_url( $reference ) . '">Breed profile source</a></div>' );
-    }
-    ?>
-    <article class="dog-profile">
-        <header class="dog-profile-header">
-            <div class="dog-profile-title">
-                <?php if ( ! empty( $data['breed_group'] ) ) : ?><p class="dog-kicker"><?php echo esc_html( $data['breed_group'] ); ?> group</p><?php endif; ?>
-                <h1><?php the_title(); ?></h1>
-            </div>
-            <div class="dog-profile-hero">
-                <?php if ( $photo = msc_dogtime_photo( $breed, 'large', true ) ) : ?><figure class="dog-profile-photo"><?php echo $photo; ?></figure><?php endif; ?>
-                <section class="dog-quick-facts" aria-labelledby="dog-quick-facts">
-                    <h2 id="dog-quick-facts">Quick Facts</h2>
-                    <dl>
-                        <?php foreach ( DogBreeds::FACTS as $key => $label ) : if ( empty( $data[ $key ] ) ) { continue; } ?>
-                            <div><dt><?php echo esc_html( $label ); ?></dt><dd><?php echo esc_html( $data[ $key ] ); ?></dd></div>
-                        <?php endforeach; ?>
-                    </dl>
-                </section>
-            </div>
-        </header>
-        <div class="dog-profile-body">
-            <nav class="dog-jump-nav" aria-label="On this page">
-                <h2>On this page</h2>
-                <a href="#overview">Overview</a>
-                <?php if ( $traits ) : ?><a href="#traits">Breed traits</a><?php endif; ?>
-                <?php foreach ( $sections as $key => $label ) : ?><a href="#<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></a><?php endforeach; ?>
-                <?php if ( $news || $guides ) : ?><a href="#breed-coverage">News and guides</a><?php endif; ?>
-            </nav>
-            <div class="dog-profile-content">
-                <section id="overview" class="dog-prose dog-profile-overview"><h2>Overview</h2><?php the_content(); ?></section>
-                <?php if ( $traits ) : ?>
-                    <section class="dog-traits" id="traits">
-                        <h2>Breed Traits</h2>
-                        <p>Typical tendencies on a scale of 1 to 5. Individual dogs vary.</p>
-                        <dl>
-                            <?php foreach ( $traits as $key => $label ) : $score = max( 1, min( 5, (int) $data[ $key ] ) ); ?>
-                                <div><dt><?php echo esc_html( $label ); ?></dt><dd><meter min="0" max="5" value="<?php echo esc_attr( $score ); ?>" aria-label="<?php echo esc_attr( $label ); ?>"></meter><span><?php echo esc_html( $score ); ?>/5</span></dd></div>
-                            <?php endforeach; ?>
-                        </dl>
-                    </section>
-                <?php endif; ?>
-                <?php foreach ( $sections as $key => $label ) : ?>
-                    <section id="<?php echo esc_attr( $key ); ?>" class="dog-prose"><h2><?php echo esc_html( $label ); ?></h2><?php echo wp_kses_post( wpautop( $data[ $key ] ) ); ?></section>
-                <?php endforeach; ?>
-            </div>
-        </div>
-        <?php if ( $news || $guides ) : ?>
-            <section id="breed-coverage" class="dog-profile-coverage">
-                <div class="dog-section-head"><h2><?php the_title(); ?> News &amp; Guides</h2><a href="<?php echo esc_url( get_tag_link( $tag->term_id ) ); ?>">All tagged stories <span aria-hidden="true">↗</span></a></div>
-                <div class="dog-coverage-grid">
-                    <?php if ( $news ) : ?><div><h3>Dog News</h3><?php foreach ( $news as $story ) { msc_dogtime_story( $story, false ); } ?></div><?php endif; ?>
-                    <?php if ( $guides ) : ?><div><h3>Health Guides</h3><?php foreach ( $guides as $guide ) { msc_dogtime_story( $guide, false ); } ?></div><?php endif; ?>
-                </div>
-            </section>
+$data = msc_screen_record()['data'] ?? array();
+$editorial = 'editorial' === ( $data['breed_format'] ?? '' );
+$sections = $data['breed_headings'] ?? DogBreeds::SECTIONS;
+$tag = get_term_by( 'slug', sanitize_title( get_the_title() ), 'post_tag' ) ?: get_term_by( 'slug', $breed->post_name, 'post_tag' );
+$news = $tag ? msc_dogtime_stories( 'dog-news', 4, array( 'tag_id' => $tag->term_id ) ) : array();
+$guides = $tag ? msc_dogtime_stories( 'health-guides', 4, array( 'tag_id' => $tag->term_id ) ) : array();
+$trending = msc_dogtime_stories( 'dog-news', 4 );
+
+$reference = $data['breed_reference'] ?? '';
+if ( preg_match( '~^https?://~i', $reference ) ) {
+    Attribution::collect_html( 'Breed profile', '<div><a href="' . esc_url( $reference ) . '">DogTime</a></div>' );
+}
+?>
+<div class="wp-block-columns alignwide is-style-spacing-huge dogtime-columns">
+    <article class="wp-block-column left-panel dogtime-main-column">
+        <?php if ( $photo = msc_dogtime_photo( $breed, 'large', true ) ) : ?>
+            <figure class="wp-block-post-featured-image"><?php echo $photo; ?></figure>
         <?php endif; ?>
+        <h1 class="wp-block-post-title"><?php the_title(); ?></h1>
+        <div class="entry-content wp-block-post-content is-layout-flow wp-block-post-content-is-layout-flow">
+            <?php the_content(); ?>
+            <?php if ( $editorial ) : ?>
+                <div class="wp-block-buttons is-layout-flex"><div class="wp-block-button"><a class="wp-block-button__link" href="<?php echo esc_url( get_post_type_archive_link( DogBreeds::TYPE ) ); ?>">Dog Breeds A-Z</a></div></div>
+            <?php endif; ?>
+            <?php msc_dogtime_collection( '', array_slice( array_merge( $news, $guides ), 0, $editorial ? 2 : 4 ), '2-columns' ); ?>
+            <?php if ( ! empty( $data['quick_facts'] ) ) : ?>
+                <h2 class="wp-block-heading"><?php echo esc_html( ( $data['quick_facts_heading'] ?? '' ) ?: 'Quick Facts' ); ?></h2>
+                <?php echo wp_kses_post( wpautop( $data['quick_facts'] ) ); ?>
+            <?php endif; ?>
+            <?php if ( ! empty( $data['breed_before_ratings'] ) ) { echo wp_kses_post( wpautop( $data['breed_before_ratings'] ) ); } ?>
+            <?php if ( ! $editorial ) { get_template_part( 'parts/dogtime/ratings', null, compact( 'data' ) ); } ?>
+            <?php if ( $editorial ) : ?>
+                <?php foreach ( $sections as $key => $title ) : if ( empty( $data[ $key ] ) ) { continue; } ?>
+                    <section>
+                        <h2 class="wp-block-heading" id="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $title ); ?></h2>
+                        <?php echo wp_kses_post( wpautop( $data[ $key ] ) ); ?>
+                    </section>
+                <?php endforeach; ?>
+            <?php else : ?>
+                <div class="xe-breed-card">
+                    <?php foreach ( $sections as $key => $title ) : if ( empty( $data[ $key ] ) ) { continue; } ?>
+                        <section class="xe-breed-card__description-field<?php echo 'highlights' === $key ? ' special' : ''; ?>">
+                            <h3 class="xe-breed-card__description-field-title" id="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $title ); ?></h3>
+                            <div class="xe-breed-card__description-field-content"><?php echo wp_kses_post( wpautop( $data[ $key ] ) ); ?></div>
+                        </section>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+            <?php msc_dogtime_collection( 'More Info For You', array_slice( array_merge( $guides, $news ), 0, 4 ), '2-columns' ); ?>
+        </div>
     </article>
-<?php endif; ?>
+    <aside class="wp-block-column right-panel dogtime-side-column">
+        <?php if ( $facts = msc_dogtime_breed_facts( $data ) ) : ?>
+            <h2 class="wp-block-heading is-style-heading-underlined h3">Statistics</h2>
+            <dl class="xe-breed-statistics">
+                <?php foreach ( $facts as $label => $value ) : ?>
+                    <dt class="breed-statistics-title"><?php echo esc_html( $label ); ?></dt>
+                    <dd class="breed-statistics-description">
+                        <?php if ( 'Dog Breed Group' === $label && ! empty( $data['breed_group'] ) ) : ?>
+                            <a href="<?php echo esc_url( add_query_arg( 'breed_group', $data['breed_group'], get_post_type_archive_link( DogBreeds::TYPE ) ) . '#breed-filters' ); ?>"><?php echo esc_html( $value ); ?></a>
+                        <?php else : ?><?php echo esc_html( $value ); ?><?php endif; ?>
+                    </dd>
+                <?php endforeach; ?>
+            </dl>
+        <?php endif; ?>
+        <?php msc_dogtime_collection( 'Trending', $trending, '1-column' ); ?>
+    </aside>
+</div>
 <?php get_footer(); ?>

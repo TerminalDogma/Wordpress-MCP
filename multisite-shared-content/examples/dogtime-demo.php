@@ -20,11 +20,12 @@ require_once ABSPATH . 'wp-admin/includes/image.php';
 
 $seed_dir = __DIR__ . '/dogtime';
 $profiles = require $seed_dir . '/breeds.php';
+$reference_profiles = json_decode( file_get_contents( $seed_dir . '/reference-profiles.json' ), true, 512, JSON_THROW_ON_ERROR );
 $news = require $seed_dir . '/news.php';
 $guides = require $seed_dir . '/health.php';
 $credits = json_decode( file_get_contents( $seed_dir . '/photos/credits.json' ), true, 512, JSON_THROW_ON_ERROR );
 
-Database::lock( 'dogtime-demo-' . $site, static function () use ( $site, $seed_dir, $profiles, $news, $guides, $credits ) {
+Database::lock( 'dogtime-demo-' . $site, static function () use ( $site, $seed_dir, $profiles, $reference_profiles, $news, $guides, $credits ) {
     $find_seed = static function ( string $type, string $key, string $value ): int {
         $posts = get_posts( array(
             'post_type' => $type,
@@ -40,9 +41,31 @@ Database::lock( 'dogtime-demo-' . $site, static function () use ( $site, $seed_d
     $photos = array();
     $store = Plugin::store();
 
+    $legacy_values = static function ( array $profile ) use ( $paragraph ): array {
+        return array( 'content' => $paragraph( $profile[9] ) )
+            + array_combine( array_keys( DogBreeds::FACTS ), array_slice( $profile, 1, count( DogBreeds::FACTS ) ) )
+            + array_combine( array_keys( DogBreeds::TRAITS ), array_map( 'intval', str_split( $profile[8] ) ) )
+            + array_combine( DogBreeds::LEGACY_SECTIONS, array_map( $paragraph, array_slice( $profile, 10 ) ) );
+    };
+
     foreach ( $profiles as $slug => $profile ) {
         $title = $profile[0];
         $existing = $find_seed( DogBreeds::TYPE, '_dogtime_seed_breed', $slug ) ?: (int) ( get_page_by_path( $slug, OBJECT, DogBreeds::TYPE )->ID ?? 0 );
+        $reference = $reference_profiles[ $slug ];
+        if ( $existing && ( $record = $store->by_post( $existing ) ) && $slug === get_post_meta( $existing, '_dogtime_seed_breed', true ) && ! get_post_meta( $existing, '_dogtime_reference_version', true ) ) {
+            $legacy = $legacy_values( $profile );
+            $changes = array();
+            foreach ( $reference as $key => $value ) {
+                if ( ! array_key_exists( $key, $record['data'] ) || $record['data'][ $key ] === ( $legacy[ $key ] ?? null ) ) {
+                    $changes[ $key ] = $value;
+                }
+            }
+            if ( $changes ) {
+                $store->update( (int) $record['id'], $changes, (int) $record['version'] );
+                Plugin::materializer()->sync( (int) $record['id'], $site );
+            }
+            update_post_meta( $existing, '_dogtime_reference_version', '1' );
+        }
         if ( $existing && ( $thumbnail = get_post_thumbnail_id( $existing ) ) ) {
             $photos[ $slug ] = $thumbnail;
             continue;
@@ -70,17 +93,11 @@ Database::lock( 'dogtime-demo-' . $site, static function () use ( $site, $seed_d
         $photos[ $slug ] = $attachment;
         if ( $existing ) { continue; }
 
-        $facts = array_combine( array_keys( DogBreeds::FACTS ), array_slice( $profile, 1, count( DogBreeds::FACTS ) ) );
-        $traits = array_combine( array_keys( DogBreeds::TRAITS ), array_map( 'intval', str_split( $profile[8] ) ) );
-        $sections = array_combine( array_keys( DogBreeds::SECTIONS ), array_map( $paragraph, array_slice( $profile, 10 ) ) );
-        $reference = 'toy-poodle' === $slug ? 'poodle' : $slug;
         $fields = array(
             'title' => $title,
             'slug' => $slug,
-            'content' => $paragraph( $profile[9] ),
             'featured_image' => array( 'attachment_id' => $attachment, 'site_id' => $site ),
-            'breed_reference' => 'https://dogtime.com/dog-breeds/' . $reference,
-        ) + $facts + $traits + $sections;
+        ) + $reference + $legacy_values( $profile );
         Database::transaction( static function () use ( $site, $slug, $fields, $store ) {
             $record = (int) $store->create( DogBreeds::TYPE, $fields )['id'];
             Plugin::materializer()->sync( $record, $site );
@@ -90,6 +107,7 @@ Database::lock( 'dogtime-demo-' . $site, static function () use ( $site, $seed_d
             }
             $store->local( $record, array(), array(), (int) $mapping['local_version'], 'publish' );
             Database::check( update_post_meta( (int) $mapping['post_id'], '_dogtime_seed_breed', $slug ) );
+            Database::check( update_post_meta( (int) $mapping['post_id'], '_dogtime_reference_version', '1' ) );
         } );
     }
 
