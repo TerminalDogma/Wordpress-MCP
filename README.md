@@ -63,6 +63,19 @@ sh bin/shared-content.sh demo
 
 This creates four branded sites: ComingSoon, SuperHeroHype, GameRevolution and PlayStation LifeStyle, with fictional news, Video Games via IGDB, per-site content-type controls, Sony filtering and dynamic release calendars. Follow [the 2.0 update guide](docs/update-2.0.md) for Mac update commands and private IGDB configuration. It runs a local synchronization worker. See [the ACF guide](multisite-shared-content/docs/acf.md) and [verification/limits](VERIFICATION.md). Build the installable ZIP with `python3 tools/package-msc.py`. See [the TV/Movie field lists and upgrade instructions](multisite-shared-content/docs/content-fields.md).
 
+## DogTime on Site E
+
+From the existing multisite checkout, install Site E with:
+
+```sh
+export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
+sh bin/shared-content.sh dogtime-demo
+```
+
+Open [Site E](http://localhost:8080/site-e/) using the port in your local WordPress URL. The installer creates the site if needed and seeds 20 Dog Breed profiles, 36 fictional Dog News posts and 24 Health Guides. Repeat the command to add missing samples. The catalog uses bundled breed photos and requires no external API calls.
+
+Edit profiles from **Dog Breeds** in the Site E dashboard. Breed fields use the same Shared Content and ACF workflow as the other catalogs. Manage site participation in **Network Admin → Shared Content → Sites and Content Types**. News and health guides are ordinary WordPress posts with breed tags.
+
 ## Mac multisite testing
 
 For a local network with a main site plus **two test sites**, follow [the Mac multisite guide](docs/mac-multisite.md). After generating `.env`, run:

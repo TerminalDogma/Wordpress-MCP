@@ -1,3 +1,4 @@
+<?php if ( msc_dogtime_site() ) { get_template_part( 'parts/dogtime/article' ); return; } ?>
 <?php
 get_header();
 while ( have_posts() ) :

@@ -1,3 +1,4 @@
+<?php if ( msc_dogtime_site() ) { get_template_part( 'parts/dogtime/header' ); return; } ?>
 <?php $identity = msc_screen_identity(); $key = get_option( 'msc_site_identity', 'a' ); ?>
 <!doctype html><html <?php language_attributes(); ?>><head><meta charset="<?php bloginfo( 'charset' ); ?>"><meta name="viewport" content="width=device-width, initial-scale=1"><?php wp_head(); ?></head>
 <body <?php body_class(); ?> data-identity="<?php echo esc_attr( $key ); ?>"><?php wp_body_open(); ?><a class="skip-link" href="#main">Skip to content</a>

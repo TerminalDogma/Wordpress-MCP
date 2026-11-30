@@ -76,7 +76,7 @@ final class CatalogArchive {
     public static function url( array $model, array $replace = array() ): string { return add_query_arg( array_filter( array_replace( $model['filters'], $replace ), 'strlen' ), $model['spec']['url'] ); }
     public static function boot(): void {
         add_action( 'pre_get_posts', static function ( $q ) {
-            if ( is_admin() || ! $q->is_main_query() || $q->is_feed() || 'msc-screening-room' !== get_template() ) { return; }
+            if ( $q->is_post_type_archive( DogBreeds::TYPE ) || is_admin() || ! $q->is_main_query() || $q->is_feed() || 'msc-screening-room' !== get_template() ) { return; }
             $types = array(); $term = null;
             if ( $q->is_post_type_archive() ) { $types = array_values( array_intersect( (array) $q->get( 'post_type' ), array_keys( Schema::all() ) ) ); }
             elseif ( $q->is_tax() ) { $object = $q->get_queried_object(); if ( $object instanceof \WP_Term && isset( Taxonomies::definitions()[ $object->taxonomy ] ) ) { $term = $object; $types = array_values( array_intersect( get_taxonomy( $term->taxonomy )->object_type, array_keys( Schema::all() ) ) ); } }

@@ -1,3 +1,4 @@
+<?php if ( msc_dogtime_site() ) { get_template_part( 'parts/dogtime/home' ); return; } ?>
 <?php get_header(); $key = get_option( 'msc_site_identity', 'a' ); $profile = msc_screen_identity(); $posts = get_posts( array( 'post_type' => 'post', 'posts_per_page' => 18, 'meta_key' => '_msc_network_demo_slug', 'orderby' => 'menu_order', 'order' => 'ASC' ) ); ?>
 <p class="demo-disclosure">Presentation demo · Seeded demonstration features are fictional.</p>
 <?php if ( in_array( $key, array( 'c', 'd' ), true ) ) : ?>

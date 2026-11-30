@@ -1,7 +1,7 @@
 <?php
 namespace MSC;
 
-/** Four presentation identities and an editable network content-type matrix. */
+/** Presentation identities and an editable network content-type matrix. */
 final class NetworkSites {
     public static function profiles(): array {
         $profiles = array(
@@ -9,16 +9,19 @@ final class NetworkSites {
             'b' => array( 'name' => 'SuperHeroHype', 'label' => 'Site B · SuperHeroHype', 'source' => 'https://www.superherohype.com/', 'color' => '#C30912', 'ink' => '#ffffff', 'header' => '#87060C', 'highlight' => '#F6C223', 'font' => 'Roboto', 'body_font' => 'Rubik', 'tagline' => 'Superhero movie and TV news', 'types' => array( 'msc_movie', 'msc_show', 'msc_episode', 'msc_franchise', Timelines::TYPE, 'msc_comic', 'msc_comic_issue', 'msc_comic_arc' ), 'policy' => 'all', 'sections' => array( 'Top Stories', 'Breaking News', 'Latest News' ), 'nav' => array( 'Movies', 'TV', 'Comics', 'News', 'Geek Culture', 'Features' ) ),
             'c' => array( 'name' => 'GameRevolution', 'label' => 'Site C · GameRevolution', 'source' => 'https://www.gamerevolution.com/', 'color' => '#DF1362', 'ink' => '#ffffff', 'header' => '#ffffff', 'highlight' => '#DF1362', 'font' => 'Play', 'body_font' => 'Rubik', 'tagline' => 'Video game news, reviews and guides', 'types' => array( 'msc_game' ), 'policy' => 'all', 'sections' => array( 'Featured Reviews', 'Gaming Culture', 'Gaming News' ), 'nav' => array( 'Home', 'News', 'Reviews', 'Guides', 'Games', 'Videos', 'Best Products' ) ),
             'd' => array( 'name' => 'PlayStation LifeStyle', 'label' => 'Site D · PlayStation LifeStyle', 'source' => 'https://www.playstationlifestyle.net/', 'color' => '#0072BB', 'ink' => '#ffffff', 'header' => '#030C1B', 'highlight' => '#2BA1CB', 'font' => 'Inter', 'body_font' => 'Inter', 'tagline' => 'PlayStation news, reviews and features', 'types' => array( 'msc_game' ), 'policy' => 'sony_all', 'sections' => array( 'Featured Stories', 'More Stories', 'Trending' ), 'nav' => array( 'News', 'PS5', 'PS4', 'PSVR', 'Features', 'Reviews' ) ),
+            'e' => array( 'name' => 'DogTime', 'label' => 'Site E · DogTime', 'source' => 'https://dogtime.com/', 'color' => '#8d2d35', 'ink' => '#ffffff', 'header' => '#432028', 'highlight' => '#f3cd73', 'font' => 'Georgia', 'body_font' => 'Inter', 'tagline' => 'Dog breeds, news and health guides', 'types' => array( DogBreeds::TYPE ), 'policy' => 'all', 'sections' => array( 'Dog News', 'Health Guides' ), 'nav' => array( 'Dog Breeds', 'Dog News', 'Health Guides' ) ),
         );
         foreach ( $profiles as &$profile ) { $profile['types'] = array_merge( $profile['types'], EntityCatalog::types_for( $profile['types'] ) ); } unset( $profile ); return $profiles;
     }
-    public static function key( string $path ): string { return array( '/site-a/' => 'a', '/site-b/' => 'b', '/site-c/' => 'c', '/site-d/' => 'd' )[ $path ] ?? ''; }
+    public static function key( string $path ): string { return array( '/site-a/' => 'a', '/site-b/' => 'b', '/site-c/' => 'c', '/site-d/' => 'd', '/site-e/' => 'e' )[ $path ] ?? ''; }
     public static function identity(): array { $key = get_option( 'msc_site_identity', 'a' ); return self::profiles()[ $key ] ?? self::profiles()['a']; }
     public static function setup(): void {
         if ( ! current_user_can( 'manage_network_options' ) ) { throw new \RuntimeException( 'Network administrator permission required.' ); }
         \WP_Theme::network_enable_theme( 'msc-screening-room' );
         foreach ( get_sites( array( 'network_id' => get_current_network_id(), 'number' => 0 ) ) as $site ) {
-            $key = self::key( $site->path ); if ( ! $key ) { continue; } $profile = self::profiles()[ $key ]; $id = (int) $site->blog_id;
+            $key = self::key( $site->path ); if ( ! $key ) { continue; }
+            if ( 'e' === $key ) { self::setup_dogtime( (int) $site->blog_id ); continue; }
+            $profile = self::profiles()[ $key ]; $id = (int) $site->blog_id;
             if ( (int) get_blog_option( $id, 'msc_network_profile_version', 0 ) < 200 ) {
                 Schema::participate( $id, array_values( array_intersect( $profile['types'], array_keys( Schema::all() ) ) ) );
                 update_blog_option( $id, 'msc_game_platform_policy', $profile['policy'] ); update_blog_option( $id, 'msc_episodes_as_children', true );
@@ -29,6 +32,30 @@ final class NetworkSites {
             switch_to_blog( $id ); try { self::calendar_page(); UpcomingReleases::hub(); ReleasePages::upgrade(); update_option( 'msc_flush_rewrite', 1 ); } finally { restore_current_blog(); }
         }
         EntityCatalog::enroll(); Comics::enroll(); Franchises::enroll(); Timelines::enroll(); StreamingServices::seed();
+    }
+    public static function setup_dogtime( int $site_id ): void {
+        $site = get_site( $site_id );
+        if ( ! current_user_can( 'manage_network_options' ) || ! $site || (int) $site->network_id !== get_current_network_id() || 'e' !== self::key( $site->path ) ) {
+            throw new \RuntimeException( 'Network administrator permission and Site E are required.' );
+        }
+        if ( (int) get_blog_option( $site_id, 'msc_network_profile_version', 0 ) >= 200 && 'e' === get_blog_option( $site_id, 'msc_site_identity' ) ) { return; }
+
+        \WP_Theme::network_enable_theme( 'msc-screening-room' );
+        Schema::participate( $site_id, array( DogBreeds::TYPE ) );
+        switch_to_blog( $site_id );
+        try {
+            update_option( 'msc_site_identity', 'e' );
+            update_option( 'blogname', 'DogTime' );
+            update_option( 'blogdescription', self::profiles()['e']['tagline'] );
+            update_option( 'show_on_front', 'posts' );
+            update_option( 'timezone_string', 'America/New_York' );
+            update_option( 'permalink_structure', '/%postname%/' );
+            update_option( 'msc_reviews_enabled', 0 );
+            switch_theme( 'msc-screening-room' );
+            update_option( 'msc_network_profile_version', 200 );
+        } finally {
+            restore_current_blog();
+        }
     }
     public static function calendar_page(): int {
         $saved = (int) get_option( 'msc_calendar_page', 0 ); $post = $saved ? get_post( $saved ) : null; if ( $post && 'trash' !== $post->post_status && 'page' === $post->post_type ) { return $saved; }
