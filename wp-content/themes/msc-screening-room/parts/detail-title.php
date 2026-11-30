@@ -59,11 +59,13 @@ $has_sidebar = $metadata || $website || $franchises || $timelines;
             <?php echo ReviewScores::badge( $record ); Attribution::collect_image( $record ); ?>
         </div>
         <div class="hero-copy">
-            <p class="eyebrow"><?php echo $is_movie ? 'Movie' : 'TV Show'; ?></p>
-            <h1><?php echo esc_html( $title ); ?></h1>
-            <?php if ( ! empty( $data['original_title'] ) && $data['original_title'] !== $title ) { ?><p class="original-title"><?php echo esc_html( $data['original_title'] ); ?></p><?php } ?>
-            <?php if ( $genres ) { ?><div class="chips"><?php echo $genres; ?></div><?php } ?>
-            <?php echo $lead; ?>
+            <div class="catalog-hero-info">
+                <p class="eyebrow"><?php echo $is_movie ? 'Movie' : 'TV Show'; ?></p>
+                <h1><?php echo esc_html( $title ); ?></h1>
+                <?php if ( ! empty( $data['original_title'] ) && $data['original_title'] !== $title ) { ?><p class="original-title"><?php echo esc_html( $data['original_title'] ); ?></p><?php } ?>
+                <?php if ( $genres ) { ?><div class="chips"><?php echo $genres; ?></div><?php } ?>
+                <?php echo $lead; ?>
+            </div>
             <?php get_template_part( 'parts/amazon-affiliate', null, array( 'record' => $record ) ); ?>
         </div>
     </header>

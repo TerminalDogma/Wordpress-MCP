@@ -54,12 +54,30 @@ body.single-msc_streaming .detail-hero{grid-template-columns:minmax(180px,300px)
 .credit-overflow[open] > summary { margin-bottom: .8rem; }
 .credit-overflow:not([open]) .credit-show-less, .credit-overflow[open] .credit-show-more { display: none; }
 
-.amazon-affiliate {
+:is(.hero-copy, .movie-hero-copy, .franchise-heading):has(> .amazon-affiliate) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 16px;
-    margin-top: 20px;
+    gap: 1rem clamp(1rem, 3vw, 2rem);
+}
+
+.catalog-hero-info {
+    flex: 1 1 18rem;
+    min-width: 0;
+}
+
+.amazon-affiliate {
+    display: grid;
+    justify-items: start;
+    gap: 8px;
+    flex: 0 1 10rem;
+    min-width: 0;
+}
+
+@media (max-width: 760px) {
+    .catalog-hero-info {
+        flex-basis: 100%;
+    }
 }
 
 .amazon-affiliate-link {
@@ -91,8 +109,6 @@ body.single-msc_streaming .detail-hero{grid-template-columns:minmax(180px,300px)
 }
 
 .amazon-affiliate .amazon-affiliate-disclosure {
-    flex: 1 1 225px;
-    max-width: 340px;
     margin: 0;
     color: inherit;
     font-size: .75rem;

@@ -20,15 +20,17 @@ while ( have_posts() ) {
         <header class="franchise-hero">
             <?php if ( $backdrop ) { ?><img class="franchise-backdrop" src="<?php echo esc_url( $backdrop ); ?>" alt=""><?php } ?>
             <div class="franchise-heading">
-                <p class="eyebrow">Franchise collection</p>
-                <h1><?php echo esc_html( $data['title'] ); ?></h1>
-                <p class="franchise-counts">
-                    <?php $movie_count = (int) ( $counts['msc_movie'] ?? 0 ); echo esc_html( $movie_count . ' ' . ( 1 === $movie_count ? 'Movie' : 'Movies' ) ); ?>
-                    <span aria-hidden="true"> / </span>
-                    <?php $show_count = (int) ( $counts['msc_show'] ?? 0 ); echo esc_html( $show_count . ' ' . ( 1 === $show_count ? 'TV Show' : 'TV Shows' ) ); ?>
-                </p>
-                <?php msc_screen_chips( $record ); ?>
-                <?php get_template_part( 'parts/timeline-links', null, array( 'timelines' => $timeline_links, 'link_to_header' => true ) ); ?>
+                <div class="catalog-hero-info">
+                    <p class="eyebrow">Franchise collection</p>
+                    <h1><?php echo esc_html( $data['title'] ); ?></h1>
+                    <p class="franchise-counts">
+                        <?php $movie_count = (int) ( $counts['msc_movie'] ?? 0 ); echo esc_html( $movie_count . ' ' . ( 1 === $movie_count ? 'Movie' : 'Movies' ) ); ?>
+                        <span aria-hidden="true"> / </span>
+                        <?php $show_count = (int) ( $counts['msc_show'] ?? 0 ); echo esc_html( $show_count . ' ' . ( 1 === $show_count ? 'TV Show' : 'TV Shows' ) ); ?>
+                    </p>
+                    <?php msc_screen_chips( $record ); ?>
+                    <?php get_template_part( 'parts/timeline-links', null, array( 'timelines' => $timeline_links, 'link_to_header' => true ) ); ?>
+                </div>
                 <?php get_template_part( 'parts/amazon-affiliate', null, array( 'record' => $record ) ); ?>
             </div>
             <div class="franchise-poster">

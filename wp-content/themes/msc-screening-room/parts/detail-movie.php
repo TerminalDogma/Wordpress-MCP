@@ -67,38 +67,40 @@ $hero_scores = $research ? array_filter( $scores, static fn( $row ) => 'editoria
             <?php if ( $review ) { echo ReviewScores::badge_row( $sample_review ? array_replace( $review, array( 'name' => 'Sample review score' ) ) : $review ); } ?>
         </div>
         <div class="movie-hero-copy">
-            <?php if ( $franchises ) { ?><p class="movie-franchise-kicker"><a href="<?php echo esc_url( Presentation::url( $franchises[0] ) ); ?>"><?php echo esc_html( $franchises[0]['data']['title'] ); ?></a></p><?php } ?>
-            <h1><?php echo esc_html( $title ); ?><?php if ( $year ) { ?> <span class="movie-year">(<?php echo esc_html( $year ); ?>)</span><?php } ?></h1>
-            <?php if ( ! empty( $data['original_title'] ) && $data['original_title'] !== $title ) { ?><p class="movie-original"><?php echo esc_html( $data['original_title'] ); ?></p><?php } ?>
-            <?php if ( $release['date'] ) { ?>
-                <p class="movie-hero-release"><span><?php echo esc_html( $release['label'] ); ?></span> <time datetime="<?php echo esc_attr( $release['date'] ); ?>"><?php echo esc_html( wp_date( 'M j, Y', strtotime( $release['date'] . ' 12:00 UTC' ), new DateTimeZone( 'UTC' ) ) ); ?></time></p>
-            <?php } ?>
-            <div class="movie-hero-meta">
-                <?php if ( ! empty( $data['content_rating'] ) ) { ?><span class="movie-cert"><?php echo esc_html( $data['content_rating'] ); ?></span><?php } ?>
-                <?php if ( ! empty( $data['runtime'] ) ) { ?><span><?php echo esc_html( $data['runtime'] . ' min' ); ?></span><?php } ?>
-                <?php if ( ! empty( $data['genres'] ) ) { ?><span><?php echo esc_html( implode( ' · ', array_map( static fn( $genre ) => msc_screen_genre( $genre, 'msc_movie' ), array_slice( (array) $data['genres'], 0, 3 ) ) ) ); ?></span><?php } ?>
+            <div class="catalog-hero-info">
+                <?php if ( $franchises ) { ?><p class="movie-franchise-kicker"><a href="<?php echo esc_url( Presentation::url( $franchises[0] ) ); ?>"><?php echo esc_html( $franchises[0]['data']['title'] ); ?></a></p><?php } ?>
+                <h1><?php echo esc_html( $title ); ?><?php if ( $year ) { ?> <span class="movie-year">(<?php echo esc_html( $year ); ?>)</span><?php } ?></h1>
+                <?php if ( ! empty( $data['original_title'] ) && $data['original_title'] !== $title ) { ?><p class="movie-original"><?php echo esc_html( $data['original_title'] ); ?></p><?php } ?>
+                <?php if ( $release['date'] ) { ?>
+                    <p class="movie-hero-release"><span><?php echo esc_html( $release['label'] ); ?></span> <time datetime="<?php echo esc_attr( $release['date'] ); ?>"><?php echo esc_html( wp_date( 'M j, Y', strtotime( $release['date'] . ' 12:00 UTC' ), new DateTimeZone( 'UTC' ) ) ); ?></time></p>
+                <?php } ?>
+                <div class="movie-hero-meta">
+                    <?php if ( ! empty( $data['content_rating'] ) ) { ?><span class="movie-cert"><?php echo esc_html( $data['content_rating'] ); ?></span><?php } ?>
+                    <?php if ( ! empty( $data['runtime'] ) ) { ?><span><?php echo esc_html( $data['runtime'] . ' min' ); ?></span><?php } ?>
+                    <?php if ( ! empty( $data['genres'] ) ) { ?><span><?php echo esc_html( implode( ' · ', array_map( static fn( $genre ) => msc_screen_genre( $genre, 'msc_movie' ), array_slice( (array) $data['genres'], 0, 3 ) ) ) ); ?></span><?php } ?>
+                </div>
+                <?php if ( $directors ) { ?><p class="movie-hero-credits"><strong>Directed by</strong> <?php echo esc_html( implode( ', ', $directors ) ); ?></p><?php } ?>
+                <?php if ( $stars ) { ?><p class="movie-hero-credits"><strong>Starring</strong> <?php echo esc_html( implode( ', ', $stars ) ); ?></p><?php } ?>
+                <?php if ( $hero_scores ) { ?>
+                    <div class="movie-hero-scores" aria-label="Review scores">
+                        <?php foreach ( $hero_scores as $row ) { ?>
+                            <a class="movie-hero-score<?php echo 'editorial' === $row['provider'] ? ' movie-editorial-chip' : ''; ?>" href="<?php echo esc_url( 'editorial' !== $row['provider'] && $row['url'] ? $row['url'] : '#movie-score-' . $row['provider'] ); ?>">
+                                <strong><?php echo esc_html( Reviews::number( $row['score'] ) . ( 'rotten_tomatoes' === $row['provider'] ? '%' : '/' . $row['max'] ) ); ?></strong>
+                                <span><?php echo esc_html( $sample_review && 'editorial' === $row['provider'] ? 'Sample review score' : $row['name'] ); ?></span>
+                            </a>
+                        <?php } ?>
+                    </div>
+                <?php } ?>
+                <?php if ( $watch || isset( $sections['trailers'] ) || $trailer_url ) { ?>
+                    <div class="movie-hero-actions">
+                        <?php if ( isset( $sections['trailers'] ) || $trailer_url ) { ?><a class="movie-action primary" href="<?php echo esc_url( isset( $sections['trailers'] ) ? '#trailers' : $trailer_url ); ?>"><span aria-hidden="true">▶</span> Watch trailer</a><?php } ?>
+                        <?php if ( $watch ) { ?>
+                            <?php if ( ! $research ) { ?><a class="movie-action" href="<?php echo esc_url( $watch[0]['url'] ); ?>"><?php echo esc_html( $watch[0]['service'] ); ?></a><?php } ?>
+                            <a class="movie-action" href="#where-to-watch"><?php echo $research ? 'Where to watch' : 'All watch options'; ?></a>
+                        <?php } ?>
+                    </div>
+                <?php } ?>
             </div>
-            <?php if ( $directors ) { ?><p class="movie-hero-credits"><strong>Directed by</strong> <?php echo esc_html( implode( ', ', $directors ) ); ?></p><?php } ?>
-            <?php if ( $stars ) { ?><p class="movie-hero-credits"><strong>Starring</strong> <?php echo esc_html( implode( ', ', $stars ) ); ?></p><?php } ?>
-            <?php if ( $hero_scores ) { ?>
-                <div class="movie-hero-scores" aria-label="Review scores">
-                    <?php foreach ( $hero_scores as $row ) { ?>
-                        <a class="movie-hero-score<?php echo 'editorial' === $row['provider'] ? ' movie-editorial-chip' : ''; ?>" href="<?php echo esc_url( 'editorial' !== $row['provider'] && $row['url'] ? $row['url'] : '#movie-score-' . $row['provider'] ); ?>">
-                            <strong><?php echo esc_html( Reviews::number( $row['score'] ) . ( 'rotten_tomatoes' === $row['provider'] ? '%' : '/' . $row['max'] ) ); ?></strong>
-                            <span><?php echo esc_html( $sample_review && 'editorial' === $row['provider'] ? 'Sample review score' : $row['name'] ); ?></span>
-                        </a>
-                    <?php } ?>
-                </div>
-            <?php } ?>
-            <?php if ( $watch || isset( $sections['trailers'] ) || $trailer_url ) { ?>
-                <div class="movie-hero-actions">
-                    <?php if ( isset( $sections['trailers'] ) || $trailer_url ) { ?><a class="movie-action primary" href="<?php echo esc_url( isset( $sections['trailers'] ) ? '#trailers' : $trailer_url ); ?>"><span aria-hidden="true">▶</span> Watch trailer</a><?php } ?>
-                    <?php if ( $watch ) { ?>
-                        <?php if ( ! $research ) { ?><a class="movie-action" href="<?php echo esc_url( $watch[0]['url'] ); ?>"><?php echo esc_html( $watch[0]['service'] ); ?></a><?php } ?>
-                        <a class="movie-action" href="#where-to-watch"><?php echo $research ? 'Where to watch' : 'All watch options'; ?></a>
-                    <?php } ?>
-                </div>
-            <?php } ?>
             <?php get_template_part( 'parts/amazon-affiliate', null, array( 'record' => $record ) ); ?>
         </div>
     </header>

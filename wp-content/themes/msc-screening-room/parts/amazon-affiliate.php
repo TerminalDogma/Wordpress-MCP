@@ -5,7 +5,7 @@ if ( ! $url ) { return; }
 ?>
 <div class="amazon-affiliate">
     <a class="amazon-affiliate-link" href="<?php echo esc_url( $url ); ?>" rel="sponsored nofollow" aria-describedby="amazon-affiliate-disclosure">
-        <img src="https://assets.ads.amazon.com/is/image/amazonads/available-at-amazon-us-stacked-logo-rgb-squid-ink?scl=1&amp;fmt=png-alpha" alt="Available at Amazon" width="100" decoding="async">
+        <img src="<?php echo esc_url( get_theme_file_uri( 'assets/available-at-amazon.png' ) ); ?>" alt="Available at Amazon" width="100" height="53" decoding="async">
     </a>
     <p class="amazon-affiliate-disclosure" id="amazon-affiliate-disclosure">
         <span>As an Amazon Associate, we earn from qualifying purchases.</span>
