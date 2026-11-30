@@ -2,7 +2,7 @@
 namespace MSC;
 
 final class Schema {
-	public const BUILTIN_VERSION = 19;
+	public const BUILTIN_VERSION = 20;
 	private static array $types = array();
 	public static function all(): array {
 		return get_network_option( get_current_network_id(), 'msc_schemas', self::defaults() );
@@ -107,13 +107,14 @@ final class Schema {
 			$saved = get_network_option( $network, 'msc_schemas', false );
 			if ( false !== $saved && ! is_array( $saved ) ) { throw new \RuntimeException( 'Stored shared schemas are invalid; repair them before upgrading.' ); }
 			$schemas = false === $saved ? self::defaults() : $saved;
+			$breed_rating_fields = DogBreeds::rating_fields();
 			foreach ( self::defaults() as $type => $default ) {
 				if ( ! isset( $schemas[ $type ] ) ) { if ( ( DogBreeds::TYPE === $type && $previous_version < 18 ) || Timelines::TYPE === $type && $previous_version < 13 || 'msc_franchise' === $type && $previous_version < 12 || Comics::is_type( $type ) && $previous_version < 10 || 'msc_movie' === $type && $previous_version < 2 || 'msc_person' === $type && $previous_version < 3 || 'msc_game' === $type && $previous_version < 5 || isset( EntityCatalog::definitions()[ $type ] ) && $previous_version < 6 ) { $schemas[ $type ] = $default; } continue; }
 				$properties = array_column( $schemas[ $type ]['fields'], 'property' );
 				foreach ( $default['fields'] as $key => $field ) {
 					// The 1.4 upgrade adds only Episode external IDs to already upgraded schemas.
 					$new_movie_field = 'msc_movie' === $type && ( ( $previous_version < 15 && isset( MovieEditorial::fields()[ $key ] ) ) || ( $previous_version < 16 && 'film_budget_url' === $key ) );
-					$new_breed_field = DogBreeds::TYPE === $type && $previous_version < 19;
+					$new_breed_field = DogBreeds::TYPE === $type && ( $previous_version < 19 || ( $previous_version < 20 && isset( $breed_rating_fields[ $key ] ) ) );
 					if ( ! $new_movie_field && ! $new_breed_field && ! ( $previous_version < 14 && 'msc_movie' === $type && 'cast_roles' === $key ) && ! ( $previous_version < 12 && 'msc_franchise' === $type ) && ! ( $previous_version < 11 && 'msc_comic' === $type && 'story_arcs' === $key ) && $previous_version >= 3 && ( 'msc_episode' !== $type || 'external_ids' !== $key ) && ! ( $previous_version < 6 && isset( EntityCatalog::fields( $type )[ $key ] ) ) && ! ( $previous_version < 7 && 'trailers' === $key ) && ! ( $previous_version < 9 && isset( ReviewScores::fields( $type )[ $key ] ) ) ) { continue; }
 					if ( array_key_exists( $key, $schemas[ $type ]['fields'] ) ) {
 						$existing = &$schemas[ $type ]['fields'][ $key ];

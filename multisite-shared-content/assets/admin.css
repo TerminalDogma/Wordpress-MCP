@@ -125,3 +125,29 @@
 .msc-structured-preview { margin: 8px 0; overflow-wrap: anywhere; }
 .msc-structured-preview dt { font-weight: 600; }
 .msc-structured-preview dd { margin-bottom: 8px; }
+
+.msc-breed-rating-group {
+    padding-block: 10px;
+    border-bottom: 1px solid var(--msc-line, #dcdcde);
+}
+.msc-breed-rating-group:last-child { border-bottom: 0; }
+.msc-breed-rating-group > .acf-fields > .acf-field { padding: 6px 0; }
+.msc-breed-rating-group input[type="number"] { max-width: 96px; }
+.msc-breed-subratings { margin-block: 4px 10px; }
+.msc-breed-subratings > summary { width: fit-content; color: var(--msc-accent, #2271b1); }
+.msc-breed-subratings[open] > summary { margin-bottom: 6px; }
+
+.msc-breed-subratings > .acf-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+    gap: 8px 12px;
+    padding-block: 6px;
+}
+.msc-breed-subratings > .acf-fields::before,
+.msc-breed-subratings > .acf-fields::after { display: none; }
+.msc-breed-subratings > .acf-fields > .acf-field {
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 4px;
+    background: var(--msc-soft, #f6f7f7);
+}

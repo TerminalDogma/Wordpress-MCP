@@ -80,6 +80,10 @@ final class Store {
 		$r['overrides'] = false === $cached ? $this->overrides( (int) $r['id'], $site ) : $cached;
 		if ( false === $cached ) { wp_cache_set( $key, $r['overrides'], 'msc_resolved', 300 ); }
 		$r['global'] = $r['data']; $r['data'] = array_replace( $r['data'], $r['overrides'] );
+		if ( DogBreeds::TYPE === $r['type'] ) {
+			$r['global'] = DogBreeds::with_rating_defaults( $r['global'] );
+			$r['data'] = DogBreeds::with_rating_defaults( $r['data'] );
+		}
 		return $r;
 	}
 	public function local( $id, array $values, array $reset, int $version, ?string $status = null ): array {

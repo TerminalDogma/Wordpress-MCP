@@ -196,8 +196,7 @@ final class Acf {
 		$overview = EditorLayout::overview( $r['type'], $schema, self::$global ? $r['global'] : $r['data'] );
 		if ( $overview ) { $managed = array_merge( $managed, array_diff( Overview::keys( $r['type'] ), array( $overview ) ) ); }
 		$visible = array_filter( $schema['fields'], static fn( $field, $name ) => isset( self::$fields[ self::key( $r['type'], $name ) ] ) && ! in_array( $name, $managed, true ), ARRAY_FILTER_USE_BOTH );
-		foreach ( EditorLayout::sections( $visible ) as $heading => list( $collapsed, $fields ) ) {
-			$container = EditorLayout::open( $heading, $collapsed );
+		EditorLayout::render( $visible, $r['type'], static function ( array $fields ) use ( $entities, $r ) {
 			$combined = array_intersect_key( $fields, $entities );
 			$fields = array_diff_key( $fields, $combined );
 			$keys = array_map( static fn( $name ) => self::key( $r['type'], $name ), array_keys( $fields ) );
@@ -207,8 +206,7 @@ final class Acf {
 				EntityEditor::control( $name, $field, $entities[ $name ], $r, self::$global );
 				echo '</div></div>';
 			}
-			echo '</' . $container . '>';
-		}
+		} );
 		CreditEditor::control( $schema, self::$global ? $r['global'] : $r['data'], $r['overrides'], self::$global, 'credits' );
 		submit_button( self::$global ? 'Save shared fields globally' : 'Save local overrides' );
 		if ( current_user_can( 'msc_publish_local' ) && 'active' === $r['state'] ) {

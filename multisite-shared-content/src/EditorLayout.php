@@ -15,10 +15,12 @@ final class EditorLayout {
 		return EntityCatalog::editor_label( $key, $field );
 	}
 
-	public static function sections( array $fields ): array {
+	public static function sections( array $fields, string $type = '' ): array {
+		$ratings = DogBreeds::TYPE === $type ? DogBreeds::rating_fields() : array();
 		$sections = array(
 			'Overview' => array( false, array() ),
 			'Catalog details' => array( false, array() ),
+			'Breed ratings' => array( false, array() ),
 			'Artwork and trailers' => array( false, array() ),
 			'Release history and availability' => array( false, array() ),
 			'Optional editorial details' => array( true, array() ),
@@ -27,6 +29,7 @@ final class EditorLayout {
 		);
 		foreach ( $fields as $key => $field ) {
 			$heading = match ( true ) {
+				isset( $ratings[ $key ] ) => 'Breed ratings',
 				(bool) preg_match( '/^(?:rotten_tomatoes|metacritic|opencritic|score)_/', $key ) => 'Aggregate review scores',
 				in_array( $key, array( 'title', 'original_title', 'content', 'excerpt', 'editorial_synopsis' ), true ) => 'Overview',
 				in_array( $field['type'], array( 'media', 'media_list' ), true ) || in_array( $key, array( 'trailers', 'trailer_source_url' ), true ) => 'Artwork and trailers',
@@ -38,6 +41,31 @@ final class EditorLayout {
 			$sections[ $heading ][1][ $key ] = $field;
 		}
 		return array_filter( $sections, static fn( array $section ) => (bool) $section[1] );
+	}
+
+	public static function render( array $fields, string $type, callable $render_fields ): void {
+		foreach ( self::sections( $fields, $type ) as $heading => list( $collapsed, $section_fields ) ) {
+			$container = self::open( $heading, $collapsed );
+			if ( 'Breed ratings' === $heading ) {
+				echo '<p class="description">Use whole numbers from 1 to 5. Leave a rating blank to hide its stars on the classic breed profile.</p>';
+				foreach ( DogBreeds::RATING_GROUPS as $key => list( $label, $traits ) ) {
+					$overall = array_intersect_key( $section_fields, array( $key => true ) );
+					$subratings = array_intersect_key( $section_fields, $traits );
+					if ( ! $overall && ! $subratings ) { continue; }
+					echo '<div class="msc-breed-rating-group">';
+					if ( $overall ) { $render_fields( $overall ); }
+					if ( $subratings ) {
+						echo '<details class="msc-breed-subratings" name="msc-breed-subratings"><summary>Subratings for ' . esc_html( $label ) . '</summary>';
+						$render_fields( $subratings );
+						echo '</details>';
+					}
+					echo '</div>';
+				}
+			} else {
+				$render_fields( $section_fields );
+			}
+			echo '</' . $container . '>';
+		}
 	}
 
 	public static function open( string $heading, bool $collapsed ): string {

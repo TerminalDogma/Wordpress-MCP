@@ -13,7 +13,7 @@ final class Admin {
 		add_filter( 'get_edit_post_link', static function ( $link, $post ) { if ( ! current_user_can( 'msc_edit_global' ) || ! isset( Schema::all()[ get_post_type( $post ) ?: '' ] ) ) { return $link; } $r = Plugin::store()->by_post( (int) $post ); return $r && Schema::enabled( $r['type'] ) ? admin_url( 'admin.php?page=msc&mode=global&record=' . $r['uuid'] ) : $link; }, 20, 2 );
 		add_filter( 'post_row_actions', static function ( $actions, $post ) { if ( isset( Schema::all()[ $post->post_type ] ) && current_user_can( 'msc_edit_global' ) && current_user_can( 'msc_override_local' ) && Plugin::store()->by_post( $post->ID ) ) { $actions['msc_edit_locally'] = '<a href="' . esc_url( admin_url( 'post.php?post=' . $post->ID . '&action=edit' ) ) . '">Edit locally (WordPress)</a>'; } return $actions; }, 30, 2 );
 		add_action( 'admin_enqueue_scripts', static function () {
-			wp_enqueue_style( 'msc-admin', plugins_url( 'assets/admin.css', MSC_FILE ), array(), MSC_VERSION );
+			wp_enqueue_style( 'msc-admin', plugins_url( 'assets/admin.css', MSC_FILE ), array(), (string) filemtime( dirname( MSC_FILE ) . '/assets/admin.css' ) );
 			if ( in_array( $_GET['page'] ?? '', array( 'msc', 'msc-acf' ), true ) ) {
 				wp_enqueue_script( 'msc-field-picker', plugins_url( 'assets/field-picker.js', MSC_FILE ), array( 'jquery-ui-autocomplete' ), MSC_VERSION, true );
 				wp_localize_script( 'msc-field-picker', 'mscFieldPicker', array( 'nonce' => wp_create_nonce( 'msc_field_picker_' . get_current_blog_id() ) ) );
@@ -129,8 +129,7 @@ final class Admin {
 		$combined_release = MovieEditorial::combined_release_editor( $type, $schema, $global );
 		if ( $combined_release ) { $managed[] = 'additional_release_dates'; }
 		$fields = array_filter( $schema['fields'], static fn( $field, $key ) => empty( $field['hidden'] ) && ! in_array( $key, $managed, true ), ARRAY_FILTER_USE_BOTH );
-		foreach ( EditorLayout::sections( $fields ) as $heading => list( $collapsed, $fields ) ) {
-			$container = EditorLayout::open( $heading, $collapsed );
+		EditorLayout::render( $fields, $type, static function ( array $fields ) use ( $entities, $r, $global, $type, $combined_release, $overview ) {
 			echo '<table class="form-table msc-fields"><tbody>';
 			foreach ( $fields as $key => $field ) {
 				if ( isset( $entities[ $key ] ) ) {
@@ -165,8 +164,8 @@ final class Admin {
 				}
 				echo '</td></tr>';
 			}
-			echo '</tbody></table></' . $container . '>';
-		}
+			echo '</tbody></table>';
+		} );
 		CreditEditor::control( $schema, ( $global ? $r['global'] : $r['data'] ) ?? array(), $r['overrides'] ?? array(), $global, 'fields' );
 		if ( ! $global && current_user_can( 'msc_publish_local' ) ) {
 			echo '<label>Publish on this website <select name="status">';
