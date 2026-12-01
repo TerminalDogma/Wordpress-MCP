@@ -40,6 +40,44 @@ body.cs-editorial {
 }
 .cs-utility .cs-frame { min-height: 32px; }
 .cs-utility a:hover { text-decoration: underline; }
+.cs-design-nav {
+    border-bottom: 1px solid var(--cs-line);
+    background: var(--cs-paper);
+    color: var(--cs-ink);
+    font-size: .82rem;
+    font-weight: 700;
+}
+.cs-design-nav .cs-frame {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .25rem 1rem;
+    padding-block: .45rem;
+}
+.cs-preview-page-links, .cs-preview-variants {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem .6rem;
+    align-items: center;
+}
+.cs-preview-variants a, .cs-preview-page-links a {
+    display: inline-grid;
+    place-items: center;
+    min-width: 2rem;
+    min-height: 2rem;
+    padding-inline: .45rem;
+}
+.cs-preview-variants a {
+    border: 1px solid var(--cs-line);
+}
+.cs-design-nav [aria-current] {
+    background: var(--cs-ink);
+    color: var(--cs-paper);
+}
+.cs-design-nav a:hover {
+    text-decoration: underline;
+}
 .cs-brand-row { min-height: 92px; }
 .cs-brand { display: inline-flex; width: fit-content; }
 .cs-brand img { display: block; object-fit: contain; max-width: 100%; margin-left: -8px; }

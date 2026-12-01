@@ -7,7 +7,7 @@ if ( 'a' !== get_option( 'msc_site_identity' ) || 'msc-screening-room' !== get_t
 
 $variant_key = $args[0] ?? '';
 $layouts = array( 'runway' => 'Release Runway', 'sheet' => 'Contact Sheet', 'index' => 'Cross-Reference' );
-if ( ! in_array( $variant_key, array( '', 'b', 'c', 'research', ...array_keys( $layouts ) ), true ) ) { WP_CLI::error( 'Unknown homepage preview design.' ); }
+if ( ! in_array( $variant_key, array( '', 'a', 'b', 'c', 'research', ...array_keys( $layouts ) ), true ) ) { WP_CLI::error( 'Unknown homepage preview design.' ); }
 \MSC\Database::lock( 'comingsoon-preview-' . get_current_blog_id(), static function () use ( $variant_key, $layouts ): void {
 	$slug = 'homepage-preview';
 	$marker = '_msc_comingsoon_preview';

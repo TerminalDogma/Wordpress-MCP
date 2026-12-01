@@ -1,8 +1,14 @@
 <?php
+require_once __DIR__ . '/inc/comingsoon-preview.php';
+
 $preview_parent = $args['preview_home'] ?? ( (int) wp_get_post_parent_id( get_queried_object_id() ) ?: get_queried_object_id() );
 $preview_url = $preview_parent ? get_permalink( $preview_parent ) : home_url( '/' );
 $palette = $args['preview_variant'] ?? get_post_meta( $preview_parent, '_msc_comingsoon_palette', true );
 $research = 'research' === $palette;
+$design = $preview_parent ? msc_cs_home_variant( $preview_parent ) : '';
+$detail_previews = $design ? get_option( 'msc_comingsoon_detail_previews', array() ) : array();
+$design_route = $args['preview_route'] ?? '';
+$id = get_queried_object_id();
 $preview_variant = match ( $palette ) {
 	'b', 'violet' => 'b',
 	'c', 'research' => 'c',
@@ -16,7 +22,7 @@ add_filter( 'wp_robots', static function ( array $robots ): array {
 	$robots['noindex'] = true;
 	return $robots;
 }, 100 );
-wp_enqueue_style( 'cs-editorial-preview', get_template_directory_uri() . '/assets/comingsoon/preview.css', array( 'network-presentation' ), '1.3.0' );
+wp_enqueue_style( 'cs-editorial-preview', get_template_directory_uri() . '/assets/comingsoon/preview.css', array( 'network-presentation' ), '1.3.1' );
 if ( 'b' === $preview_variant ) {
 	wp_enqueue_style( 'cs-editorial-preview-b', get_template_directory_uri() . '/assets/comingsoon/preview-b.css', array( 'cs-editorial-preview' ), '1.1.0' );
 }
@@ -52,9 +58,34 @@ if ( $research ) { $body_classes[] = 'cs-editorial--research'; }
 						?><a href="<?php echo esc_url( get_permalink( $id ) ); ?>"<?php if ( get_queried_object_id() === (int) $id ) { ?> aria-current="page"<?php } ?>><?php echo esc_html( $label ); ?></a><?php
 					} ?>
 				</nav>
-			<?php } else { ?><span><?php echo esc_html( $args['preview_label'] ?? trim( 'Homepage preview ' . strtoupper( $preview_variant ) ) ); ?></span><?php } ?>
+			<?php } elseif ( ! $design ) { ?><span><?php echo esc_html( $args['preview_label'] ?? trim( 'Homepage preview ' . strtoupper( $preview_variant ) ) ); ?></span><?php } ?>
 		</div>
 	</div>
+	<?php if ( $design ) { ?>
+		<nav class="cs-design-nav" aria-label="ComingSoon design previews">
+			<div class="cs-frame">
+				<div class="cs-preview-variants">
+					<span>Design</span>
+					<?php foreach ( array( 'a', 'b', 'c' ) as $letter ) {
+						$home = msc_cs_preview_home( $letter );
+						if ( ! $home ) { continue; }
+						$detail = $design_route ? ( $detail_previews[ $design_route . $letter ] ?? 0 ) : 0;
+						$url = $detail && 'publish' === get_post_status( $detail ) ? get_permalink( $detail ) : get_permalink( $home );
+						if ( is_page_template( 'page-comingsoon-preview-story.php' ) ) { $url = add_query_arg( 'design', $letter, get_permalink( $id ) ); }
+						?>
+						<a href="<?php echo esc_url( $url ); ?>" aria-label="<?php echo esc_attr( 'Design ' . strtoupper( $letter ) ); ?>"<?php if ( $letter === $design ) { ?> aria-current="true"<?php } ?>><?php echo esc_html( strtoupper( $letter ) ); ?></a>
+					<?php } ?>
+				</div>
+				<div class="cs-preview-page-links">
+					<?php foreach ( array( 'Homepage' => $preview_parent, 'Article' => $detail_previews['article-preview-' . $design] ?? 0, 'Movie page' => $detail_previews['movie-page-preview-' . $design] ?? 0 ) as $label => $target ) {
+						if ( ! $target || 'publish' !== get_post_status( $target ) ) { continue; }
+						?>
+						<a href="<?php echo esc_url( get_permalink( $target ) ); ?>"<?php if ( $id === (int) $target ) { ?> aria-current="page"<?php } ?>><?php echo esc_html( $label ); ?></a>
+					<?php } ?>
+				</div>
+			</div>
+		</nav>
+	<?php } ?>
 	<div class="cs-frame cs-brand-row">
 		<a class="cs-brand" href="<?php echo esc_url( $preview_url ); ?>" aria-label="<?php echo $preview_parent ? 'ComingSoon homepage preview' : 'ComingSoon homepage'; ?>">
 			<img src="<?php echo esc_url( get_template_directory_uri() . '/assets/network/logo-a.svg' ); ?>" width="260" height="73" alt="ComingSoon">

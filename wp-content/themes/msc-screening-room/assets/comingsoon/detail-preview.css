@@ -21,22 +21,6 @@
     --cs-detail-display: var(--cs-sans);
     --cs-detail-mark: var(--cs-coral);
 }
-.cs-preview-links {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    border-bottom: 1px solid var(--line);
-    padding-bottom: 10px;
-    font-size: .77rem;
-    font-weight: 700;
-}
-.cs-preview-links > span { margin-inline-end: 6px; color: var(--muted); }
-.cs-preview-links a { display: inline-flex; align-items: center; justify-content: center; min-width: 31px; min-height: 31px; }
-.cs-preview-links a:hover { text-decoration: underline; text-underline-offset: .2em; }
-.cs-preview-links [aria-current] { background: var(--cs-ink); color: #fff; }
-.cs-preview-companion { margin-inline-start: auto; gap: 6px; }
-
 /* The same movie view takes its colors and typography from the preview masthead. */
 .cs-detail-preview .movie-page { --movie-radius: 0px; --movie-highlight: var(--cs-yellow); margin-bottom: 0; }
 .cs-detail-preview .breadcrumbs { padding-block: 12px; font-size: .78rem; }
@@ -125,6 +109,8 @@
 }
 .cs-detail-story-header .cs-deck { max-width: 61ch; font-size: clamp(1rem, 1.6vw, 1.2rem); }
 .cs-detail-story-header .cs-byline { margin: .95rem 0 0; }
+.cs-detail-story-header .cs-story-back { display: block; width: fit-content; margin-bottom: .8rem; }
+.cs-detail-story-header .article-mentions { margin: 1rem 0 0; }
 .cs-detail-story-lead .cs-art { width: 100%; height: auto; aspect-ratio: 2.15; object-fit: cover; object-position: center 43%; }
 .cs-detail-story-copy {
     max-width: 64ch;

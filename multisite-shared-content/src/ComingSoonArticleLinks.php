@@ -42,11 +42,13 @@ final class ComingSoonArticleLinks {
     }
 
     public static function filter( string $content ): string {
-        if ( ! self::enabled() || is_admin() || is_feed() || is_embed() || wp_is_json_request() || ! in_the_loop() || ! is_main_query() || ! is_singular( self::ARTICLE_TYPES ) ) {
+        if ( ! self::enabled() || is_admin() || is_feed() || is_embed() || wp_is_json_request() || ! in_the_loop() || ! is_main_query()
+            || ! is_singular( array( ...self::ARTICLE_TYPES, 'page' ) ) ) {
             return $content;
         }
         $post = get_post();
-        if ( ! $post || (int) $post->ID !== (int) get_queried_object_id() || post_password_required( $post ) ) { return $content; }
+        if ( ! $post || (int) $post->ID !== (int) get_queried_object_id() || post_password_required( $post )
+            || ( 'page' === $post->post_type && ! ArticleMentions::is_preview_story( $post ) ) ) { return $content; }
 
         $catalog = self::catalog();
         $titles = array_map( static fn( $rows ) => $rows[0]['title'], $catalog );
@@ -55,13 +57,16 @@ final class ComingSoonArticleLinks {
         $tags = wp_get_post_tags( $post->ID, array( 'fields' => 'slugs' ) );
         $tag_slugs = is_wp_error( $tags ) ? array() : array_fill_keys( $tags, true );
 
-        $url = static function ( $key ) use ( $catalog, $skip, $related, $tag_slugs ): string {
+        $mentioned = null;
+        $url = static function ( $key ) use ( $catalog, $skip, $related, $tag_slugs, $post, &$mentioned ): string {
             if ( isset( $skip[ $key ] ) ) { return ''; }
 
             $rows = $catalog[ $key ];
             if ( count( $rows ) > 1 ) {
                 $reviewed = array_filter( $rows, static fn( $row ) => $related === $row['uuid'] );
-                $rows = $reviewed ?: array_filter( $rows, static fn( $row ) => isset( $tag_slugs[ $row['post_name'] ] ) );
+                $mentioned ??= array_fill_keys( array_column( ArticleMentions::for_post( $post ), 'uuid' ), true );
+                $chosen = array_filter( $rows, static fn( $row ) => isset( $mentioned[ $row['uuid'] ] ) );
+                $rows = $reviewed ?: ( $chosen ?: array_filter( $rows, static fn( $row ) => isset( $tag_slugs[ $row['post_name'] ] ) ) );
             }
             if ( 1 !== count( $rows ) ) { return ''; }
 

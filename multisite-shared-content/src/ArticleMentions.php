@@ -63,11 +63,45 @@ final class ArticleMentions {
         return $record && isset( self::TYPES[ $record['type'] ] ) && '' === get_post_field( 'post_password', (int) $record['mapping']['post_id'] ) ? $record : null;
     }
 
+    public static function is_preview_story( \WP_Post $post ): bool {
+        return 'page' === $post->post_type
+            && 'story' === get_post_meta( $post->ID, '_msc_comingsoon_preview', true )
+            && 'page-comingsoon-preview-story.php' === get_page_template_slug( $post );
+    }
+
+    private static function preview_titles( \WP_Post $post ): array {
+        if ( 'a' !== get_option( 'msc_site_identity', '' ) ) { return array(); }
+        $slug = $post->post_name;
+        $catalog_slug = '';
+        if ( self::is_preview_story( $post ) ) {
+            $catalog_slug = match ( $slug ) {
+                'last-meridian', 'meridian-effects' => 'the-last-meridian',
+                'harbor-nine', 'harbor-nine-the-mooring-line' => 'harbor-nine',
+                default => '',
+            };
+        } elseif ( 'post' === $post->post_type && in_array( $slug, array( 'article-preview-a', 'article-preview-b', 'article-preview-c' ), true )
+            && $slug === get_post_meta( $post->ID, '_msc_comingsoon_detail_preview', true ) ) {
+            $catalog_slug = 'the-last-meridian';
+        }
+        if ( ! $catalog_slug ) { return array(); }
+
+        $title = get_page_by_path( $catalog_slug, OBJECT, array_keys( self::TYPES ) );
+        $uuid = $title ? get_post_meta( $title->ID, '_msc_uuid', true ) : '';
+        $record = $uuid ? self::public_title( $uuid ) : null;
+        $text = ArticleTitleLinks::key( wp_strip_all_tags( $post->post_title . ' ' . $post->post_content ) );
+        return $record && str_contains( $text, ArticleTitleLinks::key( $record['data']['title'] ) ) ? array( $record ) : array();
+    }
+
+    private static function default_titles( \WP_Post $post, array $types ): array {
+        return CatalogArticles::titles_from_tags( $post, $types ) ?: self::preview_titles( $post );
+    }
+
     public static function for_post( \WP_Post $post ): array {
-        if ( 'post' !== $post->post_type || post_password_required( $post ) || ! ( $types = self::enabled_types() ) ) { return array(); }
+        if ( post_password_required( $post ) || ! ( $types = self::enabled_types() ) ) { return array(); }
+        if ( 'post' !== $post->post_type ) { return self::preview_titles( $post ); }
         $ids = self::stored( $post->ID );
         if ( ! $ids && ! get_post_meta( $post->ID, self::CONFIGURED, true ) ) {
-            return CatalogArticles::titles_from_tags( $post, $types );
+            return self::default_titles( $post, $types );
         }
         return array_values( array_filter( array_map( array( self::class, 'public_title' ), $ids ) ) );
     }
@@ -104,7 +138,7 @@ final class ArticleMentions {
             $choices[] = $record ? self::choice( $record ) : array( 'id' => $uuid, 'label' => 'Unavailable title' );
         }
         if ( ! $ids && ! get_post_meta( $post->ID, self::CONFIGURED, true ) ) {
-            $choices = array_map( array( self::class, 'choice' ), CatalogArticles::titles_from_tags( $post, self::enabled_types() ) );
+            $choices = array_map( array( self::class, 'choice' ), self::default_titles( $post, self::enabled_types() ) );
         }
         return $choices;
     }

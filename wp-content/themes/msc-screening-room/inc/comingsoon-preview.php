@@ -6,6 +6,33 @@ function msc_cs_preview_meta( WP_Post $post, string $key ): string {
 	return $value;
 }
 
+function msc_cs_home_variant( int $id ): string {
+	return match ( get_post_field( 'post_name', $id ) ) {
+		'homepage-preview', 'homepage-preview-a' => 'a',
+		'homepage-preview-b' => 'b',
+		'homepage-preview-c' => 'c',
+		default => '',
+	};
+}
+
+function msc_cs_preview_home( string $variant ): int {
+	if ( ! in_array( $variant, array( 'a', 'b', 'c', 'research' ), true ) ) { return 0; }
+	$slugs = 'a' === $variant ? array( 'homepage-preview-a', 'homepage-preview' ) : array( 'homepage-preview-' . $variant );
+	foreach ( $slugs as $slug ) {
+		$page = get_page_by_path( $slug );
+		if ( $page && 'publish' === $page->post_status && ! $page->post_password && 'home' === msc_cs_preview_meta( $page, 'preview' ) ) {
+			return $page->ID;
+		}
+	}
+	return 0;
+}
+
+function msc_cs_detail_styles( string $variant ): void {
+	$dependencies = array( 'a' => 'cs-editorial-preview', 'b' => 'cs-editorial-preview-b', 'c' => 'cs-editorial-preview-c', 'research' => 'cs-research-preview' );
+	$asset = '/assets/comingsoon/detail-preview.css';
+	wp_enqueue_style( 'cs-detail-preview', get_template_directory_uri() . $asset, array( $dependencies[ $variant ] ), (string) filemtime( get_template_directory() . $asset ) );
+}
+
 function msc_cs_preview_stories( int $source ): array {
 	return get_posts( array(
 		'post_type' => 'page',
@@ -49,9 +76,14 @@ function msc_cs_preview_card( WP_Post $story, string $style, bool $hidden = fals
 	$deck = get_post_field( 'post_excerpt', $story );
 	$byline = msc_cs_preview_meta( $story, 'byline' );
 	$feed = 'feed' === $style;
+	$url = get_permalink( $story );
+	$design = is_page_template( 'page-comingsoon-preview.php' ) ? msc_cs_home_variant( get_queried_object_id() ) : '';
+	if ( $design && 'story' === msc_cs_preview_meta( $story, 'preview' ) ) {
+		$url = add_query_arg( 'design', $design, $url );
+	}
 	?>
 	<article class="cs-card cs-card--<?php echo esc_attr( $style ); ?>"<?php if ( $feed ) { ?> data-cs-format="<?php echo esc_attr( msc_cs_preview_format( $story ) ); ?>"<?php } ?><?php if ( $hidden ) { ?> hidden<?php } ?>>
-		<a class="cs-card-link" href="<?php echo esc_url( get_permalink( $story ) ); ?>">
+		<a class="cs-card-link" href="<?php echo esc_url( $url ); ?>">
 			<?php if ( ! in_array( $style, array( 'brief', 'desk-brief', 'grid-brief', 'feed' ), true ) ) { msc_cs_preview_art( $story, in_array( $style, array( 'lead', 'grid-lead' ), true ) ); } ?>
 			<div class="cs-card-copy">
 				<p class="cs-label"><?php echo esc_html( msc_cs_preview_meta( $story, 'label' ) ); ?>
