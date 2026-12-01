@@ -61,12 +61,16 @@ $release_card = static function ( array $item, bool $weekly = false ): void {
 		<a href="<?php echo esc_url( $item['url'] ); ?>">
 			<div class="csd-poster">
 				<?php echo Presentation::image( $record, 'csd-poster-image', 'medium_large' ); Attribution::collect_image( $record ); ?>
-				<?php if ( $service ) { ?><span class="csd-service"><?php if ( $service['logo'] ) { ?><img src="<?php echo esc_url( $service['logo'] ); ?>" alt="" loading="lazy"><?php } ?><?php echo esc_html( $service['title'] ); ?></span><?php } ?>
-				<?php if ( $review ) { ?><span class="csd-score<?php echo $review['award'] ? ' award-' . esc_attr( $review['award'] ) : ''; ?>"><strong><?php echo esc_html( Reviews::number( $review['score'] ) ); ?><small>/10</small></strong><span><?php echo empty( $review['sample'] ) ? 'Review' : 'Sample'; ?><br>score</span></span><?php } ?>
 			</div>
 			<?php if ( $date ) { ?><time datetime="<?php echo esc_attr( $item['date'] ); ?>"><?php echo esc_html( wp_date( $weekly ? 'D · M j' : 'M j', $date->getTimestamp() ) ); ?></time><?php } ?>
 			<h3><?php echo esc_html( $item['title'] ); ?></h3>
 			<span class="csd-release-kind"><?php echo esc_html( $item['kind'] ); ?></span>
+			<?php if ( $service || $review ) { ?>
+				<div class="csd-release-badges">
+					<?php if ( $review ) { ?><span class="csd-score<?php echo $review['award'] ? ' award-' . esc_attr( $review['award'] ) : ''; ?>"><strong><?php echo esc_html( Reviews::number( $review['score'] ) ); ?><small>/10</small></strong><span><?php echo empty( $review['sample'] ) ? 'Review score' : 'Sample score'; ?></span></span><?php } ?>
+					<?php if ( $service ) { ?><span class="csd-service"><?php if ( $service['logo'] ) { ?><img src="<?php echo esc_url( $service['logo'] ); ?>" alt="" loading="lazy"><?php } ?><?php echo esc_html( $service['title'] ); ?></span><?php } ?>
+				</div>
+			<?php } ?>
 		</a>
 	</li>
 	<?php
