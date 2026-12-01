@@ -1,5 +1,7 @@
 <?php
 /** Install a separate ComingSoon homepage preview and its editorial samples. */
+use MSC\Reviews;
+
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) { return; }
 if ( 'a' !== get_option( 'msc_site_identity' ) || 'msc-screening-room' !== get_template() ) {
 	WP_CLI::error( 'Run this on ComingSoon with the Screening Room theme active.' );
@@ -63,15 +65,42 @@ if ( 'a' !== get_option( 'msc_site_identity' ) || 'msc-screening-room' !== get_t
 			'post_title' => 'ComingSoon Homepage Preview D',
 			'post_status' => 'publish',
 			'page_template' => $template,
-			'meta_input' => array(
-				'msc_cs_d_featured_posts' => array_map( static fn( $key ) => (string) $samples[ $key ], $initial ),
-				'_msc_cs_d_featured_posts' => 'field_msc_cs_d_featured_posts',
-			),
 		) ), true );
 		if ( is_wp_error( $id ) ) { WP_CLI::error( $id->get_error_message() ); }
+		add_option( 'msc_cs_d_featured_posts', array_map( static fn( $key ) => (int) $samples[ $key ], $initial ), '', false );
 	} else {
 		$id = $page->ID;
 	}
+
+	if ( Reviews::enabled() ) {
+		$examples = array(
+			array( '9.5', 'An exceptional film with confident direction and a finale that earns its scale.' ),
+			array( '9', 'A strong ensemble gives the film momentum and makes its quieter scenes count.' ),
+			array( '8.5', 'An assured film with memorable performances, even if the middle takes its time.' ),
+			array( '7', 'The performances hold it together through an uneven second half.' ),
+			array( '8', 'The film finds its footing early and saves its most effective scene for the end.' ),
+		);
+		$example = 0;
+		foreach ( array_slice( msc_cs_releases(), 0, 5 ) as $release ) {
+			$record = $release['record'];
+			if ( Reviews::own( $record ) ) { continue; }
+			list( $score, $verdict ) = $examples[ $example++ ];
+			if ( msc_cs_d_sample_review( $record['uuid'] ) ) { continue; }
+			$review = wp_insert_post( wp_slash( array(
+				'post_type' => 'msc_review',
+				'post_status' => 'draft',
+				'post_title' => 'Sample review of ' . $release['title'],
+				'post_content' => "Fictional review for Homepage Preview D.\n\n" . $verdict,
+				'meta_input' => array(
+					'_msc_cs_d_sample_review' => $record['uuid'],
+					'_msc_review_item' => $record['uuid'],
+					'_msc_review_score' => $score,
+					'_msc_review_verdict' => $verdict,
+				),
+			) ), true );
+			if ( is_wp_error( $review ) ) { WP_CLI::error( $review->get_error_message() ); }
+		}
+	}
 	WP_CLI::success( 'Homepage preview: ' . get_permalink( $id ) );
-	WP_CLI::line( 'Featured Posts editor: ' . admin_url( 'post.php?post=' . $id . '&action=edit' ) );
+	WP_CLI::line( 'Featured Posts editor: ' . msc_cs_d_featured_admin_url() );
 } );

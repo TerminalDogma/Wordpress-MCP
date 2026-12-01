@@ -8,7 +8,7 @@ require_once __DIR__ . '/inc/comingsoon-preview.php';
 $page_id = get_queried_object_id();
 $samples = get_option( 'msc_cs_d_sample_posts', array() );
 $trending = msc_cs_d_trending( $page_id, $samples );
-$featured = msc_cs_d_posts( (array) get_post_meta( $page_id, 'msc_cs_d_featured_posts', true ), array( 'post' ), 6 );
+$featured = msc_cs_d_posts( msc_cs_d_featured_ids(), array( 'post' ), 6 );
 $latest = get_posts( array(
 	'post_type' => 'post', 'post_status' => 'publish', 'has_password' => false,
 	'numberposts' => 15, 'orderby' => array( 'date' => 'DESC', 'ID' => 'DESC' ),
@@ -53,7 +53,7 @@ $story_card = static function ( WP_Post $post, string $layout, int $rank = 0 ) u
 };
 $release_card = static function ( array $item, bool $weekly = false ): void {
 	$record = $item['record'] ?? null;
-	$review = $record ? Reviews::own( $record ) : null;
+	$review = $record ? ( $weekly ? Reviews::own( $record ) : msc_cs_d_movie_score( $record ) ) : null;
 	$service = $item['service'] ?? null;
 	$date = new DateTimeImmutable( $item['date'], wp_timezone() );
 	?>
@@ -63,7 +63,7 @@ $release_card = static function ( array $item, bool $weekly = false ): void {
 				<?php if ( $record ) { echo Presentation::image( $record, 'csd-poster-image', 'medium_large' ); Attribution::collect_image( $record ); }
 				elseif ( ! empty( $item['post'] ) ) { msc_cs_preview_art( $item['post'] ); } ?>
 				<?php if ( $service ) { ?><span class="csd-service"><?php if ( $service['logo'] ) { ?><img src="<?php echo esc_url( $service['logo'] ); ?>" alt="" loading="lazy"><?php } ?><?php echo esc_html( $service['title'] ); ?></span><?php } ?>
-				<?php if ( $review ) { ?><span class="csd-score<?php echo $review['award'] ? ' award-' . esc_attr( $review['award'] ) : ''; ?>"><strong><?php echo esc_html( Reviews::number( $review['score'] ) ); ?><small>/10</small></strong><span>Review<br>score</span></span><?php } ?>
+				<?php if ( $review ) { ?><span class="csd-score<?php echo $review['award'] ? ' award-' . esc_attr( $review['award'] ) : ''; ?>"><strong><?php echo esc_html( Reviews::number( $review['score'] ) ); ?><small>/10</small></strong><span><?php echo empty( $review['sample'] ) ? 'Review' : 'Sample'; ?><br>score</span></span><?php } ?>
 			</div>
 			<time datetime="<?php echo esc_attr( $item['date'] ); ?>"><?php echo esc_html( wp_date( $weekly ? 'D · M j' : 'M j', $date->getTimestamp() ) ); ?></time>
 			<h3><?php echo esc_html( $item['title'] ); ?></h3>
