@@ -53,13 +53,14 @@ $story_card = static function ( WP_Post $post, string $layout, int $rank = 0 ) u
 };
 $release_card = static function ( array $item, bool $weekly = false ): void {
 	$record = $item['record'] ?? null;
+	$poster = 'msc_movie' === ( $record['type'] ?? '' );
 	$review = $record ? ( $weekly ? Reviews::own( $record ) : msc_cs_d_movie_score( $record ) ) : null;
 	$service = $item['service'] ?? null;
 	$date = new DateTimeImmutable( $item['date'], wp_timezone() );
 	?>
 	<li class="csd-release">
 		<a href="<?php echo esc_url( $item['url'] ); ?>">
-			<div class="csd-poster">
+			<div class="csd-release-art<?php echo $poster ? ' csd-poster' : ''; ?>">
 				<?php if ( $record ) { echo Presentation::image( $record, 'csd-poster-image', 'medium_large' ); Attribution::collect_image( $record ); }
 				elseif ( ! empty( $item['post'] ) ) { msc_cs_preview_art( $item['post'] ); } ?>
 				<?php if ( $service ) { ?><span class="csd-service"><?php if ( $service['logo'] ) { ?><img src="<?php echo esc_url( $service['logo'] ); ?>" alt="" loading="lazy"><?php } ?><?php echo esc_html( $service['title'] ); ?></span><?php } ?>
