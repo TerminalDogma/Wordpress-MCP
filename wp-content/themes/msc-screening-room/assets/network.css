@@ -75,6 +75,24 @@ body.single-msc_streaming .detail-hero{grid-template-columns:minmax(180px,300px)
 }
 
 @media (max-width: 760px) {
+    .masthead-top {
+        gap: .75rem;
+    }
+
+    .masthead-top > .brand {
+        min-width: 0;
+        flex-shrink: 1;
+    }
+
+    .masthead-top > .brand img {
+        max-width: 100%;
+        object-position: left center;
+    }
+
+    .masthead-top > .menu-toggle {
+        flex: none;
+    }
+
     .catalog-hero-info {
         flex-basis: 100%;
     }

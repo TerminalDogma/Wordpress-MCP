@@ -40,11 +40,12 @@ add_action( 'wp_enqueue_scripts', static function () {
 add_action( 'wp_enqueue_scripts', static function () {
     $movie = msc_screen_movie_view();
     if ( ! $movie && ! is_singular( 'post' ) ) { return; }
-    wp_enqueue_style( 'msc-movies', get_template_directory_uri() . '/assets/movies.css', array( $movie ? 'msc-title-details' : 'network-presentation' ), MSC_VERSION );
+    $stylesheet = '/assets/movies.css';
+    wp_enqueue_style( 'msc-movies', get_template_directory_uri() . $stylesheet, array( $movie ? 'msc-title-details' : 'network-presentation' ), (string) filemtime( get_template_directory() . $stylesheet ) );
     if ( $movie ) { wp_enqueue_script( 'msc-movies', get_template_directory_uri() . '/assets/movies.js', array(), MSC_VERSION, true ); }
 }, 35 );
 add_action( 'after_setup_theme', static function () { add_theme_support( 'title-tag' ); add_theme_support( 'post-thumbnails' ); add_theme_support( 'html5', array( 'search-form', 'gallery', 'caption', 'style', 'script' ) ); } );
-add_action( 'wp_enqueue_scripts', static function () { if ( msc_dogtime_site() ) { return; } wp_enqueue_style( 'screening-room', get_stylesheet_uri(), array(), '2.10.4' ); wp_enqueue_style( 'network-presentation', get_template_directory_uri() . '/assets/network.css', array( 'screening-room' ), '2.10.6' ); wp_enqueue_script( 'network-presentation', get_template_directory_uri() . '/assets/network.js', array(), '2.10.4', true ); } );
+add_action( 'wp_enqueue_scripts', static function () { if ( msc_dogtime_site() ) { return; } wp_enqueue_style( 'screening-room', get_stylesheet_uri(), array(), '2.10.4' ); wp_enqueue_style( 'network-presentation', get_template_directory_uri() . '/assets/network.css', array( 'screening-room' ), '2.10.7' ); wp_enqueue_script( 'network-presentation', get_template_directory_uri() . '/assets/network.js', array(), '2.10.4', true ); } );
 function msc_screen_identity(): array { return class_exists( '\MSC\Presentation' ) ? \MSC\Presentation::identity() : array( 'name' => get_bloginfo( 'name' ), 'label' => 'Catalog', 'tagline' => get_bloginfo( 'description' ) ); }
 function msc_screen_record(): ?array { $r = function_exists( 'msc_from_post' ) ? msc_from_post( get_the_ID() ) : null; return $r ? \MSC\Presentation::record( $r['id'] ) : null; }
 function msc_screen_genre( string $genre, string $type ): string {

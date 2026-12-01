@@ -27,7 +27,7 @@
     background: #152633;
 }
 .movie-poster.art-placeholder { display: grid; }
-.movie-hero-copy { min-width: 0; position: relative; }
+.movie-hero-copy { min-width: 0; position: relative; overflow-wrap: anywhere; }
 .movie-hero-copy h1 { font-size: clamp(2.2rem, 5.6vw, 4.6rem); line-height: 1.05; margin: .18rem 0 .8rem; color: inherit; overflow-wrap: anywhere; }
 .movie-year { font-size: .52em; font-weight: 500; color: #c0cfdb; white-space: nowrap; }
 .movie-franchise-kicker { font-size: .8rem; font-weight: 750; margin: 0; color: #e1e9f0; }
@@ -49,7 +49,7 @@
     background: #101b27bd;
     font-size: .72rem;
 }
-.movie-hero-score strong { font-size: .9rem; }
+.movie-hero-score strong { font-size: .9rem; white-space: nowrap; }
 .movie-hero-score.movie-editorial-chip { color: #f9e79e; }
 .movie-action { display: inline-flex; gap: .4rem; align-items: center; padding: .5rem .75rem; border-radius: .35rem; border: 1px solid #edf4fa78; font-weight: 760; font-size: .82rem; background: #101b27bd; }
 .movie-action.primary { color: #10202c; border-color: #eff4f7; background: #eff4f7; }
@@ -186,10 +186,14 @@
     .movie-hero { grid-template-columns: minmax(0, 5.3rem) minmax(0, 1fr); align-items: start; gap: .7rem; }
     .movie-hero-copy h1 { font-size: clamp(1.6rem, 7vw, 2.4rem); }
     .movie-franchise-kicker, .movie-hero-meta, .movie-hero-credits { font-size: .76rem; }
-    .movie-hero .item-score-badge { right: .2rem; bottom: .2rem; padding: .2rem .3rem; }
-    .movie-hero .item-score-badge :is(.score-source, .score-award) { font-size: .48rem; }
+    .movie-hero .item-score-badge { right: .2rem; bottom: .2rem; max-width: calc(100% - .4rem); padding: .2rem .3rem; }
+    .movie-hero .item-score-badge :is(.score-source, .score-award) { font-size: .48rem; overflow-wrap: anywhere; }
     .movie-page .movie-score-grid { grid-template-columns: minmax(0, 1fr); }
     .movie-latest time { margin-left: 0; }
+}
+@media (max-width: 360px) {
+    .movie-hero { grid-template-columns: minmax(0, 1fr); }
+    .movie-hero .hero-art { max-width: 6.5rem; }
 }
 
 .movie-page .trailer-slide { border-radius: var(--movie-radius); overflow: hidden; background: #101f2d; }
