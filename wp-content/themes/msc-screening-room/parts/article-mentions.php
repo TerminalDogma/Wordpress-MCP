@@ -1,5 +1,5 @@
 <?php
-use MSC\{ArticleMentions, Presentation};
+use MSC\{ArticleMentions, Attribution, Presentation};
 
 $records = ArticleMentions::for_post( $args['post'] );
 if ( ! $records ) { return; }
@@ -11,12 +11,24 @@ $heading = wp_unique_id( 'article-mentions-heading-' );
 <section class="article-mentions" aria-labelledby="<?php echo esc_attr( $heading ); ?>">
     <h2 id="<?php echo esc_attr( $heading ); ?>"><?php echo esc_html( $label ); ?></h2>
     <ul>
-        <?php foreach ( $records as $record ) : ?>
-            <li><a href="<?php echo esc_url( Presentation::url( $record ) ); ?>">
-                <span><?php echo esc_html( Presentation::text( $record['data']['title'] ) ); ?></span>
-                <?php if ( $mixed ) : ?><small><?php echo esc_html( ArticleMentions::TYPES[ $record['type'] ] ); ?></small><?php endif; ?>
-                <span class="article-mention-arrow" aria-hidden="true">↗</span>
-            </a></li>
+        <?php foreach ( $records as $record ) :
+            $data = $record['data'];
+            $year = substr( $data['release_date'] ?? $data['premiere_date'] ?? '', 0, 4 );
+            $details = array_filter( array( $mixed ? ArticleMentions::TYPES[ $record['type'] ] : '', $year ) );
+            ?>
+            <li>
+                <a href="<?php echo esc_url( Presentation::url( $record ) ); ?>">
+                    <div class="article-mention-poster" aria-hidden="true">
+                        <?php echo Presentation::image( $record, 'article-mention-art', 'medium' ); ?>
+                    </div>
+                    <span class="article-mention-copy">
+                        <strong><?php echo esc_html( Presentation::text( $data['title'] ) ); ?></strong>
+                        <?php if ( $details ) : ?><small><?php echo esc_html( implode( ' · ', $details ) ); ?></small><?php endif; ?>
+                    </span>
+                    <span class="article-mention-arrow" aria-hidden="true">→</span>
+                </a>
+                <?php Attribution::collect_image( $record ); ?>
+            </li>
         <?php endforeach; ?>
     </ul>
 </section>
