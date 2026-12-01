@@ -29,6 +29,7 @@ final class Plugin {
 		Trailers::boot();
 		Reviews::boot();
 		ComingSoonArticleLinks::boot();
+		ArticleMentions::boot();
 		ScoreImport::boot();
 		CatalogArchive::boot();
 		add_filter( 'cron_schedules', static function ( $s ) { $s['msc_minute'] = array( 'interval' => 60, 'display' => 'Every minute (MSC)' ); return $s; } );

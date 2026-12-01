@@ -1,7 +1,7 @@
 <?php
 namespace MSC;
 
-/** Find editorial coverage through the current site's native WordPress tags. */
+/** Find editorial coverage through the current site's tags and selected titles. */
 final class CatalogArticles {
     public const COVERAGE = array( 'reviews' => 'Reviews', 'interviews' => 'Interviews', 'features' => 'Features', 'news' => 'News' );
 
@@ -22,7 +22,12 @@ final class CatalogArticles {
         if ( 'msc_franchise' === $record['type'] && array_intersect( $tags, array( 'marvel-cinematic-universe', 'mcu' ) ) ) {
             $tags = array( 'marvel-cinematic-universe', 'mcu', ...$tags );
         }
-        $tax = array( array( 'taxonomy' => 'post_tag', 'field' => 'slug', 'terms' => $tags ) );
+        $tag_match = array( 'taxonomy' => 'post_tag', 'field' => 'slug', 'terms' => $tags );
+        $tax = isset( ArticleMentions::TYPES[ $record['type'] ] ) && ! empty( $record['uuid'] ) ? array( array(
+            'relation' => 'OR',
+            $tag_match,
+            array( 'taxonomy' => ArticleMentions::TAXONOMY, 'field' => 'slug', 'terms' => $record['uuid'] ),
+        ) ) : array( $tag_match );
         if ( isset( self::COVERAGE[ $kind ] ) ) {
             $news = 'news' === $kind;
             $slugs = $news ? array( 'reviews', 'review', 'interviews', 'interview', 'features', 'feature' ) : array( $kind, rtrim( $kind, 's' ) );
@@ -73,11 +78,10 @@ final class CatalogArticles {
         return 'News';
     }
 
-    public static function related_movies( \WP_Post $post ): array {
-        if ( 'post' !== $post->post_type || ! Schema::enabled( 'msc_movie' ) || post_password_required( $post ) ) { return array(); }
+    public static function titles_from_tags( \WP_Post $post, array $types ): array {
         $tags = get_the_tags( $post->ID );
         if ( ! $tags || is_wp_error( $tags ) ) { return array(); }
-        $base = array( 'post_type' => 'msc_movie', 'post_status' => 'publish', 'has_password' => false, 'fields' => 'ids', 'posts_per_page' => 24 );
+        $base = array( 'post_type' => $types, 'post_status' => 'publish', 'has_password' => false, 'fields' => 'ids', 'posts_per_page' => 24 );
         $by_slug = get_posts( $base + array( 'post_name__in' => wp_list_pluck( $tags, 'slug' ) ) );
         $ids = array_fill_keys( $by_slug, true );
         foreach ( $tags as $tag ) {

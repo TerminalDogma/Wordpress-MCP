@@ -8,7 +8,8 @@ while ( have_posts() ) :
         ?><article class="release-guide-page">
             <h1><?php the_title(); ?></h1>
             <p class="article-byline"><?php echo esc_html( get_the_date() ); ?> · <?php the_author(); ?></p>
-            <?php the_content(); get_template_part( 'parts/related-movies', null, array( 'post' => $entry ) ); ?>
+            <?php get_template_part( 'parts/article-mentions', null, array( 'post' => $entry ) ); ?>
+            <?php the_content(); ?>
         </article><?php
         continue;
     }
@@ -21,9 +22,9 @@ while ( have_posts() ) :
         <?php if ( $label ) { ?><p class="eyebrow"><?php echo esc_html( $label ); ?></p><?php } ?>
         <h1><?php the_title(); ?></h1>
         <p class="article-byline"><?php the_author(); ?> · <?php echo esc_html( get_the_date() ); ?></p>
+        <?php get_template_part( 'parts/article-mentions', null, array( 'post' => $entry ) ); ?>
         <?php if ( has_post_thumbnail() ) { the_post_thumbnail( 'large', array( 'class' => 'article-art' ) ); } elseif ( $sample ) { msc_news_art( $entry, 'article-art' ); } ?>
         <div class="prose"><?php the_content(); ?></div>
-        <?php get_template_part( 'parts/related-movies', null, array( 'post' => $entry ) ); ?>
         <a class="text-link" href="<?php echo esc_url( \MSC\NetworkSites::calendar_url() ); ?>">View the release calendar →</a>
     </article>
 <?php endwhile; get_footer(); ?>

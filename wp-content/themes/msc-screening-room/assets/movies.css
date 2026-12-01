@@ -163,10 +163,6 @@
 .movie-coverage-card h3 a:hover { text-decoration: underline; }
 .movie-article-kind, .movie-article-meta { color: var(--muted); font-size: .75rem; margin: 0; }
 .movie-article-kind { color: var(--accent); font-weight: 760; }
-.article-movies { margin: 1.5rem 0; padding: .9rem 1rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--surface); }
-.article-movies h2 { margin: 0 0 .4rem; font-size: 1.1rem; }
-.article-movies ul { margin: 0; padding: 0; list-style: none; display: flex; gap: .5rem 1rem; flex-wrap: wrap; }
-.article-movies a { font-weight: 700; text-decoration: underline; text-underline-offset: .15em; }
 
 .movie-box-office { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: .55rem; margin: .5rem 0 1rem; }
 .movie-box-office > div { border: 1px solid var(--line); border-radius: var(--movie-radius); padding: .65rem; }

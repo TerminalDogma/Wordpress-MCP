@@ -136,3 +136,66 @@ body.single-msc_streaming .detail-hero{grid-template-columns:minmax(180px,300px)
 .amazon-affiliate-disclosure span {
     display: block;
 }
+
+.article-mentions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .65rem 1rem;
+    margin: 0 0 1.5rem;
+    padding: .75rem 0;
+    border-block: 1px solid var(--line);
+}
+
+.article-mentions h2 {
+    margin: 0;
+    color: var(--muted);
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.article-mentions ul {
+    display: flex;
+    flex: 1 1 15rem;
+    flex-wrap: wrap;
+    gap: .45rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.article-mentions li {
+    max-width: 100%;
+}
+
+.article-mentions a {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .15rem .4rem;
+    padding: .4rem .7rem;
+    border: 1px solid var(--line);
+    border-radius: .45rem;
+    background: var(--surface);
+    color: var(--text);
+    font-size: .85rem;
+    font-weight: 700;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.article-mentions a:is(:hover, :focus-visible) {
+    border-color: var(--accent);
+}
+
+.article-mentions small {
+    color: var(--muted);
+    font-weight: 400;
+}
+
+.article-mention-arrow {
+    color: var(--accent);
+}

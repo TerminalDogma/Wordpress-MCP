@@ -35,9 +35,13 @@ final class FieldPicker {
 
 	public static function search(): void {
 		check_ajax_referer( 'msc_field_picker_' . get_current_blog_id(), 'nonce' );
-		if ( ! ( current_user_can( 'msc_create_global' ) || current_user_can( 'msc_edit_global' ) || current_user_can( 'msc_override_local' ) ) ) { wp_send_json_error( null, 403 ); }
 		$type = is_string( $_GET['type'] ?? null ) ? sanitize_key( $_GET['type'] ) : '';
 		$query = is_string( $_GET['term'] ?? null ) ? mb_substr( trim( sanitize_text_field( wp_unslash( $_GET['term'] ) ) ), 0, 150 ) : '';
+		if ( ArticleMentions::PICKER === $type ) {
+			if ( ! current_user_can( 'edit_posts' ) ) { wp_send_json_error( null, 403 ); }
+			wp_send_json( ArticleMentions::search( $query ) );
+		}
+		if ( ! ( current_user_can( 'msc_create_global' ) || current_user_can( 'msc_edit_global' ) || current_user_can( 'msc_override_local' ) ) ) { wp_send_json_error( null, 403 ); }
 		if ( mb_strlen( $query ) < 2 || ! isset( Schema::all()[ $type ] ) ) { wp_send_json( array() ); }
 
 		global $wpdb;
