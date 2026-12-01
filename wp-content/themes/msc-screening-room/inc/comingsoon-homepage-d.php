@@ -1,27 +1,6 @@
 <?php
 use MSC\{Presentation, ReleaseCalendar, Reviews};
 
-add_action( 'acf/init', static function (): void {
-	if ( 'a' !== get_option( 'msc_site_identity' ) ) { return; }
-	acf_add_local_field( array(
-		'key' => 'field_msc_cs_d_featured_posts',
-		'name' => 'msc_cs_d_featured_posts',
-		'label' => 'Posts',
-		'type' => 'relationship',
-		'instructions' => 'Select up to six published posts. Drag the selected posts into the order they should appear on the homepage preview.',
-		'post_type' => array( 'post' ),
-		'filters' => array( 'search' ),
-		'return_format' => 'id',
-		'max' => 6,
-	) );
-} );
-
-add_filter( 'acf/fields/relationship/query/key=field_msc_cs_d_featured_posts', static function ( array $query ): array {
-	$query['post_status'] = 'publish';
-	$query['has_password'] = false;
-	return $query;
-} );
-
 function msc_cs_d_featured_admin_url(): string {
 	return admin_url( 'admin.php?page=msc-comingsoon-featured-posts' );
 }
@@ -36,54 +15,74 @@ function msc_cs_d_featured_ids(): array {
 	return (array) get_post_meta( $page->ID, 'msc_cs_d_featured_posts', true );
 }
 
+function msc_cs_d_featured_slots( array $ids ): array {
+	$ids = array_slice( $ids, 0, 6 );
+	$posts = array_column( msc_cs_d_posts( $ids, array( 'post' ), 6 ), null, 'ID' );
+	$slots = array();
+	foreach ( array_pad( $ids, 6, 0 ) as $id ) {
+		$post = is_numeric( $id ) ? ( $posts[ (int) $id ] ?? null ) : null;
+		$slots[] = $post;
+		if ( $post ) { unset( $posts[ $post->ID ] ); }
+	}
+	return $slots;
+}
+
+function msc_cs_d_featured_story( WP_Post $post ): array {
+	require_once __DIR__ . '/comingsoon-preview.php';
+	return array(
+		'id' => $post->ID,
+		'title' => wp_specialchars_decode( get_the_title( $post ), ENT_QUOTES ) ?: '(No title)',
+		'image' => esc_url_raw( get_the_post_thumbnail_url( $post, 'medium' ) ?: msc_cs_preview_art_url( msc_cs_preview_meta( $post, 'art' ) ) ),
+	);
+}
+
+function msc_cs_d_can_edit_featured(): bool {
+	return 'a' === get_option( 'msc_site_identity' ) && current_user_can( 'edit_others_posts' );
+}
+
 add_action( 'admin_menu', static function (): void {
-	if ( 'a' !== get_option( 'msc_site_identity' ) ) { return; }
+	if ( ! msc_cs_d_can_edit_featured() ) { return; }
 	$hook = add_menu_page( 'Featured Posts', 'Featured Posts', 'edit_others_posts', 'msc-comingsoon-featured-posts', static function (): void {
-		$field = function_exists( 'acf_get_field' ) ? acf_get_field( 'field_msc_cs_d_featured_posts' ) : false;
-		?>
-		<div class="wrap">
-			<h1>Featured Posts</h1>
-			<p>Choose the posts displayed in Featured on <a href="<?php echo esc_url( home_url( '/homepage-preview-d/' ) ); ?>">Homepage Preview D</a>.</p>
-			<?php if ( isset( $_GET['updated'] ) ) { ?>
-				<div class="notice notice-success is-dismissible"><p>Featured posts saved.</p></div>
-			<?php } ?>
-			<?php if ( $field ) { ?>
-				<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post">
-					<input type="hidden" name="action" value="msc_cs_d_save_featured">
-					<?php wp_nonce_field( 'msc_cs_d_save_featured' ); ?>
-					<div class="acf-fields">
-						<?php
-						$field['prefix'] = 'acf';
-						$field['value'] = array_column( msc_cs_d_posts( msc_cs_d_featured_ids(), array( 'post' ), 6 ), 'ID' );
-						acf_render_field_wrap( $field );
-						?>
-					</div>
-					<?php submit_button(); ?>
-				</form>
-			<?php } else { ?>
-				<p>Activate Advanced Custom Fields to edit featured posts.</p>
-			<?php } ?>
-		</div>
-		<?php
+		require __DIR__ . '/../parts/comingsoon-featured-admin.php';
 	}, 'dashicons-star-filled', 6 );
-	add_action( 'load-' . $hook, static function (): void {
-		if ( function_exists( 'acf_enqueue_scripts' ) ) { acf_enqueue_scripts(); }
+	add_action( 'admin_enqueue_scripts', static function ( string $screen ) use ( $hook ): void {
+		if ( $screen !== $hook ) { return; }
+		$base = '/assets/comingsoon/featured-admin';
+		wp_enqueue_style( 'msc-cs-featured', get_template_directory_uri() . $base . '.css', array(), (string) filemtime( get_template_directory() . $base . '.css' ) );
+		wp_enqueue_script( 'msc-cs-featured', get_template_directory_uri() . $base . '.js', array(), (string) filemtime( get_template_directory() . $base . '.js' ), true );
 	} );
 } );
 
 add_action( 'admin_post_msc_cs_d_save_featured', static function (): void {
-	if ( 'a' !== get_option( 'msc_site_identity' ) || ! current_user_can( 'edit_others_posts' ) ) {
+	if ( ! msc_cs_d_can_edit_featured() ) {
 		wp_die( 'You do not have permission to edit featured posts.', '', array( 'response' => 403 ) );
 	}
 	check_admin_referer( 'msc_cs_d_save_featured' );
-	$ids = $_POST['acf']['field_msc_cs_d_featured_posts'] ?? null;
-	if ( ! is_array( $ids ) && '' !== $ids ) {
+	$ids = $_POST['featured_posts'] ?? null;
+	if ( ! is_array( $ids ) ) {
 		wp_die( 'Invalid featured posts selection.', '', array( 'response' => 400 ) );
 	}
-	$posts = msc_cs_d_posts( (array) wp_unslash( $ids ), array( 'post' ), 6 );
-	update_option( 'msc_cs_d_featured_posts', array_column( $posts, 'ID' ), false );
+	$slots = msc_cs_d_featured_slots( wp_unslash( $ids ) );
+	update_option( 'msc_cs_d_featured_posts', array_map( static fn( ?WP_Post $post ): int => $post->ID ?? 0, $slots ), false );
 	wp_safe_redirect( add_query_arg( 'updated', '1', msc_cs_d_featured_admin_url() ) );
 	exit;
+} );
+
+add_action( 'wp_ajax_msc_cs_d_search_featured', static function (): void {
+	if ( ! msc_cs_d_can_edit_featured() ) { wp_send_json_error( null, 403 ); }
+	check_ajax_referer( 'msc_cs_d_search_featured' );
+	$term = $_GET['term'] ?? '';
+	$term = is_string( $term ) ? sanitize_text_field( wp_unslash( $term ) ) : '';
+	$posts = get_posts( array(
+		'post_type' => 'post',
+		'post_status' => 'publish',
+		'has_password' => false,
+		'numberposts' => 15,
+		's' => $term,
+		'search_columns' => array( 'post_title' ),
+		'orderby' => '' === $term ? 'date' : 'relevance',
+	) );
+	wp_send_json_success( array_map( 'msc_cs_d_featured_story', $posts ) );
 } );
 
 /** Resolve local, public posts in the exact order supplied by the editor or the stats provider. */

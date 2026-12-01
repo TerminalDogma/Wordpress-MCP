@@ -63,13 +63,18 @@ function msc_cs_preview_art( WP_Post $story, bool $priority = false ): void {
 		return;
 	}
 	$art = msc_cs_preview_meta( $story, 'art' );
-	if ( ! in_array( $art, array( 'meridian', 'harbor', 'interview', 'diner', 'apartment', 'signal', 'station', 'switchboard', 'hollis', 'cinematographer', 'western', 'projectionist', 'breakwater' ), true ) ) { return; }
-	$base = get_template_directory_uri() . '/assets/comingsoon/';
+	$url = msc_cs_preview_art_url( $art );
+	if ( ! $url ) { return; }
 	$attrs = ' width="508" height="508"';
 	if ( 'meridian' === $art ) {
-		$attrs = ' width="1440" height="960" srcset="' . esc_attr( $base . 'meridian-small.webp 760w, ' . $base . 'meridian.webp 1440w' ) . '" sizes="(max-width: 680px) 94vw, (max-width: 1200px) 70vw, 900px"';
+		$attrs = ' width="1440" height="960" srcset="' . esc_attr( dirname( $url ) . '/meridian-small.webp 760w, ' . $url . ' 1440w' ) . '" sizes="(max-width: 680px) 94vw, (max-width: 1200px) 70vw, 900px"';
 	}
-	echo '<img class="cs-art cs-art--' . esc_attr( $art ) . '" src="' . esc_url( $base . $art . '.webp' ) . '" alt="" decoding="async" ' . ( $priority ? 'fetchpriority="high"' : 'loading="lazy"' ) . $attrs . '>';
+	echo '<img class="cs-art cs-art--' . esc_attr( $art ) . '" src="' . esc_url( $url ) . '" alt="" decoding="async" ' . ( $priority ? 'fetchpriority="high"' : 'loading="lazy"' ) . $attrs . '>';
+}
+
+function msc_cs_preview_art_url( string $art ): string {
+	if ( ! in_array( $art, array( 'meridian', 'harbor', 'interview', 'diner', 'apartment', 'signal', 'station', 'switchboard', 'hollis', 'cinematographer', 'western', 'projectionist', 'breakwater' ), true ) ) { return ''; }
+	return get_template_directory_uri() . '/assets/comingsoon/' . $art . '.webp';
 }
 
 function msc_cs_preview_card( WP_Post $story, string $style, bool $hidden = false ): void {
