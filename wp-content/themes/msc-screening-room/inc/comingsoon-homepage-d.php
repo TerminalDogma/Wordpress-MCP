@@ -1,5 +1,5 @@
 <?php
-use MSC\{Presentation, ReleaseCalendar, Reviews};
+use MSC\{Presentation, ReleaseCalendar, Reviews, Schema};
 
 function msc_cs_d_featured_admin_url(): string {
 	return admin_url( 'admin.php?page=msc-comingsoon-featured-posts' );
@@ -148,7 +148,7 @@ function msc_cs_d_trending( int $preview_id, array $samples ): array {
 	return array( 'posts' => msc_cs_d_posts( $fallback, array( 'post' ), 3 ), 'sample' => true );
 }
 
-function msc_cs_d_week( array $samples ): array {
+function msc_cs_d_week(): array {
 	$now = wp_date( 'Y-m-d' );
 	$week = ReleaseCalendar::data( substr( $now, 0, 7 ), '', '', '', 'week', $now );
 	$items = array();
@@ -156,36 +156,43 @@ function msc_cs_d_week( array $samples ): array {
 		if ( 'msc_movie' === $event['type'] ? 'streaming_release_date' !== $event['field'] : ! in_array( $event['type'], array( 'msc_show', 'msc_episode' ), true ) ) { continue; }
 		$record = Presentation::record( $event['uuid'] );
 		if ( ! $record ) { continue; }
-		$art_record = $record;
-		if ( 'msc_episode' === $event['type'] && ! empty( $record['data']['parent_show'] ) ) {
-			$art_record = Presentation::record( $record['data']['parent_show'] ) ?? $record;
+		if ( 'msc_episode' === $event['type'] ) {
+			if ( '' === $event['show_title'] ) { continue; }
+			$record = Presentation::record( $record['data']['parent_show'] ?? '' );
+			if ( ! $record || 'msc_show' !== $record['type'] ) { continue; }
 		}
 		$items[] = array(
 			'date' => $event['date'],
-			'title' => $event['show_title'] ?: $event['title'],
-			'kind' => $event['show_title'] ? $event['kind'] . ' · ' . $event['title'] : $event['kind'],
-			'url' => $event['url'],
-			'record' => $art_record,
+			'title' => $record['data']['title'],
+			'kind' => 'msc_episode' === $event['type'] ? $event['kind'] . ' · ' . $event['title'] : $event['kind'],
+			'url' => Presentation::url( $record ),
+			'record' => $record,
 			'service' => $event['services'][0] ?? null,
 		);
 		if ( 5 === count( $items ) ) { break; }
 	}
-	if ( $items ) { return $week + array( 'items' => $items, 'sample' => false ); }
+	return $week + array( 'items' => $items ?: msc_cs_d_catalog_highlights(), 'catalog' => ! $items );
+}
 
-	// Use the preview's fictional coverage to show the layout when the calendar is empty.
-	$start = new DateTimeImmutable( $week['start'], wp_timezone() );
-	$examples = array(
-		array( 'hollis-house-room-service', 'Hollis House', 'New episode · Room Service', 0 ),
-		array( 'harbor-nine-the-mooring-line', 'Harbor Nine', 'New episode · The Mooring Line', 1 ),
-		array( 'second-signal-trailer', 'Second Signal', 'Series premiere', 3 ),
-		array( 'road-comedy', 'The Long Way Home', 'Streaming debut', 4 ),
-		array( 'projectionist-streaming', 'The Projectionist', 'Streaming pick', 6 ),
-	);
-	foreach ( $examples as list( $slug, $title, $kind, $day ) ) {
-		$post = msc_cs_d_posts( array( $samples[ $slug ] ?? 0 ), array( 'post' ), 1 )[0] ?? null;
-		if ( $post ) {
-			$items[] = array( 'title' => $title, 'kind' => $kind, 'date' => $start->modify( '+' . $day . ' days' )->format( 'Y-m-d' ), 'url' => get_permalink( $post ), 'post' => $post );
+function msc_cs_d_catalog_highlights(): array {
+	$items = array();
+	foreach ( array( 'msc_show' => 3, 'msc_movie' => 2 ) as $type => $limit ) {
+		if ( ! Schema::enabled( $type ) ) { continue; }
+		$ids = get_posts( array(
+			'post_type' => $type, 'post_status' => 'publish', 'has_password' => false,
+			'fields' => 'ids', 'numberposts' => 25,
+		) );
+		foreach ( $ids as $id ) {
+			$record = Presentation::record( msc_from_post( $id )['uuid'] ?? '' );
+			if ( ! $record || ! Presentation::artwork( $record, 'medium_large' ) ) { continue; }
+			$items[] = array(
+				'title' => $record['data']['title'],
+				'kind' => 'msc_show' === $type ? 'TV series' : 'Movie',
+				'url' => Presentation::url( $record ),
+				'record' => $record,
+			);
+			if ( 0 === --$limit ) { break; }
 		}
 	}
-	return $week + array( 'items' => $items, 'sample' => true );
+	return $items;
 }

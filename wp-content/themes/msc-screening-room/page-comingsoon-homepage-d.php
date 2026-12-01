@@ -15,7 +15,7 @@ $latest = get_posts( array(
 	'msc_cs_d_include_samples' => true,
 ) );
 $movies = array_slice( msc_cs_releases(), 0, 5 );
-$week = msc_cs_d_week( $samples );
+$week = msc_cs_d_week();
 $movie_archive = get_post_type_archive_link( 'msc_movie' );
 $calendar = NetworkSites::calendar_url();
 $week_url = add_query_arg( array( 'calendar_view' => 'week', 'calendar_date' => $week['date'] ), $calendar );
@@ -52,21 +52,19 @@ $story_card = static function ( WP_Post $post, string $layout, int $rank = 0 ) u
 	<?php
 };
 $release_card = static function ( array $item, bool $weekly = false ): void {
-	$record = $item['record'] ?? null;
-	$poster = 'msc_movie' === ( $record['type'] ?? '' );
-	$review = $record ? ( $weekly ? Reviews::own( $record ) : msc_cs_d_movie_score( $record ) ) : null;
+	$record = $item['record'];
+	$review = $weekly ? Reviews::own( $record ) : msc_cs_d_movie_score( $record );
 	$service = $item['service'] ?? null;
-	$date = new DateTimeImmutable( $item['date'], wp_timezone() );
+	$date = isset( $item['date'] ) ? new DateTimeImmutable( $item['date'], wp_timezone() ) : null;
 	?>
 	<li class="csd-release">
 		<a href="<?php echo esc_url( $item['url'] ); ?>">
-			<div class="csd-release-art<?php echo $poster ? ' csd-poster' : ''; ?>">
-				<?php if ( $record ) { echo Presentation::image( $record, 'csd-poster-image', 'medium_large' ); Attribution::collect_image( $record ); }
-				elseif ( ! empty( $item['post'] ) ) { msc_cs_preview_art( $item['post'] ); } ?>
+			<div class="csd-poster">
+				<?php echo Presentation::image( $record, 'csd-poster-image', 'medium_large' ); Attribution::collect_image( $record ); ?>
 				<?php if ( $service ) { ?><span class="csd-service"><?php if ( $service['logo'] ) { ?><img src="<?php echo esc_url( $service['logo'] ); ?>" alt="" loading="lazy"><?php } ?><?php echo esc_html( $service['title'] ); ?></span><?php } ?>
 				<?php if ( $review ) { ?><span class="csd-score<?php echo $review['award'] ? ' award-' . esc_attr( $review['award'] ) : ''; ?>"><strong><?php echo esc_html( Reviews::number( $review['score'] ) ); ?><small>/10</small></strong><span><?php echo empty( $review['sample'] ) ? 'Review' : 'Sample'; ?><br>score</span></span><?php } ?>
 			</div>
-			<time datetime="<?php echo esc_attr( $item['date'] ); ?>"><?php echo esc_html( wp_date( $weekly ? 'D · M j' : 'M j', $date->getTimestamp() ) ); ?></time>
+			<?php if ( $date ) { ?><time datetime="<?php echo esc_attr( $item['date'] ); ?>"><?php echo esc_html( wp_date( $weekly ? 'D · M j' : 'M j', $date->getTimestamp() ) ); ?></time><?php } ?>
 			<h3><?php echo esc_html( $item['title'] ); ?></h3>
 			<span class="csd-release-kind"><?php echo esc_html( $item['kind'] ); ?></span>
 		</a>
@@ -142,9 +140,13 @@ $release_card = static function ( array $item, bool $weekly = false ): void {
 			<div class="csd-section-heading">
 				<div>
 					<span class="csd-kicker"><?php
-						$start = new DateTimeImmutable( $week['start'], wp_timezone() );
-						$last = ( new DateTimeImmutable( $week['end'], wp_timezone() ) )->modify( '-1 day' );
-						echo esc_html( ( $week['sample'] ? 'Sample schedule · ' : '' ) . wp_date( 'M j', $start->getTimestamp() ) . ' – ' . wp_date( 'M j', $last->getTimestamp() ) );
+						if ( $week['catalog'] ) {
+							echo 'From the catalog';
+						} else {
+							$start = new DateTimeImmutable( $week['start'], wp_timezone() );
+							$last = ( new DateTimeImmutable( $week['end'], wp_timezone() ) )->modify( '-1 day' );
+							echo esc_html( wp_date( 'M j', $start->getTimestamp() ) . ' – ' . wp_date( 'M j', $last->getTimestamp() ) );
+						}
 					?></span>
 					<h2 id="csd-week-title">What’s On This Week</h2>
 				</div>
