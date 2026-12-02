@@ -67,8 +67,16 @@ This creates four branded sites: ComingSoon, SuperHeroHype, GameRevolution and P
 
 The importer reads GameRevolution’s public WordPress API. It maps the overview, release dates, platforms, genres, developers, publishers, player count, ESRB rating, and cover to shared Video Game fields. It uses GameRevolution and IGDB IDs to reuse shared records and fills missing fields on a repeat run. New records follow the Video Games publication default, which is Draft in the standard installation.
 
+The repository includes an offline Resident Evil 2 example. Run this from the local checkout with WordPress running. Find the imported fields in **Video Games** on GameRevolution.
+
 ```sh
-# Try the example, including its cover and screenshots.
+sh bin/shared-content.sh gamerevolution-demo
+```
+
+The demo imports metadata. Covers and screenshots are available through the media import when the source allows downloads.
+
+```sh
+# Import the live example, including its cover and screenshots.
 sh bin/shared-content.sh wp --url=http://localhost:8080/site-c/ --user=1 msc gamerevolution \
   --game=739224 --with-screenshots
 

@@ -1,0 +1,134 @@
+{
+  "source": "https://www.gamerevolution.com/game/resident-evil-2-remake",
+  "games": [
+    {
+      "id": 739224,
+      "slug": "resident-evil-2-remake",
+      "title": {
+        "rendered": "Resident Evil 2 remake"
+      },
+      "meta": {
+        "igdb_game_id": 19686,
+        "xe_game_rating": 88,
+        "xe_game_player_count": 1,
+        "xe_game_release_dates": "[{\"id\":153809,\"date\":1548374400,\"human\":\"Jan 25, 2019\"},{\"id\":153810,\"date\":1548374400,\"human\":\"Jan 25, 2019\"},{\"id\":153811,\"date\":1548374400,\"human\":\"Jan 25, 2019\"},{\"id\":365652,\"date\":1655078400,\"human\":\"Jun 13, 2022\"},{\"id\":365653,\"date\":1655078400,\"human\":\"Jun 13, 2022\"}]",
+        "xe_game_release_date": 1548374400,
+        "xe_game_summary": "Capcom’s 2019 remake reimagines the 1998 Resident Evil 2 with redesigned locations, characters, and story elements. It uses an over-the-shoulder camera.",
+        "xe_game_screenshot_ids": [
+          893496,
+          893498,
+          893500,
+          893502,
+          893504,
+          893506,
+          893508,
+          893510,
+          893512,
+          893513
+        ],
+        "xe_game_esrb_rating": "M"
+      },
+      "_embedded": {
+        "wp:term": [
+          [
+            {
+              "taxonomy": "developer",
+              "name": "Capcom Development Division 1"
+            }
+          ],
+          [
+            {
+              "taxonomy": "game",
+              "name": "Resident Evil 2 remake"
+            }
+          ],
+          [
+            {
+              "taxonomy": "genre",
+              "name": "Adventure"
+            },
+            {
+              "taxonomy": "genre",
+              "name": "Shooter"
+            }
+          ],
+          [
+            {
+              "taxonomy": "platform",
+              "name": "PC"
+            },
+            {
+              "taxonomy": "platform",
+              "name": "PlayStation 4"
+            },
+            {
+              "taxonomy": "platform",
+              "name": "PlayStation 5"
+            },
+            {
+              "taxonomy": "platform",
+              "name": "Xbox One"
+            },
+            {
+              "taxonomy": "platform",
+              "name": "Xbox Series X|S"
+            }
+          ],
+          [
+            {
+              "taxonomy": "publisher",
+              "name": "Capcom"
+            }
+          ]
+        ],
+        "wp:featuredmedia": [
+          {
+            "source_url": "https://www.gamerevolution.com/wp-content/uploads/sites/2/2022/10/co1ir3.jpg"
+          }
+        ]
+      }
+    }
+  ],
+  "media": [
+    {
+      "id": 893513,
+      "source_url": "https://www.gamerevolution.com/wp-content/uploads/sites/2/2022/10/cohn1oxcksnuwos6knjz.jpg"
+    },
+    {
+      "id": 893512,
+      "source_url": "https://www.gamerevolution.com/wp-content/uploads/sites/2/2022/10/bu1zyil2cav9c7frppda.jpg"
+    },
+    {
+      "id": 893510,
+      "source_url": "https://www.gamerevolution.com/wp-content/uploads/sites/2/2022/10/jpaq6khjbovtyq6bc9jg.jpg"
+    },
+    {
+      "id": 893508,
+      "source_url": "https://www.gamerevolution.com/wp-content/uploads/sites/2/2022/10/yraljyrfk6pe2sjpc0ij.jpg"
+    },
+    {
+      "id": 893506,
+      "source_url": "https://www.gamerevolution.com/wp-content/uploads/sites/2/2022/10/h52l9tjfversysa1kq5y.jpg"
+    },
+    {
+      "id": 893504,
+      "source_url": "https://www.gamerevolution.com/wp-content/uploads/sites/2/2022/10/rsom777bcyp9nui7ec84.jpg"
+    },
+    {
+      "id": 893502,
+      "source_url": "https://www.gamerevolution.com/wp-content/uploads/sites/2/2022/10/nb51k0xmfrgzxy8vth5p.jpg"
+    },
+    {
+      "id": 893500,
+      "source_url": "https://www.gamerevolution.com/wp-content/uploads/sites/2/2022/10/eehliwukjmjjtkxtgkjz.jpg"
+    },
+    {
+      "id": 893498,
+      "source_url": "https://www.gamerevolution.com/wp-content/uploads/sites/2/2022/10/jvlx4cy48s85achprwin.jpg"
+    },
+    {
+      "id": 893496,
+      "source_url": "https://www.gamerevolution.com/wp-content/uploads/sites/2/2022/10/pejumzcrmnf3xg12nhzt.jpg"
+    }
+  ]
+}
