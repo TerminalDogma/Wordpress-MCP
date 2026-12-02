@@ -2,7 +2,7 @@
 namespace MSC;
 
 final class Schema {
-	public const BUILTIN_VERSION = 21;
+	public const BUILTIN_VERSION = 22;
 	private static array $types = array();
 	public static function all(): array {
 		return get_network_option( get_current_network_id(), 'msc_schemas', self::defaults() );
@@ -74,6 +74,8 @@ final class Schema {
 			'developers' => array( 'type' => 'multiselect', 'taxonomy' => 'msc_game_developer' ),
 			'publishers' => array( 'type' => 'multiselect', 'taxonomy' => 'msc_game_publisher' ),
 			'game_modes' => array( 'type' => 'multiselect', 'taxonomy' => 'msc_game_mode' ),
+			'player_count' => array( 'type' => 'integer', 'min' => 1, 'label' => 'Players' ),
+			'content_rating' => array( 'type' => 'text', 'label' => 'ESRB rating' ),
 			'poster' => array( 'type' => 'media', 'label' => 'Cover image' ), 'promotional_images' => array( 'type' => 'media_list' ),
 			'official_website' => array( 'type' => 'url' ), 'external_ids' => array( 'type' => 'json' ),
 		);
@@ -125,7 +127,8 @@ final class Schema {
 					$new_movie_field = 'msc_movie' === $type && ( ( $previous_version < 15 && isset( MovieEditorial::fields()[ $key ] ) ) || ( $previous_version < 16 && 'film_budget_url' === $key ) );
 					$new_breed_field = DogBreeds::TYPE === $type && ( $previous_version < 19 || ( $previous_version < 20 && isset( $breed_rating_fields[ $key ] ) ) );
 					$new_affiliate_field = $previous_version < 21 && 'amazon_affiliate_url' === $key;
-					if ( ! $new_movie_field && ! $new_breed_field && ! $new_affiliate_field && ! ( $previous_version < 14 && 'msc_movie' === $type && 'cast_roles' === $key ) && ! ( $previous_version < 12 && 'msc_franchise' === $type ) && ! ( $previous_version < 11 && 'msc_comic' === $type && 'story_arcs' === $key ) && $previous_version >= 3 && ( 'msc_episode' !== $type || 'external_ids' !== $key ) && ! ( $previous_version < 6 && isset( EntityCatalog::fields( $type )[ $key ] ) ) && ! ( $previous_version < 7 && 'trailers' === $key ) && ! ( $previous_version < 9 && isset( ReviewScores::fields( $type )[ $key ] ) ) ) { continue; }
+					$new_game_field = $previous_version < 22 && 'msc_game' === $type && in_array( $key, array( 'player_count', 'content_rating' ), true );
+					if ( ! $new_movie_field && ! $new_breed_field && ! $new_affiliate_field && ! $new_game_field && ! ( $previous_version < 14 && 'msc_movie' === $type && 'cast_roles' === $key ) && ! ( $previous_version < 12 && 'msc_franchise' === $type ) && ! ( $previous_version < 11 && 'msc_comic' === $type && 'story_arcs' === $key ) && $previous_version >= 3 && ( 'msc_episode' !== $type || 'external_ids' !== $key ) && ! ( $previous_version < 6 && isset( EntityCatalog::fields( $type )[ $key ] ) ) && ! ( $previous_version < 7 && 'trailers' === $key ) && ! ( $previous_version < 9 && isset( ReviewScores::fields( $type )[ $key ] ) ) ) { continue; }
 					if ( array_key_exists( $key, $schemas[ $type ]['fields'] ) ) {
 						$existing = &$schemas[ $type ]['fields'][ $key ];
 						if ( isset( $field['taxonomy'] ) && ! array_key_exists( 'taxonomy', $existing ) && $existing['type'] === $field['type'] ) { $existing['taxonomy'] = $field['taxonomy']; }

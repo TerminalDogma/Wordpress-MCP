@@ -63,6 +63,24 @@ sh bin/shared-content.sh demo
 
 This creates four branded sites: ComingSoon, SuperHeroHype, GameRevolution and PlayStation LifeStyle, with fictional news, Video Games via IGDB, per-site content-type controls, Sony filtering and dynamic release calendars. Follow [the 2.0 update guide](docs/update-2.0.md) for Mac update commands and private IGDB configuration. It runs a local synchronization worker. See [the ACF guide](multisite-shared-content/docs/acf.md) and [verification/limits](VERIFICATION.md). Build the installable ZIP with `python3 tools/package-msc.py`. See [the TV/Movie field lists and upgrade instructions](multisite-shared-content/docs/content-fields.md).
 
+### Import the existing GameRevolution catalog
+
+The importer reads GameRevolution’s public WordPress API. It maps the overview, release dates, platforms, genres, developers, publishers, player count, ESRB rating, and cover to shared Video Game fields. It uses GameRevolution and IGDB IDs to reuse shared records and fills missing fields on a repeat run. New records follow the Video Games publication default, which is Draft in the standard installation.
+
+```sh
+# Try the example, including its cover and screenshots.
+sh bin/shared-content.sh wp --url=http://localhost:8080/site-c/ --user=1 msc gamerevolution \
+  --game=resident-evil-2-remake --with-screenshots
+
+# Preview the first page of the catalog.
+sh bin/shared-content.sh wp --url=http://localhost:8080/site-c/ --user=1 msc gamerevolution --dry-run
+
+# Import every page with cover images.
+sh bin/shared-content.sh wp --url=http://localhost:8080/site-c/ --user=1 msc gamerevolution --all
+```
+
+Use `--page=N --all` to resume at a reported page. Use `--metadata-only` to skip media downloads or `--with-screenshots` for the full image gallery. Review titles with ambiguous matches and run a single-game import with `--target=<shared-record-uuid>` to connect an existing game. The API lists release dates and platforms separately, so imported date rows show a platform and region as unspecified. The migration imports game entries. Reviews and article pages use their own workflows.
+
 ## DogTime on Site E
 
 From the existing multisite checkout, install Site E with:

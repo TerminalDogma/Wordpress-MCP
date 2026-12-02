@@ -17,7 +17,7 @@ final class Attribution {
     public static function source_html( array $source ): string {
         $html = '<span class="msc-source"><a href="' . esc_url( $source['url'] ?? '' ) . '" rel="license noopener">' . esc_html( $source['attribution'] ?? $source['provider'] ?? 'Source' ) . '</a>';
         if ( ! empty( $source['credit'] ) ) { $html .= ' · ' . esc_html( $source['credit'] ); }
-        $html .= ' · <a href="' . esc_url( $source['license_url'] ?? '' ) . '" rel="license">' . esc_html( $source['license'] ?? '' ) . '</a>';
+        if ( ! empty( $source['license'] ) ) { $html .= ' · <a href="' . esc_url( $source['license_url'] ?? '' ) . '" rel="license">' . esc_html( $source['license'] ) . '</a>'; }
         if ( ! empty( $source['changes'] ) ) { $html .= ' · ' . esc_html( $source['changes'] ); }
         return $html . '</span>';
     }

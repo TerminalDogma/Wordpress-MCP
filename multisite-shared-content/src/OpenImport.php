@@ -9,7 +9,7 @@ final class OpenImport {
     }
     public static function matches( string $type, array $ids ): array {
         global $wpdb; $clauses = array(); $params = array( $type );
-        foreach ( array( 'wikidata', 'tvmaze', 'imdb', 'igdb', 'gcd' ) as $provider ) {
+        foreach ( array( 'wikidata', 'tvmaze', 'imdb', 'igdb', 'gcd', 'gamerevolution' ) as $provider ) {
             if ( ! isset( $ids[ $provider ] ) || '' === (string) $ids[ $provider ] ) { continue; }
             $clauses[] = "JSON_UNQUOTE(JSON_EXTRACT(data,'$.external_ids." . $provider . "'))=%s"; $params[] = (string) $ids[ $provider ];
         }
@@ -17,7 +17,7 @@ final class OpenImport {
         $found = $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM ' . Database::table( 'records' ) . ' WHERE type=%s AND (' . implode( ' OR ', $clauses ) . ') ORDER BY id LIMIT 3', ...$params ) );
         return array_map( static fn( $id ) => Plugin::store()->get( (int) $id ), $found );
     }
-    private static function compatible( array $record, array $ids ): void {
+    public static function compatible( array $record, array $ids ): void {
         if ( 'active' !== $record['state'] ) { throw new SourceError( 'The matching record is archived or trashed. Review it first.', 409 ); }
         foreach ( $ids as $provider => $id ) { if ( isset( $record['data']['external_ids'][ $provider ] ) && (string) $record['data']['external_ids'][ $provider ] !== (string) $id ) { throw new SourceError( 'The destination identifies a different ' . $provider . ' record. Review the identifiers first.', 409 ); } }
     }
@@ -26,7 +26,7 @@ final class OpenImport {
         if ( ! $r || 'msc_show' !== $r['type'] || 'active' !== $r['state'] || ! Schema::enabled( 'msc_show' ) || (string) ( $r['data']['external_ids']['tvmaze'] ?? '' ) !== $tvmaze ) { throw new SourceError( 'Import or connect the matching TV Show first, then select it as this Episode’s parent.' ); }
         return $r;
     }
-    private static function fit( string $type, array $fields, array &$warnings ): array {
+    public static function fit( string $type, array $fields, array &$warnings ): array {
         $schema = Schema::get( $type ); $canonical = Schema::defaults()[ $type ]['fields']; $result = array();
         foreach ( $fields as $key => $value ) {
             $destination = $key;
@@ -74,12 +74,12 @@ final class OpenImport {
         $s = OpenClient::fresh( 'msc_open_' . $kind . '_' . $token );
         if ( ! is_array( $s ) || ( $s['owner'] ?? array() ) !== array( get_current_network_id(), get_current_blog_id(), get_current_user_id() ) ) { throw new SourceError( 'This preview expired or belongs to another user or site. Search again.', 403 ); } return $s;
     }
-    private static function locked( array $ids, callable $callback ) {
+    public static function locked( array $ids, callable $callback ) {
         $keys = array(); foreach ( $ids as $provider => $values ) { foreach ( (array) $values as $id ) { $keys[] = 'open:identity:' . $provider . ':' . $id; } } $keys = array_values( array_unique( $keys ) ); sort( $keys );
         $lock = static function ( int $i ) use ( &$lock, $keys, $callback ) { return isset( $keys[ $i ] ) ? Database::lock( $keys[ $i ], static fn() => $lock( $i + 1 ) ) : $callback(); }; return $lock( 0 );
     }
     public static function hash( $value ): string { return hash( 'sha256', wp_json_encode( $value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) ); }
-    private static function provenance( array $data, array $values, array $s ): array {
+    public static function provenance( array $data, array $values, array $s ): array {
         $metadata = (array) ( $data['additional_metadata'] ?? array() ); $open = (array) ( $metadata['open_import'] ?? array() );
         foreach ( $values as $key => $value ) { if ( 'additional_metadata' === $key || 'external_ids' === $key ) { continue; } $open['fields'][ $key ] = array( 'hash' => self::hash( $value ), 'source' => $s['field_sources'][ $key ] ?? $s['source'] ); }
         $open['last_import'] = array( 'provider' => $s['provider'], 'id' => $s['id'], 'at' => gmdate( 'c' ), 'details' => $s['details'] ?? array() );

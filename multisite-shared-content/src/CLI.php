@@ -10,6 +10,81 @@ final class CLI {
 	 * : Maximum jobs; runtime is capped at 20 seconds.
 	 */
 	public function queue( $args, $assoc ): void { \WP_CLI::log( wp_json_encode( Queue::run( (int) ( $assoc['limit'] ?? 100 ) ) ) ); }
+	/**
+	 * Import GameRevolution's published game catalog into shared Video Games drafts.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--game=<game>]
+	 * : Import one GameRevolution game URL, slug or numeric post ID.
+	 *
+	 * [--target=<uuid>]
+	 * : Connect the selected game to an existing shared record after reviewing its identity.
+	 *
+	 * [--page=<number>]
+	 * : Start with this catalog page. Defaults to 1.
+	 *
+	 * [--all]
+	 * : Continue from the starting page through the end of the catalog.
+	 *
+	 * [--dry-run]
+	 * : Show proposed changes without saving fields or downloading artwork.
+	 *
+	 * [--metadata-only]
+	 * : Import fields only.
+	 *
+	 * [--with-screenshots]
+	 * : Download available screenshots as well as the cover.
+	 */
+	public function gamerevolution( $args, $assoc ): void {
+		$game = $assoc['game'] ?? '';
+		$target = $assoc['target'] ?? '';
+		$page = $assoc['page'] ?? '1';
+		$all = ! empty( $assoc['all'] );
+		if ( ! preg_match( '/^[1-9][0-9]{0,7}$/D', $page ) || ( $game && ( $all || isset( $assoc['page'] ) ) ) || ( $target && ( ! $game || ! wp_is_uuid( $target ) ) ) || isset( $assoc['metadata-only'], $assoc['with-screenshots'] ) ) {
+			\WP_CLI::error( 'Use --game for a single entry or --page and --all for the catalog. Use --target only with one game, and choose one media option.' );
+		}
+		$media = ! isset( $assoc['metadata-only'] );
+		$screenshots = ! empty( $assoc['with-screenshots'] );
+		$dry_run = ! empty( $assoc['dry-run'] );
+		$failures = 0;
+		$read = 0;
+		$page = (int) $page;
+		try {
+			GameRevolutionImport::allowed();
+			do {
+				$batch = $game ? array( 'games' => array( GameRevolutionSource::game( $game ) ), 'next' => null ) : GameRevolutionSource::page( $page );
+				if ( ! $game ) { \WP_CLI::log( 'Catalog page ' . $page . ' (' . count( $batch['games'] ) . ' games)' ); }
+				foreach ( $batch['games'] as $row ) {
+					++$read;
+					$id = $row['id'] ?? '?';
+					try {
+						$result = GameRevolutionImport::save( $row, $dry_run, $media, $screenshots, $target );
+						$record = $result['record'];
+						if ( ! $dry_run && $record ) {
+							$local = Plugin::store()->mapping( (int) $record['id'] );
+							if ( ! $local || (int) $local['version'] !== (int) $record['version'] ) {
+								Plugin::materializer()->sync( (int) $record['id'], get_current_blog_id() );
+							}
+						}
+						\WP_CLI::log( $id . ' ' . $result['title'] . ' — ' . $result['status'] . ( $record ? ' · ' . $record['uuid'] : '' ) );
+						if ( $dry_run ) { \WP_CLI::log( '  ' . implode( ', ', $result['fields'] ) . ( $result['cover'] ? ' · cover' : '' ) . ( $result['screenshots'] ? ' · ' . $result['screenshots'] . ' screenshots' : '' ) ); }
+						foreach ( $result['warnings'] as $warning ) { \WP_CLI::warning( $id . ': ' . $warning ); }
+					} catch ( \Throwable $error ) {
+						++$failures;
+						\WP_CLI::warning( $id . ': ' . $error->getMessage() );
+					}
+				}
+				$page = $batch['next'];
+				if ( $all && $page ) { sleep( 1 ); }
+			} while ( $all && $page );
+		} catch ( \Throwable $error ) {
+			\WP_CLI::error( $error->getMessage() . ( $game ? '' : ' Resume with --page=' . $page . '.' ) );
+		}
+		if ( $failures ) { \WP_CLI::error( $failures . ' game records need review. Retry the reported IDs individually with --game.' ); }
+		if ( $page ) { \WP_CLI::log( 'Next catalog page: --page=' . $page ); }
+		\WP_CLI::success( $read . ( $dry_run ? ' game records checked.' : ' game records processed. Review imported drafts under Video Games.' ) );
+	}
     /** Rebuild complete training drafts, replacing untouched old stubs. ## OPTIONS
      * [--resume=<token>]
      * : Resume an interrupted import token printed by this command.
