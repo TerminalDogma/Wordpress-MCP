@@ -70,7 +70,7 @@ The importer reads GameRevolution’s public WordPress API. It maps the overview
 ```sh
 # Try the example, including its cover and screenshots.
 sh bin/shared-content.sh wp --url=http://localhost:8080/site-c/ --user=1 msc gamerevolution \
-  --game=resident-evil-2-remake --with-screenshots
+  --game=739224 --with-screenshots
 
 # Preview the first page of the catalog.
 sh bin/shared-content.sh wp --url=http://localhost:8080/site-c/ --user=1 msc gamerevolution --dry-run
@@ -80,6 +80,17 @@ sh bin/shared-content.sh wp --url=http://localhost:8080/site-c/ --user=1 msc gam
 ```
 
 Use `--page=N --all` to resume at a reported page. Use `--metadata-only` to skip media downloads or `--with-screenshots` for the full image gallery. Review titles with ambiguous matches and run a single-game import with `--target=<shared-record-uuid>` to connect an existing game. The API lists release dates and platforms separately, so imported date rows show a platform and region as unspecified. The migration imports game entries. Reviews and article pages use their own workflows.
+
+#### Import when the API returns HTTP 403
+
+A slug lookup can also use the individual REST URL advertised on the game page. For requests denied by the source, import GameRevolution’s exported JSON through standard input. A raw REST game response, collection response, or catalog export is accepted. `--metadata-only` runs fully offline.
+
+```sh
+sh bin/shared-content.sh wp --url=http://localhost:8080/site-c/ --user=1 msc gamerevolution \
+  --input=- --metadata-only < gamerevolution-games.json
+```
+
+With shell access to GameRevolution’s WordPress installation, run `wp eval-file /path/to/tools/gamerevolution-export.php 1 > gamerevolution-games.json` there. The number selects a catalog page. The export includes screenshot URLs and the total page count. Run the local import for each exported page. Use `--with-screenshots` in place of `--metadata-only` to download the artwork from the URLs in the export.
 
 ## DogTime on Site E
 

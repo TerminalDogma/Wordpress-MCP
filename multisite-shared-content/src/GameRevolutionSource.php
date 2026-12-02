@@ -8,12 +8,17 @@ final class GameRevolutionSource {
 	private const GAME_FIELDS = 'id,slug,title,excerpt,meta,featured_media,_links,_embedded';
 	private const TERMS = array( 'developer' => 'developers', 'publisher' => 'publishers', 'platform' => 'platforms', 'genre' => 'genres' );
 
+	private static function request( string $url, string $accept ) {
+		return wp_safe_remote_get( $url, array(
+			'timeout' => 20, 'redirection' => 0, 'limit_response_size' => 5 * MB_IN_BYTES,
+			'user-agent' => 'MultisiteSharedContent/' . MSC_VERSION . ' (GameRevolution importer; https://github.com/TerminalDogma/Wordpress-MCP)',
+			'headers' => array( 'Accept' => $accept ),
+		) );
+	}
+
 	private static function get( string $route, array $params ): array {
 		$url = add_query_arg( $params, self::SITE . '/wp-json/wp/v2/' . $route );
-		$response = wp_safe_remote_get( $url, array(
-			'timeout' => 20, 'redirection' => 0, 'limit_response_size' => 5 * MB_IN_BYTES,
-			'headers' => array( 'Accept' => 'application/json' ),
-		) );
+		$response = self::request( $url, 'application/json' );
 		if ( is_wp_error( $response ) ) { throw new SourceError( 'The WordPress server could not reach the GameRevolution API. ' . $response->get_error_message(), 502 ); }
 		$status = wp_remote_retrieve_response_code( $response );
 		$body = json_decode( wp_remote_retrieve_body( $response ), true, 64 );
@@ -21,6 +26,10 @@ final class GameRevolutionSource {
 		if ( 429 === $status || 503 === $status ) {
 			$retry = sanitize_text_field( (string) wp_remote_retrieve_header( $response, 'retry-after' ) );
 			throw new SourceError( 'GameRevolution is busy.' . ( $retry ? ' Retry-After: ' . $retry . '.' : ' Retry later.' ), 429 );
+		}
+		if ( 403 === $status ) {
+			$detail = mb_substr( self::clean( $body['message'] ?? '' ), 0, 300 );
+			throw new SourceError( 'GameRevolution denied access to /wp-json/wp/v2/' . $route . ' (HTTP 403).' . ( $detail ? ' ' . $detail : '' ) . ' Import a GameRevolution export with --input=- instead.', 403 );
 		}
 		if ( 200 !== $status || ! is_array( $body ) ) { throw new SourceError( 'GameRevolution returned HTTP ' . $status . ' for ' . $route . '.', 404 === $status ? 404 : 502 ); }
 		return array( 'data' => $body, 'pages' => (int) wp_remote_retrieve_header( $response, 'x-wp-totalpages' ) );
@@ -47,9 +56,47 @@ final class GameRevolutionSource {
 		}
 		if ( preg_match( '/^[1-9][0-9]{0,10}$/D', $input ) ) { return self::get( 'game/' . $input, self::query() )['data']; }
 		if ( ! preg_match( '/^[a-z0-9%-][a-z0-9%-]{0,199}$/D', $input ) ) { throw new SourceError( 'Invalid GameRevolution game slug.' ); }
-		$games = self::get( 'game', array( 'slug' => $input, 'per_page' => 1 ) + self::query() )['data'];
+		try {
+			$games = self::get( 'game', array( 'slug' => $input, 'per_page' => 1 ) + self::query() )['data'];
+		} catch ( SourceError $error ) {
+			if ( 403 !== $error->status || ! ( $id = self::advertised_id( $input ) ) ) { throw $error; }
+			$game = self::get( 'game/' . $id, self::query() )['data'];
+			if ( (string) ( $game['id'] ?? '' ) !== $id || ( $game['slug'] ?? '' ) !== $input ) { throw new SourceError( 'GameRevolution returned a different game than the one requested.', 502 ); }
+			return $game;
+		}
 		if ( empty( $games[0] ) ) { throw new SourceError( 'GameRevolution has no published game with that slug.', 404 ); }
 		return $games[0];
+	}
+
+	private static function advertised_id( string $slug ): string {
+		$response = self::request( self::SITE . '/game/' . $slug, 'text/html' );
+		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) { return ''; }
+		$tags = new \WP_HTML_Tag_Processor( wp_remote_retrieve_body( $response ) );
+		while ( $tags->next_tag( 'LINK' ) ) {
+			if ( 'application/json' !== $tags->get_attribute( 'type' ) || 'alternate' !== $tags->get_attribute( 'rel' ) ) { continue; }
+			$link = $tags->get_attribute( 'href' );
+			if ( is_string( $link ) && preg_match( '#^https://www\.gamerevolution\.com/wp-json/wp/v2/game/([1-9][0-9]{0,10})$#D', $link, $match ) ) { return $match[1]; }
+		}
+		return '';
+	}
+
+	public static function read_export( string $path ): array {
+		$limit = 32 * MB_IN_BYTES;
+		if ( '-' === $path ) {
+			$json = stream_get_contents( STDIN, $limit + 1 );
+		} else {
+			if ( str_contains( $path, '://' ) || ! is_file( $path ) || ! is_readable( $path ) ) { throw new SourceError( 'Use a readable JSON file or --input=- to read from standard input.' ); }
+			$json = file_get_contents( $path, false, null, 0, $limit + 1 );
+		}
+		if ( ! is_string( $json ) || strlen( $json ) > $limit ) { throw new SourceError( 'Read failed or the file exceeds 32 MB. Export the catalog one page at a time.' ); }
+		$data = json_decode( $json, true, 64 );
+		if ( ! is_array( $data ) ) { throw new SourceError( 'Expected GameRevolution REST JSON or a catalog export.' ); }
+		$games = $data['games'] ?? ( array_is_list( $data ) ? $data : ( isset( $data['id'] ) ? array( $data ) : null ) );
+		$media = $data['media'] ?? array();
+		if ( ! is_array( $games ) || ! array_is_list( $games ) || ! is_array( $media ) || ! array_is_list( $media ) || array_filter( $games, static fn( $row ) => ! is_array( $row ) ) || array_filter( $media, static fn( $row ) => ! is_array( $row ) ) ) {
+			throw new SourceError( 'Expected game records and an optional list of media entries in the JSON export.' );
+		}
+		return array( 'games' => $games, 'media' => $media, 'next' => null );
 	}
 
 	private static function clean( $value ): string {
@@ -89,15 +136,18 @@ final class GameRevolutionSource {
 		return self::SITE . $parts['path'];
 	}
 
-	public static function screenshots( array $ids ): array {
+	public static function screenshots( array $ids, ?array $media = null ): array {
 		$ids = array_slice( array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) ), 0, 100 );
 		if ( ! $ids ) { return array(); }
-		$list = self::get( 'media', array( 'include' => implode( ',', $ids ), 'per_page' => count( $ids ), '_fields' => 'id,source_url' ) )['data'];
+		$list = $media ?? self::get( 'media', array( 'include' => implode( ',', $ids ), 'per_page' => count( $ids ), '_fields' => 'id,source_url' ) )['data'];
 		$urls = array_column( $list, 'source_url', 'id' );
 		$ordered = array();
 		foreach ( $ids as $id ) {
 			$url = self::image_url( $urls[ $id ] ?? '' );
-			if ( ! $url ) { throw new SourceError( 'GameRevolution did not return screenshot ' . $id . '.', 502 ); }
+			if ( ! $url ) {
+				$source = null === $media ? 'GameRevolution' : 'The export';
+				throw new SourceError( $source . ' did not include an image URL for screenshot ' . $id . '.', 502 );
+			}
 			$ordered[] = $url;
 		}
 		return $ordered;

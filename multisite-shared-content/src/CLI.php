@@ -18,6 +18,9 @@ final class CLI {
 	 * [--game=<game>]
 	 * : Import one GameRevolution game URL, slug or numeric post ID.
 	 *
+	 * [--input=<file>]
+	 * : Import a GameRevolution JSON export. Use - to read from standard input.
+	 *
 	 * [--target=<uuid>]
 	 * : Connect the selected game to an existing shared record after reviewing its identity.
 	 *
@@ -38,11 +41,12 @@ final class CLI {
 	 */
 	public function gamerevolution( $args, $assoc ): void {
 		$game = $assoc['game'] ?? '';
+		$input = $assoc['input'] ?? '';
 		$target = $assoc['target'] ?? '';
 		$page = $assoc['page'] ?? '1';
 		$all = ! empty( $assoc['all'] );
-		if ( ! preg_match( '/^[1-9][0-9]{0,7}$/D', $page ) || ( $game && ( $all || isset( $assoc['page'] ) ) ) || ( $target && ( ! $game || ! wp_is_uuid( $target ) ) ) || isset( $assoc['metadata-only'], $assoc['with-screenshots'] ) ) {
-			\WP_CLI::error( 'Use --game for a single entry or --page and --all for the catalog. Use --target only with one game, and choose one media option.' );
+		if ( ! preg_match( '/^[1-9][0-9]{0,7}$/D', $page ) || ( $game && $input ) || ( ( $game || $input ) && ( $all || isset( $assoc['page'] ) ) ) || ( $target && ( ! ( $game || $input ) || ! wp_is_uuid( $target ) ) ) || isset( $assoc['metadata-only'], $assoc['with-screenshots'] ) ) {
+			\WP_CLI::error( 'Choose --game, --input, or live catalog pagination. Use --target with one game and choose one media option.' );
 		}
 		$media = ! isset( $assoc['metadata-only'] );
 		$screenshots = ! empty( $assoc['with-screenshots'] );
@@ -52,14 +56,16 @@ final class CLI {
 		$page = (int) $page;
 		try {
 			GameRevolutionImport::allowed();
+			$export = $input ? GameRevolutionSource::read_export( $input ) : null;
+			if ( $target && $export && 1 !== count( $export['games'] ) ) { throw new SourceError( 'Use --target only with an export containing a single game.' ); }
 			do {
-				$batch = $game ? array( 'games' => array( GameRevolutionSource::game( $game ) ), 'next' => null ) : GameRevolutionSource::page( $page );
-				if ( ! $game ) { \WP_CLI::log( 'Catalog page ' . $page . ' (' . count( $batch['games'] ) . ' games)' ); }
+				$batch = $export ?? ( $game ? array( 'games' => array( GameRevolutionSource::game( $game ) ), 'next' => null ) : GameRevolutionSource::page( $page ) );
+				if ( ! $game && ! $export ) { \WP_CLI::log( 'Catalog page ' . $page . ' (' . count( $batch['games'] ) . ' games)' ); }
 				foreach ( $batch['games'] as $row ) {
 					++$read;
 					$id = $row['id'] ?? '?';
 					try {
-						$result = GameRevolutionImport::save( $row, $dry_run, $media, $screenshots, $target );
+						$result = GameRevolutionImport::save( $row, $dry_run, $media, $screenshots, $target, $export['media'] ?? null );
 						$record = $result['record'];
 						if ( ! $dry_run && $record ) {
 							$local = Plugin::store()->mapping( (int) $record['id'] );
@@ -79,9 +85,12 @@ final class CLI {
 				if ( $all && $page ) { sleep( 1 ); }
 			} while ( $all && $page );
 		} catch ( \Throwable $error ) {
-			\WP_CLI::error( $error->getMessage() . ( $game ? '' : ' Resume with --page=' . $page . '.' ) );
+			\WP_CLI::error( $error->getMessage() . ( $game || $input ? '' : ' Resume the live import with --page=' . $page . '.' ) );
 		}
-		if ( $failures ) { \WP_CLI::error( $failures . ' game records need review. Retry the reported IDs individually with --game.' ); }
+		if ( $failures ) {
+			$retry = $input ? ' Review the reported records and retry the export.' : ' Retry the reported IDs individually with --game.';
+			\WP_CLI::error( $failures . ' game records need review.' . $retry );
+		}
 		if ( $page ) { \WP_CLI::log( 'Next catalog page: --page=' . $page ); }
 		\WP_CLI::success( $read . ( $dry_run ? ' game records checked.' : ' game records processed. Review imported drafts under Video Games.' ) );
 	}

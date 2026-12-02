@@ -36,13 +36,13 @@ final class GameRevolutionImport {
 		return null === $value || '' === $value || array() === $value;
 	}
 
-	public static function save( array $game, bool $dry_run, bool $media, bool $screenshots, string $target = '' ): array {
+	public static function save( array $game, bool $dry_run, bool $media, bool $screenshots, string $target = '', ?array $exported_media = null ): array {
 		self::allowed();
 		$source = GameRevolutionSource::normalize( $game );
 		$ids = $source['external_ids'];
 		$title = $source['fields']['title'];
 		$locks = $ids + array( 'game_title' => hash( 'sha256', EntityCatalog::name( $title ) ) );
-		return OpenImport::locked( $locks, static function () use ( $source, $ids, $title, $dry_run, $media, $screenshots, $target ): array {
+		return OpenImport::locked( $locks, static function () use ( $source, $ids, $title, $dry_run, $media, $screenshots, $target, $exported_media ): array {
 			$record = self::destination( $ids, $target );
 			Permissions::require( $record ? 'msc_edit_global' : 'msc_create_global', 'msc_game' );
 			$schema = Schema::get( 'msc_game' )['fields'];
@@ -78,7 +78,7 @@ final class GameRevolutionImport {
 				if ( $gallery ) {
 					$images = array();
 					try {
-						foreach ( GameRevolutionSource::screenshots( $source['screenshot_ids'] ) as $index => $url ) {
+						foreach ( GameRevolutionSource::screenshots( $source['screenshot_ids'], $exported_media ) as $index => $url ) {
 							$images[] = MediaImport::import( $url, $title . ' screenshot ' . ( $index + 1 ), $source['source']['url'], 'GameRevolution screenshot' );
 						}
 						$values['promotional_images'] = $images;
