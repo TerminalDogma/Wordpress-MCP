@@ -24,6 +24,7 @@ case "${1:-setup}" in
     wp --user=1 msc timeline
     wp --user=1 eval-file /msc-examples/franchise-demo.php
     network_homepages
+    wp --user=1 eval-file /msc-examples/comingsoon-weekly-demo.php
     docker compose up -d shared-worker
     ;;
   dogtime-demo)
@@ -113,6 +114,7 @@ case "${1:-setup}" in
     ;;
   iron-man-coverage) wp --user=1 eval-file /msc-examples/iron-man-network-coverage.php ;;
   network-homepages) network_homepages ;;
+  comingsoon-weekly-demo) wp --user=1 eval-file /msc-examples/comingsoon-weekly-demo.php ;;
   realitytea-catalog)
     network_homepages
     wp --user=1 eval-file /msc-examples/realitytea-catalog.php
@@ -163,5 +165,5 @@ case "${1:-setup}" in
     docker compose run --rm -T -e MSC_DISPOSABLE_TESTS=1 cli --url="$site_a_url" eval-file /msc-tests/upcoming-releases.php
     ;;
   stop) docker compose down ;;
-  *) echo 'Usage: sh bin/shared-content.sh setup|network-homepages|realitytea-catalog|realitytea-artwork|dogtime-demo|gamerevolution-demo|takeover-demo|star-wars-demo|comingsoon-preview|comingsoon-preview-b|comingsoon-preview-c|comingsoon-preview-d|comingsoon-abc-previews|comingsoon-detail-previews|comingsoon-research-previews|comingsoon-studio-previews|comingsoon-layout-previews|comingsoon-release-previews|restore-demo-genres|training|timeline|movie-preview|movie-portraits|iron-man-coverage|franchise-demo|demo|style|queue|test|stop|wp [WP-CLI arguments]' >&2; exit 2 ;;
+  *) echo 'Usage: sh bin/shared-content.sh setup|network-homepages|comingsoon-weekly-demo|realitytea-catalog|realitytea-artwork|dogtime-demo|gamerevolution-demo|takeover-demo|star-wars-demo|comingsoon-preview|comingsoon-preview-b|comingsoon-preview-c|comingsoon-preview-d|comingsoon-abc-previews|comingsoon-detail-previews|comingsoon-research-previews|comingsoon-studio-previews|comingsoon-layout-previews|comingsoon-release-previews|restore-demo-genres|training|timeline|movie-preview|movie-portraits|iron-man-coverage|franchise-demo|demo|style|queue|test|stop|wp [WP-CLI arguments]' >&2; exit 2 ;;
 esac

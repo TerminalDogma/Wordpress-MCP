@@ -114,6 +114,8 @@ The two gaming homepages use the games calendar and show platform names on the c
 
 **Across the Network** runs under the weekly release section on ComingSoon, SuperHeroHype, GameRevolution, and PlayStation LifeStyle. Each homepage shows up to four public posts from the other three sites, ranked by total Jetpack Stats views over seven days. Each source site refreshes its own ranking through hourly WordPress cron. Featured Posts and recent stories fill open slots when Stats data is unavailable. The cards use each source site's logo and link to the original article.
 
+Run `sh bin/shared-content.sh comingsoon-weekly-demo` to populate the local ComingSoon weekly lineup with original series posters and episodes. The demo covers the current week and the following three weeks. Run the command again to move the sample schedule forward while preserving dates edited in WordPress.
+
 Run this command to add Reality Tea to an existing local network or refresh its examples.
 
 ```sh
