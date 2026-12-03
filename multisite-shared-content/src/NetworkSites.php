@@ -16,6 +16,11 @@ final class NetworkSites {
     }
     public static function key( string $path ): string { return array( '/site-a/' => 'a', '/site-b/' => 'b', '/site-c/' => 'c', '/site-d/' => 'd', '/site-e/' => 'e', '/site-f/' => 'f' )[ $path ] ?? ''; }
     public static function identity(): array { $key = get_option( 'msc_site_identity', 'a' ); return self::profiles()[ $key ] ?? self::profiles()['a']; }
+    public static function show_in_catalog( array $record ): bool {
+        if ( 'msc_show' !== $record['type'] || 'f' !== get_option( 'msc_site_identity', '' ) ) { return true; }
+        $genres = array_map( 'sanitize_title', (array) ( $record['data']['genres'] ?? array() ) );
+        return (bool) array_intersect( $genres, array( 'reality-tv', 'reality', 'reality-television', 'reality-show', 'reality-tv-series', 'reality-television-series' ) );
+    }
     public static function setup(): void {
         if ( ! current_user_can( 'manage_network_options' ) ) { throw new \RuntimeException( 'Network administrator permission required.' ); }
         \WP_Theme::network_enable_theme( 'msc-screening-room' );

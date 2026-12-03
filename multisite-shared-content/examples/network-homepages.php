@@ -1,6 +1,6 @@
 <?php
 /** Seed the local editorial homepage examples and the Reality Tea catalog. */
-use MSC\{ArticleMentions, Database, NetworkSites, Plugin, Schema};
+use MSC\{ArticleMentions, Database, NetworkSites, Plugin, ReleaseCalendar, Schema};
 
 if ( 'local' !== wp_get_environment_type() || ! current_user_can( 'manage_network_options' ) ) {
     WP_CLI::error( 'Run the homepage examples as a network administrator on a local installation.' );
@@ -104,6 +104,24 @@ Database::lock( 'network-homepage-examples', static function () use ( $site_id )
                 'genres' => array( 'Reality TV' ), 'premiere_date' => current_datetime()->modify( $day )->format( 'Y-m-d' ),
                 'actors' => $person ? array( $person ) : array(), 'number_of_seasons' => 1,
                 'poster' => $media( $key . '-poster', $title . ' poster' ), 'featured_image' => $media( $key, $title . ' publicity still' ),
+            ) );
+        }
+
+        $today = current_datetime();
+        $week = ReleaseCalendar::range( $today->format( 'Y-m' ), 'week', $today->format( 'Y-m-d' ) );
+        $last = ( new DateTimeImmutable( $week['end'], wp_timezone() ) )->modify( '-1 day' )->format( 'Y-m-d' );
+        $weekly = array(
+            array( 'Reunion Room', 'Hosts and cast members revisit the decisions that changed the season, from the first shared dinner to the final service.', 'reunion', 'reunion-poster', '20:00', 'network', 'Studio Eight' ),
+            array( 'The Final Plate', 'Returning bakers get one last chance to revise a signature dish with the same pantry and a shorter clock.', 'alex-cho', 'alex-cho-poster', '19:30', 'streaming_service', 'Hulu' ),
+            array( 'The Route Reset', 'Former teams take on a fresh course and choose which earlier challenge to attempt again.', 'second-route', 'second-route-poster', '21:00', 'network', 'Fieldhouse TV' ),
+        );
+        foreach ( $weekly as $offset => list( $title, $synopsis, $picture, $poster, $airtime, $outlet, $channel ) ) {
+            $catalog( 'msc_show', array(
+                'slug' => sanitize_title( $title ), 'title' => $title, 'genres' => array( 'Reality TV' ),
+                'content' => '<p><em>Fictional series and schedule for the network prototype.</em></p><p>' . esc_html( $synopsis ) . '</p>',
+                'excerpt' => $synopsis, 'premiere_date' => min( $last, $today->modify( '+' . $offset . ' days' )->format( 'Y-m-d' ) ),
+                'air_time' => $airtime, 'time_zone' => 'America/New_York', $outlet => $channel,
+                'poster' => $media( $poster, $title . ' poster' ), 'featured_image' => $media( $picture, $title . ' publicity still' ),
             ) );
         }
 

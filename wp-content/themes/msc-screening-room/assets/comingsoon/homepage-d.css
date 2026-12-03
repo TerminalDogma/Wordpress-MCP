@@ -301,6 +301,29 @@
 .csd-movies { background: var(--csd-paper); }
 .csd-week { background: var(--csd-week); color: #fff; }
 .csd-empty { margin: 0; font-size: .9rem; }
+.csd-week--lead { background: var(--csd-paper); color: var(--csd-ink); }
+.csd-week.csd-week--lead .csd-kicker, .csd-week.csd-week--lead .csd-release time { color: #95235e; }
+.csd-week.csd-week--lead .csd-release-kind { color: #635664; }
+.csd-week.csd-week--lead .csd-poster { background: #eadbe5; }
+.csd-people { background: var(--csd-week); color: #fff; padding-block: clamp(1.5rem, 3.5vw, 2.25rem); }
+.csd-people-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: clamp(.65rem, 2vw, 1.15rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.csd-people-grid a { display: block; }
+.csd-people-grid a:hover h3 { text-decoration: underline; text-underline-offset: .15em; }
+.csd-people-grid h3 { margin: .55rem 0 0; font-size: clamp(1.05rem, 2vw, 1.45rem); line-height: 1.1; }
+.csd-person-art { aspect-ratio: 4 / 5; overflow: hidden; border-radius: .45rem; background: #332132; }
+.csd-person-art > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 27%; }
+.csd-person-initials { display: grid; place-items: center; height: 100%; background: #75415d; color: #fff2fa; font: 700 clamp(2rem, 4vw, 3.1rem) Unna, Georgia, serif; }
+.csd-people-grid li:nth-child(3n + 2) .csd-person-initials { background: #9b4876; }
+.csd-people-grid li:nth-child(3n) .csd-person-initials { background: #604368; }
+@media (max-width: 850px) { .csd-people-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 500px) { .csd-people-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .csd-section-heading {
     display: flex;
@@ -347,6 +370,8 @@
 .csd-poster .art-placeholder { position: absolute; inset: 0; }
 .csd-poster .art-placeholder span { font-size: clamp(2.5rem, 7vw, 5rem); }
 .csd-release time { display: block; margin: .5rem 0 .19rem; color: #525147; font-size: .67rem; font-weight: 800; text-transform: uppercase; }
+.csd-release-when { display: flex; flex-wrap: wrap; gap: .1rem .5rem; align-items: baseline; margin: .5rem 0 .19rem; }
+.csd-release-when time { margin: 0; }
 .csd-week .csd-release time { color: var(--csd-accent); }
 .csd-release h3 { margin: 0; font-size: clamp(.95rem, 1.5vw, 1.15rem); line-height: 1.17; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .csd-poster + h3 { margin-top: .5rem; }

@@ -5,6 +5,7 @@ require_once get_template_directory() . '/inc/comingsoon-preview.php';
 
 $preview = ! empty( $args['preview'] );
 $identity = $preview ? 'a' : msc_network_homepage_identity();
+$is_realitytea = 'f' === $identity;
 $profile = NetworkSites::profiles()[ $identity ];
 $settings = msc_network_homepage_sections( $identity );
 $brand = $profile['name'];
@@ -17,13 +18,13 @@ $latest = get_posts( array(
 	'msc_cs_d_include_samples' => true,
 ) );
 $release_type = $settings['type'];
-$releases = array_slice( msc_cs_releases( $release_type ), 0, 5 );
+$releases = $is_realitytea ? array() : array_slice( msc_cs_releases( $release_type ), 0, 5 );
 $week = msc_cs_d_week( $release_type );
 $calendar = NetworkSites::calendar_url();
 $week_url = add_query_arg( array( 'calendar_view' => 'week', 'calendar_date' => $week['date'] ), $calendar );
 $catalog = array_filter( array( $settings['catalog'] => get_post_type_archive_link( $release_type ) ) );
 if ( $catalog && 'msc_movie' !== $release_type ) { $week_url = add_query_arg( 'release_type', $release_type, $week_url ); }
-if ( 'f' === $identity && ( $people = get_post_type_archive_link( 'msc_person' ) ) ) { $catalog['People'] = $people; }
+if ( $is_realitytea && ( $people = get_post_type_archive_link( 'msc_person' ) ) ) { $catalog['People'] = $people; }
 $nav = array( 'News' => '#latest' );
 foreach ( $settings['nav'] as $label ) {
 	$nav[ $label ] = match ( true ) {
@@ -79,6 +80,7 @@ $release_card = static function ( array $item, bool $weekly = false ) use ( $ide
 	$platforms = array_slice( $item['platforms'] ?? array(), 0, 3 );
 	$kind = $platforms && 'msc_game' === $record['type'] ? implode( ' · ', $platforms ) : $item['kind'];
 	$service = $item['service'] ?? null;
+	$airtime = $item['airtime'] ?? array();
 	$date = isset( $item['date'] ) ? new DateTimeImmutable( $item['date'], wp_timezone() ) : null;
 	?>
 	<li class="csd-release">
@@ -88,12 +90,48 @@ $release_card = static function ( array $item, bool $weekly = false ) use ( $ide
 				<?php if ( $review ) { ?><span class="csd-score<?php echo $review['award'] ? ' award-' . esc_attr( $review['award'] ) : ''; ?>"><strong><?php echo esc_html( Reviews::number( $review['score'] ) ); ?><small>/10</small></strong><span><?php echo empty( $review['sample'] ) ? 'Review score' : 'Sample score'; ?></span></span><?php } ?>
 				<?php if ( $service ) { ?><span class="csd-service"><?php if ( $service['logo'] ) { ?><img src="<?php echo esc_url( $service['logo'] ); ?>" alt="" loading="lazy"><?php } ?><?php echo esc_html( $service['title'] ); ?></span><?php } ?>
 			</div>
-			<?php if ( $date ) { ?><time datetime="<?php echo esc_attr( $item['date'] ); ?>"><?php echo esc_html( wp_date( $weekly ? 'D · M j' : 'M j', $date->getTimestamp() ) ); ?></time><?php } ?>
+			<?php if ( $date ) { ?>
+				<div class="csd-release-when">
+					<time datetime="<?php echo esc_attr( $item['date'] ); ?>"><?php echo esc_html( wp_date( $weekly ? 'D · M j' : 'M j', $date->getTimestamp() ) ); ?></time>
+					<?php if ( $airtime ) { ?><time datetime="<?php echo esc_attr( $airtime['html_time'] ); ?>"><?php echo esc_html( $airtime['label'] ); ?></time><?php } ?>
+				</div>
+			<?php } ?>
 			<h3><?php echo esc_html( $item['title'] ); ?></h3>
 			<span class="csd-release-kind"><?php echo esc_html( $kind ); ?></span>
 		</a>
 	</li>
 	<?php
+};
+
+$weekly_section = static function () use ( $week, $preview, $settings, $week_url, $release_card, $is_realitytea ): void {
+?>
+	<?php if ( ! $preview || $week['items'] ) { ?>
+	<section class="csd-week<?php echo $is_realitytea ? ' csd-week--lead' : ''; ?>" aria-labelledby="csd-week-title">
+		<div class="csd-frame">
+			<div class="csd-section-heading">
+				<div>
+					<span class="csd-kicker"><?php
+						if ( $week['catalog'] ) {
+							echo 'From the catalog';
+						} else {
+							$start = new DateTimeImmutable( $week['start'], wp_timezone() );
+							$last = ( new DateTimeImmutable( $week['end'], wp_timezone() ) )->modify( '-1 day' );
+							echo esc_html( wp_date( 'M j', $start->getTimestamp() ) . ' – ' . wp_date( 'M j', $last->getTimestamp() ) );
+						}
+					?></span>
+					<h2 id="csd-week-title"><?php echo esc_html( $week['catalog'] && ! $preview ? 'From the TV & Streaming Catalog' : $settings['week'] ); ?></h2>
+				</div>
+				<a class="csd-button csd-button--light" href="<?php echo esc_url( $week_url ); ?>">All releases this week</a>
+			</div>
+			<?php if ( $week['items'] ) { ?>
+				<ul class="csd-releases" aria-labelledby="csd-week-title" tabindex="0">
+					<?php foreach ( $week['items'] as $item ) { $release_card( $item, true ); } ?>
+				</ul>
+			<?php } else { ?><p class="csd-empty">No releases are scheduled for this week.</p><?php } ?>
+		</div>
+	</section>
+	<?php } ?>
+<?php
 };
 
 ?><!doctype html>
@@ -140,6 +178,7 @@ $release_card = static function ( array $item, bool $weekly = false ) use ( $ide
 		</div>
 	</section>
 	<?php } ?>
+	<?php if ( $is_realitytea ) { $weekly_section(); } ?>
 	<?php if ( $releases ) { ?>
 	<section class="csd-movies" aria-labelledby="csd-movies-title">
 		<div class="csd-frame">
@@ -161,32 +200,11 @@ $release_card = static function ( array $item, bool $weekly = false ) use ( $ide
 		</div>
 	</section>
 	<?php } ?>
-	<?php if ( ! $preview || $week['items'] ) { ?>
-	<section class="csd-week" aria-labelledby="csd-week-title">
-		<div class="csd-frame">
-			<div class="csd-section-heading">
-				<div>
-					<span class="csd-kicker"><?php
-						if ( $week['catalog'] ) {
-							echo 'From the catalog';
-						} else {
-							$start = new DateTimeImmutable( $week['start'], wp_timezone() );
-							$last = ( new DateTimeImmutable( $week['end'], wp_timezone() ) )->modify( '-1 day' );
-							echo esc_html( wp_date( 'M j', $start->getTimestamp() ) . ' – ' . wp_date( 'M j', $last->getTimestamp() ) );
-						}
-					?></span>
-					<h2 id="csd-week-title"><?php echo esc_html( $week['catalog'] && ! $preview ? 'From the TV & Streaming Catalog' : $settings['week'] ); ?></h2>
-				</div>
-				<a class="csd-button csd-button--light" href="<?php echo esc_url( $week_url ); ?>">All releases this week</a>
-			</div>
-			<?php if ( $week['items'] ) { ?>
-				<ul class="csd-releases" aria-labelledby="csd-week-title" tabindex="0">
-					<?php foreach ( $week['items'] as $item ) { $release_card( $item, true ); } ?>
-				</ul>
-			<?php } else { ?><p class="csd-empty">No releases are scheduled for this week.</p><?php } ?>
-		</div>
-	</section>
-	<?php } ?>
+	<?php if ( $is_realitytea ) {
+		get_template_part( 'parts/realitytea-get-the-tea' );
+	} else {
+		$weekly_section();
+	} ?>
 	<section id="latest" class="csd-frame csd-editorial" aria-labelledby="csd-latest-title">
 		<h2 id="csd-latest-title">Latest</h2>
 		<div class="csd-story-grid">

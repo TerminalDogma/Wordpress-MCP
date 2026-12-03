@@ -4,6 +4,7 @@
 
 	const slots = [...form.querySelectorAll('.msc-featured-slot')];
 	const stories = JSON.parse(form.dataset.stories);
+	const {section, noun, items} = form.dataset;
 	const pickerTitle = form.querySelector('[data-picker-title]');
 	const pickerHint = form.querySelector('[data-picker-hint]');
 	const pickerFields = form.querySelector('[data-picker-fields]');
@@ -35,8 +36,8 @@
 			card.draggable = Boolean(story);
 			card.setAttribute('aria-pressed', String(active === index && moving === null));
 			card.setAttribute('aria-label', moving === null
-				? `Position ${position}: ${story ? story.title + '. Change story' : 'Add story'}`
-				: `Move story to position ${position}`);
+				? `Position ${position}: ${story ? story.title + '. Change ' + noun : 'Add ' + noun}`
+				: `Move ${noun} to position ${position}`);
 			if (imageUrl !== (image.getAttribute('src') || '')) {
 				if (imageUrl) image.src = imageUrl;
 				else image.removeAttribute('src');
@@ -49,13 +50,13 @@
 
 			move.textContent = moving === index ? 'Cancel move' : 'Move';
 			move.setAttribute('aria-label', `${move.textContent} for position ${position}`);
-			slot.querySelector('[data-remove]').setAttribute('aria-label', `Remove story from position ${position}`);
+			slot.querySelector('[data-remove]').setAttribute('aria-label', `Remove ${noun} from position ${position}`);
 		});
 
 		pickerFields.hidden = active === null || moving !== null;
 		pickerHint.hidden = !pickerFields.hidden;
-		pickerTitle.textContent = moving !== null ? 'Choose a destination' : active === null ? 'Choose a story' : `Choose a story for position ${active + 1}`;
-		pickerHint.textContent = moving === null ? 'Select a position to search published posts.' : `Select another position to move the story from position ${moving + 1}.`;
+		pickerTitle.textContent = moving !== null ? 'Choose a destination' : active === null ? 'Choose a ' + noun : `Choose a ${noun} for position ${active + 1}`;
+		pickerHint.textContent = moving === null ? `Select a position to search published ${items}.` : `Select another position to move the ${noun} from position ${moving + 1}.`;
 	}
 
 	function choose(index) {
@@ -75,7 +76,7 @@
 		[stories[from], stories[to]] = [stories[to], stories[from]];
 		render();
 		activeResultStates();
-		if (from !== to) announcement.textContent = `Story moved to position ${to + 1}.`;
+		if (from !== to) announcement.textContent = `${stories[to].title} moved to position ${to + 1}.`;
 		slots[to].querySelector('[data-pick]').focus();
 	}
 
@@ -117,7 +118,7 @@
 				stories[active] = story;
 				render();
 				activeResultStates();
-				announcement.textContent = `Story added to position ${active + 1}.`;
+				announcement.textContent = `${story.title} added to position ${active + 1}.`;
 				slots[active].querySelector('[data-pick]').focus();
 			});
 			item.append(button);
@@ -138,18 +139,19 @@
 			const term = searchInput.value.trim();
 			url.search = new URLSearchParams({
 				action: 'msc_cs_d_search_featured',
+				section,
 				_ajax_nonce: form.dataset.searchNonce,
 				term,
 			});
 			try {
 				const response = await fetch(url, { signal: controller.signal });
-				if (!response.ok) throw new Error('Post search failed.');
+				if (!response.ok) throw new Error('Search failed.');
 				const result = await response.json();
 				if (controller.signal.aborted) return;
 				renderResults(result.data);
-				searchStatus.textContent = result.data.length ? (term ? 'Search results' : 'Recent posts') : 'No posts found.';
+				searchStatus.textContent = result.data.length ? (term ? 'Search results' : `Recent ${items}`) : `No ${items} found.`;
 			} catch (error) {
-				if (!controller.signal.aborted) searchStatus.textContent = 'Could not load posts. Edit your search to try again.';
+				if (!controller.signal.aborted) searchStatus.textContent = `Could not load ${items}. Edit your search to try again.`;
 			}
 		}, delay);
 	}
@@ -167,7 +169,7 @@
 			moving = moving === index ? null : index;
 			render();
 			if (moving !== null) {
-				announcement.textContent = 'Select a destination position to move this story.';
+				announcement.textContent = `Select a destination position to move this ${noun}.`;
 				slots[(index + 1) % slots.length].querySelector('[data-pick]').focus();
 			}
 		});

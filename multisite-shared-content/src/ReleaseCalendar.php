@@ -66,7 +66,7 @@ final class ReleaseCalendar {
         $ids = $wpdb->get_col( $wpdb->prepare( $sql, ...$args ) );
         $parents = array();
         foreach ( $ids as $id ) {
-            $r = Presentation::record( (int) $id ); if ( ! $r ) { continue; }
+            $r = Presentation::record( (int) $id ); if ( ! $r || ! NetworkSites::show_in_catalog( $r ) ) { continue; }
             $parent = null; $show_title = ''; $parent_field = 'msc_comic_issue' === $r['type'] ? 'parent_comic' : 'parent_show'; $parent_type = 'msc_comic_issue' === $r['type'] ? 'msc_comic' : 'msc_show'; $parent_uuid = $r['data'][ $parent_field ] ?? '';
             if ( in_array( $r['type'], array( 'msc_episode', 'msc_comic_issue' ), true ) && is_string( $parent_uuid ) && $parent_uuid ) {
                 if ( ! array_key_exists( $parent_uuid, $parents ) ) { $parent = Presentation::record( $parent_uuid ); $parents[ $parent_uuid ] = $parent && $parent_type === $parent['type'] && '' === get_post_field( 'post_password', (int) $parent['mapping']['post_id'] ) ? $parent : null; }

@@ -1,0 +1,301 @@
+{
+  "captured": "2026-12-03",
+  "shows_source": "https://www.imdb.com/search/title/?title_type=tv_series&genres=reality-tv&sort=moviemeter,asc",
+  "shows_order": "IMDb popularity",
+  "people_source": "https://www.imdb.com/list/ls4117482993/",
+  "people_order": "IMDb member list order (reality personalities)",
+  "shows": [
+    {
+      "rank": 1,
+      "imdb": "tt15557874",
+      "title": "The Traitors",
+      "year": 2023,
+      "premiere_date": "2023-01-12",
+      "streaming_service": "Peacock",
+      "overview": "Alan Cumming hosts the U.S. edition of this strategy competition. Contestants work together to build a prize fund while trying to identify the players secretly assigned to eliminate them."
+    },
+    {
+      "rank": 2,
+      "imdb": "tt33248156",
+      "title": "The Celebrity Traitors UK",
+      "year": 2025,
+      "premiere_date": "2025-10-08",
+      "network": "BBC One",
+      "overview": "Claudia Winkleman hosts a celebrity edition of the British competition. Famous contestants take on group missions while trying to work out which of their castmates are Traitors."
+    },
+    {
+      "rank": 3,
+      "imdb": "tt27995115",
+      "title": "The Devil's Plan",
+      "year": 2023,
+      "premiere_date": "2023-09-26",
+      "streaming_service": "Netflix",
+      "overview": "In this South Korean competition from producer Jeong Jong-yeon, players live together and face games of strategy, deduction and negotiation. Their choices can build alliances or put them at risk of elimination."
+    },
+    {
+      "rank": 4,
+      "imdb": "tt1877368",
+      "title": "The Great British Baking Show",
+      "year": 2010,
+      "premiere_date": "2010-08-17",
+      "network": "Channel 4",
+      "overview": "Amateur bakers face a signature bake, a technical challenge and a showstopper. The competition originated on BBC Two under the name The Great British Bake Off."
+    },
+    {
+      "rank": 5,
+      "imdb": "tt50366235",
+      "title": "Salish's 12 Games of Christmas",
+      "year": 2026,
+      "overview": "A holiday competition series built around a Christmas games format and led by Salish Matter."
+    },
+    {
+      "rank": 6,
+      "imdb": "tt50688819",
+      "title": "Oobah: Scams for a Better Tomorrow",
+      "year": 2026,
+      "overview": "Oobah Butler uses elaborate stunts and investigative comedy to challenge powerful institutions and test the rules of the industries they operate in."
+    },
+    {
+      "rank": 7,
+      "imdb": "tt10541088",
+      "title": "Clarkson's Farm",
+      "year": 2021,
+      "premiere_date": "2021-06-11",
+      "streaming_service": "Prime Video",
+      "overview": "Jeremy Clarkson tries to run Diddly Squat Farm in Oxfordshire. Kaleb Cooper, Lisa Hogan and other members of the farm team help him navigate the practical and financial realities of the work."
+    },
+    {
+      "rank": 8,
+      "imdb": "tt0239195",
+      "title": "Survivor",
+      "year": 2000,
+      "premiere_date": "2000-05-31",
+      "network": "CBS",
+      "overview": "Jeff Probst hosts the U.S. competition series. Players live in tribes, take part in challenges and vote one another out before a jury of eliminated competitors chooses the winner."
+    },
+    {
+      "rank": 9,
+      "imdb": "tt22074164",
+      "title": "Jury Duty Presents",
+      "year": 2023,
+      "premiere_date": "2023-04-07",
+      "streaming_service": "Prime Video",
+      "overview": "The comedy uses a hidden-camera setup in which one participant believes the people and events around them are real. The 2023 installment began as a mock trial framed as a documentary about jury service."
+    },
+    {
+      "rank": 10,
+      "imdb": "tt42006761",
+      "title": "The Secret Lives of Mormon Wives: Orange County",
+      "year": 2026,
+      "overview": "The Orange County edition follows a group of Mormon mothers as friendships, family expectations and differing attitudes toward faith shape their social lives."
+    },
+    {
+      "rank": 11,
+      "imdb": "tt0437005",
+      "title": "Hell's Kitchen",
+      "year": 2005,
+      "premiere_date": "2005-05-30",
+      "network": "Fox",
+      "overview": "Gordon Ramsay oversees teams of working and aspiring chefs as they handle restaurant service and cooking challenges. Their performance in the kitchen determines who advances."
+    },
+    {
+      "rank": 12,
+      "imdb": "tt31091039",
+      "title": "The Secret Lives of Mormon Wives",
+      "year": 2024,
+      "premiere_date": "2024-09-06",
+      "streaming_service": "Hulu",
+      "overview": "The series follows Utah creators associated with MomTok as they navigate public attention, family life and friendships within their community."
+    },
+    {
+      "rank": 13,
+      "imdb": "tt32374361",
+      "title": "Harry Potter: Wizards of Baking",
+      "year": 2024,
+      "premiere_date": "2024-11-14",
+      "network": "Food Network",
+      "overview": "James and Oliver Phelps host a competition in which teams of bakers build edible showpieces inspired by the Harry Potter films. Challenges take place on sets associated with the franchise."
+    },
+    {
+      "rank": 14,
+      "imdb": "tt3455408",
+      "title": "The Curse of Oak Island",
+      "year": 2014,
+      "premiere_date": "2014-01-05",
+      "network": "History",
+      "overview": "Rick and Marty Lagina lead an ongoing investigation of Oak Island in Nova Scotia. The series follows the team’s excavations and attempts to evaluate evidence connected to the island’s legends."
+    },
+    {
+      "rank": 15,
+      "imdb": "tt23743442",
+      "title": "The Traitors UK",
+      "year": 2022,
+      "premiere_date": "2022-11-29",
+      "network": "BBC One",
+      "overview": "Claudia Winkleman hosts the British edition. Faithful contestants try to uncover the Traitors in their group while everyone competes to add money to the prize fund."
+    },
+    {
+      "rank": 16,
+      "imdb": "tt49909449",
+      "title": "Small Town Trouble: Texas",
+      "year": 2026,
+      "overview": "The series follows a social circle in Boerne, Texas, where dating, friendships and community expectations can turn private disagreements into public conflicts."
+    },
+    {
+      "rank": 17,
+      "imdb": "tt35050741",
+      "title": "Last One Laughing: UK",
+      "year": 2025,
+      "premiere_date": "2025-03-20",
+      "streaming_service": "Prime Video",
+      "overview": "Jimmy Carr hosts a competition that brings comedians together in one room. They try to make their opponents laugh while keeping a straight face themselves."
+    },
+    {
+      "rank": 18,
+      "imdb": "tt36258621",
+      "title": "Wonka's the Golden Ticket",
+      "year": 2026,
+      "overview": "Contestants seek golden tickets through a series of challenges set in a retro-futuristic chocolate factory inspired by Willy Wonka."
+    },
+    {
+      "rank": 19,
+      "imdb": "tt2342499",
+      "title": "Below Deck",
+      "year": 2013,
+      "premiere_date": "2013-07-01",
+      "network": "Bravo",
+      "overview": "A superyacht crew balances guest service, workplace hierarchies and personal relationships while living together during a charter season."
+    },
+    {
+      "rank": 20,
+      "imdb": "tt32875185",
+      "title": "Dance Moms: A New Era",
+      "year": 2024,
+      "premiere_date": "2024-08-07",
+      "streaming_service": "Hulu",
+      "overview": "Coach Gloria “Glo” Hampton takes a group of young Studio Bleu dancers through the pressures of competitive dance. The series also follows their parents as the team prepares and travels."
+    }
+  ],
+  "people": [
+    {
+      "rank": 1,
+      "imdb": "nm0385296",
+      "title": "Paris Hilton",
+      "overview": "Hilton became a reality television lead alongside Nicole Richie in The Simple Life. Her later unscripted projects include Paris in Love, a series following her life and family."
+    },
+    {
+      "rank": 2,
+      "imdb": "nm1421588",
+      "title": "Nicole Richie",
+      "overview": "Richie co-starred with Paris Hilton in The Simple Life. She later led Candidly Nicole and appeared as a mentor on the fashion competition Making the Cut."
+    },
+    {
+      "rank": 3,
+      "imdb": "nm1740092",
+      "title": "Lauren Conrad",
+      "overview": "Conrad appeared on Laguna Beach: The Real Orange County and went on to lead The Hills. The latter series followed her move to Los Angeles and her work in fashion."
+    },
+    {
+      "rank": 4,
+      "imdb": "nm1738059",
+      "title": "Kristin Cavallari",
+      "overview": "Cavallari appeared on Laguna Beach and joined The Hills in its later seasons. She later headlined Very Cavallari, which followed the growth of her lifestyle company."
+    },
+    {
+      "rank": 5,
+      "imdb": "nm2526306",
+      "title": "Audrina Patridge",
+      "overview": "Patridge was a regular cast member on The Hills and returned for The Hills: New Beginnings. She also led the VH1 series Audrina and competed on Dancing with the Stars."
+    },
+    {
+      "rank": 6,
+      "imdb": "nm2147284",
+      "title": "Heidi Montag",
+      "overview": "Montag became a central cast member on The Hills and returned in The Hills: New Beginnings. She has also appeared with Spencer Pratt on other unscripted series, including Celebrity Big Brother in the UK."
+    },
+    {
+      "rank": 7,
+      "imdb": "nm1950031",
+      "title": "Spencer Pratt",
+      "overview": "Pratt appeared on The Hills and The Hills: New Beginnings. His relationship with Heidi Montag became a recurring part of the series and their later reality television work."
+    },
+    {
+      "rank": 8,
+      "imdb": "nm1955925",
+      "title": "Brody Jenner",
+      "overview": "Jenner appeared on The Hills and returned for The Hills: New Beginnings. He also hosted Bromance, a reality competition that aired on MTV."
+    },
+    {
+      "rank": 9,
+      "imdb": "nm2578007",
+      "title": "Kim Kardashian",
+      "overview": "Kardashian was a principal cast member on Keeping Up with the Kardashians and returned to family reality television with The Kardashians. The shows have followed both her business projects and family relationships."
+    },
+    {
+      "rank": 10,
+      "imdb": "nm2832473",
+      "title": "Kylie Jenner",
+      "overview": "Jenner grew up on Keeping Up with the Kardashians and later appeared on The Kardashians. Life of Kylie followed her career and personal life in a separate reality series."
+    },
+    {
+      "rank": 11,
+      "imdb": "nm2835957",
+      "title": "Khloé Kardashian",
+      "overview": "Kardashian appears in Keeping Up with the Kardashians and The Kardashians. Her unscripted work also includes the family spinoff Kourtney and Khloé Take Miami and the series Revenge Body."
+    },
+    {
+      "rank": 12,
+      "imdb": "nm1966407",
+      "title": "Kourtney Kardashian",
+      "overview": "Kardashian has appeared on Keeping Up with the Kardashians and The Kardashians. She also co-led family spinoffs filmed in Miami and New York."
+    },
+    {
+      "rank": 13,
+      "imdb": "nm1728539",
+      "title": "Kris Jenner",
+      "overview": "Jenner is the mother and manager at the center of Keeping Up with the Kardashians and The Kardashians. She serves as an executive producer on the latter series."
+    },
+    {
+      "rank": 14,
+      "imdb": "nm2832525",
+      "title": "Kendall Jenner",
+      "overview": "Jenner appeared in Keeping Up with the Kardashians and continues to appear in The Kardashians. The family series has covered parts of her professional life as a fashion model."
+    },
+    {
+      "rank": 15,
+      "imdb": "nm2574248",
+      "title": "Whitney Port",
+      "overview": "Port appeared on The Hills before leading The City, which followed her fashion career in New York. She later returned for The Hills: New Beginnings."
+    },
+    {
+      "rank": 16,
+      "imdb": "nm3725828",
+      "title": "Jenni Farley",
+      "overview": "Farley, also known as JWoww, was part of the original Jersey Shore cast. She and Nicole Polizzi led the spinoff Snooki & JWoww, and she later appeared on Jersey Shore: Family Vacation."
+    },
+    {
+      "rank": 17,
+      "imdb": "nm3725472",
+      "title": "Nicole Polizzi",
+      "overview": "Polizzi, also known as Snooki, was an original Jersey Shore cast member. She later appeared in Snooki & JWoww and Jersey Shore: Family Vacation."
+    },
+    {
+      "rank": 18,
+      "imdb": "nm3725626",
+      "title": "Mike Sorrentino",
+      "overview": "Sorrentino, known on Jersey Shore as The Situation, was part of the original cast and returned for Jersey Shore: Family Vacation. He also competed on Dancing with the Stars."
+    },
+    {
+      "rank": 19,
+      "imdb": "nm3147720",
+      "title": "Vinny Guadagnino",
+      "overview": "Guadagnino was an original cast member of Jersey Shore and returned for Jersey Shore: Family Vacation. He also co-starred with Pauly D in Double Shot at Love."
+    },
+    {
+      "rank": 20,
+      "imdb": "nm3725635",
+      "title": "Sammi Giancola",
+      "overview": "Giancola, nicknamed Sweetheart on Jersey Shore, appeared in the original MTV series. She joined the returning cast on Jersey Shore: Family Vacation in 2023."
+    }
+  ]
+}

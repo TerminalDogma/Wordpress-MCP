@@ -1,5 +1,5 @@
 <?php
-use MSC\{Presentation, ReleaseCalendar, Reviews};
+use MSC\{EntityCatalog, Presentation, ReleaseCalendar, Reviews, StreamingServices};
 
 function msc_network_homepage_identity(): string {
 	$key = get_option( 'msc_site_identity', '' );
@@ -26,16 +26,15 @@ function msc_network_homepage_sections( string $identity ): array {
 			'week' => 'Out This Week on PlayStation', 'nav' => array( 'Reviews', 'PS5' ), 'desk' => 'PlayStation',
 		) + $gaming,
 		'f' => array(
-			'type' => 'msc_show', 'catalog' => 'TV Shows', 'kicker' => 'Reality TV database',
-			'releases' => 'Latest & Upcoming Reality TV', 'release_link' => 'TV premieres this week',
+			'type' => 'msc_show', 'catalog' => 'TV Shows',
 			'nav' => array( 'Features', 'Recaps' ), 'desk' => 'Reality TV & celebrity',
 		) + $defaults,
 		default => $defaults,
 	};
 }
 
-function msc_cs_d_featured_admin_url(): string {
-	return admin_url( 'admin.php?page=msc-comingsoon-featured-posts' );
+function msc_cs_d_featured_admin_url( string $section = 'featured' ): string {
+	return admin_url( 'admin.php?page=' . ( 'get-the-tea' === $section ? 'msc-get-the-tea' : 'msc-comingsoon-featured-posts' ) );
 }
 
 function msc_cs_d_featured_ids(): array {
@@ -48,9 +47,9 @@ function msc_cs_d_featured_ids(): array {
 	return (array) get_post_meta( $page->ID, 'msc_cs_d_featured_posts', true );
 }
 
-function msc_cs_d_featured_slots( array $ids ): array {
+function msc_cs_d_featured_slots( array $ids, string $type = 'post' ): array {
 	$ids = array_slice( $ids, 0, 6 );
-	$posts = array_column( msc_cs_d_posts( $ids, array( 'post' ), 6 ), null, 'ID' );
+	$posts = array_column( msc_cs_d_posts( $ids, array( $type ), 6 ), null, 'ID' );
 	$slots = array();
 	foreach ( array_pad( $ids, 6, 0 ) as $id ) {
 		$post = is_numeric( $id ) ? ( $posts[ (int) $id ] ?? null ) : null;
@@ -62,24 +61,42 @@ function msc_cs_d_featured_slots( array $ids ): array {
 
 function msc_cs_d_featured_story( WP_Post $post ): array {
 	require_once __DIR__ . '/comingsoon-preview.php';
+	$person = 'msc_person' === $post->post_type ? msc_rt_public_person( $post ) : null;
+	$image = $person
+		? ( Presentation::artwork( $person, 'medium' )['url'] ?? '' )
+		: ( get_the_post_thumbnail_url( $post, 'medium' ) ?: msc_cs_preview_art_url( msc_cs_preview_meta( $post, 'art' ) ) );
 	return array(
 		'id' => $post->ID,
 		'title' => wp_specialchars_decode( get_the_title( $post ), ENT_QUOTES ) ?: '(No title)',
-		'image' => esc_url_raw( get_the_post_thumbnail_url( $post, 'medium' ) ?: msc_cs_preview_art_url( msc_cs_preview_meta( $post, 'art' ) ) ),
+		'image' => esc_url_raw( $image ),
 	);
 }
 
-function msc_cs_d_can_edit_featured(): bool {
-	return '' !== msc_network_homepage_identity() && current_user_can( 'edit_others_posts' );
+function msc_rt_public_person( WP_Post $post ): ?array {
+	$uuid = get_post_meta( $post->ID, '_msc_uuid', true );
+	$record = $uuid && '' === $post->post_password ? \MSC\CatalogArchive::related( $uuid ) : null;
+	return $record && 'msc_person' === $record['type'] && $post->ID === (int) $record['mapping']['post_id'] ? $record : null;
+}
+
+function msc_cs_d_can_edit_featured( $section = 'featured' ): bool {
+	$identity = msc_network_homepage_identity();
+	$enabled = 'get-the-tea' === $section ? 'f' === $identity && \MSC\Schema::enabled( 'msc_person' ) : 'featured' === $section && '' !== $identity;
+	return $enabled && current_user_can( 'edit_others_posts' );
 }
 
 add_action( 'admin_menu', static function (): void {
-	if ( ! msc_cs_d_can_edit_featured() ) { return; }
-	$hook = add_menu_page( 'Featured Posts', 'Featured Posts', 'edit_others_posts', 'msc-comingsoon-featured-posts', static function (): void {
-		require __DIR__ . '/../parts/comingsoon-featured-admin.php';
-	}, 'dashicons-star-filled', 6 );
-	add_action( 'admin_enqueue_scripts', static function ( string $screen ) use ( $hook ): void {
-		if ( $screen !== $hook ) { return; }
+	$screens = array();
+	foreach ( array(
+		'featured' => array( 'Featured Posts', 'msc-comingsoon-featured-posts', 'dashicons-star-filled' ),
+		'get-the-tea' => array( 'Get the Tea', 'msc-get-the-tea', 'dashicons-groups' ),
+	) as $section => list( $title, $slug, $icon ) ) {
+		if ( ! msc_cs_d_can_edit_featured( $section ) ) { continue; }
+		$screens[] = add_menu_page( $title, $title, 'edit_others_posts', $slug, static function () use ( $section, $title ): void {
+			require __DIR__ . '/../parts/comingsoon-featured-admin.php';
+		}, $icon, 6 );
+	}
+	add_action( 'admin_enqueue_scripts', static function ( string $screen ) use ( $screens ): void {
+		if ( ! in_array( $screen, $screens, true ) ) { return; }
 		$base = '/assets/comingsoon/featured-admin';
 		wp_enqueue_style( 'msc-cs-featured', get_template_directory_uri() . $base . '.css', array(), (string) filemtime( get_template_directory() . $base . '.css' ) );
 		wp_enqueue_script( 'msc-cs-featured', get_template_directory_uri() . $base . '.js', array(), (string) filemtime( get_template_directory() . $base . '.js' ), true );
@@ -87,27 +104,31 @@ add_action( 'admin_menu', static function (): void {
 } );
 
 add_action( 'admin_post_msc_cs_d_save_featured', static function (): void {
-	if ( ! msc_cs_d_can_edit_featured() ) {
-		wp_die( 'You do not have permission to edit featured posts.', '', array( 'response' => 403 ) );
+	$section = $_POST['section'] ?? 'featured';
+	if ( ! msc_cs_d_can_edit_featured( $section ) ) {
+		wp_die( 'You do not have permission to edit this section.', '', array( 'response' => 403 ) );
 	}
-	check_admin_referer( 'msc_cs_d_save_featured' );
+	$is_people = 'get-the-tea' === $section;
+	check_admin_referer( $is_people ? 'msc_rt_save_get_the_tea' : 'msc_cs_d_save_featured' );
 	$ids = $_POST['featured_posts'] ?? null;
 	if ( ! is_array( $ids ) ) {
-		wp_die( 'Invalid featured posts selection.', '', array( 'response' => 400 ) );
+		wp_die( 'Invalid selection.', '', array( 'response' => 400 ) );
 	}
-	$slots = msc_cs_d_featured_slots( wp_unslash( $ids ) );
-	update_option( 'msc_cs_d_featured_posts', array_map( static fn( ?WP_Post $post ): int => $post->ID ?? 0, $slots ), false );
-	wp_safe_redirect( add_query_arg( 'updated', '1', msc_cs_d_featured_admin_url() ) );
+	$slots = msc_cs_d_featured_slots( wp_unslash( $ids ), $is_people ? 'msc_person' : 'post' );
+	update_option( $is_people ? 'msc_rt_get_the_tea' : 'msc_cs_d_featured_posts', array_map( static fn( ?WP_Post $post ): int => $post->ID ?? 0, $slots ), false );
+	wp_safe_redirect( add_query_arg( 'updated', '1', msc_cs_d_featured_admin_url( $section ) ) );
 	exit;
 } );
 
 add_action( 'wp_ajax_msc_cs_d_search_featured', static function (): void {
-	if ( ! msc_cs_d_can_edit_featured() ) { wp_send_json_error( null, 403 ); }
-	check_ajax_referer( 'msc_cs_d_search_featured' );
+	$section = $_GET['section'] ?? 'featured';
+	if ( ! msc_cs_d_can_edit_featured( $section ) ) { wp_send_json_error( null, 403 ); }
+	$is_people = 'get-the-tea' === $section;
+	check_ajax_referer( $is_people ? 'msc_rt_search_get_the_tea' : 'msc_cs_d_search_featured' );
 	$term = $_GET['term'] ?? '';
 	$term = is_string( $term ) ? sanitize_text_field( wp_unslash( $term ) ) : '';
 	$posts = get_posts( array(
-		'post_type' => 'post',
+		'post_type' => $is_people ? 'msc_person' : 'post',
 		'post_status' => 'publish',
 		'has_password' => false,
 		'numberposts' => 15,
@@ -116,6 +137,7 @@ add_action( 'wp_ajax_msc_cs_d_search_featured', static function (): void {
 		'orderby' => '' === $term ? 'date' : 'relevance',
 		'msc_cs_d_include_samples' => true,
 	) );
+	if ( $is_people ) { $posts = array_values( array_filter( $posts, 'msc_rt_public_person' ) ); }
 	wp_send_json_success( array_map( 'msc_cs_d_featured_story', $posts ) );
 } );
 
@@ -126,6 +148,7 @@ function msc_cs_d_posts( array $ids, array $types, int $limit ): array {
 		if ( ! is_numeric( $id ) || (int) $id <= 0 || isset( $posts[ (int) $id ] ) ) { continue; }
 		$post = get_post( (int) $id );
 		if ( ! $post || 'publish' !== $post->post_status || $post->post_password || ! in_array( $post->post_type, $types, true ) ) { continue; }
+		if ( 'msc_person' === $post->post_type && ! msc_rt_public_person( $post ) ) { continue; }
 		$posts[ $post->ID ] = $post;
 		if ( count( $posts ) >= $limit ) { break; }
 	}
@@ -194,12 +217,52 @@ function msc_cs_d_trending( int $preview_id, array $samples ): array {
 }
 
 /** Episodes use their published series for the card link and poster. */
-function msc_cs_d_release_title( array $event ): ?array {
-	$record = Presentation::record( $event['uuid'] );
+function msc_cs_d_release_title( array $event, ?array $record = null ): ?array {
+	$record ??= Presentation::record( $event['uuid'] );
 	if ( 'msc_episode' !== $event['type'] ) { return $record; }
 	if ( ! $record || '' === $event['show_title'] ) { return null; }
 	$show = Presentation::record( $record['data']['parent_show'] ?? '' );
 	return $show && 'msc_show' === $show['type'] ? $show : null;
+}
+
+function msc_cs_d_airtime( array $source, ?array $parent, string $date ): array {
+	$values = array();
+	foreach ( array( 'air_time', 'time_zone' ) as $field ) {
+		$value = $source['data'][ $field ] ?? '';
+		$values[ $field ] = '' !== $value || array_key_exists( $field, $source['overrides'] ?? array() ) ? $value : ( $parent['data'][ $field ] ?? '' );
+	}
+	if ( ! preg_match( '/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/D', $values['air_time'] ) ) { return array(); }
+	$zone = in_array( $values['time_zone'], DateTimeZone::listIdentifiers(), true ) ? $values['time_zone'] : '';
+	$timezone = new DateTimeZone( $zone ?: 'UTC' );
+	$time = new DateTimeImmutable( $date . ' ' . $values['air_time'], $timezone );
+	return array(
+		'html_time' => $time->format( $zone ? DATE_ATOM : 'Y-m-d\TH:i' ),
+		'label' => wp_date( get_option( 'time_format', 'g:i a' ), $time->getTimestamp(), $timezone ) . ( $zone ? ' ' . $time->format( 'T' ) : '' ),
+	);
+}
+
+function msc_cs_d_week_outlet( array $source, ?array $parent, array $services ): ?array {
+	foreach ( array_filter( array( $source, $parent ) ) as $record ) {
+		foreach ( array( 'streaming_service' => 'msc_streaming', 'network' => 'msc_tv_network' ) as $field => $type ) {
+			$relationship = EntityCatalog::definitions()[ $type ][3];
+			if ( $record === $parent && array_intersect_key( $source['overrides'] ?? array(), array( $field => true, $relationship => true ) ) ) { continue; }
+			$names = EntityCatalog::linked_names( $record['data'], $type );
+			$title = $names[0] ?? trim( $record['data'][ $field ] ?? '' );
+			if ( '' === $title ) { continue; }
+			foreach ( $services as $service ) {
+				if ( StreamingServices::name( $service['title'] ) === StreamingServices::name( $title ) ) { return $service; }
+			}
+			$logo = '';
+			foreach ( StreamingServices::brands() as $key => list( $brand, , $aliases ) ) {
+				if ( in_array( StreamingServices::name( $title ), array_map( array( StreamingServices::class, 'name' ), array_merge( array( $brand ), $aliases ) ), true ) ) {
+					$logo = plugins_url( 'assets/services/' . $key . '.png', MSC_FILE );
+					break;
+				}
+			}
+			return array( 'title' => $title, 'logo' => $logo );
+		}
+	}
+	return $services[0] ?? null;
 }
 
 function msc_cs_d_week( string $release_type = 'msc_movie' ): array {
@@ -215,17 +278,21 @@ function msc_cs_d_week( string $release_type = 'msc_movie' ): array {
 			default => false,
 		};
 		if ( ! $included ) { continue; }
-		$record = msc_cs_d_release_title( $event );
-		if ( ! $record ) { continue; }
+		$source = Presentation::record( $event['uuid'] );
+		$record = $source ? msc_cs_d_release_title( $event, $source ) : null;
+		if ( ! $record || ! \MSC\NetworkSites::show_in_catalog( $record ) ) { continue; }
 		if ( 'msc_game' === $release_type && isset( $seen[ $record['uuid'] ] ) ) { continue; }
 		$seen[ $record['uuid'] ] = true;
+		$parent = 'msc_episode' === $source['type'] ? $record : null;
+		$is_screen = 'msc_game' !== $release_type;
 		$items[] = array(
 			'date' => $event['date'],
 			'title' => $record['data']['title'],
 			'kind' => 'msc_episode' === $event['type'] ? $event['kind'] . ' · ' . $event['title'] : $event['kind'],
 			'url' => Presentation::url( $record ),
 			'record' => $record,
-			'service' => $event['services'][0] ?? null,
+			'service' => $is_screen ? msc_cs_d_week_outlet( $source, $parent, $event['services'] ) : null,
+			'airtime' => $is_screen ? msc_cs_d_airtime( $source, $parent, $event['date'] ) : array(),
 			'platforms' => $event['platforms'],
 		);
 		if ( 5 === count( $items ) ) { break; }

@@ -2,7 +2,7 @@
 namespace MSC;
 
 final class Schema {
-	public const BUILTIN_VERSION = 22;
+	public const BUILTIN_VERSION = 23;
 	private static array $types = array();
 	public static function all(): array {
 		return get_network_option( get_current_network_id(), 'msc_schemas', self::defaults() );
@@ -26,6 +26,8 @@ final class Schema {
 		$show['streaming_service'] = array( 'type' => 'text' );
 		foreach ( array( 'original_title', 'status', 'country', 'language' ) as $field ) { $show[ $field ] = array( 'type' => 'text' ); }
 		foreach ( array( 'premiere_date', 'finale_date' ) as $field ) { $show[ $field ] = array( 'type' => 'date', 'indexed' => true ); }
+		$show['air_time'] = array( 'type' => 'time', 'label' => 'Airtime' );
+		$show['time_zone'] = array( 'type' => 'timezone', 'label' => 'Airtime time zone' );
 		$show['genres'] = array( 'type' => 'multiselect' ); $show['poster'] = array( 'type' => 'media' );
 		$show['promotional_images'] = array( 'type' => 'media_list' ); $show['official_website'] = array( 'type' => 'url' );
 		$show['number_of_seasons'] = array( 'type' => 'integer', 'min' => 0 );
@@ -48,6 +50,8 @@ final class Schema {
 		$movie['cast_roles'] = array( 'type' => 'text', 'format' => 'cast_roles', 'multiline' => true, 'label' => 'Cast characters', 'instructions' => 'Enter one linked actor and character per line, for example: Robert Downey Jr. | Iron Man.' );
 		$movie += MovieEditorial::fields();
 		foreach ( array( 'release_date' => 'Theatrical release date', 'digital_release_date' => 'Digital release date', 'streaming_release_date' => 'Streaming release date', 'physical_release_date' => 'DVD / Blu-ray release date' ) as $field => $label ) { $movie[ $field ] = array( 'type' => 'date', 'label' => $label, 'indexed' => true ); }
+		$movie['air_time'] = array( 'type' => 'time', 'label' => 'Streaming release time' );
+		$movie['time_zone'] = array( 'type' => 'timezone', 'label' => 'Streaming release time zone' );
 		$movie['runtime'] = array( 'type' => 'number', 'min' => 0, 'label' => 'Runtime (minutes)' );
 		$movie['genres'] = array( 'type' => 'multiselect' );
 		$movie['poster'] = array( 'type' => 'media' );
@@ -128,7 +132,8 @@ final class Schema {
 					$new_breed_field = DogBreeds::TYPE === $type && ( $previous_version < 19 || ( $previous_version < 20 && isset( $breed_rating_fields[ $key ] ) ) );
 					$new_affiliate_field = $previous_version < 21 && 'amazon_affiliate_url' === $key;
 					$new_game_field = $previous_version < 22 && 'msc_game' === $type && in_array( $key, array( 'player_count', 'content_rating' ), true );
-					if ( ! $new_movie_field && ! $new_breed_field && ! $new_affiliate_field && ! $new_game_field && ! ( $previous_version < 14 && 'msc_movie' === $type && 'cast_roles' === $key ) && ! ( $previous_version < 12 && 'msc_franchise' === $type ) && ! ( $previous_version < 11 && 'msc_comic' === $type && 'story_arcs' === $key ) && $previous_version >= 3 && ( 'msc_episode' !== $type || 'external_ids' !== $key ) && ! ( $previous_version < 6 && isset( EntityCatalog::fields( $type )[ $key ] ) ) && ! ( $previous_version < 7 && 'trailers' === $key ) && ! ( $previous_version < 9 && isset( ReviewScores::fields( $type )[ $key ] ) ) ) { continue; }
+					$new_airtime_field = $previous_version < 23 && in_array( $type, array( 'msc_show', 'msc_movie' ), true ) && in_array( $key, array( 'air_time', 'time_zone' ), true );
+					if ( ! $new_movie_field && ! $new_breed_field && ! $new_affiliate_field && ! $new_game_field && ! $new_airtime_field && ! ( $previous_version < 14 && 'msc_movie' === $type && 'cast_roles' === $key ) && ! ( $previous_version < 12 && 'msc_franchise' === $type ) && ! ( $previous_version < 11 && 'msc_comic' === $type && 'story_arcs' === $key ) && $previous_version >= 3 && ( 'msc_episode' !== $type || 'external_ids' !== $key ) && ! ( $previous_version < 6 && isset( EntityCatalog::fields( $type )[ $key ] ) ) && ! ( $previous_version < 7 && 'trailers' === $key ) && ! ( $previous_version < 9 && isset( ReviewScores::fields( $type )[ $key ] ) ) ) { continue; }
 					if ( array_key_exists( $key, $schemas[ $type ]['fields'] ) ) {
 						$existing = &$schemas[ $type ]['fields'][ $key ];
 						if ( isset( $field['taxonomy'] ) && ! array_key_exists( 'taxonomy', $existing ) && $existing['type'] === $field['type'] ) { $existing['taxonomy'] = $field['taxonomy']; }

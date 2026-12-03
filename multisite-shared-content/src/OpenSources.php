@@ -94,7 +94,10 @@ final class OpenSources {
         foreach ( array( 'network' => 'network', 'webChannel' => 'streaming_service' ) as $key => $field ) { if ( ! empty( $owner[ $key ]['name'] ) ) { $fields[ $field ] = sanitize_text_field( $owner[ $key ]['name'] ); } }
         if ( 'msc_show' === $type ) {
             foreach ( array( 'language', 'status' ) as $key ) { if ( ! empty( $d[ $key ] ) ) { $fields[ $key ] = sanitize_text_field( $d[ $key ] ); } }
-            if ( ! empty( $d['genres'] ) ) { $fields['genres'] = array_map( 'sanitize_text_field', $d['genres'] ); }
+            $genres = array_map( 'sanitize_text_field', (array) ( $d['genres'] ?? array() ) );
+            if ( 'Reality' === ( $d['type'] ?? '' ) ) { $genres[] = 'Reality TV'; }
+            if ( $genres ) { $fields['genres'] = array_values( array_unique( $genres ) ); }
+            if ( preg_match( '/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D', $d['schedule']['time'] ?? '' ) ) { $fields['air_time'] = $d['schedule']['time']; }
             $country = $d['network']['country']['name'] ?? $d['webChannel']['country']['name'] ?? ''; if ( $country ) { $fields['country'] = sanitize_text_field( $country ); }
             foreach ( array( 'premiered' => 'premiere_date', 'ended' => 'finale_date' ) as $key => $field ) { $date = self::exact_date( $d[ $key ] ?? '' ); if ( $date ) { $fields[ $field ] = $date; } }
             if ( ! empty( $d['officialSite'] ) ) { $fields['official_website'] = esc_url_raw( $d['officialSite'], array( 'https', 'http' ) ); }
@@ -102,10 +105,10 @@ final class OpenSources {
             foreach ( array( 'season' => 'season_number', 'number' => 'episode_number' ) as $key => $field ) { if ( isset( $d[ $key ] ) && is_int( $d[ $key ] ) && $d[ $key ] >= 0 ) { $fields[ $field ] = $d[ $key ]; } }
             $date = self::exact_date( $d['airdate'] ?? '' ); if ( $date ) { $fields['release_date'] = $date; }
             if ( preg_match( '/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D', $d['airtime'] ?? '' ) ) { $fields['air_time'] = $d['airtime']; }
-            $zone = $owner['network']['country']['timezone'] ?? $owner['webChannel']['country']['timezone'] ?? '';
-            if ( in_array( $zone, \DateTimeZone::listIdentifiers(), true ) ) { $fields['time_zone'] = $zone; }
             if ( isset( $d['runtime'] ) && is_numeric( $d['runtime'] ) && $d['runtime'] >= 0 ) { $fields['runtime'] = 0 + $d['runtime']; }
         }
+        $zone = $owner['network']['country']['timezone'] ?? $owner['webChannel']['country']['timezone'] ?? '';
+        if ( in_array( $zone, \DateTimeZone::listIdentifiers(), true ) ) { $fields['time_zone'] = $zone; }
         return $fields;
     }
     private static function tv_url( string $type, string $id ): string {

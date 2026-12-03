@@ -118,6 +118,14 @@ sh bin/shared-content.sh network-homepages
 
 The installer creates `/site-f/` with sample reality TV stories, shows, and people. It initializes editorial selections from designated sample stories where no Featured Posts settings exist.
 
+On Reality Tea, **What’s On This Week** follows Trending. **Get the Tea** appears below Featured. The **Get the Tea** menu lets editors choose and order up to six published People profiles. The TV Shows directory and its facets include series with a reality TV genre. Editors can set **Airtime** and **Airtime time zone** on TV shows and episodes, or the equivalent streaming fields on movies. The weekly homepage cards display the time and the network or service when available.
+
+Run the following command to install the fictional weekly listings and publish the December 3, 2026 snapshot on all sites where each type is enabled. The 20 series use IMDb’s Reality-TV popularity sort. The 20 profiles follow the order of the IMDb member list *reality personalities*. The importer checks existing IMDb identifiers and preserves existing editorial fields. [IMDb series results](https://www.imdb.com/search/title/?title_type=tv_series&genres=reality-tv&sort=moviemeter,asc) · [IMDb member list](https://www.imdb.com/list/ls4117482993/)
+
+```sh
+sh bin/shared-content.sh realitytea-catalog
+```
+
 ## DogTime on Site E
 
 From the existing multisite checkout, install Site E with:

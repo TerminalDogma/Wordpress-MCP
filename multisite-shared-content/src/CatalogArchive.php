@@ -21,7 +21,9 @@ final class CatalogArchive {
             'msc_comic_issue' => array( 'layout' => 'episodes', 'description' => 'Browse individual issues by comic book and release date.', 'facet' => 'parent_comic', 'facet_label' => 'Comic Book', 'date' => 'release_date', 'noun' => 'issues' ),
             'msc_comic_arc' => array( 'layout' => 'movies', 'description' => 'Browse story arcs and their issue reading order.', 'facet' => 'publisher', 'facet_label' => 'Publisher', 'noun' => 'arcs' ),
             'msc_console' => array( 'layout' => 'hardware', 'description' => 'Browse consoles and platforms, manufacturers and launch dates.', 'facet' => 'platform_kind', 'facet_label' => 'Platform type', 'date' => 'release_date', 'noun' => 'platforms' ),
-        ); return array_replace( $base, $types[ $type ] ?? array() );
+        );
+        if ( 'msc_show' === $type && 'f' === get_option( 'msc_site_identity', '' ) ) { $types['msc_show']['description'] = 'Browse reality TV series by title, genre and premiere year.'; }
+        return array_replace( $base, $types[ $type ] ?? array() );
     }
     public static function related( string $uuid ): ?array {
         $key = get_current_blog_id() . ':' . $uuid; if ( ! array_key_exists( $key, self::$related ) ) { self::$related[ $key ] = Presentation::record( $uuid ); } return self::$related[ $key ];
@@ -40,7 +42,7 @@ final class CatalogArchive {
             foreach ( $batch as $row ) {
                 $after = (int) $row['id']; $global = array_intersect_key( json_decode( $row['data'], true, 64, JSON_THROW_ON_ERROR ), $keys );
                 $r = array( 'id' => $after, 'uuid' => $row['uuid'], 'type' => $row['type'], 'state' => 'active', 'global' => $global, 'overrides' => $local[ $after ] ?? array(), 'mapping' => array( 'post_id' => (int) $row['post_id'] ), 'modified' => $row['post_modified_gmt'] ); $r['data'] = array_replace( $global, $r['overrides'] );
-                if ( ! GamePolicy::accepts( $r ) ) { continue; } $r = GamePolicy::project( $r );
+                if ( ! GamePolicy::accepts( $r ) || ! NetworkSites::show_in_catalog( $r ) ) { continue; } $r = GamePolicy::project( $r );
                 if ( 'msc_game' === $r['type'] ) { $r['data']['platforms'] = array_values( array_unique( array_merge( (array) ( $r['data']['platforms'] ?? array() ), EntityCatalog::linked_names( $r['data'], 'msc_console' ) ) ) ); }
                 $r['catalog_date'] = ReleaseCalendar::date( $r['data'][ self::spec( $r['type'] )['date'] ] ?? '' ); $result[] = $r;
             }
