@@ -3,7 +3,7 @@
 	--cs-featured-muted: #50575e;
 	--cs-featured-border: #c3c4c7;
 	--cs-featured-blue: #2271b1;
-	--cs-featured-image-ratio: 1200 / 625;
+	--cs-featured-image-ratio: 16 / 9;
 	max-width: 1260px;
 }
 

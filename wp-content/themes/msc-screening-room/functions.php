@@ -22,7 +22,8 @@ add_filter( 'wp_robots', static function ( array $robots ): array {
 add_action( 'wp_enqueue_scripts', static function () { if ( msc_screen_movie_view() || is_singular( array( 'msc_franchise', 'msc_show' ) ) ) { wp_enqueue_style( 'msc-franchises', get_template_directory_uri() . '/assets/franchises.css', array( 'network-presentation' ), MSC_VERSION ); } }, 30 );
 add_action( 'wp_enqueue_scripts', static function () {
     if ( msc_screen_movie_view() || is_singular( array_merge( array_keys( \MSC\Schema::all() ), array( 'msc_review' ) ) ) ) {
-        wp_enqueue_style( 'msc-collections', get_template_directory_uri() . '/assets/collections.css', array( 'network-presentation' ), MSC_VERSION );
+        $stylesheet = '/assets/collections.css';
+        wp_enqueue_style( 'msc-collections', get_template_directory_uri() . $stylesheet, array( 'network-presentation' ), (string) filemtime( get_template_directory() . $stylesheet ) );
         wp_enqueue_script( 'msc-collections', get_template_directory_uri() . '/assets/collections.js', array(), MSC_VERSION, true );
     }
 } );

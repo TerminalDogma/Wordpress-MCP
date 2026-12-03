@@ -108,6 +108,8 @@ ComingSoon, SuperHeroHype, GameRevolution, PlayStation LifeStyle, and Reality Te
 
 Each site has its own **Featured Posts** page in WordPress. Editors can fill up to six positions. The homepage sizes the grid to the selected stories and hides it when no positions are filled. Trending uses that site's Jetpack data when available. In the local prototype, seeded rankings are labeled as samples.
 
+Use 1200 × 675 or another 16:9 size for article artwork. The shared homepage and Recent Articles cards crop existing thumbnails to that ratio.
+
 The two gaming homepages use the games calendar and show platform names on the cards. PlayStation LifeStyle follows the Sony console and handheld policy. When a site has no releases in the current week, its homepage can show dated releases from nearby weeks under a separate notice.
 
 Run this command to add Reality Tea to an existing local network or refresh its examples.
