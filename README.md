@@ -18,6 +18,8 @@ The **Multisite Shared Content 2.10.3** plugin provides distinct TV Show, Episod
 
 Movie editors can set original synopses, viewing links, FAQs, additional crew, score context and release history in Shared Content or ACF. Use **Production budget source URL** to cite the budget figure. Tag news posts with the movie title or slug and with a coverage type such as **Interviews**, **Features**, **Reviews** or **News**. On the local four-site network, `sh bin/shared-content.sh movie-preview` applies the Iron Man example as Site A overrides and adds sample coverage. The optional positional arguments are Site A attachment IDs for the backdrop, poster and gallery image.
 
+When the same movie record is published on ComingSoon and SuperHeroHype, its **Coverage** feed includes published articles from both sites. Choose the movie in **Media Mentioned** or use its title tag. Articles from the other site display its logo and open on that site's own URL. Run `sh bin/shared-content.sh iron-man-coverage` on the local network to publish two sample stories per site for the shared Iron Man record.
+
 For commercial score display, Rotten Tomatoes® provides licensing and attribution guidance, and Metacritic’s terms call for written permission to use its content commercially. [Rotten Tomatoes licensing](https://www.rottentomatoes.com/help_desk/licensing) · [Metacritic terms](https://www.fandom.com/terms-of-service-pp1)
 
 `sh bin/shared-content.sh movie-portraits` adds the bundled Wikimedia Commons portraits to linked Iron Man People profiles on Site A and publishes their drafts. Existing portraits take precedence. Each bundled portrait has source, author and license details in the movie and profile footers.

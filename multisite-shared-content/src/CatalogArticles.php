@@ -1,11 +1,11 @@
 <?php
 namespace MSC;
 
-/** Find editorial coverage through the current site's tags and selected titles. */
+/** Find editorial coverage through tags and selected titles. */
 final class CatalogArticles {
     public const COVERAGE = array( 'reviews' => 'Reviews', 'interviews' => 'Interviews', 'features' => 'Features', 'news' => 'News' );
 
-    public static function query( array $record, int $page, string $kind = '', string $order = 'DESC', int $page_size = 4 ): \WP_Query {
+    public static function query( array $record, int $page, string $kind = '', string $order = 'DESC', int $page_size = 4, bool $utc = false ): \WP_Query {
         $data = $record['data'];
         $post_id = (int) ( $record['mapping']['post_id'] ?? 0 );
         $slug = $post_id ? get_post_field( 'post_name', $post_id ) : ( $data['slug'] ?? '' );
@@ -37,36 +37,73 @@ final class CatalogArticles {
             );
         }
         $order = 'ASC' === $order ? 'ASC' : 'DESC';
-        return new \WP_Query( array(
+        $args = array(
             'post_type' => 'post', 'post_status' => 'publish', 'has_password' => false,
             'posts_per_page' => $page_size, 'paged' => $page,
             'ignore_sticky_posts' => true, 'orderby' => array( 'date' => $order, 'ID' => $order ),
             'tax_query' => $tax,
-        ) );
+        );
+        if ( ! $utc ) { return new \WP_Query( $args ); }
+
+        // The source queries and merged results must use the same clock for pagination.
+        $query = new \WP_Query();
+        $orderby = static function ( string $sql, \WP_Query $running ) use ( $query, $order ): string {
+            global $wpdb;
+            return $running === $query ? "$wpdb->posts.post_date_gmt $order, $wpdb->posts.ID $order" : $sql;
+        };
+        add_filter( 'posts_orderby', $orderby, 10, 2 );
+        try { $query->query( $args ); } finally { remove_filter( 'posts_orderby', $orderby, 10 ); }
+        return $query;
     }
 
-    /** Merge published house reviews with tagged coverage in the selected date order. */
+    /** Merge local reviews and articles with coverage from the other entertainment site. */
     public static function movie_coverage( array $record, int $page, string $kind, bool $oldest ): array {
+        $local = get_current_blog_id();
+        $page_size = 4;
         $order = $oldest ? 'ASC' : 'DESC';
         $reviews = Reviews::enabled() && in_array( $kind, array( '', 'reviews' ), true ) ? get_posts( array(
             'post_type' => 'msc_review', 'post_status' => 'publish', 'has_password' => false,
             'numberposts' => -1, 'meta_key' => '_msc_review_item', 'meta_value' => $record['uuid'],
         ) ) : array();
-        $articles = self::query( $record, $reviews ? 1 : $page, $kind, $order );
-        if ( ! $reviews ) { return array( 'posts' => $articles->posts, 'pages' => (int) $articles->max_num_pages ); }
-
-        $page_size = 4;
-        $total = (int) $articles->found_posts;
-        $pages = (int) ceil( ( $total + count( $reviews ) ) / $page_size );
+        $sources = array( $local => '' ) + self::movie_coverage_partners();
+        $posts = array();
+        $total = count( $reviews );
+        foreach ( $sources as $site_id => $source ) {
+            if ( $source ) { switch_to_blog( $site_id ); }
+            try {
+                $movie = $source ? Presentation::record( $record['uuid'] ) : $record;
+                if ( ! $movie || ( $source && '' !== get_post_field( 'post_password', (int) $movie['mapping']['post_id'] ) ) ) { continue; }
+                $articles = self::query( $movie, 1, $kind, $order, $page_size, true );
+                $total += (int) $articles->found_posts;
+                $needed = min( (int) $articles->found_posts, $page * $page_size );
+                $batch = $needed > $page_size ? self::query( $movie, 1, $kind, $order, $needed, true )->posts : $articles->posts;
+                if ( ! $source ) { $batch = array_merge( $batch, $reviews ); }
+                foreach ( $batch as $post ) {
+                    $posts[] = array( 'post' => $post, 'site_id' => $site_id, 'source' => $source );
+                }
+            } finally {
+                if ( $source ) { restore_current_blog(); }
+            }
+        }
+        $pages = (int) ceil( $total / $page_size );
         if ( $page > $pages ) { return array( 'posts' => array(), 'pages' => $pages ); }
-        $needed = min( $total, $page * $page_size );
-        $posts = $needed > $page_size ? self::query( $record, 1, $kind, $order, $needed )->posts : $articles->posts;
-        $posts = array_merge( $posts, $reviews );
-        usort( $posts, static function ( \WP_Post $a, \WP_Post $b ) use ( $oldest ): int {
-            $difference = array( $a->post_date, $a->ID ) <=> array( $b->post_date, $b->ID );
-            return $oldest ? $difference : -$difference;
+        usort( $posts, static function ( array $a, array $b ) use ( $oldest ): int {
+            $left = array( $a['post']->post_date_gmt, $a['site_id'], $a['post']->ID );
+            $right = array( $b['post']->post_date_gmt, $b['site_id'], $b['post']->ID );
+            return $oldest ? $left <=> $right : $right <=> $left;
         } );
         return array( 'posts' => array_slice( $posts, ( $page - 1 ) * $page_size, $page_size ), 'pages' => $pages );
+    }
+
+    private static function movie_coverage_partners(): array {
+        $partner = array( 'a' => 'b', 'b' => 'a' )[ get_option( 'msc_site_identity', '' ) ] ?? '';
+        if ( ! is_multisite() || ! $partner ) { return array(); }
+        $sites = get_sites( array( 'network_id' => get_current_network_id(), 'number' => 0, 'deleted' => 0, 'spam' => 0, 'archived' => 0, 'fields' => 'ids' ) );
+        $sources = array();
+        foreach ( $sites as $site_id ) {
+            if ( $partner === get_blog_option( $site_id, 'msc_site_identity' ) ) { $sources[ $site_id ] = $partner; }
+        }
+        return $sources;
     }
 
     public static function coverage_kind( \WP_Post $post ): string {

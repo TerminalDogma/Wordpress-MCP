@@ -158,11 +158,38 @@
 .movie-coverage-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .85rem; padding: .65rem; border: 1px solid var(--line); border-radius: var(--movie-radius); background: var(--surface); overflow: hidden; }
 .movie-coverage-card > div { grid-column: 2; }
 .movie-coverage-card:not(:has(> :is(img, .news-art))) > div { grid-column: 1 / -1; }
-.movie-coverage-card :is(img, .news-art) { width: clamp(4.5rem, 12vw, 8.35rem); height: auto; aspect-ratio: 16 / 9; object-fit: cover; display: block; border-radius: .35rem; }
+.movie-coverage-card > :is(img, .news-art) { width: clamp(4.5rem, 12vw, 8.35rem); height: auto; aspect-ratio: 16 / 9; object-fit: cover; display: block; border-radius: .35rem; }
 .movie-coverage-card h3 { font-size: 1rem; margin: .2rem 0; }
 .movie-coverage-card h3 a:hover { text-decoration: underline; }
 .movie-article-kind, .movie-article-meta { color: var(--muted); font-size: .75rem; margin: 0; }
 .movie-article-kind { color: var(--accent); font-weight: 760; }
+.movie-article-labels { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .55rem; }
+.movie-article-source {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    padding: .14rem .35rem;
+    border: 1px solid #cdd7dd;
+    border-radius: .3rem;
+    background: #f2f6f8;
+    color: #203341;
+    font-size: .72rem;
+    line-height: 1;
+}
+.movie-article-source.source-a { background: #151e25; border-color: #354955; color: #fff; }
+.movie-article-source img { display: block; width: 6.25rem; height: 1.15rem; object-fit: contain; }
+.movie-article-source-arrow { position: relative; width: .38rem; height: .38rem; border-top: 1px solid; border-right: 1px solid; }
+.movie-article-source-arrow::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    right: -1px;
+    width: .55rem;
+    height: 1px;
+    background: currentColor;
+    transform: rotate(-45deg);
+    transform-origin: right;
+}
 
 .movie-box-office { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: .55rem; margin: .5rem 0 1rem; }
 .movie-box-office > div { border: 1px solid var(--line); border-radius: var(--movie-radius); padding: .65rem; }
