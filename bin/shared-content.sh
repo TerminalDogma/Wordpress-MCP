@@ -117,7 +117,17 @@ case "${1:-setup}" in
     network_homepages
     wp --user=1 eval-file /msc-examples/realitytea-catalog.php
     ;;
-  realitytea-artwork) wp --user=1 eval-file /msc-examples/realitytea-artwork.php ;;
+  realitytea-artwork)
+    shift
+    if [ "$#" -gt 1 ]; then echo 'Usage: sh bin/shared-content.sh realitytea-artwork [path-to-artwork-zip]' >&2; exit 2; fi
+    if [ "$#" -eq 1 ]; then
+      python3 tools/unpack-realitytea-artwork.py "$1"
+      docker compose run --rm -T -v "$PWD/dist/realitytea-artwork:/msc-realitytea-artwork:ro" \
+        cli --user=1 eval-file /msc-examples/realitytea-artwork.php offline
+    else
+      wp --user=1 eval-file /msc-examples/realitytea-artwork.php
+    fi
+    ;;
   franchise-demo) wp --user=1 eval-file /msc-examples/franchise-demo.php ;;
   demo) wp eval-file /msc-examples/network-demo.php ;;
   legacy-demo) wp eval-file /msc-examples/style-demo.php; wp eval-file /msc-examples/create-demo.php ;;

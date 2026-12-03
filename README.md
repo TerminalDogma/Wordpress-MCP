@@ -126,7 +126,7 @@ Run the following command to install the fictional weekly listings and publish t
 sh bin/shared-content.sh realitytea-catalog
 ```
 
-Add headshots and show artwork to the published snapshot with `sh bin/shared-content.sh realitytea-artwork`. The command imports the IMDb images into the local WordPress media library and retains existing artwork and per-site overrides. JPEGs named by IMDb ID under `dist/realitytea-artwork/` can supply the images offline.
+Add the artwork to the published snapshot with `sh bin/shared-content.sh realitytea-artwork ~/Downloads/realitytea-artwork.zip`. The optional ZIP stages the 40 JPEGs locally so WordPress can import them offline. The importer restores missing files and preserves readable local artwork. Without a ZIP, the command checks the local cache before downloading from IMDb.
 
 ## DogTime on Site E
 
