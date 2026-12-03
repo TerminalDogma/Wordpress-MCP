@@ -23,7 +23,7 @@ $week = msc_cs_d_week( $release_type );
 $calendar = NetworkSites::calendar_url();
 $week_url = add_query_arg( array( 'calendar_view' => 'week', 'calendar_date' => $week['date'] ), $calendar );
 $catalog = array_filter( array( $settings['catalog'] => get_post_type_archive_link( $release_type ) ) );
-if ( $catalog && 'msc_movie' !== $release_type ) { $week_url = add_query_arg( 'release_type', $release_type, $week_url ); }
+if ( $catalog && 'msc_game' === $release_type ) { $week_url = add_query_arg( 'release_type', $release_type, $week_url ); }
 if ( $is_realitytea && ( $people = get_post_type_archive_link( 'msc_person' ) ) ) { $catalog['People'] = $people; }
 $nav = array( 'News' => '#latest' );
 foreach ( $settings['nav'] as $label ) {
@@ -111,18 +111,17 @@ $weekly_section = static function () use ( $week, $preview, $settings, $week_url
 			<div class="csd-section-heading">
 				<div>
 					<span class="csd-kicker"><?php
-						if ( $week['catalog'] ) {
-							echo 'From the catalog';
-						} else {
-							$start = new DateTimeImmutable( $week['start'], wp_timezone() );
-							$last = ( new DateTimeImmutable( $week['end'], wp_timezone() ) )->modify( '-1 day' );
-							echo esc_html( wp_date( 'M j', $start->getTimestamp() ) . ' – ' . wp_date( 'M j', $last->getTimestamp() ) );
-						}
+						$start = new DateTimeImmutable( $week['start'], wp_timezone() );
+						$last = ( new DateTimeImmutable( $week['end'], wp_timezone() ) )->modify( '-1 day' );
+						echo esc_html( wp_date( 'M j', $start->getTimestamp() ) . ' – ' . wp_date( 'M j', $last->getTimestamp() ) );
 					?></span>
-					<h2 id="csd-week-title"><?php echo esc_html( $week['catalog'] && ! $preview ? 'From the TV & Streaming Catalog' : $settings['week'] ); ?></h2>
+					<h2 id="csd-week-title"><?php echo esc_html( $settings['week'] ); ?></h2>
 				</div>
 				<a class="csd-button csd-button--light" href="<?php echo esc_url( $week_url ); ?>">All releases this week</a>
 			</div>
+			<?php if ( $week['nearby'] ) { ?>
+				<p class="csd-week-note">No releases are scheduled this week. Recent and upcoming releases are shown below.</p>
+			<?php } ?>
 			<?php if ( $week['items'] ) { ?>
 				<ul class="csd-releases" aria-labelledby="csd-week-title" tabindex="0">
 					<?php foreach ( $week['items'] as $item ) { $release_card( $item, true ); } ?>

@@ -98,13 +98,15 @@ Database::lock( 'network-homepage-examples', static function () use ( $site_id )
             'second-route' => array( 'The Second Route', 'Two-person teams follow an alternate route through a new landscape each week, completing challenges inspired by the history and geography of the area.', '+12 days', '' ),
         );
         $titles = array();
+        $original = array();
         foreach ( $shows as $key => list( $title, $synopsis, $day, $person ) ) {
+            $original[ $key ] = array( 'excerpt' => $synopsis, 'content' => '<p>' . esc_html( $synopsis ) . '</p>' );
             $titles[ $key ] = $catalog( 'msc_show', array(
-                'slug' => sanitize_title( $title ), 'title' => $title, 'excerpt' => $synopsis, 'content' => '<p>' . esc_html( $synopsis ) . '</p>',
+                'slug' => sanitize_title( $title ), 'title' => $title,
                 'genres' => array( 'Reality TV' ), 'premiere_date' => current_datetime()->modify( $day )->format( 'Y-m-d' ),
                 'actors' => $person ? array( $person ) : array(), 'number_of_seasons' => 1,
                 'poster' => $media( $key . '-poster', $title . ' poster' ), 'featured_image' => $media( $key, $title . ' publicity still' ),
-            ) );
+            ) + $original[ $key ] );
         }
 
         $today = current_datetime();
@@ -116,13 +118,60 @@ Database::lock( 'network-homepage-examples', static function () use ( $site_id )
             array( 'The Route Reset', 'Former teams take on a fresh course and choose which earlier challenge to attempt again.', 'second-route', 'second-route-poster', '21:00', 'network', 'Fieldhouse TV' ),
         );
         foreach ( $weekly as $offset => list( $title, $synopsis, $picture, $poster, $airtime, $outlet, $channel ) ) {
-            $catalog( 'msc_show', array(
-                'slug' => sanitize_title( $title ), 'title' => $title, 'genres' => array( 'Reality TV' ),
+            $key = sanitize_title( $title );
+            $original[ $key ] = array(
                 'content' => '<p><em>Fictional series and schedule for the network prototype.</em></p><p>' . esc_html( $synopsis ) . '</p>',
-                'excerpt' => $synopsis, 'premiere_date' => min( $last, $today->modify( '+' . $offset . ' days' )->format( 'Y-m-d' ) ),
+                'excerpt' => $synopsis,
+            );
+            $titles[ $key ] = $catalog( 'msc_show', array(
+                'slug' => $key, 'title' => $title, 'genres' => array( 'Reality TV' ),
+                'premiere_date' => min( $last, $today->modify( '+' . $offset . ' days' )->format( 'Y-m-d' ) ),
                 'air_time' => $airtime, 'time_zone' => 'America/New_York', $outlet => $channel,
                 'poster' => $media( $poster, $title . ' poster' ), 'featured_image' => $media( $picture, $title . ' publicity still' ),
-            ) );
+            ) + $original[ $key ] );
+        }
+
+        $fixture = require __DIR__ . '/realitytea-demo.php';
+        $people = array( 'nina' => $nina, 'alex' => $alex );
+        $paragraphs = static fn( array $copy ): string => implode( '', array_map( static fn( string $p ): string => '<p>' . esc_html( $p ) . '</p>', $copy ) );
+        foreach ( $fixture['shows'] as $key => $show ) {
+            if ( empty( $titles[ $key ] ) ) { continue; }
+            $record = $store->get( $titles[ $key ] );
+            if ( ! $record || 'active' !== $record['state'] || empty( $record['data']['premiere_date'] ) ) { continue; }
+            $data = $record['data'];
+            $premiere = new DateTimeImmutable( $data['premiere_date'], wp_timezone() );
+            $cast = array_values( array_filter( array_map( static fn( string $person ): string => $people[ $person ], $show['cast'] ) ) );
+            $fields = $show['schedule'] + array(
+                'content' => $paragraphs( $show['overview'] ) . '<p><em>Fictional series and schedule for the network prototype.</em></p>',
+                'excerpt' => $show['overview'][0],
+                'country' => 'United States', 'language' => 'English', 'time_zone' => 'America/New_York',
+                'status' => $premiere > $today ? 'Upcoming' : 'Returning Series',
+                'actors' => $cast, 'number_of_seasons' => max( array_column( $show['episodes'], 0 ) ),
+                'number_of_episodes' => count( $show['episodes'] ),
+            );
+            if ( 'supper-club' === $key ) { $original[ $key ]['number_of_seasons'] = 1; }
+            $changes = array();
+            foreach ( $fields as $field => $value ) {
+                if ( empty( $data[ $field ] ) || ( $original[ $key ][ $field ] ?? null ) === $data[ $field ] ) {
+                    if ( ( $data[ $field ] ?? null ) !== $value && array() !== $value ) { $changes[ $field ] = $value; }
+                }
+            }
+            if ( $changes ) { $record = $store->update( $record['uuid'], $changes, (int) $record['version'] ); }
+            $mapping = $store->mapping( (int) $record['id'] );
+            if ( (int) ( $mapping['version'] ?? 0 ) !== (int) $record['version'] ) {
+                Plugin::materializer()->sync( (int) $record['id'], $site_id );
+            }
+            $data = $record['data'];
+            foreach ( $show['episodes'] as $index => list( $season, $number, $days, $runtime, $title, $synopsis ) ) {
+                $slug = sprintf( '%s-s%02de%02d', $key, $season, $number );
+                $catalog( 'msc_episode', array(
+                    'slug' => $slug, 'title' => $title, 'parent_show' => $record['uuid'],
+                    'season_number' => $season, 'episode_number' => $number, 'overall_episode_number' => $index + 1,
+                    'release_date' => $premiere->modify( '+' . $days . ' days' )->format( 'Y-m-d' ), 'runtime' => $runtime,
+                    'excerpt' => $synopsis, 'content' => $paragraphs( array( $synopsis ) ),
+                    'episode_image' => $data['featured_image'], 'actors' => $cast,
+                ) + array_intersect_key( $data, array_flip( array( 'network', 'streaming_service', 'air_time', 'time_zone' ) ) ) );
+            }
         }
 
         $stories = array(
@@ -134,26 +183,37 @@ Database::lock( 'network-homepage-examples', static function () use ( $site_id )
             array( 'News', 'After the Supper Club Plans a Reunion', 'reunion', 'supper-club', 'The reunion puts the cast back together to discuss the season. The sample lineup includes time for each host to explain one decision from their dinner episode.' ),
             array( 'Recaps', 'Weekend Bakeoff Recap: Three Ways to Finish the Same Dessert', 'weekend-bakeoff', 'weekend-bakeoff', 'Three competitors choose different finishes for the judges. Serving order matters as much as decoration once one of the desserts begins to soften.' ),
             array( 'Features', 'How The Second Route Films Its Checkpoints', 'second-route', 'second-route', 'The checkpoint crews use wide shots to show the territory before they cut in on each task. The edit lets viewers understand the choices teams make at a turnoff.' ),
-        );
+        ) + $fixture['stories'];
         $featured = array();
+        $added = 0;
         foreach ( $stories as $index => list( $category, $title, $image, $show, $body ) ) {
             $key = 'network-f-' . $index;
             $id = $find( 'post', $key );
             if ( ! $id ) {
                 $term = term_exists( $category, 'category' ) ?: $check( wp_insert_term( $category, 'category' ) );
                 $thumbnail = $media( $image, $title )['attachment_id'];
+                $original_story = is_int( $index );
                 $id = $check( wp_insert_post( wp_slash( array(
-                    'post_title' => $title, 'post_status' => 'publish', 'post_type' => 'post', 'menu_order' => $index,
-                    'post_date' => current_datetime()->modify( '-' . ( $index + 1 ) . ' minutes' )->format( 'Y-m-d H:i:s' ),
-                    'post_content' => '<p><em>Fictional story for the network prototype.</em></p><p>' . esc_html( $body ) . '</p>',
+                    'post_title' => $title, 'post_status' => 'publish', 'post_type' => 'post', 'menu_order' => $original_story ? $index : 0,
+                    'post_date' => $today->modify( '-' . ( $original_story ? 20 + $index : count( $fixture['stories'] ) - $added ) . ' minutes' )->format( 'Y-m-d H:i:s' ),
+                    'post_content' => '<p><em>Fictional story for the network prototype.</em></p>' . $paragraphs( (array) $body ),
                     'post_category' => array( (int) $term['term_id'] ),
+                    'tax_input' => array( ArticleMentions::TAXONOMY => array_filter( array( $titles[ $show ] ) ) ),
                     'meta_input' => array( '_msc_realitytea_example' => $key, '_msc_network_demo_slug' => $key, '_thumbnail_id' => $thumbnail ),
                 ) ), true ) );
-                if ( $titles[ $show ] ) { $check( wp_set_object_terms( $id, $titles[ $show ], ArticleMentions::TAXONOMY ) ); }
             }
-            if ( $index < 6 ) { $featured[] = $id; }
+            if ( is_int( $index ) && $index < 6 ) { $featured[] = $id; }
+            if ( is_string( $index ) ) { ++$added; }
         }
         add_option( 'msc_cs_d_featured_posts', $featured, '', false );
+
+        $starter = get_page_by_path( 'hello-world', OBJECT, 'post' );
+        // Multisite inserts the network name into the stock welcome sentence.
+        $starter_text = '/\AWelcome to [^\r\n]+\. This is your first post\. Edit or delete it, then start writing!\z/';
+        if ( $starter && 'trash' !== $starter->post_status && 'Hello world!' === $starter->post_title
+            && preg_match( $starter_text, trim( wp_strip_all_tags( $starter->post_content ) ) ) && ! wp_trash_post( $starter->ID ) ) {
+            throw new RuntimeException( 'Could not move the default Hello world! post to the Trash.' );
+        }
     } finally { restore_current_blog(); }
 } );
 

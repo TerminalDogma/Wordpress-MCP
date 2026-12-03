@@ -108,15 +108,15 @@ ComingSoon, SuperHeroHype, GameRevolution, PlayStation LifeStyle, and Reality Te
 
 Each site has its own **Featured Posts** page in WordPress. Editors can fill up to six positions. The homepage sizes the grid to the selected stories and hides it when no positions are filled. Trending uses that site's Jetpack data when available. In the local prototype, seeded rankings are labeled as samples.
 
-The two gaming homepages use the games calendar and show platform names on the cards. PlayStation LifeStyle follows the existing Sony console and handheld policy. Reality Tea uses TV premiere dates and has a directory for **TV Shows** and **People**.
+The two gaming homepages use the games calendar and show platform names on the cards. PlayStation LifeStyle follows the Sony console and handheld policy. When a site has no releases in the current week, its homepage can show dated releases from nearby weeks under a separate notice.
 
-Run this command to add Reality Tea to an existing local network.
+Run this command to add Reality Tea to an existing local network or refresh its examples.
 
 ```sh
 sh bin/shared-content.sh network-homepages
 ```
 
-The installer creates `/site-f/` with sample reality TV stories, shows, and people. It initializes editorial selections from designated sample stories where no Featured Posts settings exist.
+The installer creates `/site-f/` with fictional reality TV shows, episodes, profiles, and related coverage. It moves the stock Hello World post to the Trash and initializes Featured Posts when no editorial selection exists.
 
 On Reality Tea, **What’s On This Week** follows Trending. **Get the Tea** appears below Featured. The **Get the Tea** menu lets editors choose and order up to six published People profiles. The TV Shows directory and its facets include series with a reality TV genre. Editors can set **Airtime** and **Airtime time zone** on TV shows and episodes, or the equivalent streaming fields on movies. The weekly homepage cards display the time and the network or service when available.
 

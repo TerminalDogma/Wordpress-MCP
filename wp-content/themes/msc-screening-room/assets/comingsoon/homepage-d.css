@@ -377,6 +377,7 @@
 .csd-poster + h3 { margin-top: .5rem; }
 .csd-release-kind { display: block; margin-top: .18rem; color: #525147; font-size: .73rem; line-height: 1.3; }
 .csd-week .csd-release-kind { color: #d3d5dc; }
+.csd-week-note { margin: 0 0 .9rem; font-size: .85rem; }
 
 .csd-service,
 .csd-score {
@@ -393,8 +394,8 @@
     font-weight: 700;
 }
 
-.csd-service { inset: .45rem .45rem auto auto; padding: .3rem .45rem; }
-.csd-service img { max-width: 1.15rem; max-height: 1rem; object-fit: contain; }
+.csd-service { inset: .45rem .45rem auto auto; padding: .3rem .45rem; overflow-wrap: anywhere; }
+.csd-service img { flex: none; max-width: 1.15rem; max-height: 1rem; object-fit: contain; }
 .csd-score { inset: auto auto .45rem .45rem; padding: .2rem .45rem .2rem .2rem; line-height: 1; }
 .csd-score strong { padding: .27rem; border-radius: 3px; background: var(--csd-accent); color: #171819; font-size: 1rem; letter-spacing: -.05em; }
 .csd-score small { font-size: .59em; }

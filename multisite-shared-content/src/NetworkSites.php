@@ -10,14 +10,19 @@ final class NetworkSites {
             'c' => array( 'name' => 'GameRevolution', 'label' => 'Site C · GameRevolution', 'source' => 'https://www.gamerevolution.com/', 'color' => '#DF1362', 'ink' => '#ffffff', 'header' => '#ffffff', 'highlight' => '#DF1362', 'font' => 'Play', 'body_font' => 'Rubik', 'tagline' => 'Video game news, reviews and guides', 'types' => array( 'msc_game' ), 'policy' => 'all', 'sections' => array( 'Featured Reviews', 'Gaming Culture', 'Gaming News' ), 'nav' => array( 'Home', 'News', 'Reviews', 'Guides', 'Games', 'Videos', 'Best Products' ) ),
             'd' => array( 'name' => 'PlayStation LifeStyle', 'label' => 'Site D · PlayStation LifeStyle', 'source' => 'https://www.playstationlifestyle.net/', 'color' => '#0072BB', 'ink' => '#ffffff', 'header' => '#030C1B', 'highlight' => '#2BA1CB', 'font' => 'Inter', 'body_font' => 'Inter', 'tagline' => 'PlayStation news, reviews and features', 'types' => array( 'msc_game' ), 'policy' => 'sony_all', 'sections' => array( 'Featured Stories', 'More Stories', 'Trending' ), 'nav' => array( 'News', 'PS5', 'PS4', 'PSVR', 'Features', 'Reviews' ) ),
             'e' => array( 'name' => 'DogTime', 'label' => 'Site E · DogTime', 'source' => 'https://dogtime.com/', 'color' => '#a61c20', 'ink' => '#ffffff', 'header' => '#f5f6f7', 'highlight' => '#bc549b', 'font' => 'Baloo', 'body_font' => 'Quicksand', 'tagline' => 'Dog breeds, news and health guides', 'types' => array( DogBreeds::TYPE ), 'policy' => 'all', 'sections' => array( 'Dog News', 'Health Guides' ), 'nav' => array( 'Dog Breeds', 'Dog News', 'Health Guides' ) ),
-            'f' => array( 'name' => 'Reality Tea', 'label' => 'Site F · Reality Tea', 'source' => 'https://www.realitytea.com/', 'color' => '#a82c75', 'ink' => '#ffffff', 'header' => '#ffffff', 'highlight' => '#a82c75', 'font' => 'Unna', 'body_font' => 'Rubik', 'tagline' => 'Reality television news and recaps', 'types' => array( 'msc_show', 'msc_person' ), 'policy' => 'all', 'sections' => array( 'Top Stories', 'Latest News', 'Features' ), 'nav' => array( 'News', 'Features', 'Recaps', 'Shows' ) ),
+            'f' => array( 'name' => 'Reality Tea', 'label' => 'Site F · Reality Tea', 'source' => 'https://www.realitytea.com/', 'color' => '#a82c75', 'ink' => '#ffffff', 'header' => '#ffffff', 'highlight' => '#a82c75', 'font' => 'Unna', 'body_font' => 'Rubik', 'tagline' => 'Reality television news and recaps', 'types' => array( 'msc_show', 'msc_episode', 'msc_person' ), 'policy' => 'all', 'sections' => array( 'Top Stories', 'Latest News', 'Features' ), 'nav' => array( 'News', 'Features', 'Recaps', 'Shows' ) ),
         );
         foreach ( $profiles as $key => &$profile ) { if ( 'f' !== $key ) { $profile['types'] = array_merge( $profile['types'], EntityCatalog::types_for( $profile['types'] ) ); } } unset( $profile ); return $profiles;
     }
     public static function key( string $path ): string { return array( '/site-a/' => 'a', '/site-b/' => 'b', '/site-c/' => 'c', '/site-d/' => 'd', '/site-e/' => 'e', '/site-f/' => 'f' )[ $path ] ?? ''; }
     public static function identity(): array { $key = get_option( 'msc_site_identity', 'a' ); return self::profiles()[ $key ] ?? self::profiles()['a']; }
     public static function show_in_catalog( array $record ): bool {
-        if ( 'msc_show' !== $record['type'] || 'f' !== get_option( 'msc_site_identity', '' ) ) { return true; }
+        if ( 'f' !== get_option( 'msc_site_identity', '' ) ) { return true; }
+        if ( 'msc_episode' === $record['type'] ) {
+            $record = Presentation::record( $record['data']['parent_show'] ?? '' );
+            if ( ! $record || 'msc_show' !== $record['type'] ) { return false; }
+        }
+        if ( 'msc_show' !== $record['type'] ) { return true; }
         $genres = array_map( 'sanitize_title', (array) ( $record['data']['genres'] ?? array() ) );
         return (bool) array_intersect( $genres, array( 'reality-tv', 'reality', 'reality-television', 'reality-show', 'reality-tv-series', 'reality-television-series' ) );
     }
@@ -46,7 +51,18 @@ final class NetworkSites {
         if ( ! current_user_can( 'manage_network_options' ) || ! $site || (int) $site->network_id !== get_current_network_id() || 'f' !== self::key( $site->path ) ) {
             throw new \RuntimeException( 'Network administrator permission and Site F are required.' );
         }
-        if ( 'f' === get_blog_option( $site_id, 'msc_site_identity' ) && (int) get_blog_option( $site_id, 'msc_network_profile_version', 0 ) >= 200 ) { return; }
+        $version = (int) get_blog_option( $site_id, 'msc_network_profile_version', 0 );
+        if ( 'f' === get_blog_option( $site_id, 'msc_site_identity' ) && $version >= 200 ) {
+            if ( $version < 201 ) {
+                $types = get_blog_option( $site_id, 'msc_types', array() );
+                if ( ! in_array( 'msc_episode', $types, true ) ) {
+                    Schema::participate( $site_id, array_merge( $types, array( 'msc_episode' ) ) );
+                }
+                update_blog_option( $site_id, 'msc_episodes_as_children', true );
+                update_blog_option( $site_id, 'msc_network_profile_version', 201 );
+            }
+            return;
+        }
 
         $profile = self::profiles()['f'];
         \WP_Theme::network_enable_theme( 'msc-screening-room' );
@@ -60,6 +76,7 @@ final class NetworkSites {
             update_option( 'timezone_string', 'America/New_York' );
             update_option( 'permalink_structure', '/%postname%/' );
             update_option( 'msc_reviews_enabled', 0 );
+            update_option( 'msc_episodes_as_children', true );
             update_option( 'msc_entity_catalog_version', 1 );
             update_option( 'msc_franchises_profile_version', 1 );
             update_option( 'msc_timeline_profile_version', 1 );
@@ -67,7 +84,7 @@ final class NetworkSites {
             self::calendar_page();
             UpcomingReleases::hub();
             update_option( 'msc_flush_rewrite', 1 );
-            update_option( 'msc_network_profile_version', 200 );
+            update_option( 'msc_network_profile_version', 201 );
         } finally {
             restore_current_blog();
         }

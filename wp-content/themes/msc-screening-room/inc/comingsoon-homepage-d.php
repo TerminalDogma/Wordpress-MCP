@@ -266,60 +266,74 @@ function msc_cs_d_week_outlet( array $source, ?array $parent, array $services ):
 }
 
 function msc_cs_d_week( string $release_type = 'msc_movie' ): array {
-	$now = wp_date( 'Y-m-d' );
+	$today = current_datetime()->setTime( 0, 0 );
+	$now = $today->format( 'Y-m-d' );
 	$week = ReleaseCalendar::data( substr( $now, 0, 7 ), '', '', '', 'week', $now );
+	$items = msc_cs_d_week_cards( $week['events'], $release_type );
+	$nearby = array();
+	if ( ! $items ) {
+		$start = $today->modify( '-28 days' );
+		$end = $today->modify( '+42 days' );
+		$min = $start->format( 'Y-m-d' );
+		$max = $end->format( 'Y-m-d' );
+		$events = array();
+		for ( $month = $start->modify( 'first day of this month' ); $month <= $end; $month = $month->modify( 'first day of next month' ) ) {
+			foreach ( ReleaseCalendar::data( $month->format( 'Y-m' ) )['events'] as $event ) {
+				$date = $event['date'];
+				if ( $date < $min || $date > $max || ( $date >= $week['start'] && $date < $week['end'] ) ) { continue; }
+				$events[] = $event;
+			}
+		}
+		$nearby = msc_cs_d_week_cards( $events, $release_type, $now );
+	}
+	return $week + array( 'items' => $items ?: $nearby, 'nearby' => (bool) $nearby );
+}
+
+/** Keep one card per title and air date, preferring the episode over a matching premiere. */
+function msc_cs_d_week_cards( array $events, string $release_type, string $nearby_from = '' ): array {
+	usort( $events, static function ( array $a, array $b ) use ( $nearby_from ): int {
+		$a_past = $nearby_from && $a['date'] < $nearby_from;
+		$b_past = $nearby_from && $b['date'] < $nearby_from;
+		if ( $a_past !== $b_past ) { return $a_past <=> $b_past; }
+		$dates = $a['date'] <=> $b['date'];
+		if ( $dates ) { return $a_past ? -$dates : $dates; }
+		return ( 'msc_episode' !== $a['type'] ) <=> ( 'msc_episode' !== $b['type'] );
+	} );
 	$items = array();
-	$seen = array();
-	foreach ( $week['events'] as $event ) {
+	$is_game = 'msc_game' === $release_type;
+	foreach ( $events as $event ) {
 		$included = match ( $event['type'] ) {
 			'msc_movie' => 'msc_movie' === $release_type && 'streaming_release_date' === $event['field'],
-			'msc_show', 'msc_episode' => 'msc_game' !== $release_type,
-			'msc_game' => 'msc_game' === $release_type,
+			'msc_show', 'msc_episode' => ! $is_game,
+			'msc_game' => $is_game,
 			default => false,
 		};
 		if ( ! $included ) { continue; }
 		$source = Presentation::record( $event['uuid'] );
 		$record = $source ? msc_cs_d_release_title( $event, $source ) : null;
 		if ( ! $record || ! \MSC\NetworkSites::show_in_catalog( $record ) ) { continue; }
-		if ( 'msc_game' === $release_type && isset( $seen[ $record['uuid'] ] ) ) { continue; }
-		$seen[ $record['uuid'] ] = true;
+		$key = $record['uuid'];
+		if ( ! $is_game && ! $nearby_from ) { $key .= ':' . $event['date']; }
+		if ( isset( $items[ $key ] ) || ( $nearby_from && ! Presentation::artwork( $record, 'medium_large' ) ) ) { continue; }
 		$parent = 'msc_episode' === $source['type'] ? $record : null;
-		$is_screen = 'msc_game' !== $release_type;
-		$items[] = array(
+		$kind = $event['kind'];
+		if ( $parent ) {
+			$season = $source['data']['season_number'] ?? '';
+			$episode = $source['data']['episode_number'] ?? '';
+			$kind = '' !== $season && '' !== $episode ? sprintf( 'S%s E%s', $season, $episode ) : 'Episode';
+			$kind .= ' · ' . $event['title'];
+		}
+		$items[ $key ] = array(
 			'date' => $event['date'],
 			'title' => $record['data']['title'],
-			'kind' => 'msc_episode' === $event['type'] ? $event['kind'] . ' · ' . $event['title'] : $event['kind'],
+			'kind' => $kind,
 			'url' => Presentation::url( $record ),
 			'record' => $record,
-			'service' => $is_screen ? msc_cs_d_week_outlet( $source, $parent, $event['services'] ) : null,
-			'airtime' => $is_screen ? msc_cs_d_airtime( $source, $parent, $event['date'] ) : array(),
+			'service' => $is_game ? null : msc_cs_d_week_outlet( $source, $parent, $event['services'] ),
+			'airtime' => $is_game ? array() : msc_cs_d_airtime( $source, $parent, $event['date'] ),
 			'platforms' => $event['platforms'],
 		);
 		if ( 5 === count( $items ) ) { break; }
 	}
-	$highlights = ! $items && 'msc_movie' === $release_type ? msc_cs_d_catalog_highlights( $now ) : array();
-	return $week + array( 'items' => $items ?: $highlights, 'catalog' => (bool) $highlights );
-}
-
-function msc_cs_d_catalog_highlights( string $now ): array {
-	$previous_month = ( new DateTimeImmutable( $now, wp_timezone() ) )->modify( 'first day of last month' )->format( 'Y-m' );
-	$items = array( 'msc_show' => array(), 'msc_movie' => array() );
-	foreach ( array( substr( $now, 0, 7 ), $previous_month ) as $month ) {
-		foreach ( array_reverse( ReleaseCalendar::data( $month )['events'] ) as $event ) {
-			if ( $event['date'] > $now || ! in_array( $event['type'], array( 'msc_show', 'msc_episode', 'msc_movie' ), true ) ) { continue; }
-			$record = msc_cs_d_release_title( $event );
-			if ( ! $record ) { continue; }
-			$type = $record['type'];
-			$uuid = $record['uuid'];
-			if ( count( $items[ $type ] ) >= 5 || isset( $items[ $type ][ $uuid ] ) || ! Presentation::artwork( $record, 'medium_large' ) ) { continue; }
-			$items[ $type ][ $uuid ] = array(
-				'title' => $record['data']['title'],
-				'kind' => 'msc_show' === $type ? 'TV series' : 'Movie',
-				'url' => Presentation::url( $record ),
-				'record' => $record,
-			);
-		}
-	}
-	$shows = array_values( $items['msc_show'] );
-	return array_slice( array_merge( array_slice( $shows, 0, 3 ), array_values( $items['msc_movie'] ), array_slice( $shows, 3 ) ), 0, 5 );
+	return array_values( $items );
 }
