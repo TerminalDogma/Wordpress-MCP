@@ -203,6 +203,7 @@ $weekly_section = static function () use ( $week, $preview, $settings, $week_url
 		get_template_part( 'parts/realitytea-get-the-tea' );
 	} else {
 		$weekly_section();
+		if ( ! $preview ) { get_template_part( 'parts/across-the-network', null, array( 'identity' => $identity ) ); }
 	} ?>
 	<section id="latest" class="csd-frame csd-editorial" aria-labelledby="csd-latest-title">
 		<h2 id="csd-latest-title">Latest</h2>

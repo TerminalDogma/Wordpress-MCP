@@ -112,6 +112,8 @@ Use 1200 × 675 or another 16:9 size for article artwork. The shared homepage an
 
 The two gaming homepages use the games calendar and show platform names on the cards. PlayStation LifeStyle follows the Sony console and handheld policy. When a site has no releases in the current week, its homepage can show dated releases from nearby weeks under a separate notice.
 
+**Across the Network** runs under the weekly release section on ComingSoon, SuperHeroHype, GameRevolution, and PlayStation LifeStyle. Each homepage shows up to four public posts from the other three sites, ranked by total Jetpack Stats views over seven days. Each source site refreshes its own ranking through hourly WordPress cron. Featured Posts and recent stories fill open slots when Stats data is unavailable. The cards use each source site's logo and link to the original article.
+
 Run this command to add Reality Tea to an existing local network or refresh its examples.
 
 ```sh

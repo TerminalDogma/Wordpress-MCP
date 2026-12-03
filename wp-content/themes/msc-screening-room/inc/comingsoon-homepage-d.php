@@ -1,4 +1,5 @@
 <?php
+use Automattic\Jetpack\Stats\WPCOM_Stats;
 use MSC\{EntityCatalog, Presentation, ReleaseCalendar, Reviews, StreamingServices};
 
 function msc_network_homepage_identity(): string {
@@ -177,28 +178,46 @@ function msc_cs_d_movie_score( array $record ): ?array {
 	return null === $score ? null : array( 'score' => $score, 'award' => Reviews::award( $score ), 'sample' => true );
 }
 
-function msc_cs_d_stats_ids(): array {
-	if ( ! class_exists( 'WPCOM_Stats' ) ) { return array(); }
-	$key = 'msc_cs_d_top_pages';
-	$ids = get_transient( $key );
-	if ( is_array( $ids ) ) { return $ids; }
-	$ids = array();
-	try {
-		// Jetpack's Top Posts widget uses this same Stats client and response format.
-		$client = new WPCOM_Stats();
-		$stats = $client->convert_stats_array_to_object( $client->get_top_posts( array( 'max' => 12, 'summarize' => 1, 'num' => 7 ) ) );
-		$rows = $stats->summary->postviews ?? array();
-		if ( is_array( $rows ) ) { $ids = wp_list_pluck( $rows, 'id' ); }
-	} catch ( Throwable $error ) {
-		// A disconnected or unavailable Stats account leaves the sample stories available.
-	}
-	set_transient( $key, $ids, 15 * MINUTE_IN_SECONDS );
-	return $ids;
+function msc_cs_d_stats_posts(): array {
+	$posts = get_transient( 'msc_cs_d_top_posts' );
+	return is_array( $posts ) ? $posts : array();
 }
+
+function msc_cs_d_stats_client(): ?string {
+	if ( class_exists( WPCOM_Stats::class ) ) { return WPCOM_Stats::class; }
+	return class_exists( \WPCOM_Stats::class ) ? \WPCOM_Stats::class : null;
+}
+
+add_action( 'init', static function (): void {
+	if ( msc_network_homepage_identity() && msc_cs_d_stats_client() && ! wp_next_scheduled( 'msc_cs_d_refresh_stats' ) ) {
+		wp_schedule_event( time(), 'hourly', 'msc_cs_d_refresh_stats' );
+	}
+}, 20 );
+
+add_action( 'msc_cs_d_refresh_stats', static function (): void {
+	$class = msc_cs_d_stats_client();
+	if ( ! $class || ! msc_network_homepage_identity() || ( is_multisite() && ms_is_switched() ) ) { return; }
+	try {
+		// Run in this site's native context so Jetpack uses its own WordPress.com connection.
+		$client = new $class();
+		$stats = $client->convert_stats_array_to_object( $client->get_top_posts( array( 'max' => 25, 'summarize' => 1, 'num' => 7 ) ) );
+		$rows = $stats->summary->postviews ?? null;
+		if ( ! is_array( $rows ) ) { return; }
+		$posts = array();
+		foreach ( $rows as $row ) {
+			$id = (int) ( $row->id ?? 0 );
+			if ( $id > 0 ) { $posts[ $id ] = max( 0, (int) ( $row->views ?? 0 ) ); }
+		}
+		arsort( $posts, SORT_NUMERIC );
+		set_transient( 'msc_cs_d_top_posts', $posts, DAY_IN_SECONDS );
+	} catch ( Throwable $error ) {
+		// Keep the last successful snapshot while Stats is unavailable.
+	}
+} );
 
 function msc_cs_d_trending( int $preview_id, array $samples ): array {
 	$exclude = array( $preview_id, (int) get_option( 'page_on_front' ), ...array_map( 'intval', $samples ) );
-	$ranked = array_diff( msc_cs_d_stats_ids(), $exclude );
+	$ranked = array_diff( array_keys( msc_cs_d_stats_posts() ), $exclude );
 	$posts = msc_cs_d_posts( $ranked, array( 'post', 'page' ), 3 );
 	if ( $posts ) { return array( 'posts' => $posts, 'title' => 'Trending', 'label' => 'Most read' ); }
 	$fallback = array_map( static fn( $slug ) => $samples[ $slug ] ?? 0, array( 'last-meridian', 'second-signal-trailer', 'last-light-release' ) );
