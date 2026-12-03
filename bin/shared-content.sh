@@ -119,9 +119,9 @@ case "${1:-setup}" in
     ;;
   realitytea-artwork)
     shift
-    if [ "$#" -gt 1 ]; then echo 'Usage: sh bin/shared-content.sh realitytea-artwork [path-to-artwork-zip]' >&2; exit 2; fi
+    if [ "$#" -gt 1 ]; then echo 'Usage: sh bin/shared-content.sh realitytea-artwork [--download|path-to-artwork-zip]' >&2; exit 2; fi
     if [ "$#" -eq 1 ]; then
-      python3 tools/unpack-realitytea-artwork.py "$1"
+      python3 tools/stage-realitytea-artwork.py "$1"
       docker compose run --rm -T -v "$PWD/dist/realitytea-artwork:/msc-realitytea-artwork:ro" \
         cli --user=1 eval-file /msc-examples/realitytea-artwork.php offline
     else

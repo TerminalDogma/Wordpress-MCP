@@ -126,7 +126,7 @@ Run the following command to install the fictional weekly listings and publish t
 sh bin/shared-content.sh realitytea-catalog
 ```
 
-Add the artwork to the published snapshot with `sh bin/shared-content.sh realitytea-artwork ~/Downloads/realitytea-artwork.zip`. The optional ZIP stages the 40 JPEGs locally so WordPress can import them offline. The importer restores missing files and preserves readable local artwork. Without a ZIP, the command checks the local cache before downloading from IMDb.
+Add the artwork to the published snapshot with `sh bin/shared-content.sh realitytea-artwork --download`. This fetches the 40 JPEGs on the Mac and passes them to WordPress for an offline import. A path to the artwork ZIP can also supply the JPEGs. The importer restores missing files and preserves readable local artwork.
 
 ## DogTime on Site E
 
