@@ -10,10 +10,11 @@ final class NetworkSites {
             'c' => array( 'name' => 'GameRevolution', 'label' => 'Site C · GameRevolution', 'source' => 'https://www.gamerevolution.com/', 'color' => '#DF1362', 'ink' => '#ffffff', 'header' => '#ffffff', 'highlight' => '#DF1362', 'font' => 'Play', 'body_font' => 'Rubik', 'tagline' => 'Video game news, reviews and guides', 'types' => array( 'msc_game' ), 'policy' => 'all', 'sections' => array( 'Featured Reviews', 'Gaming Culture', 'Gaming News' ), 'nav' => array( 'Home', 'News', 'Reviews', 'Guides', 'Games', 'Videos', 'Best Products' ) ),
             'd' => array( 'name' => 'PlayStation LifeStyle', 'label' => 'Site D · PlayStation LifeStyle', 'source' => 'https://www.playstationlifestyle.net/', 'color' => '#0072BB', 'ink' => '#ffffff', 'header' => '#030C1B', 'highlight' => '#2BA1CB', 'font' => 'Inter', 'body_font' => 'Inter', 'tagline' => 'PlayStation news, reviews and features', 'types' => array( 'msc_game' ), 'policy' => 'sony_all', 'sections' => array( 'Featured Stories', 'More Stories', 'Trending' ), 'nav' => array( 'News', 'PS5', 'PS4', 'PSVR', 'Features', 'Reviews' ) ),
             'e' => array( 'name' => 'DogTime', 'label' => 'Site E · DogTime', 'source' => 'https://dogtime.com/', 'color' => '#a61c20', 'ink' => '#ffffff', 'header' => '#f5f6f7', 'highlight' => '#bc549b', 'font' => 'Baloo', 'body_font' => 'Quicksand', 'tagline' => 'Dog breeds, news and health guides', 'types' => array( DogBreeds::TYPE ), 'policy' => 'all', 'sections' => array( 'Dog News', 'Health Guides' ), 'nav' => array( 'Dog Breeds', 'Dog News', 'Health Guides' ) ),
+            'f' => array( 'name' => 'Reality Tea', 'label' => 'Site F · Reality Tea', 'source' => 'https://www.realitytea.com/', 'color' => '#a82c75', 'ink' => '#ffffff', 'header' => '#ffffff', 'highlight' => '#a82c75', 'font' => 'Unna', 'body_font' => 'Rubik', 'tagline' => 'Reality television news and recaps', 'types' => array( 'msc_show', 'msc_person' ), 'policy' => 'all', 'sections' => array( 'Top Stories', 'Latest News', 'Features' ), 'nav' => array( 'News', 'Features', 'Recaps', 'Shows' ) ),
         );
-        foreach ( $profiles as &$profile ) { $profile['types'] = array_merge( $profile['types'], EntityCatalog::types_for( $profile['types'] ) ); } unset( $profile ); return $profiles;
+        foreach ( $profiles as $key => &$profile ) { if ( 'f' !== $key ) { $profile['types'] = array_merge( $profile['types'], EntityCatalog::types_for( $profile['types'] ) ); } } unset( $profile ); return $profiles;
     }
-    public static function key( string $path ): string { return array( '/site-a/' => 'a', '/site-b/' => 'b', '/site-c/' => 'c', '/site-d/' => 'd', '/site-e/' => 'e' )[ $path ] ?? ''; }
+    public static function key( string $path ): string { return array( '/site-a/' => 'a', '/site-b/' => 'b', '/site-c/' => 'c', '/site-d/' => 'd', '/site-e/' => 'e', '/site-f/' => 'f' )[ $path ] ?? ''; }
     public static function identity(): array { $key = get_option( 'msc_site_identity', 'a' ); return self::profiles()[ $key ] ?? self::profiles()['a']; }
     public static function setup(): void {
         if ( ! current_user_can( 'manage_network_options' ) ) { throw new \RuntimeException( 'Network administrator permission required.' ); }
@@ -21,6 +22,7 @@ final class NetworkSites {
         foreach ( get_sites( array( 'network_id' => get_current_network_id(), 'number' => 0 ) ) as $site ) {
             $key = self::key( $site->path ); if ( ! $key ) { continue; }
             if ( 'e' === $key ) { self::setup_dogtime( (int) $site->blog_id ); continue; }
+            if ( 'f' === $key ) { self::setup_realitytea( (int) $site->blog_id ); continue; }
             $profile = self::profiles()[ $key ]; $id = (int) $site->blog_id;
             if ( (int) get_blog_option( $id, 'msc_network_profile_version', 0 ) < 200 ) {
                 Schema::participate( $id, array_values( array_intersect( $profile['types'], array_keys( Schema::all() ) ) ) );
@@ -32,6 +34,38 @@ final class NetworkSites {
             switch_to_blog( $id ); try { self::calendar_page(); UpcomingReleases::hub(); ReleasePages::upgrade(); update_option( 'msc_flush_rewrite', 1 ); } finally { restore_current_blog(); }
         }
         EntityCatalog::enroll(); Comics::enroll(); Franchises::enroll(); Timelines::enroll(); StreamingServices::seed();
+    }
+
+    public static function setup_realitytea( int $site_id ): void {
+        $site = get_site( $site_id );
+        if ( ! current_user_can( 'manage_network_options' ) || ! $site || (int) $site->network_id !== get_current_network_id() || 'f' !== self::key( $site->path ) ) {
+            throw new \RuntimeException( 'Network administrator permission and Site F are required.' );
+        }
+        if ( 'f' === get_blog_option( $site_id, 'msc_site_identity' ) && (int) get_blog_option( $site_id, 'msc_network_profile_version', 0 ) >= 200 ) { return; }
+
+        $profile = self::profiles()['f'];
+        \WP_Theme::network_enable_theme( 'msc-screening-room' );
+        Schema::participate( $site_id, $profile['types'] );
+        switch_to_blog( $site_id );
+        try {
+            update_option( 'msc_site_identity', 'f' );
+            update_option( 'blogname', $profile['name'] );
+            update_option( 'blogdescription', $profile['tagline'] );
+            update_option( 'show_on_front', 'posts' );
+            update_option( 'timezone_string', 'America/New_York' );
+            update_option( 'permalink_structure', '/%postname%/' );
+            update_option( 'msc_reviews_enabled', 0 );
+            update_option( 'msc_entity_catalog_version', 1 );
+            update_option( 'msc_franchises_profile_version', 1 );
+            update_option( 'msc_timeline_profile_version', 1 );
+            switch_theme( 'msc-screening-room' );
+            self::calendar_page();
+            UpcomingReleases::hub();
+            update_option( 'msc_flush_rewrite', 1 );
+            update_option( 'msc_network_profile_version', 200 );
+        } finally {
+            restore_current_blog();
+        }
     }
     public static function setup_dogtime( int $site_id ): void {
         $site = get_site( $site_id );

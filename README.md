@@ -63,7 +63,7 @@ sh bin/shared-content.sh setup
 sh bin/shared-content.sh demo
 ```
 
-This creates four branded sites: ComingSoon, SuperHeroHype, GameRevolution and PlayStation LifeStyle, with fictional news, Video Games via IGDB, per-site content-type controls, Sony filtering and dynamic release calendars. Follow [the 2.0 update guide](docs/update-2.0.md) for Mac update commands and private IGDB configuration. It runs a local synchronization worker. See [the ACF guide](multisite-shared-content/docs/acf.md) and [verification/limits](VERIFICATION.md). Build the installable ZIP with `python3 tools/package-msc.py`. See [the TV/Movie field lists and upgrade instructions](multisite-shared-content/docs/content-fields.md).
+This creates ComingSoon, SuperHeroHype, GameRevolution, PlayStation LifeStyle, and Reality Tea with fictional news, Video Games via IGDB, per-site content-type controls, Sony filtering and dynamic release calendars. Follow [the 2.0 update guide](docs/update-2.0.md) for Mac update commands and private IGDB configuration. It runs a local synchronization worker. See [the ACF guide](multisite-shared-content/docs/acf.md) and [verification/limits](VERIFICATION.md). Build the installable ZIP with `python3 tools/package-msc.py`. See [the TV/Movie field lists and upgrade instructions](multisite-shared-content/docs/content-fields.md).
 
 ### Import the existing GameRevolution catalog
 
@@ -101,6 +101,22 @@ sh bin/shared-content.sh wp --url=http://localhost:8080/site-c/ --user=1 msc gam
 ```
 
 With shell access to GameRevolution’s WordPress installation, run `wp eval-file /path/to/tools/gamerevolution-export.php 1 > gamerevolution-games.json` there. The number selects a catalog page. The export includes screenshot URLs and the total page count. Run the local import for each exported page. Use `--with-screenshots` in place of `--metadata-only` to download the artwork from the URLs in the export.
+
+## Network homepages and Reality Tea
+
+ComingSoon, SuperHeroHype, GameRevolution, PlayStation LifeStyle, and Reality Tea use the layout from ComingSoon Homepage Preview D at their site root. The existing preview is still available at `/site-a/homepage-preview-d/` if installed. DogTime uses its own homepage.
+
+Each site has its own **Featured Posts** page in WordPress. Editors can fill up to six positions. The homepage sizes the grid to the selected stories and hides it when no positions are filled. Trending uses that site's Jetpack data when available. In the local prototype, seeded rankings are labeled as samples.
+
+The two gaming homepages use the games calendar and show platform names on the cards. PlayStation LifeStyle follows the existing Sony console and handheld policy. Reality Tea uses TV premiere dates and has a directory for **TV Shows** and **People**.
+
+Run this command to add Reality Tea to an existing local network.
+
+```sh
+sh bin/shared-content.sh network-homepages
+```
+
+The installer creates `/site-f/` with sample reality TV stories, shows, and people. It initializes editorial selections from designated sample stories where no Featured Posts settings exist.
 
 ## DogTime on Site E
 

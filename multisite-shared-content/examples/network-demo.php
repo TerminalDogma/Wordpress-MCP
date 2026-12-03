@@ -10,7 +10,7 @@ $headlines = array(
 );
 $sites = array();
 foreach ( get_sites( array( 'number' => 0 ) ) as $site ) {
-    $key = \MSC\NetworkSites::key( $site->path ); if ( ! $key ) { continue; } $sites[ $key ] = (int) $site->blog_id;
+    $key = \MSC\NetworkSites::key( $site->path ); if ( ! isset( $headlines[ $key ] ) ) { continue; } $sites[ $key ] = (int) $site->blog_id;
     switch_to_blog( (int) $site->blog_id );
     try {
         $categories = array_values( array_filter( \MSC\NetworkSites::profiles()[ $key ]['nav'], static fn( $name ) => 'Home' !== $name ) );

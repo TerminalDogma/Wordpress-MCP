@@ -5,7 +5,7 @@ $stories = array_map( static fn( ?WP_Post $post ): ?array => $post ? msc_cs_d_fe
 <div class="wrap msc-featured">
 	<div class="msc-featured-heading">
 		<h1>Featured Posts</h1>
-		<a class="button" href="<?php echo esc_url( home_url( '/homepage-preview-d/#featured' ) ); ?>">View homepage preview</a>
+		<a class="button" href="<?php echo esc_url( home_url( '/#featured' ) ); ?>">View homepage</a>
 	</div>
 	<?php if ( isset( $_GET['updated'] ) ) { ?>
 		<div class="notice notice-success is-dismissible"><p>Featured posts saved.</p></div>

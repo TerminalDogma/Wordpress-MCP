@@ -1,6 +1,39 @@
 <?php
 use MSC\{Presentation, ReleaseCalendar, Reviews};
 
+function msc_network_homepage_identity(): string {
+	$key = get_option( 'msc_site_identity', '' );
+	return in_array( $key, array( 'a', 'b', 'c', 'd', 'f' ), true ) ? $key : '';
+}
+
+function msc_network_homepage_sections( string $identity ): array {
+	$defaults = array(
+		'type' => 'msc_movie', 'catalog' => 'Entertainment Database', 'kicker' => 'Movie database',
+		'releases' => 'Latest & Upcoming Movies', 'release_link' => 'Movie releases this week',
+		'week' => 'What’s On This Week', 'nav' => array( 'Reviews', 'Features' ), 'desk' => 'Movies & TV',
+	);
+	$gaming = array(
+		'type' => 'msc_game', 'catalog' => 'Game Database', 'kicker' => 'Game database',
+		'releases' => 'Latest & Upcoming Games', 'release_link' => 'Game releases this week',
+		'week' => 'Games Out This Week', 'nav' => array( 'Reviews', 'Guides' ), 'desk' => 'Video games',
+	);
+	return match ( $identity ) {
+		'b' => array( 'desk' => 'Movies, TV & comics' ) + $defaults,
+		'c' => $gaming,
+		'd' => array(
+			'catalog' => 'PlayStation Games', 'kicker' => 'PlayStation game database',
+			'releases' => 'Latest & Upcoming PlayStation Games', 'release_link' => 'PlayStation releases this week',
+			'week' => 'Out This Week on PlayStation', 'nav' => array( 'Reviews', 'PS5' ), 'desk' => 'PlayStation',
+		) + $gaming,
+		'f' => array(
+			'type' => 'msc_show', 'catalog' => 'TV Shows', 'kicker' => 'Reality TV database',
+			'releases' => 'Latest & Upcoming Reality TV', 'release_link' => 'TV premieres this week',
+			'nav' => array( 'Features', 'Recaps' ), 'desk' => 'Reality TV & celebrity',
+		) + $defaults,
+		default => $defaults,
+	};
+}
+
 function msc_cs_d_featured_admin_url(): string {
 	return admin_url( 'admin.php?page=msc-comingsoon-featured-posts' );
 }
@@ -37,7 +70,7 @@ function msc_cs_d_featured_story( WP_Post $post ): array {
 }
 
 function msc_cs_d_can_edit_featured(): bool {
-	return 'a' === get_option( 'msc_site_identity' ) && current_user_can( 'edit_others_posts' );
+	return '' !== msc_network_homepage_identity() && current_user_can( 'edit_others_posts' );
 }
 
 add_action( 'admin_menu', static function (): void {
@@ -81,6 +114,7 @@ add_action( 'wp_ajax_msc_cs_d_search_featured', static function (): void {
 		's' => $term,
 		'search_columns' => array( 'post_title' ),
 		'orderby' => '' === $term ? 'date' : 'relevance',
+		'msc_cs_d_include_samples' => true,
 	) );
 	wp_send_json_success( array_map( 'msc_cs_d_featured_story', $posts ) );
 } );
@@ -143,9 +177,20 @@ function msc_cs_d_trending( int $preview_id, array $samples ): array {
 	$exclude = array( $preview_id, (int) get_option( 'page_on_front' ), ...array_map( 'intval', $samples ) );
 	$ranked = array_diff( msc_cs_d_stats_ids(), $exclude );
 	$posts = msc_cs_d_posts( $ranked, array( 'post', 'page' ), 3 );
-	if ( $posts ) { return array( 'posts' => $posts, 'sample' => false ); }
+	if ( $posts ) { return array( 'posts' => $posts, 'title' => 'Trending', 'label' => 'Most read' ); }
 	$fallback = array_map( static fn( $slug ) => $samples[ $slug ] ?? 0, array( 'last-meridian', 'second-signal-trailer', 'last-light-release' ) );
-	return array( 'posts' => msc_cs_d_posts( $fallback, array( 'post' ), 3 ), 'sample' => true );
+	$posts = msc_cs_d_posts( $fallback, array( 'post' ), 3 );
+	if ( ! $posts && 'local' === wp_get_environment_type() ) {
+		$posts = get_posts( array(
+			'post_type' => 'post', 'post_status' => 'publish', 'has_password' => false, 'numberposts' => 3,
+			'meta_key' => '_msc_network_demo_slug', 'orderby' => array( 'menu_order' => 'ASC', 'ID' => 'ASC' ),
+		) );
+	}
+	if ( $posts ) { return array( 'posts' => $posts, 'title' => 'Trending', 'label' => 'Sample ranking' ); }
+	return array(
+		'posts' => $preview_id ? array() : get_posts( array( 'post_type' => 'post', 'post_status' => 'publish', 'has_password' => false, 'numberposts' => 3 ) ),
+		'title' => 'Recent Stories', 'label' => '',
+	);
 }
 
 /** Episodes use their published series for the card link and poster. */
@@ -157,14 +202,23 @@ function msc_cs_d_release_title( array $event ): ?array {
 	return $show && 'msc_show' === $show['type'] ? $show : null;
 }
 
-function msc_cs_d_week(): array {
+function msc_cs_d_week( string $release_type = 'msc_movie' ): array {
 	$now = wp_date( 'Y-m-d' );
 	$week = ReleaseCalendar::data( substr( $now, 0, 7 ), '', '', '', 'week', $now );
 	$items = array();
+	$seen = array();
 	foreach ( $week['events'] as $event ) {
-		if ( 'msc_movie' === $event['type'] ? 'streaming_release_date' !== $event['field'] : ! in_array( $event['type'], array( 'msc_show', 'msc_episode' ), true ) ) { continue; }
+		$included = match ( $event['type'] ) {
+			'msc_movie' => 'msc_movie' === $release_type && 'streaming_release_date' === $event['field'],
+			'msc_show', 'msc_episode' => 'msc_game' !== $release_type,
+			'msc_game' => 'msc_game' === $release_type,
+			default => false,
+		};
+		if ( ! $included ) { continue; }
 		$record = msc_cs_d_release_title( $event );
 		if ( ! $record ) { continue; }
+		if ( 'msc_game' === $release_type && isset( $seen[ $record['uuid'] ] ) ) { continue; }
+		$seen[ $record['uuid'] ] = true;
 		$items[] = array(
 			'date' => $event['date'],
 			'title' => $record['data']['title'],
@@ -172,10 +226,12 @@ function msc_cs_d_week(): array {
 			'url' => Presentation::url( $record ),
 			'record' => $record,
 			'service' => $event['services'][0] ?? null,
+			'platforms' => $event['platforms'],
 		);
 		if ( 5 === count( $items ) ) { break; }
 	}
-	return $week + array( 'items' => $items ?: msc_cs_d_catalog_highlights( $now ), 'catalog' => ! $items );
+	$highlights = ! $items && 'msc_movie' === $release_type ? msc_cs_d_catalog_highlights( $now ) : array();
+	return $week + array( 'items' => $items ?: $highlights, 'catalog' => (bool) $highlights );
 }
 
 function msc_cs_d_catalog_highlights( string $now ): array {

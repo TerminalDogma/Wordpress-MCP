@@ -2,29 +2,31 @@
 use MSC\{Presentation, ReleaseCalendar, Schema};
 
 /** Choose dated releases from the current site's public catalog for the homepage previews. */
-function msc_cs_releases(): array {
-	if ( ! Schema::enabled( 'msc_movie' ) ) { return array(); }
+function msc_cs_releases( string $type = 'msc_movie' ): array {
+	if ( ! Schema::enabled( $type ) ) { return array(); }
 	$today = current_datetime()->setTime( 0, 0 );
 	$now = $today->format( 'Y-m-d' );
-	$start = $today->modify( '-21 days' );
+	$start = $today->modify( 'msc_game' === $type ? '-45 days' : '-21 days' );
 	$end = $today->modify( '+45 days' );
 	$first_date = $start->format( 'Y-m-d' );
 	$last_date = $end->format( 'Y-m-d' );
 	$events = array();
 	for ( $month = $start->modify( 'first day of this month' ); $month <= $end; $month = $month->modify( '+1 month' ) ) {
-		foreach ( ReleaseCalendar::data( $month->format( 'Y-m' ), 'msc_movie' )['events'] as $event ) {
+		foreach ( ReleaseCalendar::data( $month->format( 'Y-m' ), $type )['events'] as $event ) {
 			if ( $event['date'] < $first_date || $event['date'] > $last_date ) { continue; }
+			if ( 'msc_show' === $type && 'premiere_date' !== $event['field'] ) { continue; }
 			$day = new DateTimeImmutable( $event['date'], wp_timezone() );
 			$upcoming = $event['date'] > $now;
 			$distance = $today->diff( $day )->days;
-			$rank = array( $upcoming && 'release_date' === $event['field'] ? 0 : ( $upcoming ? 2 : 1 ), $distance, $event['title'], $event['id'] );
+			$primary = 'msc_movie' !== $type || 'release_date' === $event['field'];
+			$rank = array( $upcoming && $primary ? 0 : ( $upcoming ? 2 : 1 ), $distance, $event['title'], $event['id'] );
 			if ( ! isset( $events[ $event['uuid'] ] ) || $rank < $events[ $event['uuid'] ]['rank'] ) {
 				$events[ $event['uuid'] ] = $event + compact( 'rank' );
 			}
 		}
 	}
 	if ( ! $events ) { return array(); }
-	$pins = get_posts( array( 'post_type' => 'msc_movie', 'post_status' => 'publish', 'has_password' => false, 'fields' => 'ids', 'numberposts' => -1, 'meta_key' => '_comingsoon_feature_release', 'meta_value' => '1' ) );
+	$pins = 'msc_movie' === $type ? get_posts( array( 'post_type' => $type, 'post_status' => 'publish', 'has_password' => false, 'fields' => 'ids', 'numberposts' => -1, 'meta_key' => '_comingsoon_feature_release', 'meta_value' => '1' ) ) : array();
 	foreach ( $pins as $post_id ) {
 		$uuid = msc_from_post( $post_id )['uuid'] ?? '';
 		if ( isset( $events[ $uuid ] ) ) { $events[ $uuid ]['pinned'] = true; }

@@ -3,6 +3,12 @@ set -eu
 cd "$(dirname "$0")/.."
 export COMPOSE_FILE="$PWD/compose.yaml:$PWD/compose.shared-content.yaml"
 wp() { docker compose run --rm -T cli "$@"; }
+network_homepages() {
+  if ! wp site list --field=path | grep -Fxq /site-f/; then
+    wp site create --slug=site-f --title="Reality Tea" --private
+  fi
+  wp --user=1 eval-file /msc-examples/network-homepages.php
+}
 case "${1:-setup}" in
   setup)
     mkdir -p dist
@@ -17,6 +23,7 @@ case "${1:-setup}" in
     wp eval-file /msc-examples/network-demo.php
     wp --user=1 msc timeline
     wp --user=1 eval-file /msc-examples/franchise-demo.php
+    network_homepages
     docker compose up -d shared-worker
     ;;
   dogtime-demo)
@@ -105,6 +112,7 @@ case "${1:-setup}" in
     wp --url="$site_a_url" --user=1 eval-file "$example" "$@"
     ;;
   iron-man-coverage) wp --user=1 eval-file /msc-examples/iron-man-network-coverage.php ;;
+  network-homepages) network_homepages ;;
   franchise-demo) wp --user=1 eval-file /msc-examples/franchise-demo.php ;;
   demo) wp eval-file /msc-examples/network-demo.php ;;
   legacy-demo) wp eval-file /msc-examples/style-demo.php; wp eval-file /msc-examples/create-demo.php ;;
@@ -140,5 +148,5 @@ case "${1:-setup}" in
     docker compose run --rm -T -e MSC_DISPOSABLE_TESTS=1 cli --url="$site_a_url" eval-file /msc-tests/upcoming-releases.php
     ;;
   stop) docker compose down ;;
-  *) echo 'Usage: sh bin/shared-content.sh setup|dogtime-demo|gamerevolution-demo|takeover-demo|star-wars-demo|comingsoon-preview|comingsoon-preview-b|comingsoon-preview-c|comingsoon-preview-d|comingsoon-abc-previews|comingsoon-detail-previews|comingsoon-research-previews|comingsoon-studio-previews|comingsoon-layout-previews|comingsoon-release-previews|restore-demo-genres|training|timeline|movie-preview|movie-portraits|iron-man-coverage|franchise-demo|demo|style|queue|test|stop|wp [WP-CLI arguments]' >&2; exit 2 ;;
+  *) echo 'Usage: sh bin/shared-content.sh setup|network-homepages|dogtime-demo|gamerevolution-demo|takeover-demo|star-wars-demo|comingsoon-preview|comingsoon-preview-b|comingsoon-preview-c|comingsoon-preview-d|comingsoon-abc-previews|comingsoon-detail-previews|comingsoon-research-previews|comingsoon-studio-previews|comingsoon-layout-previews|comingsoon-release-previews|restore-demo-genres|training|timeline|movie-preview|movie-portraits|iron-man-coverage|franchise-demo|demo|style|queue|test|stop|wp [WP-CLI arguments]' >&2; exit 2 ;;
 esac
