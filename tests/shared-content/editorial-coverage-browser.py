@@ -55,9 +55,13 @@ async def main():
         await page.wait_for_url('**layout=saved')
         await page.goto(fixture['home'])
         await expect(page.locator('main > .csd-trending + .msc-coverage--home')).to_have_count(1)
+        milestones = page.locator('.msc-coverage--home .msc-coverage-marker')
+        await expect(milestones).to_have_count(3)
         for width in (320, 390, 768, 1440):
             await page.set_viewport_size({'width': width, 'height': 900})
             assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+            positions = await milestones.evaluate_all('nodes => nodes.map(node => node.getBoundingClientRect().top)')
+            assert len(set(positions)) == (3 if width < 720 else 1), (width, positions)
 
         await page.goto(fixture['layout'])
         await page.get_by_role('button', name='Restore original layout', exact=True).click()
@@ -67,7 +71,7 @@ async def main():
         await expect(page.locator('main > .csd-trending + .csd-week')).to_have_count(1)
         assert not errors, errors
         await browser.close()
-    print('PASS: Public hub, article block, Get the Tea spotlight, drag and keyboard placement, responsive homepage, and reset.')
+    print('PASS: Public hub, article block, Get the Tea spotlight, drag and keyboard placement, responsive timeline, and reset.')
 
 
 asyncio.run(main())
