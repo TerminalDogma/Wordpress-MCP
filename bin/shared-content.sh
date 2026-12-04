@@ -168,6 +168,7 @@ case "${1:-setup}" in
     if ! docker compose run --rm -T -e MSC_DISPOSABLE_TESTS=1 cli --url="$site_a_url" eval-file /msc-tests/comics.php > /tmp/msc-comics-fixtures.log 2>&1; then cat /tmp/msc-comics-fixtures.log; exit 1; fi
     cat /tmp/msc-comics-fixtures.log
     docker compose run --rm -T -e MSC_DISPOSABLE_TESTS=1 cli --url="$site_a_url" eval-file /msc-tests/upcoming-releases.php
+    wp --url="$site_a_url" --user=1 eval-file /msc-tests/training-recovery.php
     ;;
   stop) docker compose down ;;
   *) echo 'Usage: sh bin/shared-content.sh setup|network-homepages|comingsoon-weekly-demo|realitytea-catalog|realitytea-artwork|dogtime-demo|gamerevolution-demo|takeover-demo|star-wars-demo|comingsoon-preview|comingsoon-preview-b|comingsoon-preview-c|comingsoon-preview-d|comingsoon-abc-previews|comingsoon-detail-previews|comingsoon-research-previews|comingsoon-studio-previews|comingsoon-layout-previews|comingsoon-release-previews|restore-demo-genres|training|timeline|movie-preview|movie-portraits|iron-man-coverage|franchise-demo|demo|style|queue|test|stop|trash-uncategorized [apply]|wp [WP-CLI arguments]' >&2; exit 2 ;;
