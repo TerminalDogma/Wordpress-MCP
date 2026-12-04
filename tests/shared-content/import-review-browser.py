@@ -73,15 +73,16 @@ async def main():
         assert await page.locator('input[name="override[premiere_date]"]').count() == 0
         await page.locator('#msc-premiere_date').fill('2031-04-09')
         await click(page.get_by_role('button', name='Save global record', exact=True))
-        states = wp('$r=\\MSC\\Plugin::store()->get("' + show + '");echo wp_json_encode(array_map(fn($site)=>["version"=>\\MSC\\Plugin::store()->mapping((int)$r["id"],$site)["version"],"date"=>\\MSC\\Plugin::store()->resolved($r["uuid"],$site)["data"]["premiere_date"]],[2,3,4]));')
-        assert all(state['date'] == '2031-04-09' for state in states)
-        assert await page.locator('.msc-propagation tr[data-site="4"]').get_by_text('Up to date', exact=True).count() == 1
+        states = wp('$store=\\MSC\\Plugin::store();$r=$store->get("' + show + '");echo wp_json_encode(["current"=>(int)$r["version"],"eligible"=>array_map(fn($site)=>["version"=>(int)($store->mapping((int)$r["id"],$site)["version"]??0),"date"=>$store->resolved($r["uuid"],$site)["data"]["premiere_date"]],[2,3]),"game_mapping"=>$store->mapping((int)$r["id"],4)]);')
+        assert states['eligible'] == [{'version': states['current'], 'date': '2031-04-09'}] * 2, states
+        assert states['game_mapping'] is None, states
+        assert await page.locator('.msc-propagation tr[data-site="3"]').get_by_text('Up to date', exact=True).count() == 1
         await page.goto(base + '/site-a/wp-admin/admin.php?page=msc-acf&record=' + show)
         assert await page.locator('input[name=scope]').input_value() == 'global'
         await page.locator('.acf-field[data-name=msc_premiere_date] input[type=hidden]').evaluate('(input) => input.value = "20320409"')
         await click(page.get_by_role('button', name='Save shared fields globally', exact=True))
-        dates = wp('echo wp_json_encode(array_map(fn($site)=>\\MSC\\Plugin::store()->resolved("' + show + '",$site)["data"]["premiere_date"],[2,3,4]));')
-        assert dates == ['2032-04-09'] * 3, dates
+        dates = wp('echo wp_json_encode(array_map(fn($site)=>\\MSC\\Plugin::store()->resolved("' + show + '",$site)["data"]["premiere_date"],[2,3]));')
+        assert dates == ['2032-04-09'] * 2, dates
         await click(page.get_by_role('link', name='Switch to local overrides', exact=True))
         assert await page.locator('input[name=scope]').input_value() == 'local'
         await page.goto(base + '/site-a/wp-admin/admin.php?page=msc-person-duplicates')
@@ -108,7 +109,7 @@ async def main():
         assert await page.locator('.episode-list strong').all_inner_texts() == ['Season 1 Episode']
         assert not errors, errors
         await browser.close()
-    print('PASS: Duplicate draft review and cross-role reuse, Select all, global defaults and immediate three-site delivery from both editors, public season links and footer-only credits.')
+    print('PASS: Duplicate draft review and cross-role reuse, Select all, global defaults and immediate delivery on participating sites from both editors, public season links and footer-only credits.')
 
 try:
     asyncio.run(main())
