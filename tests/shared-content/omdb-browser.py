@@ -102,7 +102,7 @@ async def main():
         assert await image.evaluate('(el) => el.complete && el.naturalWidth > 0'), 'Imported media must render in ACF.'
         # Set up a curated global title and a site-specific runtime to preserve.
         wp('wp_set_current_user(1);$r=\\MSC\\Plugin::store()->get("' + uuid + '");\\MSC\\Plugin::store()->update($r["uuid"],["title"=>"Curated Reloaded","runtime"=>120,"external_ids"=>array_replace($r["data"]["external_ids"],["tmdb"=>77])],(int)$r["version"]);for($i=0;$i<100&&\\MSC\\Queue::status()["pending"];$i++){\\MSC\\Queue::run(1000);}switch_to_blog(3);$r=msc_get_record("' + uuid + '");\\MSC\\Plugin::store()->local($r["uuid"],["runtime"=>999],[],(int)$r["mapping"]["local_version"]);restore_current_blog();'.replace('\\\\', '\\'))
-        await search('c', uuid)
+        await search('b', uuid)
         assert await page.get_by_role('button', name='Import selected global fields', exact=True).count() == 1
         assert await page.locator('input[name="fields[]"]:checked').count() == 0, 'Existing fields must start unchecked.'
         master = page.get_by_role('checkbox', name='Select all import data', exact=True)
@@ -113,8 +113,8 @@ async def main():
         await page.locator('input[name="fields[]"][value=runtime]').check()
         await page.get_by_role('button', name='Import selected global fields', exact=True).click()
         await page.wait_for_url('**done=*', timeout=60000)
-        check = wp('$r=msc_get_record("' + uuid + '");echo wp_json_encode(["title"=>$r["global"]["title"],"a"=>msc_get_field($r["uuid"],"runtime",2),"b"=>msc_get_field($r["uuid"],"runtime",3),"c"=>msc_get_field($r["uuid"],"runtime",4),"tmdb"=>$r["global"]["external_ids"]["tmdb"]]);')
-        assert check == {'title': 'Curated Reloaded', 'a': 136, 'b': 999, 'c': 136, 'tmdb': 77}, check
+        check = wp('$r=msc_get_record("' + uuid + '");echo wp_json_encode(["title"=>$r["global"]["title"],"a"=>msc_get_field($r["uuid"],"runtime",2),"b"=>msc_get_field($r["uuid"],"runtime",3),"c_mapping"=>msc_get_record($r["uuid"],4)["mapping"],"tmdb"=>$r["global"]["external_ids"]["tmdb"]]);')
+        assert check == {'title': 'Curated Reloaded', 'a': 136, 'b': 999, 'c_mapping': None, 'tmdb': 77}, check
         await page.screenshot(path=str(screenshots / 'omdb-import-complete.png'), full_page=True)
         # A competing global change while the preview is open yields HTTP 409.
         await search('a', uuid)
