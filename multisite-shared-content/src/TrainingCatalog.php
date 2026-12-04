@@ -166,7 +166,11 @@ final class TrainingCatalog {
     public static function boot(): void {
         add_action( 'admin_menu', static function () { if ( self::allowed() ) { add_submenu_page( 'msc', 'Training Catalog', 'Training Catalog', 'manage_network_options', 'msc-training', array( self::class, 'page' ) ); } } );
         add_action( 'admin_post_msc_training_import', static function () { check_admin_referer( 'msc_training_import' ); try { $token = self::start(); wp_safe_redirect( add_query_arg( array( 'page' => 'msc-training', 'job' => $token ), admin_url( 'admin.php' ) ) ); exit; } catch ( \Throwable $e ) { wp_die( esc_html( $e->getMessage() ), 'Training Catalog', array( 'response' => 403 ) ); } } );
-        add_action( 'admin_enqueue_scripts', static function () { if ( 'msc-training' === ( $_GET['page'] ?? '' ) ) { wp_enqueue_script( 'msc-training', plugins_url( 'assets/training-catalog.js', MSC_FILE ), array(), MSC_VERSION, true ); } } );
+        add_action( 'admin_enqueue_scripts', static function () {
+            if ( 'msc-training' !== ( $_GET['page'] ?? '' ) ) { return; }
+            $asset = 'assets/training-catalog.js';
+            wp_enqueue_script( 'msc-training', plugins_url( $asset, MSC_FILE ), array(), (string) filemtime( dirname( MSC_FILE ) . '/' . $asset ), true );
+        } );
         add_action( 'restrict_manage_posts', static function ( $type ) { if ( ! in_array( $type, array( 'msc_movie', 'msc_show' ), true ) ) { return; } echo '<select name="msc_training" aria-label="Training catalog"><option value="">All titles</option><option value="1"' . selected( '1', is_string( $_GET['msc_training'] ?? null ) ? $_GET['msc_training'] : '', false ) . '>Training catalog</option></select>'; } );
         add_action( 'pre_get_posts', static function ( $query ) {
             if ( ! is_admin() || ! $query->is_main_query() || ! in_array( $query->get( 'post_type' ), array( 'msc_movie', 'msc_show' ), true ) ) { return; }
@@ -178,6 +182,20 @@ final class TrainingCatalog {
             if ( $members ) { $ids = $wpdb->get_col( $wpdb->prepare( 'SELECT m.post_id FROM ' . Database::table( 'maps' ) . ' m INNER JOIN ' . Database::table( 'records' ) . ' r ON r.id=m.record_id WHERE m.site_id=%d AND r.uuid IN (' . implode( ',', array_fill( 0, count( $members ), '%s' ) ) . ')', get_current_blog_id(), ...$members ) ); }
             $query->set( 'post__in', $ids ?: array( 0 ) );
         } );
-        add_action( 'rest_api_init', static function () { register_rest_route( 'msc/v1', '/training-import/(?P<token>[a-f0-9-]{36})', array( 'methods' => 'POST', 'permission_callback' => array( self::class, 'allowed' ), 'callback' => static function ( $request ) { try { $job = self::step( $request['token'] ); return array( 'index' => $job['index'], 'results' => $job['results'], 'retry_after' => $job['retry_after'] ?? 0 ); } catch ( \Throwable $e ) { return new \WP_Error( 'msc_training', $e->getMessage(), array( 'status' => 403 ) ); } } ) ); } );
+        add_action( 'rest_api_init', static function () {
+            register_rest_route( 'msc/v1', '/training-import/(?P<token>[a-f0-9-]{36})', array(
+                'methods' => 'POST',
+                'permission_callback' => array( self::class, 'allowed' ),
+                'args' => array( 'from' => array( 'type' => 'integer', 'minimum' => 0, 'default' => 0 ) ),
+                'callback' => static function ( $request ) {
+                    try {
+                        $job = self::step( $request['token'] );
+                        return array( 'index' => $job['index'], 'results' => array_slice( $job['results'], $request['from'] ), 'retry_after' => $job['retry_after'] ?? 0 );
+                    } catch ( \Throwable $e ) {
+                        return new \WP_Error( 'msc_training', $e->getMessage(), array( 'status' => 403 ) );
+                    }
+                },
+            ) );
+        } );
     }
 }

@@ -36,6 +36,9 @@ try {
 	$json = json_decode( $body, true );
 	if ( 200 !== $code || ( $json['uuid'] ?? '' ) !== $r['uuid'] || isset( $json['global'] ) ) { throw new RuntimeException( 'Public HTTP REST smoke failed: status ' . $code ); }
 	WP_CLI::log( 'PASS: HTTP REST returns published effective data without global internals' );
+	[$code,,$body] = http_msc( '/site-a/?rest_route=/msc/v1/records&type%5B%5D=msc_show' );
+	if ( 400 !== $code || 'rest_invalid_param' !== ( json_decode( $body, true )['code'] ?? '' ) ) { throw new RuntimeException( 'HTTP REST listing must reject a non-scalar record type.' ); }
+	WP_CLI::log( 'PASS: HTTP REST rejects incorrectly typed list parameters with a JSON error' );
 	[$code] = http_msc( '/site-a/?rest_route=/msc/v1/queue' );
 	if ( 401 !== $code ) { throw new RuntimeException( 'Unauthenticated network queue access was not denied.' ); }
 	WP_CLI::log( 'PASS: HTTP anonymous network queue access denied' );
@@ -68,6 +71,30 @@ try {
 	$codes = parallel_msc( '/site-a/?rest_route=/wp/v2/msc_show/' . $m['post_id'], $bodies, array( $cookie_header, 'X-WP-Nonce: ' . $nonce ) );
 	if ( array( 200, 409 ) !== $codes ) { throw new RuntimeException( 'Concurrent native edits did not produce one winner and one conflict: ' . wp_json_encode( $codes ) ); }
 	WP_CLI::log( 'PASS: Simultaneous HTTP native edits yield one success and one version conflict' );
+	$creates = array();
+	for ( $i = 1; $i <= 8; ++$i ) {
+		$creates[] = array( 'type' => 'msc_show', 'data' => array( 'title' => 'Concurrent HTTP creation ' . $i, 'premiere_date' => '2095-04-11' ) );
+	}
+	$auth_headers = array( $cookie_header, 'X-WP-Nonce: ' . $nonce );
+	$codes = parallel_msc( '/site-a/?rest_route=/msc/v1/records', $creates, $auth_headers );
+	if ( array_fill( 0, 8, 200 ) !== $codes ) { throw new RuntimeException( 'Simultaneous record creation failed: ' . wp_json_encode( $codes ) ); }
+	WP_CLI::log( 'PASS: Eight simultaneous HTTP creations with indexed dates all succeed' );
+	$posts = array();
+	try {
+		for ( $i = 1; $i <= 12; ++$i ) {
+			$posts[] = (int) wp_insert_post( array( 'post_title' => 'HTTP bulk fixture ' . $i, 'post_status' => 'draft' ) );
+		}
+		$job = \MSC\BulkPublication::start( $posts, 'site', 'post' );
+		$path = '/site-a/?rest_route=/msc/v1/bulk-publication/' . $job;
+		foreach ( array( array( '&from=0', 10, 10 ), array( '&from=10', 12, 2 ), array( '', 12, 12 ) ) as list( $query, $index, $size ) ) {
+			[$code,,$body] = http_msc( $path . $query, $auth_headers, 'POST' );
+			$response = json_decode( $body, true );
+			if ( 200 !== $code || $index !== ( $response['index'] ?? null ) || $size !== count( $response['results'] ?? array() ) ) { throw new RuntimeException( 'HTTP bulk publication returned the wrong progress or result window.' ); }
+		}
+	} finally {
+		foreach ( $posts as $post_id ) { wp_delete_post( $post_id, true ); }
+	}
+	WP_CLI::log( 'PASS: Bulk publication returns only new result rows when requested and still supports the full history' );
 	WP_Session_Tokens::get_instance( 1 )->destroy( $token ); unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
-	WP_CLI::success( '9 HTTP smoke checks passed.' );
+	WP_CLI::success( '12 HTTP smoke checks passed.' );
 } finally { restore_current_blog(); }

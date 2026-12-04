@@ -3,8 +3,8 @@ namespace MSC;
 final class Rest {
 	public static function routes(): void {
 		register_rest_route( 'msc/v1', '/records', array(
-			array( 'methods' => 'GET', 'permission_callback' => '__return_true', 'callback' => array( self::class, 'listing' ) ),
-			array( 'methods' => 'POST', 'permission_callback' => static fn() => current_user_can( 'msc_create_global' ), 'callback' => static fn( $q ) => self::attempt( static fn() => Plugin::store()->create( (string) $q['type'], self::object( $q['data'] ) ) ) ),
+			array( 'methods' => 'GET', 'permission_callback' => '__return_true', 'callback' => array( self::class, 'listing' ), 'args' => array( 'type' => array( 'type' => 'string' ), 'limit' => array( 'type' => 'integer' ), 'after' => array( 'type' => 'integer' ) ) ),
+			array( 'methods' => 'POST', 'permission_callback' => static fn() => current_user_can( 'msc_create_global' ), 'callback' => static fn( $q ) => self::attempt( static fn() => Plugin::store()->create( (string) $q['type'], self::object( $q['data'] ) ) ), 'args' => array( 'type' => array( 'type' => 'string', 'required' => true ) ) ),
 		) );
 		register_rest_route( 'msc/v1', '/records/(?P<uuid>[a-f0-9-]{36})', array(
 			array( 'methods' => 'GET', 'permission_callback' => array( self::class, 'can_read' ), 'callback' => array( self::class, 'read' ) ),
@@ -29,11 +29,15 @@ final class Rest {
 			if ( $e instanceof \RuntimeException && str_starts_with( $e->getMessage(), 'Conflict:' ) ) {
 				return new \WP_Error( 'msc_failed', $e->getMessage(), array( 'status' => 409 ) );
 			}
-			return new \WP_Error( 'msc_failed', 'The shared-content request failed. Please try again.', array( 'status' => 500 ) );
+			return self::failure();
 		}
 	}
-	public static function can_read( $q ): bool {
-		return self::can_read_record( Plugin::store()->resolved( $q['uuid'] ) );
+	private static function failure(): \WP_Error {
+		return new \WP_Error( 'msc_failed', 'The shared-content request failed. Please try again.', array( 'status' => 500 ) );
+	}
+	public static function can_read( $q ): bool|\WP_Error {
+		try { return self::can_read_record( Plugin::store()->resolved( $q['uuid'] ) ); }
+		catch ( \Throwable $e ) { return self::failure(); }
 	}
 	private static function can_read_record( ?array $r ): bool {
 		if ( ! $r ) { return false; }
@@ -42,14 +46,16 @@ final class Rest {
 		return $post && current_user_can( 'edit_post', $post ) && Schema::enabled( $r['type'] ) && GamePolicy::accepts( $r );
 	}
 	public static function read( $q ) {
-		$r = Plugin::store()->resolved( $q['uuid'] );
-		if ( ! self::can_read_record( $r ) ) {
-			return new \WP_Error( 'rest_forbidden', 'This record is unavailable.', array( 'status' => rest_authorization_required_code() ) );
-		}
-		$r = GamePolicy::project( $r );
-		$m = $r['mapping'];
-		if ( ! current_user_can( 'edit_post', (int) ( $m['post_id'] ?? 0 ) ) ) { return array( 'uuid' => $r['uuid'], 'type' => $r['type'], 'data' => $r['data'] ); }
-		return $r;
+		return self::attempt( static function () use ( $q ) {
+			$r = Plugin::store()->resolved( $q['uuid'] );
+			if ( ! self::can_read_record( $r ) ) {
+				return new \WP_Error( 'rest_forbidden', 'This record is unavailable.', array( 'status' => rest_authorization_required_code() ) );
+			}
+			$r = GamePolicy::project( $r );
+			$m = $r['mapping'];
+			if ( ! current_user_can( 'edit_post', (int) ( $m['post_id'] ?? 0 ) ) ) { return array( 'uuid' => $r['uuid'], 'type' => $r['type'], 'data' => $r['data'] ); }
+			return $r;
+		} );
 	}
 	public static function listing( $q ) {
 		return self::attempt( static function () use ( $q ) {

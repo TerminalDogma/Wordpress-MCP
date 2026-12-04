@@ -74,7 +74,25 @@ final class BulkPublication {
             }
         }, 30 );
         add_action( 'admin_menu', static function () { add_submenu_page( null, 'Bulk Publish', 'Bulk Publish', 'read', 'msc-bulk-publish', array( self::class, 'page' ) ); } );
-        add_action( 'admin_enqueue_scripts', static function () { if ( 'msc-bulk-publish' === ( $_GET['page'] ?? '' ) ) { wp_enqueue_script( 'msc-bulk-publish', plugins_url( 'assets/bulk-publication.js', MSC_FILE ), array(), MSC_VERSION, true ); } } );
-        add_action( 'rest_api_init', static function () { register_rest_route( 'msc/v1', '/bulk-publication/(?P<token>[a-f0-9-]{36})', array( 'methods' => 'POST', 'permission_callback' => 'is_user_logged_in', 'callback' => static function ( $request ) { try { $job = self::step( $request['token'] ); return array( 'index' => $job['index'], 'total' => count( $job['items'] ), 'results' => $job['results'] ); } catch ( \Throwable $e ) { return new \WP_Error( 'msc_bulk_publication', $e->getMessage(), array( 'status' => 403 ) ); } } ) ); } );
+        add_action( 'admin_enqueue_scripts', static function () {
+            if ( 'msc-bulk-publish' !== ( $_GET['page'] ?? '' ) ) { return; }
+            $asset = 'assets/bulk-publication.js';
+            wp_enqueue_script( 'msc-bulk-publish', plugins_url( $asset, MSC_FILE ), array(), (string) filemtime( dirname( MSC_FILE ) . '/' . $asset ), true );
+        } );
+        add_action( 'rest_api_init', static function () {
+            register_rest_route( 'msc/v1', '/bulk-publication/(?P<token>[a-f0-9-]{36})', array(
+                'methods' => 'POST',
+                'permission_callback' => 'is_user_logged_in',
+                'args' => array( 'from' => array( 'type' => 'integer', 'minimum' => 0, 'default' => 0 ) ),
+                'callback' => static function ( $request ) {
+                    try {
+                        $job = self::step( $request['token'] );
+                        return array( 'index' => $job['index'], 'total' => count( $job['items'] ), 'results' => array_slice( $job['results'], $request['from'] ) );
+                    } catch ( \Throwable $e ) {
+                        return new \WP_Error( 'msc_bulk_publication', $e->getMessage(), array( 'status' => 403 ) );
+                    }
+                },
+            ) );
+        } );
     }
 }

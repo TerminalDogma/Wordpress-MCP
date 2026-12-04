@@ -147,7 +147,7 @@ add_action( 'wp_enqueue_scripts', static function () {
     $script = '/assets/episodes.js';
     wp_enqueue_script( 'msc-episode-seasons', get_template_directory_uri() . $script, array(), (string) filemtime( get_template_directory() . $script ), true );
 } );
-add_action( 'wp_enqueue_scripts', static function () { if ( \MSC\CatalogArchive::current() ) { wp_enqueue_style( 'msc-catalog-archives', get_template_directory_uri() . '/assets/archives.css', array( 'network-presentation' ), '2.10.4' ); wp_enqueue_script( 'msc-catalog-archives', get_template_directory_uri() . '/assets/archives.js', array(), '2.10.4', true ); } } );
+add_action( 'wp_enqueue_scripts', static function () { if ( \MSC\CatalogArchive::current() ) { wp_enqueue_style( 'msc-catalog-archives', get_template_directory_uri() . '/assets/archives.css', array( 'network-presentation' ), '2.10.4' ); wp_enqueue_script( 'msc-catalog-archives', get_template_directory_uri() . '/assets/archives.js', array(), (string) filemtime( get_template_directory() . '/assets/archives.js' ), true ); } } );
 
 add_action( 'wp_enqueue_scripts', static function () { if ( msc_screen_movie_view() || is_singular( array( 'msc_show', 'msc_game' ) ) ) { wp_enqueue_script( 'msc-trailers', get_template_directory_uri() . '/assets/trailers.js', array(), MSC_VERSION, true ); } } );
 

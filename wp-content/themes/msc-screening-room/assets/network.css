@@ -233,8 +233,9 @@ body.single-msc_streaming .detail-hero{grid-template-columns:minmax(180px,300px)
     overflow-wrap: anywhere;
 }
 
-.article-mention-copy strong {
+.article-mentions .article-mention-copy strong {
     display: block;
+    color: #f5f8fa;
     font: 750 .95rem/1.25 var(--heading);
 }
 

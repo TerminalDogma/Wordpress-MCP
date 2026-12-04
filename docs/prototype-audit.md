@@ -27,7 +27,7 @@ The audit covered the custom Multisite Shared Content and Site Takeovers plugins
 
 ## Remaining verification
 
-WordPress could not resolve the Grand Comics Database and TVmaze artwork hosts in the audit environment. The comic-cover fixture and full training artwork rebuild require those hosts to resolve. Provider-specific integration results use local fixture data where available. Live Jetpack rankings require connected source sites.
+WordPress could not resolve the Grand Comics Database and TVmaze artwork hosts in the audit environment. The repeat audit later traced the mocked comic-cover failure to a corrupt PNG and verified the corrected fixture. Live artwork downloads and Jetpack rankings still require provider access. [Repeat prototype audit](prototype-audit-repeat.md)
 
 Catalog archives still build facets across all eligible records. Response time and memory should be measured with the production catalog and traffic before rollout.
 

@@ -29,12 +29,12 @@ final class CatalogArchive {
         $key = get_current_blog_id() . ':' . $uuid; if ( ! array_key_exists( $key, self::$related ) ) { self::$related[ $key ] = Presentation::record( $uuid ); } return self::$related[ $key ];
     }
     /** Read records and overrides in batches, discarding body/excerpt data immediately. */
-    private static function records( array $types, ?\WP_Term $term = null ): array {
+    private static function records( array $types, ?\WP_Term $term = null ): \Generator {
         $schemas = Schema::all();
-        $types = array_values( array_filter( $types, static fn( $type ) => isset( $schemas[ $type ] ) && Schema::enabled( $type ) ) ); if ( ! $types ) { return array(); }
+        $types = array_values( array_filter( $types, static fn( $type ) => isset( $schemas[ $type ] ) && Schema::enabled( $type ) ) ); if ( ! $types ) { return; }
         $date_fields = array();
         foreach ( $types as $type ) { $date_fields[ $type ] = self::spec( $type )['date']; }
-        global $wpdb; $records = Database::table( 'records' ); $maps = Database::table( 'maps' ); $overrides = Database::table( 'overrides' ); $site = get_current_blog_id(); $after = 0; $result = array(); $keys = array_fill_keys( self::FIELDS, true );
+        global $wpdb; $records = Database::table( 'records' ); $maps = Database::table( 'maps' ); $overrides = Database::table( 'overrides' ); $site = get_current_blog_id(); $after = 0; $keys = array_fill_keys( self::FIELDS, true );
         do {
             $where = $term ? $wpdb->prepare( " AND EXISTS (SELECT 1 FROM $wpdb->term_relationships tr WHERE tr.object_id=p.ID AND tr.term_taxonomy_id=%d)", $term->term_taxonomy_id ) : '';
             $sql = "SELECT r.id,r.uuid,r.type,r.state,r.data,m.post_id,p.post_modified_gmt FROM $records r INNER JOIN $maps m ON m.record_id=r.id AND m.site_id=%d INNER JOIN $wpdb->posts p ON p.ID=m.post_id WHERE r.id>%d AND r.state='active' AND m.status='publish' AND m.suppressed=0 AND p.post_status='publish' AND p.post_password='' AND r.type IN (" . implode( ',', array_fill( 0, count( $types ), '%s' ) ) . ")$where ORDER BY r.id LIMIT 200";
@@ -47,9 +47,10 @@ final class CatalogArchive {
                 $r = array( 'id' => $after, 'uuid' => $row['uuid'], 'type' => $row['type'], 'state' => 'active', 'global' => $global, 'overrides' => $local[ $after ] ?? array(), 'mapping' => array( 'post_id' => (int) $row['post_id'] ), 'modified' => $row['post_modified_gmt'] ); $r['data'] = array_replace( $global, $r['overrides'] );
                 if ( ! GamePolicy::accepts( $r ) || ! NetworkSites::show_in_catalog( $r ) ) { continue; } $r = GamePolicy::project( $r );
                 if ( 'msc_game' === $r['type'] ) { $r['data']['platforms'] = array_values( array_unique( array_merge( (array) ( $r['data']['platforms'] ?? array() ), EntityCatalog::linked_names( $r['data'], 'msc_console' ) ) ) ); }
-                $r['catalog_date'] = ReleaseCalendar::date( $r['data'][ $date_fields[ $r['type'] ] ] ?? '' ); $result[] = $r;
+                $r['catalog_date'] = ReleaseCalendar::date( $r['data'][ $date_fields[ $r['type'] ] ] ?? '' );
+                yield $r;
             }
-        } while ( count( $batch ) === 200 ); return $result;
+        } while ( count( $batch ) === 200 );
     }
     private static function input( array $input, string $key, string $default = '' ): string { return isset( $input[ $key ] ) && is_string( $input[ $key ] ) ? mb_substr( trim( sanitize_text_field( wp_unslash( $input[ $key ] ) ) ), 0, 160 ) : $default; }
     public static function build( array $types, array $input = array(), ?\WP_Term $term = null ): array {
@@ -58,15 +59,22 @@ final class CatalogArchive {
         $sorts = array( 'updated' => 'Recently updated', 'title_asc' => 'Title: A–Z', 'title_desc' => 'Title: Z–A' ); if ( $spec['date'] ) { $sorts += array( 'date_new' => 'Release date: newest', 'date_old' => 'Release date: oldest' ); }
         $sort = self::input( $input, 'catalog_sort', in_array( $spec['layout'], array( 'people', 'directory', 'hardware' ), true ) ? 'title_asc' : 'updated' ); if ( ! isset( $sorts[ $sort ] ) ) { $sort = array_key_first( $sorts ); }
         $f = array( 'catalog_q' => self::input( $input, 'catalog_q' ), 'catalog_facet' => self::input( $input, 'catalog_facet' ), 'catalog_year' => $spec['date'] ? self::input( $input, 'catalog_year' ) : '', 'catalog_platform' => in_array( 'msc_game', $types, true ) ? self::input( $input, 'catalog_platform' ) : '', 'catalog_sort' => $sort );
-        $all = self::records( $types, $term ); $facets = array(); $years = array(); $platforms = array(); $filtered = array(); $next = null; $today = wp_date( 'Y-m-d' );
-        foreach ( $all as $r ) {
+        $facets = array(); $years = array(); $platforms = array(); $filtered = array(); $next = null; $today = wp_date( 'Y-m-d' ); $total = 0;
+        foreach ( self::records( $types, $term ) as $r ) {
+            ++$total;
             $values = 'type' === $spec['facet'] ? array( $r['type'] ) : (array) ( $r['data'][ $spec['facet'] ] ?? array() );
             if ( in_array( $spec['facet'], array( 'parent_show', 'parent_comic' ), true ) ) { $values = array(); $parent = ! empty( $r['data'][ $spec['facet'] ] ) ? self::related( $r['data'][ $spec['facet'] ] ) : null; if ( $parent && ( 'parent_comic' === $spec['facet'] ? 'msc_comic' : 'msc_show' ) === $parent['type'] ) { $values[] = $parent['uuid']; $facets[ $parent['uuid'] ] = $parent['data']['title']; } }
             foreach ( $values as $value ) { if ( ! is_string( $value ) || '' === $value ) { continue; } if ( ! in_array( $spec['facet'], array( 'parent_show', 'parent_comic' ), true ) ) { $facets[ $value ] = 'type' === $spec['facet'] ? Schema::get( $value )['label'] : $value; } }
             $year = $r['catalog_date'] ? substr( $r['catalog_date'], 0, 4 ) : ''; if ( $year ) { $years[ $year ] = $year; }
             foreach ( (array) ( $r['data']['platforms'] ?? array() ) as $platform ) { if ( is_string( $platform ) && $platform ) { $platforms[ $platform ] = $platform; } }
             if ( $r['catalog_date'] >= $today && ( ! $next || array( $r['catalog_date'], $r['data']['title'] ?? '' ) < array( $next['catalog_date'], $next['data']['title'] ?? '' ) ) ) { $next = $r; }
-            if ( $f['catalog_q'] && false === mb_stripos( $r['data']['title'] ?? '', $f['catalog_q'] ) || $f['catalog_facet'] && ! in_array( $f['catalog_facet'], $values, true ) || $f['catalog_year'] && $f['catalog_year'] !== $year || $f['catalog_platform'] && ! in_array( $f['catalog_platform'], (array) ( $r['data']['platforms'] ?? array() ), true ) ) { continue; } $filtered[] = $r;
+            if ( ( '' !== $f['catalog_q'] && false === mb_stripos( $r['data']['title'] ?? '', $f['catalog_q'] ) )
+                || ( '' !== $f['catalog_facet'] && ! in_array( $f['catalog_facet'], $values, true ) )
+                || ( '' !== $f['catalog_year'] && $f['catalog_year'] !== $year )
+                || ( '' !== $f['catalog_platform'] && ! in_array( $f['catalog_platform'], (array) ( $r['data']['platforms'] ?? array() ), true ) ) ) {
+                continue;
+            }
+            $filtered[] = $r;
         }
         natcasesort( $facets ); krsort( $years ); natcasesort( $platforms );
         usort( $filtered, static function ( $a, $b ) use ( $sort ) {
@@ -75,7 +83,7 @@ final class CatalogArchive {
             elseif ( 'updated' === $sort && $a['modified'] !== $b['modified'] ) { return strcmp( $b['modified'], $a['modified'] ); }
             return ( 'title_desc' === $sort ? -$title : $title ) ?: ( $a['id'] <=> $b['id'] );
         } );
-        return array( 'spec' => $spec, 'filters' => $f, 'sorts' => $sorts, 'facets' => $facets, 'years' => $years, 'platforms' => $platforms, 'records' => $filtered, 'total' => count( $all ), 'next' => $next );
+        return array( 'spec' => $spec, 'filters' => $f, 'sorts' => $sorts, 'facets' => $facets, 'years' => $years, 'platforms' => $platforms, 'records' => $filtered, 'total' => $total, 'next' => $next );
     }
     public static function current(): ?array { return self::$current; }
     public static function url( array $model, array $replace = array() ): string { return add_query_arg( array_filter( array_replace( $model['filters'], $replace ), 'strlen' ), $model['spec']['url'] ); }
@@ -86,8 +94,27 @@ final class CatalogArchive {
             if ( $q->is_post_type_archive() ) { $types = array_values( array_intersect( (array) $q->get( 'post_type' ), array_keys( Schema::all() ) ) ); }
             elseif ( $q->is_tax() ) { $object = $q->get_queried_object(); if ( $object instanceof \WP_Term && isset( Taxonomies::definitions()[ $object->taxonomy ] ) ) { $term = $object; $types = array_values( array_intersect( get_taxonomy( $term->taxonomy )->object_type, array_keys( Schema::all() ) ) ); } }
             $types = array_values( array_filter( $types, static fn( $type ) => Schema::enabled( $type ) ) ); if ( ! $types ) { return; }
-            self::$current = self::build( $types, $_GET, $term ); $ids = array_column( array_column( self::$current['records'], 'mapping' ), 'post_id' );
-            $q->set( 'post__in', $ids ?: array( 0 ) ); $q->set( 'orderby', 'post__in' ); $q->set( 'posts_per_page', self::PAGE_SIZE ); $q->set( 'post_status', 'publish' ); $q->set( 'ignore_sticky_posts', true );
+            self::$current = self::build( $types, $_GET, $term );
+            $count = count( self::$current['records'] );
+            $pages = (int) ceil( $count / self::PAGE_SIZE );
+            $page = max( 1, (int) $q->get( 'paged' ) );
+            self::$current['records'] = $page <= $pages ? array_slice( self::$current['records'], ( $page - 1 ) * self::PAGE_SIZE, self::PAGE_SIZE ) : array();
+            $ids = array_column( array_column( self::$current['records'], 'mapping' ), 'post_id' );
+            $q->set( 'post__in', $ids ?: array( 0 ) );
+            $q->set( 'orderby', 'post__in' );
+            $q->set( 'posts_per_page', self::PAGE_SIZE );
+            $q->set( 'offset', 0 );
+            $q->set( 'no_found_rows', true );
+            $q->set( 'post_status', 'publish' );
+            $q->set( 'ignore_sticky_posts', true );
+            // The archive model already sorted and counted the filtered results.
+            add_filter( 'posts_results', static function ( $posts, $query ) use ( $q, $count, $pages ) {
+                if ( $query === $q ) {
+                    $query->found_posts = $count;
+                    $query->max_num_pages = $pages;
+                }
+                return $posts;
+            }, 10, 2 );
         }, 50 );
     }
 }

@@ -14,7 +14,7 @@ Version 2.4.1 added GCD cover imports and direct Comic Book arc assignments, wit
 
 ## Four branded sites with shared catalogs
 
-The **Multisite Shared Content 2.10.3** plugin provides distinct TV Show, Episode and Movie schemas, with authoritative network records, native posts on each participating site, per-field overrides, relationships, noindex, and supported ACF controls. Follow [the Mac shared-content quickstart](docs/shared-content-quickstart.md). Catalog detail pages show one overview, and TV season links load episodes without a full page refresh.
+The **Multisite Shared Content** plugin provides distinct TV Show, Episode and Movie schemas, with authoritative network records, native posts on each participating site, per-field overrides, relationships, noindex, and supported ACF controls. Follow [the Mac shared-content quickstart](docs/shared-content-quickstart.md). Catalog detail pages show one overview, and TV season links load episodes without a full page refresh.
 
 Movie editors can set original synopses, viewing links, FAQs, additional crew, score context and release history in Shared Content or ACF. Use **Production budget source URL** to cite the budget figure. Tag news posts with the movie title or slug and with a coverage type such as **Interviews**, **Features**, **Reviews** or **News**. On the local four-site network, `sh bin/shared-content.sh movie-preview` applies the Iron Man example as Site A overrides and adds sample coverage. The optional positional arguments are Site A attachment IDs for the backdrop, poster and gallery image.
 
@@ -201,7 +201,7 @@ The WordPress/PHP 8.3, WP-CLI, and MariaDB 11.4 images are pinned by digest in `
 
 `bin/verify.sh` checks the installed database, ACF activation, and a real ACF field write/read. It removes its temporary draft page afterward. GitHub Actions checks fresh single-site and multisite installations, conversion with existing content, ACF on every test site, authenticated dashboards, subsite asset routing, repeat setup, and availability of both amd64 and arm64 image manifests.
 
-The [prototype audit](docs/prototype-audit.md) records the security, performance, and responsive checks on the current multisite prototype.
+The [repeat prototype audit](docs/prototype-audit-repeat.md) records the latest security, performance, and responsive checks. The [first audit](docs/prototype-audit.md) records the initial findings and the local post cleanup.
 
 ## Hosting and updates
 

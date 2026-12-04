@@ -18,7 +18,7 @@ final class Store {
 			global $wpdb;
 			Database::check( $wpdb->insert( Database::table( 'records' ), array( 'uuid' => wp_generate_uuid4(), 'type' => $type, 'data' => wp_json_encode( $data ), 'author' => get_current_user_id(), 'updated_at' => current_time( 'mysql', true ) ) ) );
 			$r = $this->get( (int) $wpdb->insert_id );
-			$this->revision( $r ); $this->index( $r, 0, $data ); Queue::fanout( (int) $r['id'] );
+			$this->revision( $r ); $this->index( $r, 0, $data, false ); Queue::fanout( (int) $r['id'] );
 			return $r;
 		} );
 	}
@@ -110,9 +110,19 @@ final class Store {
 		Plugin::materializer()->sync( (int) $r['id'], $site );
 		return $this->resolved( $id );
 	}
-	public function index( array $r, int $site, array $data ): void {
+	public function clear_index( int $record, int $site ): void {
 		global $wpdb;
-		Database::check( $wpdb->delete( Database::table( 'lookup' ), array( 'record_id' => $r['id'], 'site_id' => $site ) ) );
+		$table = Database::table( 'lookup' );
+		$fields = $wpdb->get_col( $wpdb->prepare( "SELECT field FROM $table WHERE record_id=%d AND site_id=%d", $record, $site ) );
+		Database::check( '' === $wpdb->last_error );
+		// Deleting by the full primary key avoids locking gaps for unrelated records.
+		foreach ( $fields as $field ) {
+			Database::check( $wpdb->delete( $table, array( 'record_id' => $record, 'site_id' => $site, 'field' => $field ) ) );
+		}
+	}
+	public function index( array $r, int $site, array $data, bool $replace = true ): void {
+		global $wpdb;
+		if ( $replace ) { $this->clear_index( (int) $r['id'], $site ); }
 		foreach ( Schema::get( $r['type'] )['fields'] as $key => $field ) {
 			if ( empty( $field['indexed'] ) || ! isset( $data[ $key ] ) || ! is_scalar( $data[ $key ] ) ) { continue; }
 			Database::check( $wpdb->insert( Database::table( 'lookup' ), array( 'record_id' => $r['id'], 'site_id' => $site, 'field' => $key, 'text_value' => (string) $data[ $key ], 'number_value' => is_numeric( $data[ $key ] ) ? $data[ $key ] : null ) ) );

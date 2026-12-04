@@ -22,7 +22,7 @@ final class Materializer {
 				if ( $m['suppressed'] ) {
 					if ( $m['post_id'] && get_post( (int) $m['post_id'] ) ) { if ( ! wp_delete_post( (int) $m['post_id'], true ) ) { throw new \RuntimeException( 'Local deletion was prevented by a WordPress hook.' ); } }
 					Database::check( $wpdb->update( Database::table( 'maps' ), array( 'post_id' => null, 'version' => $r['version'] ), array( 'record_id' => $id, 'site_id' => $site ) ) );
-					$wpdb->delete( Database::table( 'lookup' ), array( 'record_id' => $id, 'site_id' => $site ) );
+					$store->clear_index( $id, $site );
 					return;
 				}
 				$post = array( 'post_type' => $r['type'], 'post_status' => ! $enabled || 'active' !== $r['state'] || 'unpublished' === $m['status'] ? 'draft' : $m['status'] );

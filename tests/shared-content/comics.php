@@ -30,7 +30,7 @@ $issue_data = array( 'api_url' => $url( 'issue', $issue_id ), 'series' => $url( 
 $calls = 0;
 add_filter( 'pre_http_request', static function ( $pre, $args, $request ) use ( &$calls, $query, $series_data, $issue_data, $base, $issue_id, $undated_id, $publisher_id, $url ) {
     if ( ComicSource::cover_url( $request ) ) {
-        $body = base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' );
+        $body = base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAABgAAAAgCAIAAACHPC9vAAAAO0lEQVR4nGMU0XNioAZgooop1DSIBc66ueAbGfrVE7ggjMHntVGD6GgQ4/DNIqMGjRo0atCoQaMG4QIAkY4ESegvZm8AAAAASUVORK5CYII=' );
         if ( ! empty( $args['stream'] ) ) { file_put_contents( $args['filename'], $body ); $body = ''; }
         return array( 'response' => array( 'code' => 200 ), 'headers' => array( 'content-type' => 'image/png' ), 'body' => $body );
     }

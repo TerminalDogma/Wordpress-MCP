@@ -64,7 +64,7 @@ final class MSC_Open_Fixtures {
             $data = array( 'query' => array( 'pages' => array( array( 'imageinfo' => array( array( 'url' => 'https://upload.wikimedia.org/msc-open-fixture.png', 'descriptionurl' => 'https://commons.wikimedia.org/wiki/File:Open_CC_BY-SA.png', 'mime' => 'image/png', 'width' => 1, 'height' => 1, 'extmetadata' => $meta ) ) ) ) ) );
         }
         elseif ( 'upload.wikimedia.org' === $host ) {
-            $body = self::$bad_image ? 'not an image' : base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' );
+            $body = self::$bad_image ? 'not an image' : base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAABgAAAAgCAIAAACHPC9vAAAAO0lEQVR4nGMU0XNioAZgooop1DSIBc66ueAbGfrVE7ggjMHntVGD6GgQ4/DNIqMGjRo0atCoQaMG4QIAkY4ESegvZm8AAAAASUVORK5CYII=' );
             if ( ! empty( $args['stream'] ) ) { file_put_contents( $args['filename'], $body ); $body = ''; }
             return array( 'response' => array( 'code' => 200 ), 'headers' => array( 'content-type' => 'image/png' ), 'body' => $body );
         }

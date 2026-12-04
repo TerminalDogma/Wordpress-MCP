@@ -2,7 +2,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const archive = document.querySelector('#catalog-archive[data-catalog-key]');
     if (!archive) return;
     let request;
-    async function load(url, push, scroll) {
+    async function load(url, push, scroll, focusResults = false) {
         if (request) request.abort();
         const controller = new AbortController(); request = controller;
         archive.setAttribute('aria-busy', 'true');
@@ -18,6 +18,12 @@ document.addEventListener('DOMContentLoaded', () => {
             if (footer && nextFooter) footer.replaceChildren(...nextFooter.childNodes);
             if (push) history.pushState({}, '', url);
             if (scroll) archive.querySelector('#catalog-results').scrollIntoView({block:'start', behavior:'instant'});
+            if (focusResults) {
+                const count = archive.querySelector('.catalog-result-count');
+                count.tabIndex = -1;
+                archive.removeAttribute('aria-busy');
+                count.focus({preventScroll: true});
+            }
         } catch (error) {
             if (error.name !== 'AbortError' && request === controller) {
                 const status = archive.querySelector('.catalog-load-status');
@@ -28,13 +34,14 @@ document.addEventListener('DOMContentLoaded', () => {
     archive.addEventListener('submit', event => {
         if (!event.target.matches('.catalog-filter-form')) return;
         event.preventDefault(); const url = new URL(event.target.action); url.search = new URLSearchParams(new FormData(event.target));
-        load(url.href, true, false);
+        const keyboardFocus = event.target.contains(document.activeElement) && document.activeElement.matches(':focus-visible');
+        load(url.href, true, false, keyboardFocus);
     });
     archive.addEventListener('click', event => {
         const link = event.target.closest('.archive-pagination a,.catalog-filter-link');
         if (!link || !archive.contains(link) || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target || link.hasAttribute('download')) return;
         const url = new URL(link.href); if (url.origin !== location.origin) return;
-        event.preventDefault(); load(url.href, true, Boolean(link.closest('.archive-pagination')));
+        event.preventDefault(); load(url.href, true, Boolean(link.closest('.archive-pagination')), event.detail === 0);
     });
     window.addEventListener('popstate', () => load(location.href, false, false));
 });

@@ -95,6 +95,7 @@ async def main():
                 await expect(page.locator('.hero-art .item-score-badge strong')).to_contain_text('9.5')
                 preview_score = 83
         await page.goto(data['game']['acf'])
+        await page.locator('summary').filter(has_text='Aggregate review scores').click()
         article = page.locator('.acf-field[data-name="msc_score_wikipedia_title"] input')
         await article.fill('')
         await page.get_by_role('button',name='Fetch aggregate scores',exact=True).click()

@@ -40,7 +40,9 @@ async def main():
   await page.goto(info['training']);await page.get_by_role('button',name='Rebuild complete training catalog',exact=True).click();await page.wait_for_url('**job=**');await page.get_by_role('button',name='Start / resume import',exact=True).click()
   await page.wait_for_function('Number(document.querySelector("#msc-training-import progress").value)>=10',timeout=60000)
   await page.get_by_role('button',name='Pause',exact=True).click();await expect(page.get_by_role('button',name='Start / resume import',exact=True)).to_be_enabled(timeout=60000)
-  assert int(await page.locator('#msc-training-import progress').get_attribute('value'))<500
+  progress=int(await page.locator('#msc-training-import progress').get_attribute('value'))
+  assert 10<=progress<500
+  await expect(page.locator('.msc-training-results li')).to_have_count(progress)
   assert not errors,errors
   await browser.close()
  print('PASS: 250-title filtered lists, local/global bulk actions, pending release visibility, reviewed publication, generated post titles and resumable training imports')

@@ -39,10 +39,11 @@ async def main():
   assert data['description'] not in await page.locator('main').inner_html()
   assert 'PRIVATE_GENRE_'+data['tag'] not in await page.content()
   await page.screenshot(path='/tmp/msc-archive-movies-desktop.png',full_page=False)
-  await page.get_by_role('link',name='Next',exact=True).click()
+  await page.get_by_role('link',name='Next',exact=True).press('Enter')
   await expect(page.locator('.archive-card')).to_have_count(1)
   await expect(page.locator('.archive-card-title')).to_have_text([data['movies'][20]['data']['title']])
   await expect(page.locator('.catalog-result-count')).to_have_text('Showing 21–21 of 21')
+  await expect(page.locator('.catalog-result-count')).to_be_focused()
   await page.fill('#catalog-query',data['movies'][1]['data']['title']); await page.get_by_role('button',name='Apply filters',exact=True).click()
   await expect(page.locator('.archive-card-title')).to_have_text([data['movies'][1]['data']['title']])
   assert '/page/2/' not in page.url

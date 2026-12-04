@@ -25,7 +25,7 @@ final class MSC_Image_Fixtures {
         if ( str_contains( $path, 'redirect-loop' ) ) { return array( 'response' => array( 'code' => 302 ), 'headers' => array( 'location' => '/msc-url-fixture-redirect-loop.png' ), 'body' => '' ); }
         if ( str_contains( $path, 'redirect-relative' ) ) { return array( 'response' => array( 'code' => 302 ), 'headers' => array( 'location' => '/msc-url-fixture-image.png' ), 'body' => '' ); }
         if ( str_contains( $path, 'offline' ) ) { return new WP_Error( 'offline', 'Fixture transport failure.' ); }
-        $body = base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' );
+        $body = base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAABgAAAAgCAIAAACHPC9vAAAAO0lEQVR4nGMU0XNioAZgooop1DSIBc66ueAbGfrVE7ggjMHntVGD6GgQ4/DNIqMGjRo0atCoQaMG4QIAkY4ESegvZm8AAAAASUVORK5CYII=' );
         if ( str_contains( $path, 'html' ) ) { $body = '<html>Search result page</html>'; }
         if ( str_contains( $path, 'svg' ) ) { $body = '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>'; }
         if ( str_contains( $path, 'oversize' ) ) { $body = str_repeat( 'x', 8 * MB_IN_BYTES + 1 ); }

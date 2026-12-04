@@ -29,7 +29,10 @@ final class MSC_Training_Fixtures {
 }
 add_filter( 'pre_http_request', static function ( $pre, $args, $url ) {
     if ( 'https://static.tvmaze.com/uploads/images/msc-training-fixture.png' !== $url ) { return $pre; }
-    $body = MSC_Training_Fixtures::$bad_image ? '<html>Broken image</html>' : base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' );
+    $body = MSC_Training_Fixtures::$bad_image ? '<html>Broken image</html>' : base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAABgAAAAgCAIAAACHPC9vAAAAO0lEQVR4nGMU0XNioAZgooop1DSIBc66ueAbGfrVE7ggjMHntVGD6GgQ4/DNIqMGjRo0atCoQaMG4QIAkY4ESegvZm8AAAAASUVORK5CYII=' );
     if ( ! empty( $args['stream'] ) ) { file_put_contents( $args['filename'], $body ); $body = ''; }
     return array( 'response' => array( 'code' => 200 ), 'headers' => array( 'content-type' => 'image/png' ), 'body' => $body );
 }, 10, 3 );
+add_filter( 'pre_http_request', static function ( $pre ) {
+    return false === $pre ? new WP_Error( 'msc_training_fixture_missing', 'The training fixture did not mock this network request.' ) : $pre;
+}, 99 );

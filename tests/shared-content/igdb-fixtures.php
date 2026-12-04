@@ -18,7 +18,7 @@ final class MSC_Igdb_Fixtures {
     public static function http( $pre, array $args, string $url ) {
         $host = wp_parse_url( $url, PHP_URL_HOST ); if ( ! in_array( $host, array( 'id.twitch.tv', 'api.igdb.com', 'images.igdb.com' ), true ) ) { return $pre; }
         if ( 'id.twitch.tv' === $host ) { ++self::$auth; return self::response( array( 'access_token' => 'fixture-token-' . self::$auth, 'expires_in' => 3600, 'token_type' => 'bearer' ) ); }
-        if ( 'images.igdb.com' === $host ) { $body = base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' ); if ( ! empty( $args['stream'] ) ) { file_put_contents( $args['filename'], $body ); $body = ''; } return array( 'response' => array( 'code' => 200 ), 'headers' => array( 'content-type' => 'image/png' ), 'body' => $body ); }
+        if ( 'images.igdb.com' === $host ) { $body = base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAABgAAAAgCAIAAACHPC9vAAAAO0lEQVR4nGMU0XNioAZgooop1DSIBc66ueAbGfrVE7ggjMHntVGD6GgQ4/DNIqMGjRo0atCoQaMG4QIAkY4ESegvZm8AAAAASUVORK5CYII=' ); if ( ! empty( $args['stream'] ) ) { file_put_contents( $args['filename'], $body ); $body = ''; } return array( 'response' => array( 'code' => 200 ), 'headers' => array( 'content-type' => 'image/png' ), 'body' => $body ); }
         ++self::$calls; self::$last = $args;
         if ( '401' === self::$mode ) { self::$mode = ''; return self::response( array(), 401 ); }
         if ( '429' === self::$mode ) { return array( 'response' => array( 'code' => 429 ), 'headers' => array( 'retry-after' => '4' ), 'body' => '' ); }

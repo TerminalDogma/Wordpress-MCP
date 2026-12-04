@@ -78,9 +78,17 @@ if ( $research ) { $body_classes[] = 'cs-editorial--research'; }
 				</div>
 				<div class="cs-preview-page-links">
 					<?php foreach ( array( 'Homepage' => $preview_parent, 'Article' => $detail_previews['article-preview-' . $design] ?? 0, 'Movie page' => $detail_previews['movie-page-preview-' . $design] ?? 0 ) as $label => $target ) {
-						if ( ! $target || 'publish' !== get_post_status( $target ) ) { continue; }
+						$url = $target && 'publish' === get_post_status( $target ) ? get_permalink( $target ) : '';
+						if ( ! $url && 'Article' === $label ) {
+							$story = get_page_by_path( 'homepage-preview/last-meridian' );
+							if ( $story && 'publish' === $story->post_status && '' === $story->post_password && 'story' === msc_cs_preview_meta( $story, 'preview' ) && 'page-comingsoon-preview-story.php' === get_page_template_slug( $story ) ) {
+								$target = $story->ID;
+								$url = add_query_arg( 'design', $design, get_permalink( $story ) );
+							}
+						}
+						if ( ! $url ) { continue; }
 						?>
-						<a href="<?php echo esc_url( get_permalink( $target ) ); ?>"<?php if ( $id === (int) $target ) { ?> aria-current="page"<?php } ?>><?php echo esc_html( $label ); ?></a>
+						<a href="<?php echo esc_url( $url ); ?>"<?php if ( $id === (int) $target ) { ?> aria-current="page"<?php } ?>><?php echo esc_html( $label ); ?></a>
 					<?php } ?>
 				</div>
 			</div>
