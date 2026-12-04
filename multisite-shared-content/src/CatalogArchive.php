@@ -30,7 +30,10 @@ final class CatalogArchive {
     }
     /** Read records and overrides in batches, discarding body/excerpt data immediately. */
     private static function records( array $types, ?\WP_Term $term = null ): array {
-        $types = array_values( array_filter( $types, static fn( $type ) => isset( Schema::all()[ $type ] ) && Schema::enabled( $type ) ) ); if ( ! $types ) { return array(); }
+        $schemas = Schema::all();
+        $types = array_values( array_filter( $types, static fn( $type ) => isset( $schemas[ $type ] ) && Schema::enabled( $type ) ) ); if ( ! $types ) { return array(); }
+        $date_fields = array();
+        foreach ( $types as $type ) { $date_fields[ $type ] = self::spec( $type )['date']; }
         global $wpdb; $records = Database::table( 'records' ); $maps = Database::table( 'maps' ); $overrides = Database::table( 'overrides' ); $site = get_current_blog_id(); $after = 0; $result = array(); $keys = array_fill_keys( self::FIELDS, true );
         do {
             $where = $term ? $wpdb->prepare( " AND EXISTS (SELECT 1 FROM $wpdb->term_relationships tr WHERE tr.object_id=p.ID AND tr.term_taxonomy_id=%d)", $term->term_taxonomy_id ) : '';
@@ -44,7 +47,7 @@ final class CatalogArchive {
                 $r = array( 'id' => $after, 'uuid' => $row['uuid'], 'type' => $row['type'], 'state' => 'active', 'global' => $global, 'overrides' => $local[ $after ] ?? array(), 'mapping' => array( 'post_id' => (int) $row['post_id'] ), 'modified' => $row['post_modified_gmt'] ); $r['data'] = array_replace( $global, $r['overrides'] );
                 if ( ! GamePolicy::accepts( $r ) || ! NetworkSites::show_in_catalog( $r ) ) { continue; } $r = GamePolicy::project( $r );
                 if ( 'msc_game' === $r['type'] ) { $r['data']['platforms'] = array_values( array_unique( array_merge( (array) ( $r['data']['platforms'] ?? array() ), EntityCatalog::linked_names( $r['data'], 'msc_console' ) ) ) ); }
-                $r['catalog_date'] = ReleaseCalendar::date( $r['data'][ self::spec( $r['type'] )['date'] ] ?? '' ); $result[] = $r;
+                $r['catalog_date'] = ReleaseCalendar::date( $r['data'][ $date_fields[ $r['type'] ] ] ?? '' ); $result[] = $r;
             }
         } while ( count( $batch ) === 200 ); return $result;
     }

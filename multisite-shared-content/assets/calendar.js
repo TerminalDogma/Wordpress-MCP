@@ -8,12 +8,23 @@ document.addEventListener('DOMContentLoaded', () => {
             calendar.setAttribute('aria-busy', 'true');
             try {
                 const endpoint = new URL(calendar.dataset.endpoint, window.location.href);
-                endpoint.search = new URLSearchParams({month: params.get('calendar_month') || initialMonth, type: params.get('release_type') || '', platform: params.get('release_platform') || '', region: params.get('release_region') || '', service: params.get('release_service') || '', view: params.get('calendar_view') || 'month', date: params.get('calendar_date') || '', limit: params.get('calendar_limit') || '3'});
+                const query = new URLSearchParams({month: params.get('calendar_month') || initialMonth, type: params.get('release_type') || '', platform: params.get('release_platform') || '', region: params.get('release_region') || '', service: params.get('release_service') || '', view: params.get('calendar_view') || 'month', date: params.get('calendar_date') || '', limit: params.get('calendar_limit') || '3'});
+                query.forEach((value, key) => endpoint.searchParams.set(key, value));
                 const response = await fetch(endpoint, {signal: controller.signal, credentials: 'same-origin'});
                 const data = await response.json();
                 if (!response.ok || !data.html) throw new Error(data.message || 'Calendar could not be loaded.');
                 if (request !== controller || controller.signal.aborted) return;
+                const focused = document.activeElement;
+                const restoreFocus = calendar.contains(focused);
                 calendar.innerHTML = data.html;
+                if (restoreFocus) {
+                    const controls = calendar.querySelectorAll('.calendar-filters input, .calendar-filters select, .calendar-apply, .calendar-month-link, .calendar-view-link');
+                    const replacement = Array.from(controls).find(control => control.tagName === focused.tagName && (
+                        focused.name ? control.name === focused.name :
+                            control.className === focused.className && control.textContent === focused.textContent
+                    ));
+                    (replacement || calendar.querySelector('.calendar-view-link[aria-current="page"]'))?.focus({preventScroll: true});
+                }
                 const credits = document.querySelector('#msc-source-footer');
                 if (credits && typeof data.credits_html === 'string') credits.innerHTML = data.credits_html;
                 if (url) history.pushState({}, '', url);

@@ -31,8 +31,10 @@ async def main():
         await expect(page.locator('.details-panel a')).to_have_text([data['network']['data']['title']])
         await page.goto(data['show']['url']); await expect(page.locator('#episodes')).to_be_visible()
         await page.goto(data['movie']['url'])
-        for key in ('studio','distributor','streaming','person'):
+        for key in ('studio','distributor','streaming'):
             await expect(page.locator('.details-panel a[href="'+data[key]['url']+'"]')).to_have_count(1)
+        director = page.locator('#credits').get_by_role('link', name=data['person']['data']['title'], exact=True)
+        await expect(director).to_have_attribute('href', data['person']['url'])
         assert data['draft']['data']['title'] in await page.locator('.details-panel').inner_text()
         assert not await page.locator('.details-panel a[href="'+data['draft']['url']+'"]').count()
         await page.locator('.details-panel a[href="'+data['studio']['url']+'"]').click()
@@ -97,8 +99,8 @@ async def main():
         await nojs.close()
         await page.goto(base+'/wp-login.php'); await page.fill('#user_login',config['WORDPRESS_ADMIN_USER']); await page.fill('#user_pass',config['WORDPRESS_ADMIN_PASSWORD']); await page.click('#wp-submit'); await page.wait_for_url('**/wp-admin/**')
         await page.goto(base+'/site-a/wp-admin/admin.php?page=msc-acf&record='+data['movie']['uuid'])
-        await expect(page.locator('.acf-field[data-name=msc_production_company_records] .select2-selection')).to_be_visible()
-        await expect(page.locator('.acf-field[data-name=msc_production_company_records]')).to_contain_text(data['studio']['data']['title'])
+        await expect(page.get_by_role('searchbox', name='Production Companies', exact=True)).to_be_visible()
+        await expect(page.get_by_role('button', name='Remove ' + data['studio']['data']['title'], exact=True)).to_be_visible()
         await page.goto(base+'/site-a/wp-admin/admin.php?page=msc-acf&record='+data['studio']['uuid'])
         await expect(page.locator('.acf-field[data-name=msc_logo] .msc-web-image')).to_be_visible()
         assert not errors,errors

@@ -19,8 +19,8 @@
 		</div>
 		<a class="text-link" href="<?php echo esc_url( \MSC\NetworkSites::calendar_url() ); ?>">Browse the release calendar →</a>
 	</div>
-	<aside class="details-panel">
-		<h2>Game Details</h2>
+	<section class="details-panel" aria-labelledby="game-details-heading">
+		<h2 id="game-details-heading">Game Details</h2>
 		<dl class="facts">
 			<?php
 			$legacy = \MSC\EntityCatalog::legacy_fields( $r['type'] );
@@ -34,7 +34,7 @@
 			?>
 		</dl>
 		<?php echo \MSC\EntityCatalog::sidebar( $r ); ?>
-	</aside>
+	</section>
 </section>
 
 <?php get_template_part( 'parts/gallery', null, $args ); ?>

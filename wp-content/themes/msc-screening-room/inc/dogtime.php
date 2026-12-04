@@ -12,7 +12,7 @@ add_action( 'wp_enqueue_scripts', static function () {
     $base = get_template_directory_uri() . '/assets/dogtime/';
     $version = filemtime( __DIR__ . '/../assets/dogtime.css' );
     wp_enqueue_style( 'dogtime-theme', $base . 'theme-dogtime.css', array(), $version );
-    wp_enqueue_style( 'dogtime-site', $base . 'site.css', array( 'dogtime-theme' ), $version );
+    wp_enqueue_style( 'dogtime-site', $base . 'site.css', array( 'dogtime-theme' ), (string) filemtime( __DIR__ . '/../assets/dogtime/site.css' ) );
     wp_enqueue_style( 'dogtime-curated-content', $base . 'curated-content.css', array( 'dogtime-site' ), $version );
     if ( is_singular( DogBreeds::TYPE ) ) {
         wp_enqueue_style( 'dogtime-breed-statistics', $base . 'breed-statistics.css', array( 'dogtime-site' ), $version );

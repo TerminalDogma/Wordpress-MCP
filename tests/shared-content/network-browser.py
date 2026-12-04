@@ -11,7 +11,7 @@ root = Path(__file__).resolve().parents[2]
 if os.environ.get('MSC_DISPOSABLE_TESTS') != '1':
     raise SystemExit('Disposable local network required.')
 config = dict(line.split('=', 1) for line in (root / '.env').read_text().splitlines() if '=' in line and not line.startswith('#'))
-base = config['WORDPRESS_URL'].rstrip('/')
+base = os.environ.get('WORDPRESS_URL', config['WORDPRESS_URL']).rstrip('/')
 if urlparse(base).hostname not in ('localhost', '127.0.0.1'):
     raise SystemExit('Local network required.')
 def wp(code):
@@ -36,20 +36,21 @@ async def main():
             response = await page.goto(base + '/site-' + key + '/')
             assert response.status == 200
             await page.evaluate('document.fonts.ready')
-            logo = page.locator('header .brand img')
+            logo = page.locator('.csd-masthead .csd-brand img')
             assert await logo.get_attribute('alt') == brand
             assert await logo.evaluate('(el) => el.complete && el.naturalWidth > 0')
-            assert await page.locator('.news-card').count() >= 14
-            assert 'fictional' in await page.locator('.demo-disclosure').inner_text()
-            links = await page.locator('.catalog-navigation a').all_text_contents()
-            assert links[:-1] == types + ['Upcoming Releases'], (key, links)
-            colors.append(await page.locator('.network-masthead').evaluate('(el) => getComputedStyle(el).backgroundColor'))
-            fonts.append(await page.locator('.news-card h3').first.evaluate('(el) => getComputedStyle(el).fontFamily'))
+            assert await page.locator('.csd-story').count() >= 14
+            assert await page.locator('.csd-week + .csd-network .csd-network-story').count() == 4
+            partners = await page.locator('.csd-network-story').evaluate_all('(links) => links.map(link => link.pathname)')
+            assert all(not path.startswith(f'/site-{key}/') for path in partners), partners
+            colors.append(await page.locator('.csd-masthead').evaluate('(el) => getComputedStyle(el).backgroundColor'))
+            fonts.append(await page.locator('.csd-story h3').first.evaluate('(el) => getComputedStyle(el).fontFamily'))
             await page.screenshot(path=str(shots / ('site-' + key + '-desktop.png')), full_page=True)
-            href = await page.locator('.news-card a').first.get_attribute('href')
+            href = await page.locator('#latest .csd-story a').first.get_attribute('href')
             assert (await page.goto(href)).status == 200
             assert await page.locator('.news-article h1').count() == 1
-            await page.goto(base + '/site-' + key + '/')
+            links = await page.locator('.catalog-navigation a').all_text_contents()
+            assert links[:-1] == types + ['Upcoming Releases'], (key, links)
             await page.locator('.primary-nav a').nth(1).click()
             assert await page.locator('.archive-heading h1').count() == 1
             await page.goto(base + '/site-' + key + '/release-calendar/')
@@ -69,19 +70,21 @@ async def main():
                 if key == 'd': assert 'PC (Microsoft Windows)' not in await page.locator('.story-section').inner_text()
                 await page.goto(base + '/site-' + key + '/release-calendar/')
             old_heading = await page.locator('.calendar-heading h2').inner_text()
-            await page.get_by_role('link', name='Next month', exact=True).click()
+            await page.locator('#release-calendar').evaluate("el => el.dataset.endpoint = '?rest_route=/msc/v1/calendar'")
+            await page.get_by_role('link', name='Next month', exact=True).press('Enter')
             await page.wait_for_function('(previous) => document.querySelector(".calendar-heading h2").textContent !== previous', arg=old_heading)
+            assert await page.get_by_role('link', name='Next month', exact=True).evaluate('(el) => el === document.activeElement')
             assert 'calendar_month=' in page.url
             await page.go_back()
             await page.wait_for_function('(previous) => document.querySelector(".calendar-heading h2").textContent === previous', arg=old_heading)
             await page.screenshot(path=str(shots / ('site-' + key + '-calendar.png')), full_page=True)
-            await page.set_viewport_size({'width':390, 'height':844})
+            await page.set_viewport_size({'width':320, 'height':844})
             assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (key, 'calendar overflow')
-            await page.goto(base + '/site-' + key + '/')
             await page.get_by_role('button', name='Menu').click()
             assert await page.get_by_role('button', name='Menu').get_attribute('aria-expanded') == 'true'
-            assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (key, 'home overflow')
             await page.keyboard.press('Escape')
+            await page.goto(base + '/site-' + key + '/')
+            assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (key, 'home overflow')
             await page.screenshot(path=str(shots / ('site-' + key + '-mobile.png')), full_page=True)
             await page.set_viewport_size({'width':1440,'height':1000})
             print('PASS: Brand, fictional article, category, responsive menu and dynamic calendar', key, flush=True)

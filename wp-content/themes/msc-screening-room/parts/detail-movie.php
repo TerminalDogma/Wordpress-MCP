@@ -118,11 +118,11 @@ $hero_scores = $research ? array_filter( $scores, static fn( $row ) => 'editoria
     <div class="movie-body<?php echo $side_facts || $website ? ' has-rail' : ''; ?>">
         <div class="movie-main"><?php foreach ( $sections as $row ) { echo $row[1]; } ?></div>
         <?php if ( $side_facts || $website ) { ?>
-            <aside class="movie-rail"><div class="details-panel">
-                <h2>Film facts</h2>
+            <section class="movie-rail" aria-labelledby="film-facts-heading"><div class="details-panel">
+                <h2 id="film-facts-heading">Film facts</h2>
                 <?php echo $side_facts; ?>
                 <?php if ( $website ) { ?><p><a class="text-link" href="<?php echo esc_url( $website ); ?>">Official film site ↗</a></p><?php } ?>
-            </div></aside>
+            </div></section>
         <?php } ?>
     </div>
 </article>

@@ -30,6 +30,8 @@ for stem, paths, base, version in packages:
     target = out / f'{stem}-{version}.zip'
     with ZipFile(target, 'w', ZIP_DEFLATED) as archive:
         for path in sorted(set(paths)):
+            if path.is_symlink() or not path.resolve().is_relative_to(root):
+                raise RuntimeError('Refusing linked source path: ' + str(path.relative_to(root)))
             if not path.is_file() or '__pycache__' in path.parts:
                 continue
             if path.name.startswith('.env') or path.suffix in {'.env', '.log', '.sql', '.pyc'} or 'local.env' in path.name:

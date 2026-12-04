@@ -149,7 +149,25 @@ final class NetworkSites {
             if ( ! $site || (int) $site->network_id !== get_current_network_id() || ! is_array( $types ) || ! array_is_list( $types ) || array_filter( $types, static fn( $t ) => ! is_string( $t ) ) || array_diff( $types, array_keys( Schema::all() ) ) || ! in_array( $policy, array( 'all', 'sony_all', 'sony_home' ), true ) ) { throw new \InvalidArgumentException( 'Invalid site settings. No settings were applied.' ); }
             $valid[ (int) $id ] = array( 'types' => array_values( array_unique( $types ) ), 'policy' => $policy, 'children' => ! empty( $row['children'] ), 'reviews' => isset( $row['present'] ) ? ! empty( $row['reviews'] ) : Reviews::enabled( (int) $id ) );
         }
-        foreach ( $valid as $id => $row ) { if ( Reviews::enabled( $id ) !== $row['reviews'] ) { update_blog_option( $id, 'msc_reviews_enabled', (int) $row['reviews'] ); update_blog_option( $id, 'msc_flush_rewrite', 1 ); } update_blog_option( $id, 'msc_game_platform_policy', $row['policy'] ); update_blog_option( $id, 'msc_episodes_as_children', $row['children'] ); Schema::participate( $id, $row['types'] ); if ( in_array( 'msc_game', $row['types'], true ) ) { Queue::seed( $id, 'msc_game' ); } }
+        foreach ( $valid as $id => $row ) {
+            $old_types = get_blog_option( $id, 'msc_types', array() );
+            $policy_changed = GamePolicy::mode( $id ) !== $row['policy'];
+            if ( Reviews::enabled( $id ) !== $row['reviews'] ) {
+                update_blog_option( $id, 'msc_reviews_enabled', (int) $row['reviews'] );
+                update_blog_option( $id, 'msc_flush_rewrite', 1 );
+            }
+            if ( $policy_changed ) { update_blog_option( $id, 'msc_game_platform_policy', $row['policy'] ); }
+            if ( (bool) get_blog_option( $id, 'msc_episodes_as_children', false ) !== $row['children'] ) {
+                update_blog_option( $id, 'msc_episodes_as_children', $row['children'] );
+            }
+            if ( $old_types !== $row['types'] ) {
+                Schema::participate( $id, $row['types'] );
+            } elseif ( $policy_changed ) {
+                foreach ( array_intersect( $row['types'], array( 'msc_game', 'msc_console' ) ) as $type ) {
+                    Queue::seed( $id, $type );
+                }
+            }
+        }
     }
     public static function save(): void {
         check_admin_referer( 'msc_site_types' ); try { $sites = $_POST['sites'] ?? array(); if ( ! is_array( $sites ) ) { throw new \InvalidArgumentException( 'Invalid site settings.' ); } self::apply( wp_unslash( $sites ) ); wp_safe_redirect( network_admin_url( 'admin.php?page=msc-sites&saved=1' ) ); exit; }

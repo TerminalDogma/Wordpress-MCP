@@ -33,7 +33,8 @@ $events = array_slice( $events, 0, 7 );
 		<?php } ?>
 	</nav>
 	<div class="cs-research-hero">
-		<section class="cs-research-featured" aria-label="Featured stories">
+		<section class="cs-research-featured" aria-labelledby="research-featured-heading">
+			<h2 id="research-featured-heading" class="screen-reader-text">Featured stories</h2>
 			<?php if ( $lead ) { msc_cs_preview_card( $lead, 'grid-lead' ); } ?>
 			<?php if ( $support ) { ?>
 				<div class="cs-research-support">

@@ -84,7 +84,7 @@ $has_sidebar = $metadata || $website || $franchises || $timelines;
             </section>
         <?php } ?>
         <?php if ( $has_sidebar ) { ?>
-            <aside class="details-panel screen-title-details" aria-label="Title information">
+            <section class="details-panel screen-title-details" aria-label="Title information">
                 <?php if ( $metadata || $website ) { ?>
                     <div class="screen-title-detail-group">
                         <h2>Details</h2>
@@ -103,7 +103,7 @@ $has_sidebar = $metadata || $website || $franchises || $timelines;
                         <?php if ( $timelines ) { get_template_part( 'parts/timeline-links', null, array( 'timelines' => $timelines ) ); } ?>
                     </div>
                 <?php } ?>
-            </aside>
+            </section>
         <?php } ?>
         <?php if ( array_diff_key( $sections, array( 'overview' => true ) ) ) { ?>
             <div class="screen-title-sections">

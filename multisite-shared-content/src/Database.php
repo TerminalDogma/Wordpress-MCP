@@ -8,8 +8,7 @@ final class Database {
 		return $wpdb->base_prefix . 'msc_' . get_current_network_id() . '_' . $name;
 	}
 	public static function check( $result ) {
-		global $wpdb;
-		if ( false === $result ) { throw new \RuntimeException( 'MSC database operation failed: ' . $wpdb->last_error ); }
+		if ( false === $result ) { throw new \RuntimeException( 'A shared-content database operation failed.' ); }
 		return $result;
 	}
 	public static function transaction( callable $callback ) {

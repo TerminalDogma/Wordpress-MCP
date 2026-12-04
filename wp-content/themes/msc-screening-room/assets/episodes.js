@@ -6,7 +6,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!content || !status) return;
     let request;
 
-    async function loadSeason(url, pushHistory) {
+    async function loadSeason(url, pushHistory, keyboardLink) {
         if (request) request.abort();
         const controller = new AbortController(); request = controller;
         guide.dataset.loading = 'true';
@@ -25,7 +25,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 throw new Error('Episodes could not be loaded. Please try the season link again.');
             }
             if (request !== controller || controller.signal.aborted) return;
+            const restoreFocus = keyboardLink && document.activeElement === keyboardLink;
             content.replaceChildren(...nextContent.childNodes);
+            if (restoreFocus) {
+                const replacement = Array.from(content.querySelectorAll('.season-pagination a,.episode-pagination a')).find(link => link.href === url.href);
+                (replacement || content.querySelector('.season-pagination a[aria-current="page"]'))?.focus({preventScroll: true});
+            }
             const nextFooter = nextDocument.querySelector('#msc-source-footer');
             const footer = document.querySelector('#msc-source-footer');
             if (footer && nextFooter) footer.replaceChildren(...nextFooter.childNodes);
@@ -49,7 +54,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const url = new URL(link.href);
         if (url.origin !== location.origin || url.pathname !== location.pathname) return;
         event.preventDefault();
-        loadSeason(url, true);
+        loadSeason(url, true, event.detail === 0 ? link : null);
     });
     window.addEventListener('popstate', () => loadSeason(new URL(location.href), false));
 });

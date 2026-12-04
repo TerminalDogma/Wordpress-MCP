@@ -16,12 +16,12 @@ $movie_sidebar = array_slice( array_merge( array_slice( $movie_reviews, 1 ), $mo
 	<div class="cs-movies-layout">
 		<?php msc_cs_preview_card( $movie_reviews[0], 'movie-feature' ); ?>
 		<?php if ( $movie_sidebar ) { ?>
-			<aside class="cs-movies-aside" aria-labelledby="cs-movies-aside-title">
+			<section class="cs-movies-aside" aria-labelledby="cs-movies-aside-title">
 				<h3 id="cs-movies-aside-title">More movie coverage</h3>
 				<?php foreach ( $movie_sidebar as $index => $story ) {
 					msc_cs_preview_card( $story, 0 === $index ? 'movie-essay' : 'movie-item' );
 				} ?>
-			</aside>
+			</section>
 		<?php } ?>
 	</div>
 </section>

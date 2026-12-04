@@ -24,16 +24,29 @@ final class Rest {
 	public static function attempt( callable $callback ) {
 		try { return rest_ensure_response( $callback() ); }
 		catch ( \InvalidArgumentException $e ) { return new \WP_Error( 'msc_invalid', $e->getMessage(), array( 'status' => 400 ) ); }
-		catch ( \Throwable $e ) { return new \WP_Error( 'msc_failed', $e->getMessage(), array( 'status' => str_starts_with( $e->getMessage(), 'Conflict:' ) ? 409 : 403 ) ); }
+		catch ( AccessDenied $e ) { return new \WP_Error( 'msc_failed', $e->getMessage(), array( 'status' => 403 ) ); }
+		catch ( \Throwable $e ) {
+			if ( $e instanceof \RuntimeException && str_starts_with( $e->getMessage(), 'Conflict:' ) ) {
+				return new \WP_Error( 'msc_failed', $e->getMessage(), array( 'status' => 409 ) );
+			}
+			return new \WP_Error( 'msc_failed', 'The shared-content request failed. Please try again.', array( 'status' => 500 ) );
+		}
 	}
 	public static function can_read( $q ): bool {
-		$r = Plugin::store()->get( $q['uuid'] );
-		if ( ! $r || ! Schema::enabled( $r['type'] ) || ! GamePolicy::accepts( Plugin::store()->resolved( $r['uuid'] ) ) ) { return false; }
-		$m = Plugin::store()->mapping( (int) $r['id'] );
-		return ( $m && $m['post_id'] && current_user_can( 'edit_post', (int) $m['post_id'] ) ) || ( 'active' === $r['state'] && $m && ! $m['suppressed'] && 'publish' === $m['status'] && 'publish' === get_post_status( (int) $m['post_id'] ) && ! post_password_required( (int) $m['post_id'] ) );
+		return self::can_read_record( Plugin::store()->resolved( $q['uuid'] ) );
+	}
+	private static function can_read_record( ?array $r ): bool {
+		if ( ! $r ) { return false; }
+		if ( Presentation::is_public( $r ) ) { return true; }
+		$post = (int) ( $r['mapping']['post_id'] ?? 0 );
+		return $post && current_user_can( 'edit_post', $post ) && Schema::enabled( $r['type'] ) && GamePolicy::accepts( $r );
 	}
 	public static function read( $q ) {
-		$r = GamePolicy::project( Plugin::store()->resolved( $q['uuid'] ) );
+		$r = Plugin::store()->resolved( $q['uuid'] );
+		if ( ! self::can_read_record( $r ) ) {
+			return new \WP_Error( 'rest_forbidden', 'This record is unavailable.', array( 'status' => rest_authorization_required_code() ) );
+		}
+		$r = GamePolicy::project( $r );
 		$m = $r['mapping'];
 		if ( ! current_user_can( 'edit_post', (int) ( $m['post_id'] ?? 0 ) ) ) { return array( 'uuid' => $r['uuid'], 'type' => $r['type'], 'data' => $r['data'] ); }
 		return $r;
@@ -44,7 +57,12 @@ final class Rest {
 			if ( ! Schema::enabled( $type ) ) { return array(); }
 			$ids = Plugin::store()->query( $type, (array) ( $q['filters'] ?? array() ), get_current_blog_id(), (int) ( $q['limit'] ?? 50 ), (int) ( $q['after'] ?? 0 ) );
 			$result = array();
-			foreach ( $ids as $id ) { $r = GamePolicy::project( Plugin::store()->resolved( $id ) ); if ( self::can_read( array( 'uuid' => $r['uuid'] ) ) ) { $result[] = array( 'id' => $id, 'uuid' => $r['uuid'], 'type' => $type, 'data' => $r['data'] ); } }
+			foreach ( $ids as $id ) {
+				$r = Plugin::store()->resolved( $id );
+				if ( ! self::can_read_record( $r ) ) { continue; }
+				$r = GamePolicy::project( $r );
+				$result[] = array( 'id' => $id, 'uuid' => $r['uuid'], 'type' => $type, 'data' => $r['data'] );
+			}
 			return $result;
 		} );
 	}

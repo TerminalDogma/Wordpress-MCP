@@ -36,7 +36,7 @@ async def main():
         await context.route('**/*', local_only)
         page = await context.new_page()
         errors = []
-        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.on('pageerror', lambda error: errors.append((page.url, error.stack)))
         async def navigate(locator):
             async with page.expect_navigation(wait_until='load', timeout=60000):
                 await locator.click()
@@ -50,7 +50,13 @@ async def main():
         prefix = base + '/site-a/wp-admin/'
         # Episodes opens the Show-first browser, with All Episodes as a secondary option.
         await page.goto(prefix + 'index.php')
-        await navigate(page.locator('#toplevel_page_msc-episodes > a'))
+        menu = page.locator('#toplevel_page_msc-episodes')
+        if await menu.count():
+            await navigate(menu.locator(':scope > a'))
+        else:
+            menu = page.locator('#menu-posts-msc_show')
+            await menu.hover()
+            await navigate(menu.get_by_role('link', name='Episodes', exact=True))
         assert await page.get_by_role('heading', name='Episodes by TV Show', exact=True).count() == 1
         await page.locator('#msc-show-search').fill(data['tag'])
         await navigate(page.get_by_role('button', name='Search TV Shows', exact=True))
@@ -67,8 +73,7 @@ async def main():
         await navigate(page.locator('.msc-season-groups tr[data-season="1"]').get_by_role('link', name='Manage Episodes', exact=True))
         ids = data['posts']['/site-a/']
         assert await row_ids() == [ids['two'], ids['ten']]
-        assert await page.locator('#toplevel_page_msc-episodes').get_attribute('class') is not None
-        assert 'wp-has-current-submenu' in await page.locator('#toplevel_page_msc-episodes').get_attribute('class')
+        assert 'wp-has-current-submenu' in await menu.get_attribute('class')
         await navigate(page.locator('.notice').get_by_role('link', name='Seasons', exact=True))
         assert await page.locator('.msc-season-groups tbody tr').count() == 3
         await navigate(page.get_by_role('link', name='All TV Shows', exact=False))
@@ -95,7 +100,9 @@ async def main():
         assert await row_ids() == [ids['zero']]
         # Add New in this scoped list must carry its Show rather than create an orphan.
         await navigate(page.locator('a.page-title-action').first)
-        assert await page.locator('#msc-parent_show').input_value() == data['show']['uuid']
+        parent_picker = page.locator('.msc-field-picker').filter(has=page.locator('#msc-parent_show'))
+        assert await parent_picker.locator('input[name="fields[parent_show]"]').input_value() == data['show']['uuid']
+        assert data['show']['data']['title'] in await parent_picker.locator('.msc-field-picker-selected').inner_text()
         assert data['show']['data']['title'] in await page.locator('.msc-episode-context').inner_text()
         await page.locator('#msc-title').fill('New Episode ' + data['tag'])
         await page.locator('#msc-season_number').fill('2')

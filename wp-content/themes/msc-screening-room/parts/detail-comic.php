@@ -33,10 +33,10 @@ if ( $has_overview || $credit_groups ) { ?>
             <?php if ( $has_overview ) { ?><h2>Overview</h2><div class="catalog-description"><?php echo $overview; ?></div><?php } ?>
         </div>
         <?php if ( $credit_groups ) { ?>
-            <aside class="details-panel">
+            <section class="details-panel" aria-label="Comic details">
                 <p class="eyebrow">Credits</p>
                 <?php \MSC\Presentation::credit_names( $credit_groups, 'credits', 'facts' ); ?>
-            </aside>
+            </section>
         <?php } ?>
     </section>
 <?php } ?>

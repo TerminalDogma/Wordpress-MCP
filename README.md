@@ -201,6 +201,8 @@ The WordPress/PHP 8.3, WP-CLI, and MariaDB 11.4 images are pinned by digest in `
 
 `bin/verify.sh` checks the installed database, ACF activation, and a real ACF field write/read. It removes its temporary draft page afterward. GitHub Actions checks fresh single-site and multisite installations, conversion with existing content, ACF on every test site, authenticated dashboards, subsite asset routing, repeat setup, and availability of both amd64 and arm64 image manifests.
 
+The [prototype audit](docs/prototype-audit.md) records the security, performance, and responsive checks on the current multisite prototype.
+
 ## Hosting and updates
 
 This is configured for local use. To deploy publicly, select a Docker-capable server or adapt it to a WordPress host, set the real URL, configure HTTPS and a reverse proxy, change `WP_ENVIRONMENT_TYPE` to `production`, and arrange persistent storage and backups. Do not expose the initial WordPress installer on a public address. No hosting account, domain, or public deployment is configured by this repository.

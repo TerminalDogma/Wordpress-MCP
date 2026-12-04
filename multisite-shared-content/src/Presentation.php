@@ -26,14 +26,20 @@ final class Presentation {
 	}
 	public static function record( $id ): ?array {
 		$r = Plugin::store()->resolved( $id );
-		return $r && Schema::enabled( $r['type'] ) && GamePolicy::accepts( $r ) && 'active' === $r['state'] && ! empty( $r['mapping']['post_id'] ) && empty( $r['mapping']['suppressed'] ) && 'publish' === $r['mapping']['status'] && 'publish' === get_post_status( (int) $r['mapping']['post_id'] ) && ! post_password_required( (int) $r['mapping']['post_id'] ) ? GamePolicy::project( $r ) : null;
+		return $r && self::is_public( $r ) ? GamePolicy::project( $r ) : null;
+	}
+	public static function is_public( array $r ): bool {
+		$mapping = $r['mapping'];
+		return 'active' === $r['state'] && ! empty( $mapping['post_id'] ) && empty( $mapping['suppressed'] )
+			&& 'publish' === $mapping['status'] && Schema::enabled( $r['type'] ) && GamePolicy::accepts( $r )
+			&& 'publish' === get_post_status( (int) $mapping['post_id'] ) && ! post_password_required( (int) $mapping['post_id'] );
 	}
 	public static function url( array $r ): string { return (string) get_permalink( (int) $r['mapping']['post_id'] ); }
 	/** Credit names belong to the referring title; profile publication controls the link. */
 	public static function credit( string $uuid, ?string $target = null ): ?array {
 		$r = Plugin::store()->resolved( $uuid );
 		if ( ! $r || 'active' !== $r['state'] || ( $target && $target !== $r['type'] ) || ! GamePolicy::accepts( $r ) || '' === trim( $r['data']['title'] ?? '' ) ) { return null; }
-		$public = self::record( $uuid );
+		$public = self::is_public( $r ) ? GamePolicy::project( $r ) : null;
 		if ( ! $public && 'msc_person' !== $r['type'] && ! isset( EntityCatalog::definitions()[ $r['type'] ] ) ) { return null; }
 		return array( 'title' => self::text( $r['data']['title'] ), 'uuid' => $r['uuid'], 'url' => $public ? self::url( $public ) : '', 'public' => $public );
 	}
@@ -64,9 +70,11 @@ final class Presentation {
 		}
 		return array();
 	}
-	public static function image( array $r, string $class = '', string $size = 'large' ): string {
+	public static function image( array $r, string $class = '', string $size = 'large', ?string $alt = null ): string {
 		$d = $r['data']; $url = self::artwork( $r, $size )['url'] ?? Media::url( array(), $size );
-		return $url ? '<img class="' . esc_attr( $class ) . '" src="' . esc_url( $url ) . '" alt="' . esc_attr( $d['title'] ?? '' ) . '" loading="lazy" decoding="async">' : '<div class="art-placeholder ' . esc_attr( $class ) . '" aria-label="No image available"><span>' . esc_html( mb_substr( $d['title'] ?? '?', 0, 1 ) ) . '</span></div>';
+		if ( $url ) { return '<img class="' . esc_attr( $class ) . '" src="' . esc_url( $url ) . '" alt="' . esc_attr( $alt ?? $d['title'] ?? '' ) . '" loading="lazy" decoding="async">'; }
+		$accessibility = '' === $alt ? 'aria-hidden="true"' : 'aria-label="No image available"';
+		return '<div class="art-placeholder ' . esc_attr( $class ) . '" ' . $accessibility . '><span>' . esc_html( mb_substr( $d['title'] ?? '?', 0, 1 ) ) . '</span></div>';
 	}
 	public static function card( array $r, bool $filmography = false ): void {
 		$label = array( 'msc_movie' => 'Movie', 'msc_show' => 'TV Show', 'msc_episode' => 'Episode', 'msc_person' => 'Person', 'msc_game' => 'Video Game' )[ $r['type'] ] ?? ( EntityCatalog::definitions()[ $r['type'] ][1] ?? ( Comics::singular( $r['type'] ) ?: 'Content' ) );
@@ -129,7 +137,7 @@ final class Presentation {
 			$character = $roles[ PersonIdentity::name( $person['title'] ) ] ?? '';
 			$name = '<span class="person-card-name">' . esc_html( $person['title'] ) . '</span>';
 			if ( $character ) { $name .= '<span class="person-card-character">' . esc_html( $character ) . '</span>'; }
-			if ( $person['public'] ) { echo '<a class="person-card" href="' . esc_url( $person['url'] ) . '">' . self::image( $person['public'], '', 'medium' ) . $name . '</a>' . Attribution::collect( $person['public'], array( 'title' ) ) . Attribution::collect_image( $person['public'] ); }
+			if ( $person['public'] ) { echo '<a class="person-card" href="' . esc_url( $person['url'] ) . '">' . self::image( $person['public'], '', 'medium', '' ) . $name . '</a>' . Attribution::collect( $person['public'], array( 'title' ) ) . Attribution::collect_image( $person['public'] ); }
 			else { echo '<span class="person-card person-credit-name">' . $name . '</span>'; }
 			echo '</div>';
 		}

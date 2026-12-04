@@ -100,7 +100,14 @@ final class ReleaseCalendar {
         if ( $event['platforms'] || $event['region'] ) { $html .= '<small>' . esc_html( implode( ' · ', array_filter( array( implode( ', ', $event['platforms'] ), $event['region'] ) ) ) ) . '</small>'; } return $html . '</a>';
     }
     public static function markup( array $args ): string {
-        $f = self::filters( $args ); $d = self::data( $f['month'], $f['type'], $f['platform'], $f['region'], $f['view'], $f['date'], $f['service'] ); $week = 'week' === $f['view']; $date = new \DateTimeImmutable( $d['start'], wp_timezone() ); $last = ( new \DateTimeImmutable( $d['end'], wp_timezone() ) )->modify( '-1 day' );
+        $filters = self::filters( $args );
+        return self::render( $filters, self::filtered_data( $filters ) );
+    }
+    private static function filtered_data( array $f ): array {
+        return self::data( $f['month'], $f['type'], $f['platform'], $f['region'], $f['view'], $f['date'], $f['service'] );
+    }
+    private static function render( array $f, array $d ): string {
+        $week = 'week' === $f['view']; $date = new \DateTimeImmutable( $d['start'], wp_timezone() ); $last = ( new \DateTimeImmutable( $d['end'], wp_timezone() ) )->modify( '-1 day' );
         $label = $week ? wp_date( 'M j, Y', $date->getTimestamp() ) . ' – ' . wp_date( 'M j, Y', $last->getTimestamp() ) : wp_date( 'F Y', $date->getTimestamp() );
         $prev = $f; $next = $f;
         foreach ( array( 'prev' => -1, 'next' => 1 ) as $key => $direction ) { $target = $date->modify( $direction . ( $week ? ' week' : ' month' ) ); $nav = $f; $nav['month'] = $target->format( 'Y-m' ); $nav['date'] = $target->format( 'Y-m-d' ); if ( 'prev' === $key ) { $prev = $nav; } else { $next = $nav; } }
@@ -119,7 +126,7 @@ final class ReleaseCalendar {
         echo '<label>Daily display<select name="calendar_limit">'; foreach ( array( 3 => 'First 3 releases', 5 => 'First 5 releases', 10 => 'First 10 releases', 0 => 'All releases' ) as $limit => $text ) { echo '<option value="' . $limit . '"' . selected( $f['limit'], $limit, false ) . '>' . $text . '</option>'; } echo '</select></label><button class="calendar-apply" type="submit">Show releases</button></form><p class="calendar-count" role="status">' . esc_html( count( $d['events'] ) . ' releases ' . ( $week ? 'this week' : 'in ' . $label ) ) . '</p>';
         $by_date = array(); foreach ( $d['events'] as $event ) { $by_date[ $event['date'] ][] = $event; }
         $start = (int) get_option( 'start_of_week', 0 ); $offset = $week ? 0 : ( (int) $date->format( 'w' ) - $start + 7 ) % 7; $days = $week ? 7 : (int) $date->format( 't' ); $today = wp_date( 'Y-m-d' );
-        echo '<div class="calendar-grid calendar-' . esc_attr( $f['view'] ) . '" aria-label="Release dates">'; for ( $i = 0; $i < 7; ++$i ) { echo '<div class="calendar-weekday">' . esc_html( array( 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat' )[ ( $start + $i ) % 7 ] ) . '</div>'; }
+        echo '<div class="calendar-grid calendar-' . esc_attr( $f['view'] ) . '" role="group" aria-label="Release dates">'; for ( $i = 0; $i < 7; ++$i ) { echo '<div class="calendar-weekday">' . esc_html( array( 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat' )[ ( $start + $i ) % 7 ] ) . '</div>'; }
         for ( $i = 0; $i < $offset; ++$i ) { echo '<div class="calendar-day calendar-empty" aria-hidden="true"></div>'; }
         for ( $day = 0; $day < $days; ++$day ) {
             $current = $date->modify( '+' . $day . ' days' ); $iso = $current->format( 'Y-m-d' ); echo '<section class="calendar-day' . ( $iso === $today ? ' is-today' : '' ) . '" data-date="' . esc_attr( $iso ) . '" aria-label="' . esc_attr( wp_date( 'l, F j, Y', $current->getTimestamp() ) ) . '"><time datetime="' . $iso . '">' . esc_html( $week ? wp_date( 'D, M j', $current->getTimestamp() ) : $current->format( 'j' ) ) . '</time>';
@@ -132,11 +139,25 @@ final class ReleaseCalendar {
     }
     public static function shortcode(): string {
         $args = array(); foreach ( array( 'month' => 'calendar_month', 'view' => 'calendar_view', 'date' => 'calendar_date', 'limit' => 'calendar_limit', 'type' => 'release_type', 'platform' => 'release_platform', 'region' => 'release_region', 'service' => 'release_service' ) as $key => $query ) { if ( isset( $_GET[ $query ] ) ) { $args[ $key ] = wp_unslash( $_GET[ $query ] ); } }
-        try { return '<section id="release-calendar" class="release-calendar" data-endpoint="' . esc_url( rest_url( 'msc/v1/calendar' ) ) . '">' . self::markup( $args ) . '</section>'; } catch ( \Throwable $e ) { return '<p class="empty-state">' . esc_html( $e->getMessage() ) . '</p>'; }
+        try { return '<section id="release-calendar" class="release-calendar" data-endpoint="' . esc_url( rest_url( 'msc/v1/calendar' ) ) . '">' . self::markup( $args ) . '</section>'; }
+        catch ( \InvalidArgumentException $e ) { return '<p class="empty-state">' . esc_html( $e->getMessage() ) . '</p>'; }
+        catch ( \Throwable $e ) { return '<p class="empty-state">The release calendar is currently unavailable.</p>'; }
     }
     public static function boot(): void {
         add_shortcode( 'msc_release_calendar', array( self::class, 'shortcode' ) );
-        add_action( 'rest_api_init', static function () { register_rest_route( 'msc/v1', '/calendar', array( 'methods' => 'GET', 'permission_callback' => '__return_true', 'callback' => static function ( $q ) { try { $f = self::filters( array( 'month' => $q['month'] ?? wp_date( 'Y-m' ), 'type' => $q['type'] ?? '', 'platform' => $q['platform'] ?? '', 'region' => $q['region'] ?? '', 'view' => $q['view'] ?? 'month', 'date' => $q['date'] ?? '', 'limit' => $q['limit'] ?? '3', 'service' => $q['service'] ?? '' ) ); return array( 'month' => $f['month'], 'data' => self::data( $f['month'], $f['type'], $f['platform'], $f['region'], $f['view'], $f['date'], $f['service'] ), 'html' => self::markup( $f ), 'credits_html' => Attribution::footer() ); } catch ( \Throwable $e ) { return new \WP_Error( 'msc_calendar', $e->getMessage(), array( 'status' => 400 ) ); } } ) ); } );
-        add_action( 'wp_enqueue_scripts', static function () { if ( is_page( (int) get_option( 'msc_calendar_page' ) ) || is_singular() && has_shortcode( get_post_field( 'post_content', get_queried_object_id() ), 'msc_release_calendar' ) ) { wp_enqueue_style( 'msc-release-calendar', plugins_url( 'assets/calendar.css', MSC_FILE ), array(), MSC_VERSION ); wp_enqueue_script( 'msc-release-calendar', plugins_url( 'assets/calendar.js', MSC_FILE ), array(), MSC_VERSION, true ); } } );
+        add_action( 'rest_api_init', static function () {
+            register_rest_route( 'msc/v1', '/calendar', array( 'methods' => 'GET', 'permission_callback' => '__return_true', 'callback' => static function ( $request ) {
+                try {
+                    $filters = self::filters( $request->get_params() );
+                    $data = self::filtered_data( $filters );
+                    return array( 'month' => $filters['month'], 'data' => $data, 'html' => self::render( $filters, $data ), 'credits_html' => Attribution::footer() );
+                } catch ( \InvalidArgumentException $e ) {
+                    return new \WP_Error( 'msc_calendar', $e->getMessage(), array( 'status' => 400 ) );
+                } catch ( \Throwable $e ) {
+                    return new \WP_Error( 'msc_calendar', 'The release calendar is currently unavailable.', array( 'status' => 500 ) );
+                }
+            } ) );
+        } );
+        add_action( 'wp_enqueue_scripts', static function () { if ( is_page( (int) get_option( 'msc_calendar_page' ) ) || is_singular() && has_shortcode( get_post_field( 'post_content', get_queried_object_id() ), 'msc_release_calendar' ) ) { wp_enqueue_style( 'msc-release-calendar', plugins_url( 'assets/calendar.css', MSC_FILE ), array(), MSC_VERSION ); wp_enqueue_script( 'msc-release-calendar', plugins_url( 'assets/calendar.js', MSC_FILE ), array(), (string) filemtime( dirname( MSC_FILE ) . '/assets/calendar.js' ), true ); } } );
     }
 }

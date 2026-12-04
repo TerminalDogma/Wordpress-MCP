@@ -16,7 +16,8 @@ $movie_news = array_filter( $args['latest'], static fn( WP_Post $story ) => 'Mov
 	<?php get_template_part( 'parts/comingsoon-releases', null, $args['top_carousel'] ?? array() ); ?>
 
 	<?php if ( $lead || $featured ) { ?>
-	<section class="cs-cover-grid" aria-label="Featured stories">
+	<section class="cs-cover-grid" aria-labelledby="cs-cover-heading">
+		<h2 id="cs-cover-heading" class="screen-reader-text">Featured stories</h2>
 		<?php if ( $lead ) { msc_cs_preview_card( $lead, 'grid-lead' ); } ?>
 		<?php if ( $featured ) { ?>
 			<div class="cs-cover-secondary">

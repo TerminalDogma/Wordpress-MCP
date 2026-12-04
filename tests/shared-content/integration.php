@@ -11,6 +11,8 @@ function at_msc( int $site, callable $fn ) { switch_to_blog( $site ); try { retu
 function local_msc( int $site, $id, array $values = array(), array $reset = array(), ?string $status = null ): array { return at_msc( $site, static function () use ( $id, $values, $reset, $status ) { $m = msc_get_record( $id )['mapping']; return Plugin::store()->local( $id, $values, $reset, (int) $m['local_version'], $status ); } ); }
 function request_msc( string $method, string $path, array $data = array() ) { $q = new WP_REST_Request( $method, $path ); foreach ( $data as $k => $v ) { $q->set_param( $k, $v ); } return rest_do_request( $q ); }
 wp_set_current_user( 1 );
+$internal = \MSC\Rest::attempt( static function () { throw new RuntimeException( 'Internal fixture detail' ); } );
+check_msc( is_wp_error( $internal ) && 500 === $internal->get_error_data()['status'] && ! str_contains( $internal->get_error_message(), 'Internal fixture detail' ), 'Unexpected REST errors return a generic server response' );
 $sites = array(); foreach ( get_sites( array( 'number' => 0 ) ) as $site ) { if ( in_array( $site->path, array( '/site-a/', '/site-b/', '/site-c/' ), true ) ) { $sites[] = (int) $site->blog_id; } }
 check_msc( count( $sites ) === 3, 'Three independent subsites available' );
 [$a,$b,$c] = $sites; $s = Plugin::store();

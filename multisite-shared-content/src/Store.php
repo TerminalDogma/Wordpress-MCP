@@ -26,7 +26,7 @@ final class Store {
 		$r = $this->get( $id );
 		if ( ! $r ) { throw new \InvalidArgumentException( 'Record not found.' ); }
 		Permissions::require( $state ? 'msc_trash_global' : 'msc_edit_global', $r['type'] );
-		if ( $state && ! current_user_can( 'manage_network_options' ) ) { throw new \RuntimeException( 'Only network administrators can change global lifecycle state.' ); }
+		if ( $state && ! current_user_can( 'manage_network_options' ) ) { throw new AccessDenied( 'Only network administrators can change global lifecycle state.' ); }
 		if ( $state && ! in_array( $state, array( 'active', 'trash', 'archived' ), true ) ) { throw new \InvalidArgumentException( 'Invalid global state.' ); }
 		$clean = Schema::values( $r['type'], $data );
 		return Database::transaction( function () use ( $r, $clean, $version, $state ) {

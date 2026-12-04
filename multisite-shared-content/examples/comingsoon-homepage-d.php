@@ -23,6 +23,7 @@ if ( 'a' !== get_option( 'msc_site_identity' ) || 'msc-screening-room' !== get_t
 	);
 	$samples = get_option( 'msc_cs_d_sample_posts', array() );
 	foreach ( $stories as $index => $name ) {
+		if ( ! empty( $samples[ $name ] ) && 'trash' === get_post_status( (int) $samples[ $name ] ) ) { continue; }
 		$existing = get_page_by_path( 'preview-d-' . $name, OBJECT, 'post' );
 		if ( $existing ) {
 			if ( $name !== get_post_meta( $existing->ID, '_msc_cs_d_sample_slug', true ) ) { WP_CLI::error( 'A sample article path is already in use.' ); }

@@ -12,7 +12,7 @@ root = Path(__file__).resolve().parents[2]
 if os.environ.get('MSC_DISPOSABLE_TESTS') != '1':
     raise SystemExit('Disposable local installation required.')
 config = dict(line.split('=', 1) for line in (root / '.env').read_text().splitlines() if '=' in line and not line.startswith('#'))
-base = config['WORDPRESS_URL'].rstrip('/')
+base = os.environ.get('WORDPRESS_URL', config['WORDPRESS_URL']).rstrip('/')
 if urlparse(base).hostname not in ('localhost', '127.0.0.1'):
     raise SystemExit('Local installation required.')
 data = json.loads(subprocess.check_output(['sh', 'bin/shared-content.sh', 'wp', '--url=' + base + '/site-a/', 'eval-file', '/msc-tests/season-fixtures.php'], cwd=root, text=True))
@@ -32,8 +32,8 @@ async def main():
         for key, record in data['catalog'].items():
             assert (await page.goto(record['url'])).status == 200
             assert await page.locator('.hero-synopsis').count() == 0, key
-            assert record['text'] not in await page.locator('.hero-copy').inner_text(), key
-            await expect(page.locator('.story-copy .prose').first).to_contain_text(record['text'])
+            assert record['text'] not in await page.locator('.hero-copy, .movie-hero-copy').inner_text(), key
+            await expect(page.locator('.catalog-description').first).to_contain_text(record['text'])
         print('PASS: One overview/biography on all five catalog types, including an excerpt-only fallback.', flush=True)
 
         async def assert_season(label, count, status=''):
@@ -106,8 +106,9 @@ async def main():
         await assert_season('Season 0', 1)
         await page.unroute('**/*season=1*', delayed)
         await page.set_viewport_size({'width':390, 'height':844})
-        await page.get_by_role('link', name='Season 7', exact=True).click()
+        await page.get_by_role('link', name='Season 7', exact=True).press('Enter')
         await assert_season('Season 7', 2)
+        await expect(page.get_by_role('link', name='Season 7', exact=True)).to_be_focused()
         assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         await page.screenshot(path='/tmp/msc-ajax-seasons-mobile.png', full_page=True)
         print('PASS: Retry after failure, rapid selection, loading state and mobile layout.', flush=True)

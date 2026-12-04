@@ -39,15 +39,17 @@ final class UpcomingReleases {
         $f = self::filters( $args ); $calendar = ReleaseCalendar::data( $f['month'], $f['type'] ); $directory = $calendar['services'];
         if ( $f['service'] && ! isset( $directory[ $f['service'] ] ) ) { throw new \InvalidArgumentException( 'This streaming service is not published on this site.' ); }
         $events = array(); $records = array(); $counts = array_fill_keys( array_keys( $directory ), 0 );
+        $today = wp_date( 'Y-m-d' );
+        $hide_past = '0' === $f['past'] && $f['month'] === substr( $today, 0, 7 );
         foreach ( $calendar['events'] as $event ) {
-            if ( '0' === $f['past'] && $f['month'] === wp_date( 'Y-m' ) && $event['date'] < wp_date( 'Y-m-d' ) ) { continue; }
+            if ( $hide_past && $event['date'] < $today ) { continue; }
             $uuid = $event['uuid']; if ( ! array_key_exists( $uuid, $records ) ) { $records[ $uuid ] = Presentation::record( $uuid ); } $r = $records[ $uuid ]; if ( ! $r ) { continue; }
             $parent = null;
             if ( 'msc_episode' === $r['type'] && ! empty( $r['data']['parent_show'] ) ) {
                 $id = $r['data']['parent_show']; if ( ! array_key_exists( $id, $records ) ) { $records[ $id ] = Presentation::record( $id ); } $candidate = $records[ $id ]; if ( $candidate && 'msc_show' === $candidate['type'] ) { $parent = $candidate; }
             }
             $services = $event['services'];
-            $event['services'] = $services; $event['parent_url'] = $parent ? Presentation::url( $parent ) : '';
+            $event['parent_url'] = $parent ? Presentation::url( $parent ) : '';
             $event['label'] = $event['kind'];
             if ( 'msc_episode' === $r['type'] && isset( $r['data']['season_number'], $r['data']['episode_number'] ) ) { $event['label'] = 1 === (int) $r['data']['episode_number'] && (int) $r['data']['season_number'] > 0 ? 'Season ' . $r['data']['season_number'] . ' premiere' : 'S' . $r['data']['season_number'] . ' · E' . $r['data']['episode_number']; }
             if ( $f['search'] && false === mb_stripos( $event['title'] . ' ' . $event['show_title'], $f['search'] ) ) { continue; }
@@ -74,15 +76,18 @@ final class UpcomingReleases {
         foreach ( array( 'month', 'type', 'service', 'search', 'view', 'past', 'page' ) as $key ) { if ( isset( $_GET[ 'release_' . $key ] ) ) { $args[ $key ] = wp_unslash( $_GET[ 'release_' . $key ] ); } }
         $base = is_singular() ? (string) get_permalink() : self::hub_url();
         try { return '<section id="upcoming-releases" class="msc-upcoming" data-endpoint="' . esc_url( rest_url( 'msc/v1/upcoming-releases' ) ) . '" data-base="' . esc_url( $base ) . '" data-heading-level="' . ( is_singular( 'post' ) ? '2' : '1' ) . '">' . self::markup( $args, $base, is_singular( 'post' ) ? 2 : 1 ) . '</section>'; }
-        catch ( \Throwable $e ) { return '<p class="empty-state">' . esc_html( $e->getMessage() ) . ' <a href="' . esc_url( self::hub_url() ) . '">Reset release filters</a></p>'; }
+        catch ( \InvalidArgumentException $e ) { return '<p class="empty-state">' . esc_html( $e->getMessage() ) . ' <a href="' . esc_url( self::hub_url() ) . '">Reset release filters</a></p>'; }
+        catch ( \Throwable $e ) { return '<p class="empty-state">Upcoming releases are currently unavailable.</p>'; }
     }
     public static function boot(): void {
         add_shortcode( self::SHORTCODE, array( self::class, 'shortcode' ) ); ReleasePages::boot();
         add_action( 'rest_api_init', static function () { register_rest_route( 'msc/v1', '/upcoming-releases', array( 'methods' => 'GET', 'permission_callback' => '__return_true', 'callback' => static function ( $request ) {
             try { $args = array(); foreach ( array( 'month', 'type', 'service', 'search', 'view', 'past', 'page' ) as $key ) { if ( isset( $request[ $key ] ) ) { $args[ $key ] = $request[ $key ]; } }
                 $base = $request['base'] ?? ''; if ( ! is_string( $base ) || $base && ! wp_validate_redirect( $base, '' ) ) { throw new \InvalidArgumentException( 'Invalid release page URL.' ); }
-                return array( 'html' => self::markup( $args, $base, '2' === (string) ( $request['heading_level'] ?? '1' ) ? 2 : 1 ), 'credits_html' => Attribution::footer() );
-            } catch ( \Throwable $e ) { return new \WP_Error( 'msc_upcoming', $e->getMessage(), array( 'status' => 400 ) ); }
+                $heading = in_array( $request['heading_level'], array( 2, '2' ), true ) ? 2 : 1;
+                return array( 'html' => self::markup( $args, $base, $heading ), 'credits_html' => Attribution::footer() );
+            } catch ( \InvalidArgumentException $e ) { return new \WP_Error( 'msc_upcoming', $e->getMessage(), array( 'status' => 400 ) ); }
+            catch ( \Throwable $e ) { return new \WP_Error( 'msc_upcoming', 'Upcoming releases are currently unavailable.', array( 'status' => 500 ) ); }
         } ) ); } );
         add_action( 'wp_enqueue_scripts', static function () {
             if ( is_singular() && has_shortcode( (string) get_post_field( 'post_content', get_queried_object_id() ), self::SHORTCODE ) ) { wp_enqueue_style( 'msc-upcoming', plugins_url( 'assets/upcoming-releases.css', MSC_FILE ), array(), MSC_VERSION ); wp_enqueue_script( 'msc-upcoming', plugins_url( 'assets/upcoming-releases.js', MSC_FILE ), array(), MSC_VERSION, true ); }
