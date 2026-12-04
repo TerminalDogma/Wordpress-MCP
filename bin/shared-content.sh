@@ -118,6 +118,7 @@ case "${1:-setup}" in
     ;;
   iron-man-coverage) wp --user=1 eval-file /msc-examples/iron-man-network-coverage.php ;;
   network-homepages) network_homepages ;;
+  coverage-demo) wp --user=1 eval-file /msc-examples/editorial-coverage-demo.php ;;
   comingsoon-weekly-demo) wp --user=1 eval-file /msc-examples/comingsoon-weekly-demo.php ;;
   realitytea-catalog)
     network_homepages
@@ -171,5 +172,5 @@ case "${1:-setup}" in
     wp --url="$site_a_url" --user=1 eval-file /msc-tests/training-recovery.php
     ;;
   stop) docker compose down ;;
-  *) echo 'Usage: sh bin/shared-content.sh setup|network-homepages|comingsoon-weekly-demo|realitytea-catalog|realitytea-artwork|dogtime-demo|gamerevolution-demo|takeover-demo|star-wars-demo|comingsoon-preview|comingsoon-preview-b|comingsoon-preview-c|comingsoon-preview-d|comingsoon-abc-previews|comingsoon-detail-previews|comingsoon-research-previews|comingsoon-studio-previews|comingsoon-layout-previews|comingsoon-release-previews|restore-demo-genres|training|timeline|movie-preview|movie-portraits|iron-man-coverage|franchise-demo|demo|style|queue|test|stop|trash-uncategorized [apply]|wp [WP-CLI arguments]' >&2; exit 2 ;;
+  *) echo 'Usage: sh bin/shared-content.sh setup|network-homepages|coverage-demo|comingsoon-weekly-demo|realitytea-catalog|realitytea-artwork|dogtime-demo|gamerevolution-demo|takeover-demo|star-wars-demo|comingsoon-preview|comingsoon-preview-b|comingsoon-preview-c|comingsoon-preview-d|comingsoon-abc-previews|comingsoon-detail-previews|comingsoon-research-previews|comingsoon-studio-previews|comingsoon-layout-previews|comingsoon-release-previews|restore-demo-genres|training|timeline|movie-preview|movie-portraits|iron-man-coverage|franchise-demo|demo|style|queue|test|stop|trash-uncategorized [apply]|wp [WP-CLI arguments]' >&2; exit 2 ;;
 esac

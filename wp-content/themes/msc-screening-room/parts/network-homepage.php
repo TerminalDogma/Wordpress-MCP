@@ -1,5 +1,5 @@
 <?php
-use MSC\{Attribution, NetworkSites, Presentation, Reviews};
+use MSC\{Attribution, EditorialCoverage, HomepageLayout, NetworkSites, Presentation, Reviews};
 
 require_once get_template_directory() . '/inc/comingsoon-preview.php';
 
@@ -8,24 +8,25 @@ $identity = $preview ? 'a' : msc_network_homepage_identity();
 $is_realitytea = 'f' === $identity;
 $profile = NetworkSites::profiles()[ $identity ];
 $settings = msc_network_homepage_sections( $identity );
+$layout = HomepageLayout::rows( $identity, $preview );
 $brand = $profile['name'];
 $samples = get_option( 'msc_cs_d_sample_posts', array() );
-$trending = msc_cs_d_trending( $preview ? get_queried_object_id() : 0, $samples );
-$featured = msc_cs_d_posts( msc_cs_d_featured_ids(), array( 'post' ), 6 );
-$latest = get_posts( array(
+$trending = in_array( 'trending', $layout, true ) ? msc_cs_d_trending( $preview ? get_queried_object_id() : 0, $samples ) : array( 'posts' => array() );
+$featured = in_array( 'featured', $layout, true ) ? msc_cs_d_posts( msc_cs_d_featured_ids(), array( 'post' ), 6 ) : array();
+$latest = in_array( 'latest', $layout, true ) ? get_posts( array(
 	'post_type' => 'post', 'post_status' => 'publish', 'has_password' => false,
 	'numberposts' => 15, 'orderby' => array( 'date' => 'DESC', 'ID' => 'DESC' ),
 	'msc_cs_d_include_samples' => true,
-) );
+) ) : array();
 $release_type = $settings['type'];
-$releases = $is_realitytea ? array() : array_slice( msc_cs_releases( $release_type ), 0, 5 );
-$week = msc_cs_d_week( $release_type );
+$releases = in_array( 'releases', $layout, true ) ? array_slice( msc_cs_releases( $release_type ), 0, 5 ) : array();
+$week = in_array( 'weekly', $layout, true ) ? msc_cs_d_week( $release_type ) : array( 'date' => wp_date( 'Y-m-d' ) );
 $calendar = NetworkSites::calendar_url();
 $week_url = add_query_arg( array( 'calendar_view' => 'week', 'calendar_date' => $week['date'] ), $calendar );
 $catalog = array_filter( array( $settings['catalog'] => get_post_type_archive_link( $release_type ) ) );
 if ( $catalog && 'msc_game' === $release_type ) { $week_url = add_query_arg( 'release_type', $release_type, $week_url ); }
 if ( $is_realitytea && ( $people = get_post_type_archive_link( 'msc_person' ) ) ) { $catalog['People'] = $people; }
-$nav = array( 'News' => '#latest' );
+$nav = array( 'News' => in_array( 'latest', $layout, true ) ? '#latest' : msc_news_category_url( 'News' ) );
 foreach ( $settings['nav'] as $label ) {
 	$nav[ $label ] = match ( true ) {
 		'Reviews' === $label && Reviews::enabled() => get_post_type_archive_link( 'msc_review' ),
@@ -133,6 +134,70 @@ $weekly_section = static function () use ( $week, $preview, $settings, $week_url
 <?php
 };
 
+$sections = array(
+	'weekly' => $weekly_section,
+	'tea' => static fn() => get_template_part( 'parts/realitytea-get-the-tea' ),
+	'network' => static function () use ( $identity, $preview ): void {
+		if ( ! $preview ) { get_template_part( 'parts/across-the-network', null, array( 'identity' => $identity ) ); }
+	},
+);
+$sections['trending'] = static function () use ( $trending, $story_card ): void {
+	if ( $trending['posts'] ) { ?>
+	<section class="csd-trending" aria-labelledby="csd-trending-title">
+		<div class="csd-frame">
+			<div class="csd-trending-heading">
+				<h2 id="csd-trending-title"><?php echo esc_html( $trending['title'] ); ?></h2>
+				<?php if ( $trending['label'] ) { ?><span><?php echo esc_html( $trending['label'] ); ?></span><?php } ?>
+			</div>
+			<div class="csd-trending-grid" data-count="<?php echo esc_attr( count( $trending['posts'] ) ); ?>">
+				<?php foreach ( $trending['posts'] as $index => $post ) { $story_card( $post, 'trending', $trending['label'] ? $index + 1 : 0 ); } ?>
+			</div>
+		</div>
+	</section>
+	<?php }
+};
+$sections['releases'] = static function () use ( $releases, $settings, $release_type, $week_url, $release_card ): void {
+	if ( $releases ) { ?>
+	<section class="csd-movies" aria-labelledby="csd-movies-title">
+		<div class="csd-frame">
+			<div class="csd-section-heading">
+				<div><span class="csd-kicker"><?php echo esc_html( $settings['kicker'] ); ?></span><h2 id="csd-movies-title"><?php echo esc_html( $settings['releases'] ); ?></h2></div>
+				<a class="csd-button csd-button--dark" href="<?php echo esc_url( add_query_arg( 'release_type', $release_type, $week_url ) ); ?>"><?php echo esc_html( $settings['release_link'] ); ?></a>
+			</div>
+			<ul class="csd-releases" aria-labelledby="csd-movies-title" tabindex="0">
+				<?php foreach ( $releases as $release ) { $release_card( $release ); } ?>
+			</ul>
+		</div>
+	</section>
+	<?php }
+};
+$sections['featured'] = static function () use ( $featured, $story_card ): void {
+	if ( $featured ) { ?>
+	<section id="featured" class="csd-frame csd-editorial" aria-labelledby="csd-featured-title">
+		<h2 id="csd-featured-title">Featured</h2>
+		<div class="csd-story-grid csd-featured-grid" data-count="<?php echo esc_attr( count( $featured ) ); ?>">
+			<?php foreach ( $featured as $post ) { $story_card( $post, 'grid' ); } ?>
+		</div>
+	</section>
+	<?php }
+};
+$sections['latest'] = static function () use ( $latest, $story_card ): void {
+	?>
+	<section id="latest" class="csd-frame csd-editorial" aria-labelledby="csd-latest-title">
+		<h2 id="csd-latest-title">Latest</h2>
+		<div class="csd-story-grid">
+			<?php foreach ( array_slice( $latest, 0, 6 ) as $post ) { $story_card( $post, 'grid' ); } ?>
+		</div>
+		<?php if ( count( $latest ) > 6 ) { ?>
+		<section class="csd-more" aria-labelledby="csd-more-title">
+			<h2 id="csd-more-title">More</h2>
+			<?php foreach ( array_slice( $latest, 6 ) as $post ) { $story_card( $post, 'list' ); } ?>
+		</section>
+		<?php } ?>
+	</section>
+	<?php
+};
+
 ?><!doctype html>
 <html <?php language_attributes(); ?>>
 <head>
@@ -164,59 +229,13 @@ $weekly_section = static function () use ( $week, $preview, $settings, $week_url
 <?php do_action( 'msc_screening_room_after_header' ); ?>
 <main id="main">
 	<h1 class="screen-reader-text"><?php echo esc_html( $brand ); ?></h1>
-	<?php if ( $trending['posts'] ) { ?>
-	<section class="csd-trending" aria-labelledby="csd-trending-title">
-		<div class="csd-frame">
-			<div class="csd-trending-heading">
-				<h2 id="csd-trending-title"><?php echo esc_html( $trending['title'] ); ?></h2>
-				<?php if ( $trending['label'] ) { ?><span><?php echo esc_html( $trending['label'] ); ?></span><?php } ?>
-			</div>
-			<div class="csd-trending-grid" data-count="<?php echo esc_attr( count( $trending['posts'] ) ); ?>">
-				<?php foreach ( $trending['posts'] as $index => $post ) { $story_card( $post, 'trending', $trending['label'] ? $index + 1 : 0 ); } ?>
-			</div>
-		</div>
-	</section>
-	<?php } ?>
-	<?php if ( $is_realitytea ) { $weekly_section(); } ?>
-	<?php if ( $releases ) { ?>
-	<section class="csd-movies" aria-labelledby="csd-movies-title">
-		<div class="csd-frame">
-			<div class="csd-section-heading">
-				<div><span class="csd-kicker"><?php echo esc_html( $settings['kicker'] ); ?></span><h2 id="csd-movies-title"><?php echo esc_html( $settings['releases'] ); ?></h2></div>
-				<a class="csd-button csd-button--dark" href="<?php echo esc_url( add_query_arg( 'release_type', $release_type, $week_url ) ); ?>"><?php echo esc_html( $settings['release_link'] ); ?></a>
-			</div>
-			<ul class="csd-releases" aria-labelledby="csd-movies-title" tabindex="0">
-				<?php foreach ( $releases as $release ) { $release_card( $release ); } ?>
-			</ul>
-		</div>
-	</section>
-	<?php } ?>
-	<?php if ( $featured ) { ?>
-	<section id="featured" class="csd-frame csd-editorial" aria-labelledby="csd-featured-title">
-		<h2 id="csd-featured-title">Featured</h2>
-		<div class="csd-story-grid csd-featured-grid" data-count="<?php echo esc_attr( count( $featured ) ); ?>">
-			<?php foreach ( $featured as $post ) { $story_card( $post, 'grid' ); } ?>
-		</div>
-	</section>
-	<?php } ?>
-	<?php if ( $is_realitytea ) {
-		get_template_part( 'parts/realitytea-get-the-tea' );
-	} else {
-		$weekly_section();
-		if ( ! $preview ) { get_template_part( 'parts/across-the-network', null, array( 'identity' => $identity ) ); }
+	<?php foreach ( $layout as $section ) {
+		if ( isset( $sections[ $section ] ) ) {
+			$sections[ $section ]();
+		} elseif ( str_starts_with( $section, 'coverage:' ) ) {
+			echo EditorialCoverage::render( (int) substr( $section, 9 ), 'home' );
+		}
 	} ?>
-	<section id="latest" class="csd-frame csd-editorial" aria-labelledby="csd-latest-title">
-		<h2 id="csd-latest-title">Latest</h2>
-		<div class="csd-story-grid">
-			<?php foreach ( array_slice( $latest, 0, 6 ) as $post ) { $story_card( $post, 'grid' ); } ?>
-		</div>
-		<?php if ( count( $latest ) > 6 ) { ?>
-		<section class="csd-more" aria-labelledby="csd-more-title">
-			<h2 id="csd-more-title">More</h2>
-			<?php foreach ( array_slice( $latest, 6 ) as $post ) { $story_card( $post, 'list' ); } ?>
-		</section>
-		<?php } ?>
-	</section>
 </main>
 <footer class="csd-footer">
 	<div class="csd-frame">

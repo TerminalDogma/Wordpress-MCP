@@ -13,6 +13,7 @@ $stories = array_map( static fn( ?WP_Post $post ): ?array => $post ? msc_cs_d_fe
 	<?php if ( isset( $_GET['updated'] ) ) { ?>
 		<div class="notice notice-success is-dismissible"><p><?php echo esc_html( $title . ' saved.' ); ?></p></div>
 	<?php } ?>
+	<?php if ( $is_people ) { ?><p>Manage the ongoing-story spotlight in <a href="<?php echo esc_url( \MSC\HomepageLayout::admin_url() ); ?>">Homepage Layout</a>.</p><?php } ?>
 	<noscript><p>Enable JavaScript to edit the positions.</p></noscript>
 	<form id="msc-featured-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"
 		data-stories="<?php echo esc_attr( wp_json_encode( $stories, JSON_INVALID_UTF8_SUBSTITUTE ) ); ?>"
