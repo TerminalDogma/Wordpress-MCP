@@ -3,6 +3,17 @@ namespace MSC;
 
 /** Presentation identities and an editable network content-type matrix. */
 final class NetworkSites {
+    /** Preserve routing parameters that browsers replace on a native GET form submission. */
+    public static function form_route_inputs( string $url, array $filters = array() ): string {
+        parse_str( wp_parse_url( $url, PHP_URL_QUERY ) ?: '', $route );
+        $html = '';
+        foreach ( array_diff_key( $route, array_fill_keys( $filters, true ) ) as $name => $value ) {
+            if ( is_string( $value ) ) {
+                $html .= '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '">';
+            }
+        }
+        return $html;
+    }
     public static function profiles(): array {
         $profiles = array(
             'a' => array( 'name' => 'ComingSoon.net', 'label' => 'Site A · ComingSoon', 'source' => 'https://www.comingsoon.net/', 'color' => '#187DAF', 'ink' => '#ffffff', 'header' => '#122E39', 'highlight' => '#DFE000', 'font' => 'Archivo', 'body_font' => 'Open Sans', 'tagline' => 'Movie, TV and streaming news', 'types' => array( 'msc_movie', 'msc_show', 'msc_episode', 'msc_person', 'msc_franchise', Timelines::TYPE ), 'policy' => 'all', 'sections' => array( 'Top Stories', 'Must Read', 'Breaking News' ), 'nav' => array( 'Streaming', 'Movies', 'TV', 'Games', 'Trailers', 'Genres' ) ),

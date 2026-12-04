@@ -44,15 +44,10 @@ final class UpcomingReleases {
         foreach ( $calendar['events'] as $event ) {
             if ( $hide_past && $event['date'] < $today ) { continue; }
             $uuid = $event['uuid']; if ( ! array_key_exists( $uuid, $records ) ) { $records[ $uuid ] = Presentation::record( $uuid ); } $r = $records[ $uuid ]; if ( ! $r ) { continue; }
-            $parent = null;
-            if ( 'msc_episode' === $r['type'] && ! empty( $r['data']['parent_show'] ) ) {
-                $id = $r['data']['parent_show']; if ( ! array_key_exists( $id, $records ) ) { $records[ $id ] = Presentation::record( $id ); } $candidate = $records[ $id ]; if ( $candidate && 'msc_show' === $candidate['type'] ) { $parent = $candidate; }
-            }
             $services = $event['services'];
-            $event['parent_url'] = $parent ? Presentation::url( $parent ) : '';
             $event['label'] = $event['kind'];
             if ( 'msc_episode' === $r['type'] && isset( $r['data']['season_number'], $r['data']['episode_number'] ) ) { $event['label'] = 1 === (int) $r['data']['episode_number'] && (int) $r['data']['season_number'] > 0 ? 'Season ' . $r['data']['season_number'] . ' premiere' : 'S' . $r['data']['season_number'] . ' · E' . $r['data']['episode_number']; }
-            if ( $f['search'] && false === mb_stripos( $event['title'] . ' ' . $event['show_title'], $f['search'] ) ) { continue; }
+            if ( '' !== $f['search'] && false === mb_stripos( $event['title'] . ' ' . $event['show_title'], $f['search'] ) ) { continue; }
             foreach ( $services as $service ) { ++$counts[ $service['uuid'] ]; }
             if ( $f['service'] && ! in_array( $f['service'], array_column( $services, 'uuid' ), true ) ) { continue; }
             $event['record'] = $r; $events[] = $event;
@@ -90,7 +85,11 @@ final class UpcomingReleases {
             catch ( \Throwable $e ) { return new \WP_Error( 'msc_upcoming', 'Upcoming releases are currently unavailable.', array( 'status' => 500 ) ); }
         } ) ); } );
         add_action( 'wp_enqueue_scripts', static function () {
-            if ( is_singular() && has_shortcode( (string) get_post_field( 'post_content', get_queried_object_id() ), self::SHORTCODE ) ) { wp_enqueue_style( 'msc-upcoming', plugins_url( 'assets/upcoming-releases.css', MSC_FILE ), array(), MSC_VERSION ); wp_enqueue_script( 'msc-upcoming', plugins_url( 'assets/upcoming-releases.js', MSC_FILE ), array(), MSC_VERSION, true ); }
+            if ( is_singular() && has_shortcode( (string) get_post_field( 'post_content', get_queried_object_id() ), self::SHORTCODE ) ) {
+                $script = 'assets/upcoming-releases.js';
+                wp_enqueue_style( 'msc-upcoming', plugins_url( 'assets/upcoming-releases.css', MSC_FILE ), array(), MSC_VERSION );
+                wp_enqueue_script( 'msc-upcoming', plugins_url( $script, MSC_FILE ), array(), (string) filemtime( dirname( MSC_FILE ) . '/' . $script ), true );
+            }
         } );
     }
 }

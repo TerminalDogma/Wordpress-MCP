@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import os
 import subprocess
+import traceback
 from urllib.parse import urlparse
 from playwright.async_api import async_playwright
 
@@ -64,24 +65,27 @@ async def main():
         assert not await date.locator('input[name="override[release_date]"]').is_checked()
         await page.goto(base + '/site-a/wp-admin/admin.php?page=msc-acf&record=' + movie + '&scope=global')
         assert await page.get_by_role('heading', name='Movies — ACF Shared Fields', exact=True).count()
-        for name in ('director', 'distributor', 'runtime', 'release_date'):
-            assert await page.locator('.acf-field[data-name="msc_' + name + '"]').count() == 1
+        for name in ('runtime', 'release_date'):
+            assert await page.locator('.acf-field[data-name="msc_' + name + '"]').count() == 1, name
+        assert await page.locator('.msc-credit-editor [data-msc-add-role] option[value="directors"]').count() == 1
+        assert await page.locator('[name="entities[distributor_records][selection]"]').count() == 1
         for name in ('premiere_date', 'number_of_seasons', 'number_of_episodes', 'parent_show', 'network'):
-            assert await page.locator('.acf-field[data-name="msc_' + name + '"]').count() == 0
-        await page.locator('.acf-field[data-name="msc_director"] input[type="text"]').fill('Browser Film Director')
+            assert await page.locator('.acf-field[data-name="msc_' + name + '"]').count() == 0, name
+        runtime = page.locator('.acf-field[data-name="msc_runtime"] input[type="number"]')
+        await runtime.fill('115')
         await page.get_by_role('button', name='Save shared fields globally', exact=True).click()
         await page.wait_for_url('**updated=1', timeout=60000)
         await page.goto(base + '/site-b/wp-admin/admin.php?page=msc-acf&record=' + movie + '&scope=local')
-        assert await page.locator('.acf-field[data-name="msc_director"] input[type="text"]').input_value() == 'Browser Film Director'
+        assert await runtime.input_value() == '115'
         await page.goto(base + '/site-a/wp-admin/admin.php?page=msc-acf&record=' + records['show'] + '&scope=global')
         assert await page.get_by_role('heading', name='TV Shows — ACF Shared Fields', exact=True).count()
         assert await page.locator('.acf-field[data-name="msc_premiere_date"]').count() == 1
-        assert await page.locator('.acf-field[data-name="msc_director"]').count() == 0
+        assert await page.locator('.msc-credit-editor [data-msc-add-role] option[value="creators"]').count() == 1
         assert not errors, errors
         await browser.close()
         print('PASS: Browser ACF dates, global/local/reset, distinct TV/Movie fields, Movie save across sites and JavaScript checks.')
 
 try:
     asyncio.run(main())
-except Exception as error:
-    raise SystemExit(str(error).replace(config['WORDPRESS_ADMIN_PASSWORD'], '[redacted]'))
+except Exception:
+    raise SystemExit(traceback.format_exc().replace(config['WORDPRESS_ADMIN_PASSWORD'], '[redacted]'))

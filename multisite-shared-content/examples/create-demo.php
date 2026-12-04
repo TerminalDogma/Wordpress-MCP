@@ -1,9 +1,10 @@
 <?php
 /** Optional fictitious demo. Existing demo records are retained on subsequent runs. */
 wp_set_current_user( 1 );
-$sites = array();
-foreach ( get_sites( array( 'number' => 0 ) ) as $site ) { if ( in_array( $site->path, array( '/site-a/', '/site-b/', '/site-c/' ), true ) ) { $sites[] = (int) $site->blog_id; } }
-if ( count( $sites ) !== 3 ) { throw new RuntimeException( 'Run shared-content setup first.' ); }
+$sites_by_path = array();
+foreach ( get_sites( array( 'number' => 0 ) ) as $site ) { $sites_by_path[ $site->path ] = (int) $site->blog_id; }
+if ( ! isset( $sites_by_path['/site-a/'], $sites_by_path['/site-b/'] ) ) { throw new RuntimeException( 'Run shared-content setup first.' ); }
+$sites = array( $sites_by_path['/site-a/'], $sites_by_path['/site-b/'] );
 $store = \MSC\Plugin::store();
 $demo = get_network_option( get_current_network_id(), 'msc_demo_records', array() );
 if ( empty( $demo['show'] ) || ! $store->get( $demo['show'] ) ) {
@@ -46,4 +47,4 @@ foreach ( $sites as $site ) {
 	try { WP_CLI::log( 'Movie fields: ' . admin_url( 'admin.php?page=msc-acf&record=' . $demo['movie'] ) ); }
 	finally { restore_current_blog(); }
 }
-WP_CLI::success( 'TV Show, Episode, Movie and linked Person demos ready. Site B has its own episode date; Sites A and C inherit it.' );
+WP_CLI::success( 'TV Show, Episode, Movie and linked Person demos ready. Site A uses the shared episode date and Site B has a local override.' );

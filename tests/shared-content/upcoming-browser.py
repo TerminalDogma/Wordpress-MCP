@@ -21,8 +21,9 @@ async def main():
   logos=page.locator('.release-service-choice img');assert await logos.count()>=8
   assert await logos.evaluate_all('(xs)=>xs.every(x=>x.complete&&x.naturalWidth>0)')
   await page.evaluate('window.releaseMarker=123')
-  await page.locator('.release-service-choice[href*="'+info['service']+'"]').click()
+  await page.locator('.release-service-choice[href*="'+info['service']+'"]').press('Enter')
   await expect(page.locator('.release-guide-card')).to_have_count(3)
+  await expect(page.locator('.release-result-count')).to_be_focused()
   assert await page.evaluate('window.releaseMarker')==123
   await expect(page.locator('h1')).to_contain_text('Netflix')
   await expect(page.locator('.release-card-parent')).to_contain_text('Release Test Series')

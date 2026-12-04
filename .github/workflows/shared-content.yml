@@ -13,7 +13,7 @@ jobs:
       COMPOSE_PROJECT_NAME: msc-ci
     steps:
       - uses: actions/checkout@v4
-      - name: Install ACF and the four-site shared-content test network
+      - name: Install ACF and the shared-content test network
         run: sh bin/shared-content.sh setup
       - name: PHP syntax
         run: |
@@ -80,6 +80,7 @@ jobs:
           MSC_DISPOSABLE_TESTS=1 /tmp/msc-browser-env/bin/python tests/shared-content/upcoming-browser.py /tmp/msc-upcoming-fixtures.log
       - name: Browser training catalog and bulk publication
         run: |
+          sh bin/shared-content.sh wp site option update msc_disposable_training_fixture_database 1
           MSC_DISPOSABLE_TESTS=1 sh bin/shared-content.sh wp --url=http://localhost:8080/site-a/ eval-file /msc-tests/training-bulk.php > /tmp/msc-training-fixtures.log
           MSC_DISPOSABLE_TESTS=1 /tmp/msc-browser-env/bin/python tests/shared-content/training-bulk-browser.py /tmp/msc-training-fixtures.log
       - name: Complete training rebuild and Franchise browser

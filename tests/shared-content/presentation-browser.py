@@ -15,7 +15,7 @@ config = dict(line.split('=', 1) for line in (root / '.env').read_text().splitli
 base = config['WORDPRESS_URL'].rstrip('/')
 if urlparse(base).hostname not in ('localhost', '127.0.0.1'):
     raise SystemExit('Browser tests are local only.')
-code = '''$result=["records"=>get_network_option(get_current_network_id(),"msc_demo_records"),"sites"=>[]];foreach(get_sites(["number"=>0]) as $site){if(!in_array($site->path,["/site-a/","/site-b/","/site-c/"],true)){continue;}switch_to_blog((int)$site->blog_id);try{$urls=[];foreach($result["records"] as $key=>$uuid){$urls[$key]=get_permalink(msc_local_post_id($uuid));}$result["sites"][$site->path]=$urls;}finally{restore_current_blog();}}echo wp_json_encode($result);'''
+code = '''$result=["records"=>get_network_option(get_current_network_id(),"msc_demo_records"),"origin"=>get_current_blog_id(),"sites"=>[]];foreach(get_sites(["number"=>0]) as $site){if(!in_array($site->path,["/site-a/","/site-b/","/site-c/"],true)){continue;}switch_to_blog((int)$site->blog_id);try{$urls=[];foreach($result["records"] as $key=>$uuid){$id=msc_local_post_id($uuid);if($id){$urls[$key]=get_permalink($id);}}$result["sites"][$site->path]=(object)$urls;}finally{restore_current_blog();}}echo wp_json_encode($result);'''
 data = json.loads(subprocess.check_output(['sh', 'bin/shared-content.sh', 'wp', '--url=' + base + '/site-a/', 'eval', code], cwd=root, text=True))
 records = data['records']
 screenshots = Path(os.environ.get('MSC_SCREENSHOTS', '/tmp/msc-presentation-screenshots'))
@@ -37,24 +37,32 @@ async def main():
         page = await context.new_page()
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
-        backgrounds = []
+        accents = []
         for letter, brand in [('a', 'ComingSoon.net'), ('b', 'SuperHeroHype'), ('c', 'GameRevolution')]:
             prefix = '/site-' + letter + '/'
             response = await page.goto(base + prefix)
             assert response.status == 200, ('homepage', letter, response.status)
-            assert brand == await page.locator('header .brand img').get_attribute('alt')
+            logo = page.locator('header .csd-brand img')
+            assert await logo.get_attribute('alt') == brand
+            assert await logo.evaluate('(el) => el.complete && el.naturalWidth > 0')
             assert await page.locator('body').get_attribute('data-identity') == letter, "Browser assertion at line 45: await page.locator('body').get_attribute('data-identity') == letter"
-            backgrounds.append(await page.locator('.network-masthead').evaluate('(el) => getComputedStyle(el).backgroundColor'))
+            accents.append(await page.locator('body').evaluate("(el) => getComputedStyle(el).getPropertyValue('--accent').trim()"))
             await page.locator('img').evaluate_all("imgs => Promise.all(imgs.map(img => { img.loading = 'eager'; return img.decode().catch(() => {}); }))")
             await page.screenshot(path=str(screenshots / ('site-' + letter + '-home.png')), full_page=True)
-            for kind in ['movie', 'show', 'episode', 'actor']:
-                response = await page.goto(data['sites'][prefix][kind])
+            kinds = {'a': {'movie', 'show', 'episode', 'actor'}, 'b': {'movie', 'show', 'episode'}, 'c': set()}[letter]
+            urls = data['sites'][prefix]
+            assert kinds == (urls.keys() & {'movie', 'show', 'episode', 'actor'}), (letter, urls)
+            for kind in sorted(kinds):
+                response = await page.goto(urls[kind])
                 assert response.status == 200, (prefix, kind, response.status)
                 assert 'noindex' in response.headers.get('x-robots-tag', ''), "Browser assertion at line 52: 'noindex' in response.headers.get('x-robots-tag', '')"
-                assert await page.locator('.detail-hero h1').count() == 1, "Browser assertion at line 53: await page.locator('.detail-hero h1').count() == 1"
-                assert await page.locator('.detail-art').evaluate('(el) => el.tagName === "IMG" && el.complete && el.naturalWidth > 0'), (letter, kind, 'missing art')
+                assert await page.locator('.detail-hero h1, .movie-hero h1, .screen-title-hero h1').count() == 1
+                art = page.locator('img.detail-art, img.movie-poster, img.screen-title-poster')
+                assert await art.evaluate('(el) => el.complete && el.naturalWidth > 0'), (letter, kind, 'missing art')
                 if kind == 'movie':
-                    assert await page.locator('.credit-section .person-card').count() >= 2, "Browser assertion at line 56: await page.locator('.credit-section .person-card').count() >= 2"
+                    assert await page.locator('#credits .person-card').count() == 2
+                    expected_links = 2 if letter == 'a' else 0
+                    assert await page.locator('#credits a.person-card').count() == expected_links
                     await page.locator('img').evaluate_all("imgs => Promise.all(imgs.map(img => { img.loading = 'eager'; return img.decode().catch(() => {}); }))")
                     await page.screenshot(path=str(screenshots / ('site-' + letter + '-movie.png')), full_page=True)
                 if kind == 'show':
@@ -67,9 +75,9 @@ async def main():
                 assert await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'), (letter, kind, 'mobile overflow')
                 await page.set_viewport_size({'width': 1440, 'height': 1050})
                 print('PASS: Template', letter, kind, flush=True)
-        assert len(set(backgrounds)) == 3, 'Site palettes must be distinct.'
+        assert all(accents) and len(set(accents)) == 3, 'Site palettes must be distinct.'
         # Category chips lead to a working native taxonomy archive.
-        await page.goto(data['sites']['/site-a/']['movie'])
+        await page.goto(data['sites']['/site-a/']['show'])
         await page.locator('.chips a').first.click()
         assert await page.locator('.catalog-card').count() >= 1, "Browser assertion at line 72: await page.locator('.catalog-card').count() >= 1"
         assert await page.locator('.archive-heading h1').count() == 1, "Browser assertion at line 73: await page.locator('.archive-heading h1').count() == 1"
@@ -85,10 +93,10 @@ async def main():
         poster = page.locator('.acf-field[data-name="msc_poster"]')
         assert await poster.locator('.msc-media-control .msc-media-previews img').first.evaluate('(el) => el.complete && el.naturalWidth > 0'), "Browser assertion at line 84: await poster.locator('.msc-media-control .msc-media-previews img').first.evaluate('(el) => el.complete && el.naturalWidth > 0')"
         value = json.loads(await poster.locator('.msc-media-value').input_value())
-        assert value['site_id'] != 3, 'Expected inherited image from Site A.'
+        assert value['site_id'] == data['origin'], 'Expected inherited image from Site A.'
         assert await poster.locator('textarea').count() == 0, "Browser assertion at line 87: await poster.locator('textarea').count() == 0"
         assert await page.locator('.acf-field[data-name="msc_genres"] select[multiple]').count() == 1, 'Browser assertion at line 88: await page.locator(\'.acf-field[data-name="msc_genres"] select[multiple]\').count() == 1'
-        assert await page.locator('.acf-field[data-name="msc_actors"] select[multiple]').count() == 1, 'Browser assertion at line 89: await page.locator(\'.acf-field[data-name="msc_actors"] select[multiple]\').count() == 1'
+        assert await page.locator('.msc-credit-editor [data-msc-add-role] option[value="actors"]').count() == 1
         # Remove -> deliberate empty local image -> reset to owner-aware global image.
         await poster.locator('.msc-remove-media').click()
         assert await poster.locator('input[name="override[poster]"]').is_checked(), 'Browser assertion at line 92: await poster.locator(\'input[name="override[poster]"]\').is_checked()'
@@ -124,7 +132,7 @@ async def main():
         await page.screenshot(path=str(screenshots / 'editor-image-preview.png'), full_page=True)
         assert not errors, errors
         await browser.close()
-        print('PASS: Three distinct site designs; 12 desktop/mobile detail pages; taxonomy archives; linked filmographies; ACF/full-editor images; media picker; empty local image override and reset; no JavaScript errors.')
+        print('PASS: Three distinct site designs; eligible desktop/mobile detail pages; taxonomy archives; linked filmographies; ACF/full-editor images; media picker; empty local image override and reset; no JavaScript errors.')
 
 try:
     asyncio.run(main())

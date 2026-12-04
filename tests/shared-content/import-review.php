@@ -2,7 +2,7 @@
 /** Real importer, delivery, Site A reconciliation and public season/credit regressions. */
 use MSC\{Plugin,Queue,Database,OpenImport,OpenAdmin,OpenClient,PersonIdentity,PersonReview,Propagation,SiteAUpdate,Presentation,Attribution,Admin,SourceError};
 if ( ! defined( 'WP_CLI' ) || ! is_multisite() || 'local' !== wp_get_environment_type() ) { throw new RuntimeException( 'Disposable multisite required.' ); }
-define( 'MSC_OPEN_TEST_FIXTURES', true ); require '/msc-tests/open-fixtures.php'; require_once ABSPATH . 'wp-admin/includes/admin.php';
+define( 'MSC_OPEN_TEST_FIXTURES', true ); require __DIR__ . '/open-fixtures.php'; require_once ABSPATH . 'wp-admin/includes/admin.php';
 $GLOBALS['msc_review_checks'] = 0;
 function review_check( $ok, string $label ): void { ++$GLOBALS['msc_review_checks']; if ( ! $ok ) { throw new RuntimeException( 'FAIL: ' . $label ); } WP_CLI::log( 'PASS: ' . $label ); }
 function review_drain(): void { for ( $i = 0; $i < 100 && Queue::status()['pending']; ++$i ) { $r = Queue::run( 1000 ); if ( $r['errors'] || ! $r['processed'] ) { throw new RuntimeException( 'Fixture synchronization failed.' ); } } }

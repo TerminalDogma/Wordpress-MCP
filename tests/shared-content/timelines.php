@@ -64,7 +64,7 @@ $reject( $invalid, 'Artwork belongs to the WordPress media library' );
 
 switch_to_blog( $sites['a'] );
 try {
-    require_once '/msc-examples/demo-art.php';
+    require_once dirname( MSC_FILE ) . '/examples/demo-art.php';
     $tag = substr( wp_generate_uuid4(), 0, 8 );
     $name = 'Timeline artist ' . $tag;
     $person = $store->create( 'msc_person', array( 'title' => $name, 'headshot' => msc_demo_art( 'actor' ) ) );

@@ -1,6 +1,8 @@
 <?php
 /** Deliberately synthetic metadata and PNGs, enabled only in disposable integration tests. */
-if ( 'local' !== wp_get_environment_type() || '1' !== getenv( 'MSC_DISPOSABLE_TESTS' ) ) { throw new RuntimeException( 'Disposable tests required.' ); }
+if ( 'local' !== wp_get_environment_type() || '1' !== getenv( 'MSC_DISPOSABLE_TESTS' ) || '1' !== get_network_option( get_current_network_id(), 'msc_disposable_training_fixture_database' ) ) {
+    throw new RuntimeException( 'Run training fixtures only on an explicitly marked disposable local database.' );
+}
 final class MSC_Training_Fixtures {
     public static bool $bad_image = false;
     public static bool $missing_cast = false;

@@ -28,3 +28,22 @@ The repeat audit started from `f29a4b7` on `main`. The public checks used the po
 ## Verification limits
 
 Live Jetpack rankings and credentialed providers require connected accounts and provider access. The browser checks used Chromium and device emulation. Production load, real-device Safari behavior, and manual assistive technology testing remain outside the verified results. Some older fictional release records still use shared placeholder artwork.
+
+## Third pass
+
+The third pass started from `a57640f`. It repeated the public browser scan and checked the release workflow on a disposable site with plain WordPress permalinks. It also revisited the distinction between release metadata published on the prototype and data simulated for demonstration.
+
+| Area | Finding and correction |
+| --- | --- |
+| Homepage releases | The movie rail scanned a separate index window for each calendar month. The movie rail and nearby weekly fallback now query exact date ranges. On the populated ComingSoon homepage, index lookups fell from four to two. The eight release candidates and five weekly titles kept the same order. |
+| Release controls | The calendar and upcoming guide now preserve the native page ID when a filter form is submitted. The upcoming guide gives keyboard users focus on the updated result count. A literal `0` is now applied as a release-title search. |
+| Published relationships | Release guides use the same publication-checked parent link as the calendar. A private parent contributes neither its link nor its streaming service to a public episode card. |
+| Demo review badges | Draft sample scores remain visible on the local demo. Production-mode rendering uses published editorial scores. |
+| CI demo seeding | An old fixture attempted to publish film and TV records on GameRevolution after its catalog became games-only. The fixture now follows the participation matrix. Browser assertions use the current unified credit fields and current detail templates. |
+| Training test isolation | The populated demo contains synthetic descriptions from an earlier training run. Training fixtures now require an explicit database marker in addition to the disposable-test environment flag. GitHub sets the marker on its own fresh test database. |
+
+All 59 public routes passed the final five-width Chromium sweep and the enabled Axe checks. iPhone and Pixel touch emulation passed on the six homepages. Calendar and upcoming filters worked on a plain-permalink installation with JavaScript enabled and disabled. A cached-stats fixture verified the partner ranking and excluded password-protected posts, the current site, and Reality Tea. Live Jetpack rankings remain outside that fixture.
+
+The fresh WordPress integration checks covered concurrent creates, version conflicts, permission checks, ACF, source imports, catalog visibility, comics and release guides. The training fixture imported 500 records and published the 250-movie selection. The browser also verified keyboard focus, asynchronous season changes, and both kinds of ACF publication. A guard check rejected the fixture on the unmarked disposable database and permitted it after the database was explicitly marked.
+
+The populated prototype has 252 movie and 256 TV records containing known fixture text. Of those, 502 have an earlier revision without the fixture text, including Iron Man. This audit left those records intact pending a separate recovery decision so any later editorial changes can be preserved.

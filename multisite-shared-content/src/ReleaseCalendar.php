@@ -55,11 +55,22 @@ final class ReleaseCalendar {
         return array( 'start' => $date->format( 'Y-m-d' ), 'end' => $end->format( 'Y-m-d' ), 'date' => $anchor, 'view' => $view );
     }
     public static function data( string $month, string $type = '', string $platform = '', string $region = '', string $view = 'month', string $anchor = '', string $service = '' ): array {
+        $range = self::range( $month, $view, $anchor );
+        return array( 'month' => $month ) + self::collect( $range, $type, $platform, $region, $service );
+    }
+    /** Read an exact date window with an exclusive end, using the same public release rules as the calendar. */
+    public static function between( string $start, string $end, string $type = '' ): array {
+        if ( ! self::date( $start ) || ! self::date( $end ) || $end <= $start ) {
+            throw new \InvalidArgumentException( 'Choose a valid release date range.' );
+        }
+        return self::collect( compact( 'start', 'end' ), $type, '', '', '' )['events'];
+    }
+    private static function collect( array $range, string $type, string $platform, string $region, string $service ): array {
         $directory = StreamingServices::directory();
         if ( $service && ! isset( $directory[ $service ] ) ) { throw new \InvalidArgumentException( 'Choose a published streaming service.' ); }
-        $range = self::range( $month, $view, $anchor ); $types = array_values( array_filter( array_keys( self::FIELDS ), static fn( $t ) => Schema::enabled( $t ) ) );
+        $types = array_values( array_filter( array_keys( self::FIELDS ), static fn( $t ) => Schema::enabled( $t ) ) );
         if ( $type && ! in_array( $type, $types, true ) ) { throw new \InvalidArgumentException( 'This content type is not available on this site.' ); } if ( $type ) { $types = array( $type ); }
-        $result = array( 'month' => $month, 'events' => array(), 'platforms' => array(), 'regions' => array(), 'types' => $types, 'services' => $directory ) + $range; if ( ! $types ) { return $result; }
+        $result = array( 'events' => array(), 'platforms' => array(), 'regions' => array(), 'types' => $types, 'services' => $directory ) + $range; if ( ! $types ) { return $result; }
         global $wpdb; $lookup = Database::table( 'lookup' ); $records = Database::table( 'records' ); $maps = Database::table( 'maps' );
         $args = array_merge( array( get_current_blog_id(), $range['start'], $range['end'] ), $types );
         $sql = "SELECT DISTINCT r.id FROM $lookup l INNER JOIN $records r ON r.id=l.record_id INNER JOIN $maps m ON m.record_id=r.id AND m.site_id=l.site_id INNER JOIN $wpdb->posts p ON p.ID=m.post_id WHERE l.site_id=%d AND l.field LIKE 'cal:%%' AND l.text_value>=%s AND l.text_value<%s AND r.state='active' AND m.status='publish' AND m.suppressed=0 AND p.post_status='publish' AND p.post_password='' AND r.type IN (" . implode( ',', array_fill( 0, count( $types ), '%s' ) ) . ') ORDER BY r.id';
@@ -67,10 +78,19 @@ final class ReleaseCalendar {
         $parents = array();
         foreach ( $ids as $id ) {
             $r = Presentation::record( (int) $id ); if ( ! $r || ! NetworkSites::show_in_catalog( $r ) ) { continue; }
-            $parent = null; $show_title = ''; $parent_field = 'msc_comic_issue' === $r['type'] ? 'parent_comic' : 'parent_show'; $parent_type = 'msc_comic_issue' === $r['type'] ? 'msc_comic' : 'msc_show'; $parent_uuid = $r['data'][ $parent_field ] ?? '';
+            $parent = null; $show_title = ''; $parent_url = ''; $parent_field = 'msc_comic_issue' === $r['type'] ? 'parent_comic' : 'parent_show'; $parent_type = 'msc_comic_issue' === $r['type'] ? 'msc_comic' : 'msc_show'; $parent_uuid = $r['data'][ $parent_field ] ?? '';
             if ( in_array( $r['type'], array( 'msc_episode', 'msc_comic_issue' ), true ) && is_string( $parent_uuid ) && $parent_uuid ) {
-                if ( ! array_key_exists( $parent_uuid, $parents ) ) { $parent = Presentation::record( $parent_uuid ); $parents[ $parent_uuid ] = $parent && $parent_type === $parent['type'] && '' === get_post_field( 'post_password', (int) $parent['mapping']['post_id'] ) ? $parent : null; }
-                $parent = $parents[ $parent_uuid ]; if ( $parent ) { $show_title = $parent['data']['title'] ?? ''; Attribution::collect( $parent, array( 'title' ) ); }
+                $parent_key = $parent_type . ':' . $parent_uuid;
+                if ( ! array_key_exists( $parent_key, $parents ) ) {
+                    $parent = Presentation::record( $parent_uuid );
+                    $parents[ $parent_key ] = $parent && $parent_type === $parent['type'] && '' === get_post_field( 'post_password', (int) $parent['mapping']['post_id'] ) ? $parent : null;
+                }
+                $parent = $parents[ $parent_key ];
+                if ( $parent ) {
+                    $show_title = $parent['data']['title'] ?? '';
+                    $parent_url = Presentation::url( $parent );
+                    Attribution::collect( $parent, array( 'title' ) );
+                }
             }
             foreach ( self::events( $r, get_current_blog_id() ) as $event ) {
                 if ( $event['date'] < $range['start'] || $event['date'] >= $range['end'] ) { continue; } $result['platforms'] = array_merge( $result['platforms'], $event['platforms'] ); if ( $event['region'] ) { $result['regions'][] = $event['region']; }
@@ -80,7 +100,7 @@ final class ReleaseCalendar {
                 if ( $service && ! in_array( $service, array_column( $services, 'uuid' ), true ) ) { continue; }
                 foreach ( $services as $entry ) { Attribution::collect_media( (array) $entry['logo_ref'], $entry['title'] ); }
                 Attribution::collect( $r, array( $event['field'] ) );
-                $event += array( 'title' => $r['data']['title'] ?? '(Untitled)', 'url' => Presentation::url( $r ), 'type' => $r['type'], 'uuid' => $r['uuid'], 'show_title' => $show_title, 'services' => $services ); $result['events'][] = $event;
+                $event += array( 'title' => $r['data']['title'] ?? '(Untitled)', 'url' => Presentation::url( $r ), 'type' => $r['type'], 'uuid' => $r['uuid'], 'show_title' => $show_title, 'parent_url' => $parent_url, 'services' => $services ); $result['events'][] = $event;
             }
         }
         foreach ( array( 'platforms', 'regions' ) as $key ) { $result[ $key ] = array_values( array_unique( $result[ $key ] ) ); natcasesort( $result[ $key ] ); $result[ $key ] = array_values( $result[ $key ] ); }
@@ -116,7 +136,9 @@ final class ReleaseCalendar {
         if ( $prev['month'] >= '1900-01' ) { echo '<a class="calendar-month-link" href="' . esc_url( self::url( $prev ) ) . '" aria-label="Previous ' . ( $week ? 'week' : 'month' ) . '">← Previous</a>'; } else { echo '<span></span>'; }
         echo '<h2>' . esc_html( $label ) . '</h2>';
         if ( $next['month'] <= '2200-12' ) { echo '<a class="calendar-month-link" href="' . esc_url( self::url( $next ) ) . '" aria-label="Next ' . ( $week ? 'week' : 'month' ) . '">Next →</a>'; } else { echo '<span></span>'; }
-        echo '</div><form class="calendar-filters" method="get" action="' . esc_url( NetworkSites::calendar_url() ) . '"><input type="hidden" name="calendar_view" value="' . esc_attr( $f['view'] ) . '">';
+        $action = NetworkSites::calendar_url();
+        echo '</div><form class="calendar-filters" method="get" action="' . esc_url( $action ) . '"><input type="hidden" name="calendar_view" value="' . esc_attr( $f['view'] ) . '">';
+        echo NetworkSites::form_route_inputs( $action, array( 'calendar_view', 'calendar_month', 'calendar_date', 'calendar_limit', 'release_type', 'release_platform', 'release_region', 'release_service' ) );
         if ( $week ) { echo '<input type="hidden" name="calendar_month" value="' . esc_attr( $f['month'] ) . '"><label>Week containing<input type="date" name="calendar_date" value="' . esc_attr( $f['date'] ) . '" min="1900-01-01" max="2200-12-31"></label>'; }
         else { echo '<label>Month<input type="month" name="calendar_month" value="' . esc_attr( $f['month'] ) . '" min="1900-01" max="2200-12"></label><input type="hidden" name="calendar_date" value="' . esc_attr( $f['date'] ) . '">'; }
         echo '<label>Content<select name="release_type"><option value="">All release types</option>';

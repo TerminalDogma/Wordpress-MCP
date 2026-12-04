@@ -172,7 +172,7 @@ function msc_cs_d_sample_review( string $uuid ): ?WP_Post {
 
 function msc_cs_d_movie_score( array $record ): ?array {
 	$review = Reviews::own( $record );
-	if ( $review || ! Reviews::enabled() ) { return $review; }
+	if ( $review || 'local' !== wp_get_environment_type() || ! Reviews::enabled() ) { return $review; }
 	$sample = msc_cs_d_sample_review( $record['uuid'] );
 	$score = $sample ? Reviews::score( get_post_meta( $sample->ID, '_msc_review_score', true ) ) : null;
 	return null === $score ? null : array( 'score' => $score, 'award' => Reviews::award( $score ), 'sample' => true );
@@ -291,17 +291,11 @@ function msc_cs_d_week( string $release_type = 'msc_movie' ): array {
 	$items = msc_cs_d_week_cards( $week['events'], $release_type );
 	$nearby = array();
 	if ( ! $items ) {
-		$start = $today->modify( '-28 days' );
-		$end = $today->modify( '+42 days' );
-		$min = $start->format( 'Y-m-d' );
-		$max = $end->format( 'Y-m-d' );
+		$start = $today->modify( '-28 days' )->format( 'Y-m-d' );
+		$end = $today->modify( '+43 days' )->format( 'Y-m-d' );
 		$events = array();
-		for ( $month = $start->modify( 'first day of this month' ); $month <= $end; $month = $month->modify( 'first day of next month' ) ) {
-			foreach ( ReleaseCalendar::data( $month->format( 'Y-m' ) )['events'] as $event ) {
-				$date = $event['date'];
-				if ( $date < $min || $date > $max || ( $date >= $week['start'] && $date < $week['end'] ) ) { continue; }
-				$events[] = $event;
-			}
+		foreach ( ReleaseCalendar::between( $start, $end ) as $event ) {
+			if ( $event['date'] < $week['start'] || $event['date'] >= $week['end'] ) { $events[] = $event; }
 		}
 		$nearby = msc_cs_d_week_cards( $events, $release_type, $now );
 	}

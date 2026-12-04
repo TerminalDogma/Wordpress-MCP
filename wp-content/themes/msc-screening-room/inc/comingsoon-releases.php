@@ -7,22 +7,17 @@ function msc_cs_releases( string $type = 'msc_movie' ): array {
 	$today = current_datetime()->setTime( 0, 0 );
 	$now = $today->format( 'Y-m-d' );
 	$start = $today->modify( 'msc_game' === $type ? '-45 days' : '-21 days' );
-	$end = $today->modify( '+45 days' );
-	$first_date = $start->format( 'Y-m-d' );
-	$last_date = $end->format( 'Y-m-d' );
+	$end = $today->modify( '+46 days' );
 	$events = array();
-	for ( $month = $start->modify( 'first day of this month' ); $month <= $end; $month = $month->modify( '+1 month' ) ) {
-		foreach ( ReleaseCalendar::data( $month->format( 'Y-m' ), $type )['events'] as $event ) {
-			if ( $event['date'] < $first_date || $event['date'] > $last_date ) { continue; }
-			if ( 'msc_show' === $type && 'premiere_date' !== $event['field'] ) { continue; }
-			$day = new DateTimeImmutable( $event['date'], wp_timezone() );
-			$upcoming = $event['date'] > $now;
-			$distance = $today->diff( $day )->days;
-			$primary = 'msc_movie' !== $type || 'release_date' === $event['field'];
-			$rank = array( $upcoming && $primary ? 0 : ( $upcoming ? 2 : 1 ), $distance, $event['title'], $event['id'] );
-			if ( ! isset( $events[ $event['uuid'] ] ) || $rank < $events[ $event['uuid'] ]['rank'] ) {
-				$events[ $event['uuid'] ] = $event + compact( 'rank' );
-			}
+	foreach ( ReleaseCalendar::between( $start->format( 'Y-m-d' ), $end->format( 'Y-m-d' ), $type ) as $event ) {
+		if ( 'msc_show' === $type && 'premiere_date' !== $event['field'] ) { continue; }
+		$day = new DateTimeImmutable( $event['date'], wp_timezone() );
+		$upcoming = $event['date'] > $now;
+		$distance = $today->diff( $day )->days;
+		$primary = 'msc_movie' !== $type || 'release_date' === $event['field'];
+		$rank = array( $upcoming && $primary ? 0 : ( $upcoming ? 2 : 1 ), $distance, $event['title'], $event['id'] );
+		if ( ! isset( $events[ $event['uuid'] ] ) || $rank < $events[ $event['uuid'] ]['rank'] ) {
+			$events[ $event['uuid'] ] = $event + compact( 'rank' );
 		}
 	}
 	if ( ! $events ) { return array(); }

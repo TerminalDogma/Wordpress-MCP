@@ -8,6 +8,7 @@ namespace MSC;
 <?php for ( $i = -1; $i <= 7; ++$i ) { $target = $month->modify( ( $i >= 0 ? '+' : '' ) . $i . ' months' ); if ( $target->format( 'Y' ) < '1900' || $target->format( 'Y' ) > '2200' ) { continue; } $nav = array_replace( $f, array( 'month' => $target->format( 'Y-m' ), 'page' => 1 ) ); ?><a data-release-nav href="<?php echo esc_url( self::url( $nav, $base ) ); ?>"<?php echo 0 === $i ? ' aria-current="date"' : ''; ?>><span><?php echo esc_html( wp_date( 'M', $target->getTimestamp() ) ); ?></span><small><?php echo esc_html( $target->format( 'Y' ) ); ?></small></a><?php } ?>
 </nav>
 <form class="release-guide-filters" action="<?php echo esc_url( $base ); ?>" method="get">
+<?php echo NetworkSites::form_route_inputs( $base, array( 'release_month', 'release_service', 'release_search', 'release_type', 'release_view', 'release_past', 'release_page' ) ); ?>
 <input type="hidden" name="release_month" value="<?php echo esc_attr( $f['month'] ); ?>"><input type="hidden" name="release_service" value="<?php echo esc_attr( $f['service'] ); ?>">
 <label class="release-search">Search titles<input name="release_search" type="search" placeholder="Title or TV show" value="<?php echo esc_attr( $f['search'] ); ?>"></label>
 <label>Content type<select name="release_type"><option value="">All release types</option><?php foreach ( self::types() as $type => $fields ) { ?><option value="<?php echo esc_attr( $type ); ?>"<?php selected( $f['type'], $type ); ?>><?php echo esc_html( Schema::get( $type )['label'] ); ?></option><?php } ?></select></label>

@@ -2,7 +2,7 @@
 /** Real WordPress storage and provider-contract coverage; all fixtures are additive. */
 use MSC\{OpenClient,OpenSources,OpenImport,OpenAdmin,SourceError,Attribution,Plugin,Queue,Database};
 if ( ! defined( 'WP_CLI' ) || ! is_multisite() || 'local' !== wp_get_environment_type() ) { throw new RuntimeException( 'Requires a disposable local multisite.' ); }
-define( 'MSC_OPEN_TEST_FIXTURES', true ); require '/msc-tests/open-fixtures.php';
+define( 'MSC_OPEN_TEST_FIXTURES', true ); require __DIR__ . '/open-fixtures.php';
 $GLOBALS['msc_open_checks'] = 0;
 function open_check( $value, string $message ): void { ++$GLOBALS['msc_open_checks']; if ( ! $value ) { throw new RuntimeException( 'FAIL: ' . $message ); } WP_CLI::log( 'PASS: ' . $message ); }
 function open_reject( callable $fn, string $message, ?int $status = null ): void { $error = null; try { $fn(); } catch ( Throwable $e ) { $error = $e; } open_check( $error && ( null === $status || $error instanceof SourceError && $status === $error->status ), $message ); }

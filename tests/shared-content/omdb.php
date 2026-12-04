@@ -2,7 +2,7 @@
 /** Deterministic provider-contract tests against real WordPress, ACF and MSC storage. */
 use MSC\{OmdbClient,OmdbImport,OmdbError,OmdbAdmin,Plugin,Queue,Database};
 if(!defined('WP_CLI')||!is_multisite()||wp_get_environment_type()!=='local'){throw new RuntimeException('Requires a disposable local multisite.');}
-define('MSC_OMDB_TEST_FIXTURES',true);require '/msc-tests/omdb-fixtures.php';
+define('MSC_OMDB_TEST_FIXTURES',true);require __DIR__ . '/omdb-fixtures.php';
 $GLOBALS['msc_omdb_checks']=0;
 function omdb_check($value,$message):void{++$GLOBALS['msc_omdb_checks'];if(!$value){throw new RuntimeException('FAIL: '.$message);}WP_CLI::log('PASS: '.$message);}
 function omdb_reject($fn,$message,$status=null):void{$error=null;try{$fn();}catch(Throwable $e){$error=$e;}omdb_check($error&&($status===null||$error instanceof OmdbError&&$error->status===$status),$message);}

@@ -21,6 +21,7 @@ try {
 } finally { restore_current_blog(); }
 for ( $i = 0; $i < 100 && \MSC\Queue::status()['pending']; ++$i ) { $result = \MSC\Queue::run( 1000 ); if ( $result['errors'] ) { throw new RuntimeException( 'People demo synchronization failed.' ); } }
 foreach ( $sites as $site ) {
+    if ( ! \MSC\Schema::enabled( 'msc_person', $site ) ) { continue; }
     switch_to_blog( $site );
     try { foreach ( array( 'actor', 'director' ) as $key ) { $r = $store->resolved( $demo[ $key ] ); if ( 'publish' !== $r['mapping']['status'] ) { $store->local( $r['uuid'], array(), array(), (int) $r['mapping']['local_version'], 'publish' ); } } }
     finally { restore_current_blog(); }
