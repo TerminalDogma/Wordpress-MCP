@@ -32,7 +32,7 @@ async def main():
         await page.goto(fixture['hub'])
         await expect(page.locator('.msc-coverage--full li')).to_have_count(5)
         await page.goto(fixture['article'])
-        await expect(page.locator('.msc-coverage--embed li')).to_have_count(3)
+        await expect(page.locator('.msc-coverage--embed li')).to_have_count(4)
 
         await page.goto(config['WORDPRESS_URL'].rstrip('/') + '/wp-login.php')
         await page.fill('#user_login', config['WORDPRESS_ADMIN_USER'])
@@ -56,12 +56,21 @@ async def main():
         await page.goto(fixture['home'])
         await expect(page.locator('main > .csd-trending + .msc-coverage--home')).to_have_count(1)
         milestones = page.locator('.msc-coverage--home .msc-coverage-marker')
-        await expect(milestones).to_have_count(3)
+        await expect(milestones).to_have_count(5)
         for width in (320, 390, 768, 1440):
             await page.set_viewport_size({'width': width, 'height': 900})
             assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
             positions = await milestones.evaluate_all('nodes => nodes.map(node => node.getBoundingClientRect().top)')
-            assert len(set(positions)) == (3 if width < 720 else 1), (width, positions)
+            assert len(set(positions)) == 1, (width, positions)
+        await page.set_viewport_size({'width': 390, 'height': 900})
+        rail = page.locator('.msc-coverage--home [data-coverage-rail]')
+        earlier = page.get_by_role('button', name='Show earlier updates')
+        newer = page.get_by_role('button', name='Show newer updates')
+        await expect(earlier).to_be_visible()
+        await expect(newer).to_have_attribute('aria-disabled', 'true')
+        await earlier.press('Enter')
+        await expect(newer).to_have_attribute('aria-disabled', 'false')
+        assert await rail.evaluate('element => element.scrollLeft > 0')
 
         await page.goto(fixture['layout'])
         await page.get_by_role('button', name='Restore original layout', exact=True).click()

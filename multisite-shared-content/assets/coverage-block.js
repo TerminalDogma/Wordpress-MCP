@@ -27,7 +27,7 @@
 			}
 			return el('div', useBlockProps(), el(ComboboxControl, {
 				label: 'Published coverage timeline',
-				help: 'Shows the latest three selected stories and links to the full timeline.',
+				help: 'Shows up to six recent updates and links to the full timeline.',
 				options,
 				value: attributes.id ? String(attributes.id) : null,
 				onFilterValueChange: setFilter,

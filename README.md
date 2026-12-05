@@ -104,7 +104,7 @@ With shell access to GameRevolution’s WordPress installation, run `wp eval-fil
 
 ## Editorial coverage timelines
 
-On ComingSoon, SuperHeroHype, and Reality Tea, open **Coverage Timelines** in WordPress. Select and order published stories and optionally link a person, movie, or TV show. Publish the timeline to give the story its own page. In an article, insert the **Coverage Timeline** block and choose the published timeline. The embed shows up to three recent selections and links to the full story list.
+On ComingSoon, SuperHeroHype, and Reality Tea, open **Coverage Timelines** in WordPress. Select and order published stories and optionally link a person, movie, or TV show. Publish the timeline to give the story its own page. In an article, insert the **Coverage Timeline** block and choose the published timeline. The widget shows up to six recent updates along a horizontally scrollable timeline and links to the full story list.
 
 Use **Homepage Layout** to show, hide, and drag sections into order. The move buttons offer keyboard and touch controls. Add an editorial timeline and move it under Trending or elsewhere on the homepage. On Reality Tea, the **Get the Tea spotlight** can use a timeline above the existing person profiles. The card headline and destination are editable on the timeline. **Restore original layout** restores the standard section order and clears temporary timeline placements. Layout settings apply to the current site. The existing DogTime layout uses its own template.
 

@@ -9,6 +9,7 @@ final class EditorialCoverage {
 	private const PROMO_TITLE = '_msc_coverage_promo_title';
 	private const DESTINATION = '_msc_coverage_destination';
 	public const LIMIT = 50;
+	private const WIDGET_LIMIT = 6;
 
 	public static function enabled( ?string $identity = null ): bool {
 		return in_array( $identity ?? get_option( 'msc_site_identity', '' ), array( 'a', 'b', 'f' ), true );
@@ -60,6 +61,7 @@ final class EditorialCoverage {
 		add_action( 'wp_enqueue_scripts', static function (): void {
 			if ( self::enabled() && ( is_front_page() || is_singular() ) ) {
 				wp_enqueue_style( 'msc-editorial-coverage', plugins_url( 'assets/editorial-coverage.css', MSC_FILE ), array(), self::asset_version( 'editorial-coverage.css' ) );
+				wp_register_script( 'msc-editorial-rail', plugins_url( 'assets/editorial-rail.js', MSC_FILE ), array(), self::asset_version( 'editorial-rail.js' ), true );
 			}
 		} );
 	}
@@ -221,16 +223,12 @@ final class EditorialCoverage {
 		$title = 'full' !== $context && $promo ? $promo : $topic->post_title;
 		$link = get_permalink( $topic );
 		$destination = $subject && 'tea' === $context && 'subject' === get_post_meta( $id, self::DESTINATION, true ) ? get_permalink( $subject ) : $link;
-		$art = '';
-		if ( in_array( $context, array( 'home', 'tea' ), true ) ) {
-			$thumbnail = array( 'loading' => 'lazy', 'decoding' => 'async', 'alt' => '', 'sizes' => '(max-width: 420px) 52px, 76px' );
-			$art = get_the_post_thumbnail( $id, 'medium', $thumbnail ) ?: get_the_post_thumbnail( end( $stories )->ID, 'medium', $thumbnail );
-		}
 		$recent = array_reverse( $stories );
 		if ( 'embed' === $context && is_singular( 'post' ) ) {
 			$recent = array_filter( $recent, static fn( \WP_Post $story ): bool => $story->ID !== get_queried_object_id() );
 		}
-		$items = 'full' === $context ? $stories : array_slice( $recent, 0, 3 );
+		$items = 'full' === $context ? $stories : array_slice( $recent, 0, self::WIDGET_LIMIT );
+		if ( 'full' !== $context && count( $items ) > 1 ) { wp_enqueue_script( 'msc-editorial-rail' ); }
 		ob_start();
 		include dirname( MSC_FILE ) . '/views/editorial-coverage.php';
 		return (string) ob_get_clean();

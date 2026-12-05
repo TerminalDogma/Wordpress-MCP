@@ -14,7 +14,7 @@ editorial_check( count( $stories ) === 5 && count( EditorialCoverage::articles( 
 editorial_check( (int) HomepageLayout::settings( 'f' )['spotlight'] === $topic->ID, 'Get the Tea uses the installed sample spotlight' );
 editorial_check( HomepageLayout::rows( 'f' ) === HomepageLayout::defaults( 'f' ), 'Seeding the spotlight preserves the default section order' );
 $spotlight = EditorialCoverage::render( $topic->ID, 'tea' );
-editorial_check( str_contains( $spotlight, get_permalink( $topic ) ) && substr_count( $spotlight, '<time ' ) === 3, 'The spotlight links to the hub and shows three updates' );
+editorial_check( str_contains( $spotlight, get_permalink( $topic ) ) && substr_count( $spotlight, '<time ' ) === 5 && ! str_contains( $spotlight, '<img' ), 'The spotlight shows the five dated updates without artwork and links to the hub' );
 $profile = EditorialCoverage::public_post( (int) get_post_meta( $topic->ID, EditorialCoverage::SUBJECT, true ), 'subject' );
 editorial_check( $profile && 'Alex Cho' === $profile->post_title, 'The sample timeline links to Alex Cho’s public profile' );
 update_post_meta( $topic->ID, '_msc_coverage_destination', 'subject' );
