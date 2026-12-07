@@ -84,6 +84,27 @@
 .msc-home-preset-icon { display: grid; grid-template-columns: repeat(var(--cells), minmax(0, 1fr)); gap: 2px; width: 1.15rem; height: .72rem; }
 .msc-home-preset-icon i { border: 1px solid currentColor; border-radius: 1px; }
 .msc-home-slots { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: .55rem; }
+@media (min-width: 721px) {
+	.msc-home-slots { grid-template-columns: var(--column-tracks, repeat(var(--columns), minmax(0, 1fr))); }
+}
+.msc-home-width-picker, .msc-home-width-inputs, .msc-home-width-inputs label {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: .4rem;
+}
+.msc-home-width-picker, .msc-home-width-inputs label { font-size: .76rem; font-weight: 650; }
+.msc-home-width-inputs { gap: .45rem .8rem; }
+.msc-home-width-inputs input { width: 4.5rem; }
+.msc-home-width-badge {
+	margin-inline-start: auto;
+	padding: .1rem .3rem;
+	border-radius: .25rem;
+	background: #edf3f9;
+	color: var(--board-accent);
+}
+.msc-home-width-badge:empty { display: none; }
+.msc-home-width-error { margin: 0; color: #a32626; font-size: .8rem; }
 .msc-home-slot {
 	display: flex;
 	flex-direction: column;

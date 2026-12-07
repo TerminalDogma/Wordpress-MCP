@@ -6,11 +6,20 @@ final class HomepageLayout {
 	public const OPTION = 'msc_homepage_layout';
 	public const MAX_COLUMNS = 4;
 	private const MAX_ROWS = 24;
+	private const MIN_WIDTH = 15;
 	private const PAGE = 'msc-homepage-layout';
 
 	public static function defaults( string $identity ): array {
 		return 'f' === $identity ? array( 'trending', 'weekly', 'featured', 'tea', 'latest' )
 			: array( 'trending', 'releases', 'featured', 'weekly', 'network', 'latest' );
+	}
+
+	private static function column_widths( $widths, int $columns ): ?array {
+		if ( $columns < 2 || $columns > self::MAX_COLUMNS || ! is_array( $widths ) || ! array_is_list( $widths ) || count( $widths ) !== $columns ) { return null; }
+		foreach ( $widths as $width ) {
+			if ( ! is_int( $width ) || $width < self::MIN_WIDTH ) { return null; }
+		}
+		return 100 === array_sum( $widths ) ? $widths : null;
 	}
 
 	/** Normalize the saved settings against the sections and stories available to this site. */
@@ -25,9 +34,11 @@ final class HomepageLayout {
 			$groups = array_map( static fn( $key ): array => array( $key ), array_diff( $order, (array) ( $stored['hidden'] ?? array() ) ) );
 		}
 		$rows = array();
+		$widths = array();
+		$stored_widths = (array) ( $stored['widths'] ?? array() );
 		$seen = array();
 		$topics = 0;
-		foreach ( array_slice( $groups, 0, self::MAX_ROWS ) as $group ) {
+		foreach ( array_slice( $groups, 0, self::MAX_ROWS, true ) as $index => $group ) {
 			$row = array();
 			foreach ( array_slice( (array) $group, 0, self::MAX_ROWS ) as $section ) {
 				if ( '' === $section ) { $row[] = ''; continue; }
@@ -40,12 +51,17 @@ final class HomepageLayout {
 				$row[] = $section;
 				$seen[ $section ] = true;
 			}
-			array_push( $rows, ...array_chunk( $row, self::MAX_COLUMNS ) );
+			$preserve_widths = count( $row ) === count( (array) $group );
+			foreach ( array_chunk( $row, self::MAX_COLUMNS ) as $chunk ) {
+				$rows[] = $chunk;
+				$widths[] = $preserve_widths ? self::column_widths( $stored_widths[ $index ] ?? null, count( $chunk ) ) : null;
+			}
 		}
 		$spotlight = $stored['spotlight'] ?? 0;
 		$spotlight = 'f' === $identity && is_scalar( $spotlight ) && ctype_digit( (string) $spotlight ) ? (int) $spotlight : 0;
 		return array(
 			'rows' => array_slice( $rows, 0, self::MAX_ROWS ),
+			'widths' => array_slice( $widths, 0, self::MAX_ROWS ),
 			'spotlight' => $spotlight && EditorialCoverage::TYPE === get_post_type( $spotlight ) ? $spotlight : 0,
 		);
 	}
@@ -104,11 +120,15 @@ final class HomepageLayout {
 			$encoded = $input['msc_home_rows'] ?? '';
 			$rows = is_string( $encoded ) && strlen( $encoded ) <= 8192 ? json_decode( $encoded, true, 4 ) : null;
 			if ( ! is_array( $rows ) || ! array_is_list( $rows ) || count( $rows ) > self::MAX_ROWS ) { return 'invalid'; }
-			foreach ( $rows as $row ) {
+			$encoded_widths = $input['msc_home_widths'] ?? '[]';
+			$widths = is_string( $encoded_widths ) && strlen( $encoded_widths ) <= 2048 ? json_decode( $encoded_widths, true, 4 ) : null;
+			if ( ! is_array( $widths ) || ! array_is_list( $widths ) || count( $widths ) > count( $rows ) ) { return 'invalid'; }
+			foreach ( $rows as $index => $row ) {
 				if ( ! is_array( $row ) || ! array_is_list( $row ) || ! $row || count( $row ) > self::MAX_COLUMNS || $row !== array_filter( $row, 'is_string' ) ) { return 'invalid'; }
+				if ( isset( $widths[ $index ] ) && ! self::column_widths( $widths[ $index ], count( $row ) ) ) { return 'invalid'; }
 			}
 			update_option( self::OPTION, self::settings( $identity, array(
-				'rows' => $rows, 'spotlight' => $input['msc_tea_spotlight'] ?? 0,
+				'rows' => $rows, 'widths' => $widths, 'spotlight' => $input['msc_tea_spotlight'] ?? 0,
 			) ), false );
 			return 'saved';
 		} );
@@ -134,9 +154,9 @@ final class HomepageLayout {
 				$card_names[ $key ] = $topic->post_title . ( EditorialCoverage::public_post( $topic->ID, 'topic' ) ? '' : ' (unpublished)' );
 			}
 		}
-		$board = array( 'rows' => $layout['rows'], 'sections' => array_keys( $section_names ), 'labels' => array_map( array( Presentation::class, 'text' ), $card_names ),
+		$board = array( 'rows' => $layout['rows'], 'widths' => $layout['widths'], 'sections' => array_keys( $section_names ), 'labels' => array_map( array( Presentation::class, 'text' ), $card_names ),
 			'optional' => array_map( static fn( array $module ): string => $module['description'], $optional ),
-			'maxColumns' => self::MAX_COLUMNS, 'maxRows' => self::MAX_ROWS );
+			'maxColumns' => self::MAX_COLUMNS, 'maxRows' => self::MAX_ROWS, 'minWidth' => self::MIN_WIDTH );
 		$message = array(
 			'saved' => 'Homepage layout saved.', 'reset' => 'Original homepage layout restored.',
 			'conflict' => 'Someone updated the homepage while this screen was open. Review the current layout and save again.',
@@ -147,12 +167,13 @@ final class HomepageLayout {
 		<div class="wrap msc-editorial-wrap">
 			<h1>Homepage Layout <a class="page-title-action" href="<?php echo esc_url( home_url( '/' ) ); ?>">View homepage</a></h1>
 			<?php if ( is_string( $status ) && isset( $message[ $status ] ) ) { ?><div class="notice notice-info is-dismissible"><p><?php echo esc_html( $message[ $status ] ); ?></p></div><?php } ?>
-			<p>Choose a column layout for each row. Click an empty column to add a section, or drag a section to another column.</p>
+			<p>Choose how many columns each row has and set their desktop widths. Click an empty column to add a section, or drag a section to another column.</p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<?php wp_nonce_field( 'msc_homepage_layout' ); ?>
 				<input type="hidden" name="action" value="msc_save_homepage_layout">
 				<input type="hidden" name="layout_token" value="<?php echo esc_attr( self::token() ); ?>">
 				<input type="hidden" name="msc_home_rows" value="">
+				<input type="hidden" name="msc_home_widths" value="">
 				<noscript><p>Enable JavaScript to edit the homepage layout.</p></noscript>
 				<div class="msc-home-board" data-msc-home-board="<?php echo esc_attr( wp_json_encode( $board ) ); ?>" hidden>
 					<div class="msc-home-move-notice" data-home-move-notice hidden>
@@ -185,7 +206,7 @@ final class HomepageLayout {
 				<?php } ?>
 				<p class="msc-editorial-save">
 					<button type="submit" class="button button-primary" name="layout_action" value="save" disabled>Save homepage layout</button>
-					<button type="submit" class="button" name="layout_action" value="reset">Restore original layout</button>
+					<button type="submit" class="button" name="layout_action" value="reset" formnovalidate>Restore original layout</button>
 				</p>
 			</form>
 		</div>

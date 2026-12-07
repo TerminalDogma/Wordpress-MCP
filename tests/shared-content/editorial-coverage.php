@@ -40,6 +40,10 @@ $settings = HomepageLayout::settings( 'f', array( 'rows' => array( array( 'trend
 editorial_check( $settings['rows'] === array( array( 'trending', $place, 'weekly', 'latest' ), array( 'tea' ) ), 'Custom rows support four columns, keep overflow sections, and reject duplicates and unknown sections' );
 editorial_check( array() === HomepageLayout::settings( 'f', array( 'rows' => array() ) )['rows'], 'Removing every section does not restore the defaults' );
 editorial_check( array( array( 'trending', '' ), array( '' ) ) === HomepageLayout::settings( 'f', array( 'rows' => array( array( 'trending', '' ), array( '' ) ) ) )['rows'], 'The editor retains empty column slots and rows after saving' );
+$weighted_rows = array( array( 'trending', '' ), array( 'featured', 'tea', 'weekly' ), array( 'latest' ) );
+$widths = array( array( 75, 25 ), array( 48, 30, 22 ), null );
+editorial_check( HomepageLayout::settings( 'f', array( 'rows' => $weighted_rows, 'widths' => $widths ) )['widths'] === $widths, 'Valid desktop widths stay aligned to the original slots, including empty slots' );
+editorial_check( HomepageLayout::settings( 'f', array( 'rows' => $weighted_rows, 'widths' => array( array( 75, 24 ), array( 51, '30', 19 ) ) ) )['widths'] === array( null, null, null ), 'Malformed and mismatched widths fall back to equal columns' );
 editorial_check( array( array( 'weekly' ) ) === HomepageLayout::settings( 'c', array( 'rows' => array( array( 'weekly', $place ) ) ) )['rows'], 'Games homepages exclude unsupported editorial timelines' );
 editorial_check( ! EditorialCoverage::enabled( 'e' ) && EditorialCoverage::enabled( 'a' ) && EditorialCoverage::enabled( 'b' ), 'Movie and TV sites support the timeline and DogTime stays on its existing homepage' );
 $modules = HomepageModules::available( 'f' );

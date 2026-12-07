@@ -8,7 +8,8 @@ $identity = $preview ? 'a' : msc_network_homepage_identity();
 $is_realitytea = 'f' === $identity;
 $profile = NetworkSites::profiles()[ $identity ];
 $settings = msc_network_homepage_sections( $identity );
-$rows = HomepageLayout::rows( $identity, $preview );
+$homepage = HomepageLayout::settings( $identity, $preview ? array() : null );
+$rows = $homepage['rows'];
 $layout = array_merge( array(), ...$rows );
 $modules = array_intersect_key( HomepageModules::available( $identity ), array_flip( $layout ) );
 $brand = $profile['name'];
@@ -241,24 +242,30 @@ $sections['latest'] = static function () use ( $latest, $story_card ): void {
 			get_template_part( 'parts/homepage-module', null, array( 'key' => $section, 'module' => $modules[ $section ] ) );
 		}
 	};
-	foreach ( $rows as $row ) {
+	foreach ( $rows as $index => $row ) {
 		if ( 1 === count( $row ) ) {
 			$render_section( $row[0] );
 			continue;
 		}
 		$panels = array();
-		foreach ( $row as $section ) {
+		$tracks = array();
+		$widths = $homepage['widths'][ $index ];
+		foreach ( $row as $column => $section ) {
+			if ( '' === $section ) { continue; }
 			ob_start();
 			$render_section( $section );
 			$html = trim( (string) ob_get_clean() );
-			if ( $html ) { $panels[] = $html; }
+			if ( $html ) {
+				$panels[] = $html;
+				if ( $widths ) { $tracks[] = sprintf( 'minmax(0, %dfr)', $widths[ $column ] ); }
+			}
 		}
 		if ( count( $panels ) <= 1 ) {
 			echo $panels[0] ?? '';
 			continue;
 		}
 		?>
-		<div class="csd-frame csd-home-row" data-columns="<?php echo esc_attr( count( $panels ) ); ?>">
+		<div class="csd-frame csd-home-row" data-columns="<?php echo esc_attr( count( $panels ) ); ?>"<?php if ( $tracks ) { ?> style="--home-tracks: <?php echo esc_attr( implode( ' ', $tracks ) ); ?>"<?php } ?>>
 			<?php foreach ( $panels as $panel ) { ?><div class="csd-home-panel"><?php echo $panel; ?></div><?php } ?>
 		</div>
 	<?php } ?>

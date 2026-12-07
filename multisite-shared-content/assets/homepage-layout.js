@@ -2,14 +2,21 @@ document.addEventListener('DOMContentLoaded', () => {
 	const board = document.querySelector('[data-msc-home-board]');
 	if (!board) return;
 
-	const {rows, sections, labels, optional, maxColumns, maxRows} = JSON.parse(board.dataset.mscHomeBoard);
+	const {rows, widths, sections, labels, optional, maxColumns, maxRows, minWidth} = JSON.parse(board.dataset.mscHomeBoard);
 	const canvas = board.querySelector('[data-home-canvas]');
 	const addRow = board.querySelector('[data-home-add-row]');
 	const status = board.querySelector('[data-home-status]');
 	const moveNotice = board.querySelector('[data-home-move-notice]');
 	const dialog = board.querySelector('[data-home-dialog]');
 	const library = board.querySelector('[data-home-library]');
-	const field = board.closest('form').elements.msc_home_rows;
+	const form = board.closest('form');
+	const save = form.querySelector('[value="save"]');
+	const widthPresets = {
+		2: [[75, 25], [25, 75], [67, 33], [33, 67], [60, 40], [40, 60]],
+		3: [[50, 25, 25], [25, 50, 25], [25, 25, 50]],
+		4: [[40, 20, 20, 20], [20, 40, 20, 20], [20, 20, 40, 20], [20, 20, 20, 40]],
+	};
+	const customRows = new WeakSet();
 	let moving, dragging, destination;
 
 	const element = (tag, className, text = '') => {
@@ -32,9 +39,63 @@ document.addEventListener('DOMContentLoaded', () => {
 	const focusSlot = ({row, column}) => {
 		(canvas.querySelector(`[data-row="${row}"][data-column="${column}"] button`) || addRow).focus();
 	};
+	const validWidths = (values, count) => !values || (
+		values.length === count && values.every(value => Number.isInteger(value) && value >= minWidth) &&
+		values.reduce((total, value) => total + value, 0) === 100
+	);
+	const equalWidths = count => {
+		const base = Math.floor(100 / count);
+		return Array.from({length: count}, (_, index) => base + (index < 100 % count ? 1 : 0));
+	};
+	const formatPreset = values => values.join(' / ');
+
+	function syncWidths() {
+		form.elements.msc_home_rows.value = JSON.stringify(rows);
+		form.elements.msc_home_widths.value = JSON.stringify(widths);
+		save.disabled = false;
+		canvas.querySelectorAll('[data-home-row]').forEach(group => {
+			const row = Number(group.dataset.homeRow);
+			const values = widths[row];
+			const valid = validWidths(values, rows[row].length);
+			const slots = group.querySelector('.msc-home-slots');
+			const error = group.querySelector('[data-home-width-error]');
+			slots.style.setProperty('--column-tracks', valid && values ? values.map(value => `minmax(0, ${value}fr)`).join(' ') : '');
+			group.querySelectorAll('[data-home-width-badge]').forEach((badge, index) => {
+				badge.textContent = valid && values ? `${values[index]}%` : '';
+			});
+			if (error) {
+				const message = valid ? '' : `Enter whole percentages of at least ${minWidth}% that add up to 100%.`;
+				if (error.textContent !== message) error.textContent = message;
+			}
+			if (!valid) save.disabled = true;
+		});
+	}
+
+	function widthPicker(row, columns) {
+		const picker = element('div', 'msc-home-width-picker');
+		const label = element('label', '', 'Desktop widths');
+		const select = element('select', '');
+		select.id = `msc-home-widths-${row}`;
+		select.dataset.homeWidths = '';
+		label.htmlFor = select.id;
+		const presets = widthPresets[columns.length];
+		const current = widths[row];
+		const selectedPreset = current && presets.some(preset => formatPreset(preset) === formatPreset(current));
+		if (current && !selectedPreset) customRows.add(columns);
+		const addOption = (value, title) => {
+			const option = element('option', '', title);
+			option.value = value;
+			select.append(option);
+		};
+		addOption('equal', 'Equal widths');
+		presets.forEach(preset => addOption(formatPreset(preset), preset.map(value => `${value}%`).join(' / ')));
+		addOption('custom', 'Custom percentages');
+		select.value = customRows.has(columns) ? 'custom' : current ? formatPreset(current) : 'equal';
+		picker.append(label, select);
+		return picker;
+	}
 
 	function render() {
-		field.value = JSON.stringify(rows);
 		addRow.disabled = rows.length >= maxRows;
 		board.classList.toggle('is-moving', Boolean(moving));
 		moveNotice.hidden = !moving;
@@ -65,6 +126,7 @@ document.addEventListener('DOMContentLoaded', () => {
 				presets.append(preset);
 			}
 			bar.append(presets);
+			if (columns.length > 1) bar.append(widthPicker(row, columns));
 			const rowActions = element('div', 'msc-home-row-actions');
 			const up = button('Up', 'row-up', `Move row ${row + 1} up`);
 			const down = button('Down', 'row-down', `Move row ${row + 1} down`);
@@ -73,6 +135,25 @@ document.addEventListener('DOMContentLoaded', () => {
 			rowActions.append(up, down, button('Remove row', 'remove-row', `Remove row ${row + 1}`));
 			bar.append(rowActions);
 			group.append(bar);
+			if (customRows.has(columns)) {
+				const inputs = element('div', 'msc-home-width-inputs');
+				columns.forEach((_, column) => {
+					const label = element('label', '', `Column ${column + 1} width (%)`);
+					const field = element('input', '');
+					field.type = 'number';
+					field.min = minWidth;
+					field.max = 100 - minWidth * (columns.length - 1);
+					field.step = 1;
+					field.value = Number.isFinite(widths[row][column]) ? widths[row][column] : '';
+					field.dataset.homeWidth = column;
+					label.append(field);
+					inputs.append(label);
+				});
+				const error = element('p', 'msc-home-width-error');
+				error.dataset.homeWidthError = '';
+				error.setAttribute('role', 'status');
+				group.append(inputs, error);
+			}
 
 			const slots = element('div', 'msc-home-slots');
 			slots.style.setProperty('--columns', columns.length);
@@ -82,6 +163,9 @@ document.addEventListener('DOMContentLoaded', () => {
 				slot.dataset.row = row;
 				slot.dataset.column = column;
 				const caption = element('div', 'msc-home-slot-caption', `Column ${column + 1}`);
+				const badge = element('span', 'msc-home-width-badge');
+				badge.dataset.homeWidthBadge = '';
+				caption.append(badge);
 				slot.append(caption);
 				if (moving) {
 					const source = sameSlot(moving, position);
@@ -106,6 +190,7 @@ document.addEventListener('DOMContentLoaded', () => {
 			canvas.append(group);
 		});
 		if (!rows.length) canvas.append(element('p', 'msc-home-empty', 'Add a row to start building this homepage.'));
+		syncWidths();
 	}
 
 	function exchange(source, target) {
@@ -176,12 +261,37 @@ document.addEventListener('DOMContentLoaded', () => {
 		}
 	});
 
+	canvas.addEventListener('change', event => {
+		const picker = event.target.closest('[data-home-widths]');
+		if (!picker) return;
+		const row = Number(picker.closest('[data-home-row]').dataset.homeRow);
+		const columns = rows[row];
+		if (picker.value === 'custom') {
+			customRows.add(columns);
+			widths[row] ??= equalWidths(columns.length);
+		} else {
+			customRows.delete(columns);
+			widths[row] = widthPresets[columns.length].find(preset => formatPreset(preset) === picker.value)?.slice() || null;
+		}
+		render();
+		canvas.querySelector(picker.value === 'custom'
+			? `[data-home-row="${row}"] [data-home-width="0"]`
+			: `#msc-home-widths-${row}`).focus();
+	});
+	canvas.addEventListener('input', event => {
+		const input = event.target.closest('[data-home-width]');
+		if (!input) return;
+		const row = Number(input.closest('[data-home-row]').dataset.homeRow);
+		widths[row][Number(input.dataset.homeWidth)] = input.valueAsNumber;
+		syncWidths();
+	});
 	board.addEventListener('click', event => {
 		const control = event.target.closest('[data-home-action], [data-home-add-row], [data-home-close]');
 		if (!control) return;
 		if (control === addRow) {
 			moving = null;
 			rows.push(['']);
+			widths.push(null);
 			render();
 			focusSlot({row: rows.length - 1, column: 0});
 			return;
@@ -228,16 +338,21 @@ document.addEventListener('DOMContentLoaded', () => {
 		moving = null;
 		if (action === 'columns') {
 			const count = Number(control.dataset.columns);
-			rows[row] = Array.from({length: count}, (_, index) => rows[row][index] || '');
+			if (count !== rows[row].length) {
+				rows[row] = Array.from({length: count}, (_, index) => rows[row][index] || '');
+				widths[row] = null;
+			}
 			render();
 			canvas.querySelector(`[data-home-row="${row}"] [data-columns="${count}"]`).focus();
 		} else if (action === 'remove-row') {
 			rows.splice(row, 1);
+			widths.splice(row, 1);
 			render();
 			focusSlot({row: Math.min(row, rows.length - 1), column: 0});
 		} else {
 			const target = row + (action === 'row-up' ? -1 : 1);
 			[rows[row], rows[target]] = [rows[target], rows[row]];
+			[widths[row], widths[target]] = [widths[target], widths[row]];
 			render();
 			canvas.querySelector(`[data-home-row="${target}"] .msc-home-row-bar button:not(:disabled)`).focus();
 			status.textContent = `Row ${row + 1} moved to position ${target + 1}.`;
@@ -280,5 +395,4 @@ document.addEventListener('DOMContentLoaded', () => {
 
 	render();
 	board.hidden = false;
-	board.closest('form').querySelector('[value="save"]').disabled = false;
 });
