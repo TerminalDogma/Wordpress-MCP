@@ -67,10 +67,12 @@
 }
 .csd-home-row[data-columns="3"] { --home-columns: 3; }
 .csd-home-row[data-columns="4"] { --home-columns: 4; }
+/* Use the editor's proportions on wide screens. Narrower layouts keep the equal or stacked tracks below. */
 @media (min-width: 1051px) {
     .csd-home-row { grid-template-columns: var(--home-tracks, repeat(var(--home-columns), minmax(0, 1fr))); }
 }
 .csd-home-panel { min-width: 0; container-type: inline-size; }
+/* Each panel responds to its own column width, even when the rest of the page is wide. */
 .csd-home-panel > section {
     box-sizing: border-box;
     margin-block: 0;

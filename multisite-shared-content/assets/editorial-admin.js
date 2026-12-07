@@ -127,6 +127,7 @@ document.addEventListener('DOMContentLoaded', () => {
 					const pick = button(item.title, 'data-msc-pick');
 					pick.addEventListener('click', () => {
 						const value = prefix + item.id;
+						// Let a host such as the homepage board handle placement before falling back to list editing.
 						const selection = new CustomEvent('msc:editorial-pick', {
 							bubbles: true, cancelable: true, detail: {value, title: item.title}
 						});

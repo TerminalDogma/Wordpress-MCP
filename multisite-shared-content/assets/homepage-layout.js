@@ -2,6 +2,7 @@ document.addEventListener('DOMContentLoaded', () => {
 	const board = document.querySelector('[data-msc-home-board]');
 	if (!board) return;
 
+	// These two arrays share row indexes. Widths belong to the slots, so swapping sections leaves the proportions alone.
 	const {rows, widths, sections, labels, optional, maxColumns, maxRows, minWidth} = JSON.parse(board.dataset.mscHomeBoard);
 	const canvas = board.querySelector('[data-home-canvas]');
 	const addRow = board.querySelector('[data-home-add-row]');
@@ -16,6 +17,7 @@ document.addEventListener('DOMContentLoaded', () => {
 		3: [[50, 25, 25], [25, 50, 25], [25, 25, 50]],
 		4: [[40, 20, 20, 20], [20, 40, 20, 20], [20, 20, 40, 20], [20, 20, 20, 40]],
 	};
+	// Keep the custom editor open when its values match a preset or the entire row moves.
 	const customRows = new WeakSet();
 	let moving, dragging, destination;
 
@@ -50,6 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
 	const formatPreset = values => values.join(' / ');
 
 	function syncWidths() {
+		// Update the preview in place so typing a percentage keeps focus and the current input value.
 		form.elements.msc_home_rows.value = JSON.stringify(rows);
 		form.elements.msc_home_widths.value = JSON.stringify(widths);
 		save.disabled = false;
@@ -96,6 +99,7 @@ document.addEventListener('DOMContentLoaded', () => {
 	}
 
 	function render() {
+		// Rebuild after structural changes. The action that triggered the rebuild restores focus to the relevant control.
 		addRow.disabled = rows.length >= maxRows;
 		board.classList.toggle('is-moving', Boolean(moving));
 		moveNotice.hidden = !moving;
@@ -252,6 +256,7 @@ document.addEventListener('DOMContentLoaded', () => {
 		if (destination) focusSlot(destination);
 		destination = null;
 	});
+	// The shared picker normally adds an item to a list. The board places it into the active column instead.
 	dialog.addEventListener('msc:editorial-pick', event => {
 		event.preventDefault();
 		const {value, title} = event.detail;
@@ -340,6 +345,7 @@ document.addEventListener('DOMContentLoaded', () => {
 			const count = Number(control.dataset.columns);
 			if (count !== rows[row].length) {
 				rows[row] = Array.from({length: count}, (_, index) => rows[row][index] || '');
+				// The old percentages describe a different set of slots. Begin the new layout with equal widths.
 				widths[row] = null;
 			}
 			render();

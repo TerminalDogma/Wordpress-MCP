@@ -58,30 +58,79 @@ final class ReleaseCalendar {
         $range = self::range( $month, $view, $anchor );
         return array( 'month' => $month ) + self::collect( $range, $type, $platform, $region, $service );
     }
-    /** Read an exact date window with an exclusive end, using the same public release rules as the calendar. */
-    public static function between( string $start, string $end, string $type = '' ): array {
+    /**
+     * Read an exact date window with an exclusive end using the public release rules.
+     * A list of content types lets a consumer narrow the index query before records are hydrated.
+     *
+     * @param string|list<string> $type A type, a list of types, or an empty string for all enabled types.
+     */
+    public static function between( string $start, string $end, string|array $type = '' ): array {
         if ( ! self::date( $start ) || ! self::date( $end ) || $end <= $start ) {
             throw new \InvalidArgumentException( 'Choose a valid release date range.' );
         }
         return self::collect( compact( 'start', 'end' ), $type, '', '', '' )['events'];
     }
-    private static function collect( array $range, string $type, string $platform, string $region, string $service ): array {
+
+    private static function collect( array $range, string|array $type, string $platform, string $region, string $service ): array {
         $directory = StreamingServices::directory();
-        if ( $service && ! isset( $directory[ $service ] ) ) { throw new \InvalidArgumentException( 'Choose a published streaming service.' ); }
-        $types = array_values( array_filter( array_keys( self::FIELDS ), static fn( $t ) => Schema::enabled( $t ) ) );
-        if ( $type && ! in_array( $type, $types, true ) ) { throw new \InvalidArgumentException( 'This content type is not available on this site.' ); } if ( $type ) { $types = array( $type ); }
-        $result = array( 'events' => array(), 'platforms' => array(), 'regions' => array(), 'types' => $types, 'services' => $directory ) + $range; if ( ! $types ) { return $result; }
-        global $wpdb; $lookup = Database::table( 'lookup' ); $records = Database::table( 'records' ); $maps = Database::table( 'maps' );
-        $args = array_merge( array( get_current_blog_id(), $range['start'], $range['end'] ), $types );
-        $sql = "SELECT DISTINCT r.id FROM $lookup l INNER JOIN $records r ON r.id=l.record_id INNER JOIN $maps m ON m.record_id=r.id AND m.site_id=l.site_id INNER JOIN $wpdb->posts p ON p.ID=m.post_id WHERE l.site_id=%d AND l.field LIKE 'cal:%%' AND l.text_value>=%s AND l.text_value<%s AND r.state='active' AND m.status='publish' AND m.suppressed=0 AND p.post_status='publish' AND p.post_password='' AND r.type IN (" . implode( ',', array_fill( 0, count( $types ), '%s' ) ) . ') ORDER BY r.id';
+        if ( $service && ! isset( $directory[ $service ] ) ) {
+            throw new \InvalidArgumentException( 'Choose a published streaming service.' );
+        }
+        $types = array_values( array_filter( array_keys( self::FIELDS ), array( Schema::class, 'enabled' ) ) );
+        if ( '' !== $type ) {
+            $requested = is_array( $type ) ? $type : array( $type );
+            foreach ( $requested as $candidate ) {
+                if ( ! in_array( $candidate, $types, true ) ) {
+                    throw new \InvalidArgumentException( 'This content type is not available on this site.' );
+                }
+            }
+            $types = array_values( array_unique( $requested ) );
+        }
+        $result = array(
+            'events' => array(),
+            'platforms' => array(),
+            'regions' => array(),
+            'types' => $types,
+            'services' => $directory,
+        ) + $range;
+        if ( ! $types ) {
+            return $result;
+        }
+
+        // Check both the shared mapping and the native post before resolving candidate records.
+        global $wpdb;
+        $site_id = get_current_blog_id();
+        $lookup = Database::table( 'lookup' );
+        $records = Database::table( 'records' );
+        $maps = Database::table( 'maps' );
+        $type_placeholders = implode( ', ', array_fill( 0, count( $types ), '%s' ) );
+        $args = array_merge( array( $site_id, $range['start'], $range['end'] ), $types );
+        $sql = "SELECT DISTINCT r.id FROM $lookup l
+                INNER JOIN $records r ON r.id = l.record_id
+                INNER JOIN $maps m ON m.record_id = r.id AND m.site_id = l.site_id
+                INNER JOIN $wpdb->posts p ON p.ID = m.post_id
+                WHERE l.site_id = %d AND l.field LIKE 'cal:%%' AND l.text_value >= %s AND l.text_value < %s
+                AND r.state = 'active' AND m.status = 'publish' AND m.suppressed = 0
+                AND p.post_status = 'publish' AND p.post_password = '' AND r.type IN ($type_placeholders)
+                ORDER BY r.id";
         $ids = $wpdb->get_col( $wpdb->prepare( $sql, ...$args ) );
         $parents = array();
         foreach ( $ids as $id ) {
-            $r = Presentation::record( (int) $id ); if ( ! $r || ! NetworkSites::show_in_catalog( $r ) ) { continue; }
-            $parent = null; $show_title = ''; $parent_url = ''; $parent_field = 'msc_comic_issue' === $r['type'] ? 'parent_comic' : 'parent_show'; $parent_type = 'msc_comic_issue' === $r['type'] ? 'msc_comic' : 'msc_show'; $parent_uuid = $r['data'][ $parent_field ] ?? '';
+            $r = Presentation::record( (int) $id );
+            if ( ! $r || ! NetworkSites::show_in_catalog( $r ) ) {
+                continue;
+            }
+            $parent = null;
+            $show_title = '';
+            $parent_url = '';
+            $is_comic_issue = 'msc_comic_issue' === $r['type'];
+            $parent_field = $is_comic_issue ? 'parent_comic' : 'parent_show';
+            $parent_type = $is_comic_issue ? 'msc_comic' : 'msc_show';
+            $parent_uuid = $r['data'][ $parent_field ] ?? '';
             if ( in_array( $r['type'], array( 'msc_episode', 'msc_comic_issue' ), true ) && is_string( $parent_uuid ) && $parent_uuid ) {
                 $parent_key = $parent_type . ':' . $parent_uuid;
                 if ( ! array_key_exists( $parent_key, $parents ) ) {
+                    // Several episodes may share a parent. Cache missing or hidden parents too.
                     $parent = Presentation::record( $parent_uuid );
                     $parents[ $parent_key ] = $parent && $parent_type === $parent['type'] && '' === get_post_field( 'post_password', (int) $parent['mapping']['post_id'] ) ? $parent : null;
                 }
@@ -92,19 +141,50 @@ final class ReleaseCalendar {
                     Attribution::collect( $parent, array( 'title' ) );
                 }
             }
-            foreach ( self::events( $r, get_current_blog_id() ) as $event ) {
-                if ( $event['date'] < $range['start'] || $event['date'] >= $range['end'] ) { continue; } $result['platforms'] = array_merge( $result['platforms'], $event['platforms'] ); if ( $event['region'] ) { $result['regions'][] = $event['region']; }
-                if ( $platform && ! in_array( $platform, $event['platforms'], true ) || $region && $region !== $event['region'] ) { continue; }
+            foreach ( self::events( $r, $site_id ) as $event ) {
+                // A single record can have several release dates. Filter the dates after selecting records.
+                if ( $event['date'] < $range['start'] || $event['date'] >= $range['end'] ) {
+                    continue;
+                }
+                array_push( $result['platforms'], ...$event['platforms'] );
+                if ( $event['region'] ) {
+                    $result['regions'][] = $event['region'];
+                }
+                if ( ( $platform && ! in_array( $platform, $event['platforms'], true ) ) || ( $region && $region !== $event['region'] ) ) {
+                    continue;
+                }
                 $services = array();
-                if ( in_array( $r['type'], array( 'msc_show', 'msc_episode' ), true ) || 'msc_movie' === $r['type'] && 'streaming_release_date' === $event['field'] ) { $services = StreamingServices::for_record( $r, $directory, $parent ); }
-                if ( $service && ! in_array( $service, array_column( $services, 'uuid' ), true ) ) { continue; }
-                foreach ( $services as $entry ) { Attribution::collect_media( (array) $entry['logo_ref'], $entry['title'] ); }
+                // Movie service assignments apply only to the streaming date.
+                if ( in_array( $r['type'], array( 'msc_show', 'msc_episode' ), true ) || ( 'msc_movie' === $r['type'] && 'streaming_release_date' === $event['field'] ) ) {
+                    $services = StreamingServices::for_record( $r, $directory, $parent );
+                }
+                if ( $service && ! in_array( $service, array_column( $services, 'uuid' ), true ) ) {
+                    continue;
+                }
+                foreach ( $services as $entry ) {
+                    Attribution::collect_media( (array) $entry['logo_ref'], $entry['title'] );
+                }
                 Attribution::collect( $r, array( $event['field'] ) );
-                $event += array( 'title' => $r['data']['title'] ?? '(Untitled)', 'url' => Presentation::url( $r ), 'type' => $r['type'], 'uuid' => $r['uuid'], 'show_title' => $show_title, 'parent_url' => $parent_url, 'services' => $services ); $result['events'][] = $event;
+                $result['events'][] = $event + array(
+                    'title' => $r['data']['title'] ?? '(Untitled)',
+                    'url' => Presentation::url( $r ),
+                    'type' => $r['type'],
+                    'uuid' => $r['uuid'],
+                    'show_title' => $show_title,
+                    'parent_url' => $parent_url,
+                    'services' => $services,
+                );
             }
         }
-        foreach ( array( 'platforms', 'regions' ) as $key ) { $result[ $key ] = array_values( array_unique( $result[ $key ] ) ); natcasesort( $result[ $key ] ); $result[ $key ] = array_values( $result[ $key ] ); }
-        usort( $result['events'], static fn( $a, $b ) => array( $a['date'], $a['title'], $a['kind'], $a['id'] ) <=> array( $b['date'], $b['title'], $b['kind'], $b['id'] ) ); return $result;
+        foreach ( array( 'platforms', 'regions' ) as $key ) {
+            $options = array_unique( $result[ $key ] );
+            natcasesort( $options );
+            $result[ $key ] = array_values( $options );
+        }
+        usort( $result['events'], static fn( array $a, array $b ): int =>
+            array( $a['date'], $a['title'], $a['kind'], $a['id'] ) <=> array( $b['date'], $b['title'], $b['kind'], $b['id'] )
+        );
+        return $result;
     }
     private static function filters( array $args ): array {
         $month = $args['month'] ?? wp_date( 'Y-m' ); self::month( $month ); $out = array( 'month' => $month );

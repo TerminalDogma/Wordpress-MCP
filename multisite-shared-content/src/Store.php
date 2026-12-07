@@ -1,6 +1,7 @@
 <?php
 namespace MSC;
 
+/** Network records, local mappings and overrides. Editors and importers share these write paths. */
 final class Store {
 	public function get( $id ): ?array {
 		global $wpdb;
@@ -22,6 +23,7 @@ final class Store {
 			return $r;
 		} );
 	}
+	/** Save a versioned change with its revision, index and queued propagation in one transaction. */
 	public function update( $id, array $data, int $version, ?string $state = null ): array {
 		$r = $this->get( $id );
 		if ( ! $r ) { throw new \InvalidArgumentException( 'Record not found.' ); }
@@ -71,10 +73,12 @@ final class Store {
 		foreach ( $rows as $row ) { $result[ $row['field'] ] = json_decode( $row['value'], true, 64, JSON_THROW_ON_ERROR ); }
 		return $result;
 	}
+	/** Return the mapping, original global values and effective values for the requested site. */
 	public function resolved( $id, ?int $site = null ): ?array {
 		$r = $this->get( $id );
 		if ( ! $r ) { return null; }
 		$site = $site ?? get_current_blog_id(); $r['mapping'] = $this->mapping( (int) $r['id'], $site );
+		// Both edits to the shared record and edits on this site change the cache key.
 		$key = get_current_network_id() . ':' . $r['id'] . ':' . $site . ':' . $r['version'] . ':' . ( $r['mapping']['local_version'] ?? 0 );
 		$cached = wp_cache_get( $key, 'msc_resolved' );
 		$r['overrides'] = false === $cached ? $this->overrides( (int) $r['id'], $site ) : $cached;
@@ -86,6 +90,7 @@ final class Store {
 		}
 		return $r;
 	}
+	/** Save overrides and publication for the current site. Reset fields inherit their network values again. */
 	public function local( $id, array $values, array $reset, int $version, ?string $status = null ): array {
 		$r = $this->get( $id );
 		if ( ! $r ) { throw new \InvalidArgumentException( 'Record not found.' ); }

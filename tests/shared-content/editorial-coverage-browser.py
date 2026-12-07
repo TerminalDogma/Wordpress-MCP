@@ -24,15 +24,18 @@ async def main():
         if os.environ.get('MSC_BROWSER_EXECUTABLE'):
             options['executable_path'] = os.environ['MSC_BROWSER_EXECUTABLE']
         browser = await playwright.chromium.launch(**options)
-        page = await browser.new_page(viewport={'width': 1440, 'height': 900})
+        context = await browser.new_context(viewport={'width': 1440, 'height': 900})
+        page = await context.new_page()
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         await page.goto(fixture['home'])
         await expect(page.locator('#get-the-tea .msc-coverage--tea')).to_have_count(1)
+        await expect(page.locator('head link[id="msc-editorial-coverage-css"]')).to_have_count(1)
         await page.goto(fixture['hub'])
         await expect(page.locator('.msc-coverage--full li')).to_have_count(5)
         await page.goto(fixture['article'])
         await expect(page.locator('.msc-coverage--embed li')).to_have_count(4)
+        await expect(page.locator('head link[id="msc-editorial-coverage-css"]')).to_have_count(1)
 
         await page.goto(config['WORDPRESS_URL'].rstrip('/') + '/wp-login.php')
         await page.fill('#user_login', config['WORDPRESS_ADMIN_USER'])
@@ -136,6 +139,7 @@ async def main():
         await page.goto(fixture['home'])
         await expect(page.locator('main > .msc-coverage--home')).to_have_count(0)
         await expect(page.locator('main > .csd-trending + .csd-week')).to_have_count(1)
+        await expect(page.locator('link[id="msc-editorial-coverage-css"]')).to_have_count(0)
         await page.goto(fixture['layout'])
         await page.get_by_role('button', name='Add row', exact=True).click()
         await page.get_by_role('button', name='Add section to row 6, column 1').click()
@@ -146,8 +150,15 @@ async def main():
         await expect(interviews.get_by_role('link', name='Homepage interview fixture')).to_be_visible()
         await expect(interviews.get_by_text('Private homepage interview fixture')).to_have_count(0)
         await page.goto(fixture['layout'])
+        stale_tab = await context.new_page()
+        await stale_tab.goto(fixture['layout'])
         await page.get_by_role('button', name='Restore original layout', exact=True).click()
         await page.wait_for_url('**layout=reset')
+        await stale_tab.get_by_role('button', name='Save homepage layout', exact=True).click()
+        await stale_tab.wait_for_url('**layout=conflict')
+        await stale_tab.close()
+        await page.goto(fixture['home'])
+        await expect(page.locator('[data-home-module="interviews"]')).to_have_count(0)
         assert not errors, errors
         await browser.close()
     print('PASS: Public hub and article embed, add/remove and reorder sections, two through four columns, responsive stacking, timeline controls, optional modules, and reset.')

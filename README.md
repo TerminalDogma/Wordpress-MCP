@@ -2,6 +2,8 @@
 
 A Docker Compose installation of **WordPress 7.1.4**, MariaDB, and **Advanced Custom Fields Free 6.8.10**. This repository contains the configuration and setup automation; a running site needs Docker or a PHP/database hosting service. GitHub Pages cannot run this installation.
 
+Start with the [maintainer guide](docs/maintainer-guide.md) for the code map, data flow, homepage layout, and verification commands.
+
 ## Comic Books on SuperHeroHype
 
 Version 2.8.0 adds [story timelines](docs/timelines.md), including an editable MCU example with movie and TV columns, phase colors and relative dates.

@@ -10,6 +10,9 @@ final class EditorialCoverage {
 	private const DESTINATION = '_msc_coverage_destination';
 	public const LIMIT = 50;
 	private const WIDGET_LIMIT = 6;
+	private const STORY_TYPES = array( 'post', 'msc_review' );
+	private const SUBJECT_TYPES = array( 'msc_person', 'msc_movie', 'msc_show' );
+	public const STYLESHEET = 'msc-editorial-coverage';
 
 	public static function enabled( ?string $identity = null ): bool {
 		return in_array( $identity ?? get_option( 'msc_site_identity', '' ), array( 'a', 'b', 'f' ), true );
@@ -39,9 +42,16 @@ final class EditorialCoverage {
 			add_shortcode( 'msc_coverage', static function ( $attrs ): string {
 				return self::render( self::id( ( (array) $attrs )['id'] ?? null ), 'embed' );
 			} );
-			wp_register_script( 'msc-coverage-block', plugins_url( 'assets/coverage-block.js', MSC_FILE ),
-				array( 'wp-blocks', 'wp-block-editor', 'wp-components', 'wp-data', 'wp-core-data', 'wp-element', 'wp-html-entities' ), self::asset_version( 'coverage-block.js' ), true );
 			if ( self::enabled() ) {
+				wp_register_style( self::STYLESHEET, plugins_url( 'assets/editorial-coverage.css', MSC_FILE ), array(), self::asset_version( 'editorial-coverage.css' ) );
+				wp_register_script( 'msc-editorial-rail', plugins_url( 'assets/editorial-rail.js', MSC_FILE ), array(), self::asset_version( 'editorial-rail.js' ), true );
+				wp_register_script(
+					'msc-coverage-block',
+					plugins_url( 'assets/coverage-block.js', MSC_FILE ),
+					array( 'wp-blocks', 'wp-block-editor', 'wp-components', 'wp-data', 'wp-core-data', 'wp-element', 'wp-html-entities' ),
+					self::asset_version( 'coverage-block.js' ),
+					true
+				);
 				register_block_type( 'msc/coverage-timeline', array(
 					'api_version' => 3, 'title' => 'Coverage Timeline', 'category' => 'widgets',
 					'attributes' => array( 'id' => array( 'type' => 'integer', 'default' => 0 ) ),
@@ -53,15 +63,20 @@ final class EditorialCoverage {
 		add_action( 'add_meta_boxes_' . self::TYPE, static function (): void {
 			add_meta_box( 'msc-coverage-selection', 'Timeline stories and homepage card', array( self::class, 'editor' ), self::TYPE, 'normal', 'high' );
 		} );
-		add_action( 'save_post_' . self::TYPE, array( self::class, 'save' ), 10, 2 );
+		add_action( 'save_post_' . self::TYPE, array( self::class, 'save' ) );
 		add_action( 'wp_ajax_msc_editorial_lookup', array( self::class, 'lookup' ) );
 		add_action( 'admin_enqueue_scripts', static function (): void {
 			if ( self::TYPE === ( get_current_screen()->post_type ?? '' ) ) { self::admin_assets(); }
 		} );
 		add_action( 'wp_enqueue_scripts', static function (): void {
-			if ( self::enabled() && ( is_front_page() || is_singular() ) ) {
-				wp_enqueue_style( 'msc-editorial-coverage', plugins_url( 'assets/editorial-coverage.css', MSC_FILE ), array(), self::asset_version( 'editorial-coverage.css' ) );
-				wp_register_script( 'msc-editorial-rail', plugins_url( 'assets/editorial-rail.js', MSC_FILE ), array(), self::asset_version( 'editorial-rail.js' ), true );
+			if ( ! self::enabled() || ! is_singular() ) {
+				return;
+			}
+			$post = get_queried_object();
+			// Enqueue in the head for ordinary embeds. render() also handles indirect embeds such as patterns.
+			if ( $post instanceof \WP_Post && ( self::TYPE === $post->post_type ||
+				has_block( 'msc/coverage-timeline', $post ) || has_shortcode( $post->post_content, 'msc_coverage' ) ) ) {
+				wp_enqueue_style( self::STYLESHEET );
 			}
 		} );
 	}
@@ -77,8 +92,8 @@ final class EditorialCoverage {
 	public static function public_post( int $id, string $mode ): ?\WP_Post {
 		$post = $id > 0 ? get_post( $id ) : null;
 		$types = match ( $mode ) {
-			'article' => array( 'post', 'msc_review' ),
-			'subject' => array( 'msc_person', 'msc_movie', 'msc_show' ),
+			'article' => self::STORY_TYPES,
+			'subject' => self::SUBJECT_TYPES,
 			'topic' => array( self::TYPE ),
 			default => array(),
 		};
@@ -94,28 +109,61 @@ final class EditorialCoverage {
 	}
 
 	public static function articles( array $ids ): array {
-		$ids = array_slice( array_values( $ids ), 0, self::LIMIT );
-		$ids = array_values( array_unique( array_filter( array_map( static fn( $id ): int => self::id( $id ), $ids ) ) ) );
-		if ( ! $ids ) { return array(); }
+		$ids = self::story_ids( $ids );
+		if ( ! $ids ) {
+			return array();
+		}
 		$posts = get_posts( array(
-			'post_type' => array_values( array_filter( array( 'post', 'msc_review' ), 'post_type_exists' ) ), 'post_status' => 'publish', 'has_password' => false,
-			'post__in' => $ids, 'orderby' => 'post__in', 'numberposts' => count( $ids ), 'msc_cs_d_include_samples' => true,
+			'post_type' => array_values( array_filter( self::STORY_TYPES, 'post_type_exists' ) ),
+			'post_status' => 'publish',
+			'has_password' => false,
+			'post__in' => $ids,
+			'orderby' => 'post__in',
+			'numberposts' => count( $ids ),
+			'msc_cs_d_include_samples' => true,
 		) );
 		return array_values( array_filter( $posts, 'is_post_publicly_viewable' ) );
 	}
 
-	public static function save( int $id, \WP_Post $post ): void {
+	private static function story_ids( array $ids ): array {
+		$ids = array_slice( array_values( $ids ), 0, self::LIMIT );
+		return array_values( array_unique( array_filter( array_map( array( self::class, 'id' ), $ids ) ) ) );
+	}
+
+	/** Existing placements survive a temporary draft, private status or password change. */
+	public static function selections( array $requested, array $saved ): array {
+		$ids = self::story_ids( $requested );
+		$public = array_fill_keys( array_column( self::articles( $ids ), 'ID' ), true );
+		$saved = array_fill_keys( self::story_ids( $saved ), true );
+		return array_values( array_filter( $ids, static function ( int $id ) use ( $public, $saved ): bool {
+			return isset( $public[ $id ] ) || ( isset( $saved[ $id ] ) && in_array( get_post_type( $id ), self::STORY_TYPES, true ) );
+		} ) );
+	}
+
+	/** Do not reveal an unavailable post's title to an editor who cannot edit that post. */
+	public static function unavailable_label( int $id, string $fallback ): string {
+		return current_user_can( 'edit_post', $id ) ? get_the_title( $id ) . ' (unavailable)' : $fallback;
+	}
+
+	public static function save( int $id ): void {
 		$nonce = $_POST['msc_coverage_nonce'] ?? '';
 		if ( ! is_string( $nonce ) || ! wp_verify_nonce( wp_unslash( $nonce ), 'msc_coverage_' . $id ) ||
 			! current_user_can( 'edit_post', $id ) || wp_is_post_autosave( $id ) || wp_is_post_revision( $id ) ) { return; }
 		$input = wp_unslash( $_POST );
 		$items = $input['msc_coverage_stories'] ?? array();
-		$subject = self::public_post( self::id( $input['msc_coverage_subject'] ?? null ), 'subject' );
+		if ( ! is_array( $items ) ) {
+			return;
+		}
+		$subject_id = self::id( $input['msc_coverage_subject'] ?? null );
+		$previous_subject = (int) get_post_meta( $id, self::SUBJECT, true );
+		$subject = self::public_post( $subject_id, 'subject' );
+		$keep_subject = $subject_id && $subject_id === $previous_subject && in_array( get_post_type( $subject_id ), self::SUBJECT_TYPES, true );
+		$subject_id = $subject ? $subject->ID : ( $keep_subject ? $subject_id : 0 );
 		$title = $input['msc_coverage_promo'] ?? '';
-		update_post_meta( $id, self::STORIES, array_map( static fn( \WP_Post $story ): int => $story->ID, self::articles( is_array( $items ) ? $items : array() ) ) );
-		update_post_meta( $id, self::SUBJECT, $subject->ID ?? 0 );
+		update_post_meta( $id, self::STORIES, self::selections( $items, (array) get_post_meta( $id, self::STORIES, true ) ) );
+		update_post_meta( $id, self::SUBJECT, $subject_id );
 		update_post_meta( $id, self::PROMO_TITLE, is_string( $title ) ? sanitize_text_field( $title ) : '' );
-		update_post_meta( $id, self::DESTINATION, $subject && 'subject' === ( $input['msc_coverage_destination'] ?? '' ) ? 'subject' : 'topic' );
+		update_post_meta( $id, self::DESTINATION, $subject_id && 'subject' === ( $input['msc_coverage_destination'] ?? '' ) ? 'subject' : 'topic' );
 	}
 
 	public static function admin_assets(): void {
@@ -128,8 +176,8 @@ final class EditorialCoverage {
 		check_ajax_referer( 'msc_editorial_lookup' );
 		$mode = $_GET['mode'] ?? '';
 		$types = match ( $mode ) {
-			'article' => array_values( array_filter( array( 'post', 'msc_review' ), 'post_type_exists' ) ),
-			'subject' => array_values( array_filter( array( 'msc_person', 'msc_movie', 'msc_show' ), array( Schema::class, 'enabled' ) ) ),
+			'article' => array_values( array_filter( self::STORY_TYPES, 'post_type_exists' ) ),
+			'subject' => array_values( array_filter( self::SUBJECT_TYPES, array( Schema::class, 'enabled' ) ) ),
 			'topic' => array( self::TYPE ),
 			default => array(),
 		};
@@ -150,14 +198,21 @@ final class EditorialCoverage {
 
 	public static function editor( \WP_Post $topic ): void {
 		wp_nonce_field( 'msc_coverage_' . $topic->ID, 'msc_coverage_nonce' );
-		$subject = self::public_post( (int) get_post_meta( $topic->ID, self::SUBJECT, true ), 'subject' );
+		$subject_id = (int) get_post_meta( $topic->ID, self::SUBJECT, true );
+		$subject = self::public_post( $subject_id, 'subject' );
 		$destination = get_post_meta( $topic->ID, self::DESTINATION, true );
+		$story_ids = self::story_ids( (array) get_post_meta( $topic->ID, self::STORIES, true ) );
+		$stories = array_column( self::articles( $story_ids ), null, 'ID' );
 		?>
 		<p>Choose published articles to include. Their order here is the order readers will see on the full timeline.</p>
 		<?php self::picker( 'coverage-articles', 'article', 'Search published stories', 'msc_coverage_stories[]', self::LIMIT ); ?>
 		<ol id="coverage-articles" class="msc-editorial-rows" data-msc-ordered>
-			<?php foreach ( self::articles( (array) get_post_meta( $topic->ID, self::STORIES, true ) ) as $post ) {
-				self::row( (string) $post->ID, $post->post_title, 'msc_coverage_stories[]' );
+			<?php foreach ( $story_ids as $id ) {
+				$story = $stories[ $id ] ?? null;
+				if ( $story || in_array( get_post_type( $id ), self::STORY_TYPES, true ) ) {
+					$title = $story ? $story->post_title : self::unavailable_label( $id, 'Unavailable story' );
+					self::row( (string) $id, $title, 'msc_coverage_stories[]' );
+				}
 			} ?>
 		</ol>
 		<div class="msc-editorial-details">
@@ -174,7 +229,10 @@ final class EditorialCoverage {
 				<?php self::picker( 'coverage-subject', 'subject', 'Find a related person, movie or TV show', 'msc_coverage_subject', 1 ); ?>
 				<input type="hidden" name="msc_coverage_subject" value="0">
 				<ul id="coverage-subject" class="msc-editorial-rows" data-msc-ordered>
-					<?php if ( $subject ) { self::row( (string) $subject->ID, $subject->post_title, 'msc_coverage_subject', false ); } ?>
+					<?php if ( $subject || ( $subject_id && in_array( get_post_type( $subject_id ), self::SUBJECT_TYPES, true ) ) ) {
+						$title = $subject ? $subject->post_title : self::unavailable_label( $subject_id, 'Unavailable database entry' );
+						self::row( (string) $subject_id, $title, 'msc_coverage_subject', false );
+					} ?>
 				</ul>
 			</div>
 		</div>
@@ -217,16 +275,19 @@ final class EditorialCoverage {
 		if ( ! $topic ) { return ''; }
 		$stories = self::articles( (array) get_post_meta( $id, self::STORIES, true ) );
 		if ( ! $stories ) { return ''; }
-		$subject = self::public_post( (int) get_post_meta( $id, self::SUBJECT, true ), 'subject' );
+		$show_subject = 'full' === $context || ( 'tea' === $context && 'subject' === get_post_meta( $id, self::DESTINATION, true ) );
+		$subject = $show_subject ? self::public_post( (int) get_post_meta( $id, self::SUBJECT, true ), 'subject' ) : null;
 		$promo = trim( (string) get_post_meta( $id, self::PROMO_TITLE, true ) );
 		$title = 'full' !== $context && $promo ? $promo : $topic->post_title;
 		$link = get_permalink( $topic );
-		$destination = $subject && 'tea' === $context && 'subject' === get_post_meta( $id, self::DESTINATION, true ) ? get_permalink( $subject ) : $link;
+		$destination = $subject && 'tea' === $context ? get_permalink( $subject ) : $link;
+		// Editors set the full timeline's order. Compact widgets read backward from its latest end.
 		$recent = array_reverse( $stories );
-		if ( 'embed' === $context && is_singular( 'post' ) ) {
+		if ( 'embed' === $context && is_singular( self::STORY_TYPES ) ) {
 			$recent = array_filter( $recent, static fn( \WP_Post $story ): bool => $story->ID !== get_queried_object_id() );
 		}
 		$items = 'full' === $context ? $stories : array_slice( $recent, 0, self::WIDGET_LIMIT );
+		wp_enqueue_style( self::STYLESHEET );
 		if ( 'full' !== $context && count( $items ) > 1 ) { wp_enqueue_script( 'msc-editorial-rail' ); }
 		ob_start();
 		include dirname( MSC_FILE ) . '/views/editorial-coverage.php';

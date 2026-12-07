@@ -89,6 +89,7 @@ final class HomepageModules {
 
 	private static function catalog( array $types ): array {
 		$items = array();
+		// Overfetch a bounded batch because a site policy may hide some native posts.
 		$posts = get_posts( array(
 			'post_type' => $types, 'post_status' => 'publish', 'has_password' => false, 'numberposts' => self::LIMIT * 3,
 			'orderby' => array( 'modified' => 'DESC', 'ID' => 'DESC' ),
@@ -109,7 +110,12 @@ final class HomepageModules {
 
 	private static function streaming(): array {
 		$today = current_datetime();
-		$events = ReleaseCalendar::between( $today->format( 'Y-m-d' ), $today->modify( '+30 days' )->format( 'Y-m-d' ) );
+		$types = array_values( array_filter( array( 'msc_movie', 'msc_show' ), array( Schema::class, 'enabled' ) ) );
+		$events = ReleaseCalendar::between(
+			$today->format( 'Y-m-d' ),
+			$today->modify( '+30 days' )->format( 'Y-m-d' ),
+			$types
+		);
 		$items = array();
 		foreach ( $events as $event ) {
 			$movie = 'msc_movie' === $event['type'] && 'streaming_release_date' === $event['field'];
@@ -117,6 +123,7 @@ final class HomepageModules {
 			if ( ! $movie && ! $show ) { continue; }
 			$record = CatalogArchive::related( $event['uuid'] );
 			if ( ! $record ) { continue; }
+			// A legacy service name still identifies a streaming show before a profile is linked.
 			$service = $event['services'][0]['title'] ?? ( $record['data']['streaming_service'] ?? '' );
 			if ( ! $movie && ! $service ) { continue; }
 			$items[] = self::catalog_item( $record, $service ?: 'Streaming release' ) + array( 'date' => $event['date'] );

@@ -1,8 +1,8 @@
 <?php
-use MSC\{Attribution, EditorialCoverage, HomepageLayout, Presentation};
+use MSC\{Attribution, EditorialCoverage, Presentation};
 
 $people = msc_cs_d_posts( (array) get_option( 'msc_rt_get_the_tea', array() ), array( 'msc_person' ), 6 );
-$spotlight = EditorialCoverage::render( HomepageLayout::settings( 'f' )['spotlight'], 'tea' );
+$spotlight = EditorialCoverage::render( (int) ( $args['spotlight'] ?? 0 ), 'tea' );
 if ( ! $people && ! $spotlight ) { return; }
 ?>
 <section id="get-the-tea" class="csd-people" aria-labelledby="csd-people-title">

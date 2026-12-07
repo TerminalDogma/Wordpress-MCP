@@ -4,11 +4,13 @@ document.querySelectorAll('[data-coverage-rail]').forEach(rail => {
 
 	const previous = controls.querySelector('[data-coverage-step="-1"]');
 	const next = controls.querySelector('[data-coverage-step="1"]');
+	// Normalize the browser's scroll offset so previous and next follow the reading direction.
 	const direction = getComputedStyle(rail).direction === 'rtl' ? -1 : 1;
 
 	const update = () => {
 		const distance = rail.scrollWidth - rail.clientWidth;
 		const position = rail.scrollLeft * direction;
+		// A rail that already fits needs neither scroll buttons nor an extra keyboard stop.
 		controls.hidden = distance <= 1;
 		previous.setAttribute('aria-disabled', String(position <= 1));
 		next.setAttribute('aria-disabled', String(position >= distance - 1));
@@ -23,6 +25,10 @@ document.querySelectorAll('[data-coverage-rail]').forEach(rail => {
 		rail.scrollBy({left: step * direction * Number(button.dataset.coverageStep)});
 	});
 	rail.addEventListener('scroll', update, {passive: true});
-	new ResizeObserver(update).observe(rail);
+	if ('ResizeObserver' in window) {
+		new ResizeObserver(update).observe(rail);
+	} else {
+		window.addEventListener('resize', update, {passive: true});
+	}
 	update();
 });

@@ -23,6 +23,9 @@ release_check(count($mine)===4,'All release dates are generated from published c
 $window = ReleaseCalendar::between( '2032-05-11', '2032-05-20', 'msc_movie' );
 $window_mine = array_values( array_filter( $window, static fn( $event ) => str_contains( $event['title'], $tag ) ) );
 release_check( array( '2032-05-11' ) === array_column( $window_mine, 'date' ), 'Release windows include the start, exclude the end and preserve publication filters' );
+$selected = ReleaseCalendar::between( '2032-05-11', '2032-05-21', array( 'msc_movie', 'msc_show', 'msc_movie' ) );
+$selected_mine = array_values( array_filter( $selected, static fn( $event ) => str_contains( $event['title'], $tag ) ) );
+release_check( array( $movie['uuid'], $show['uuid'], $movie['uuid'] ) === array_column( $selected_mine, 'uuid' ), 'A mixed release window returns only the requested public types and ignores duplicate type selections' );
 $filtered=UpcomingReleases::data(array('month'=>$month,'service'=>$service['uuid'],'search'=>$tag));release_check($filtered['total']===3,'Service filtering includes show, inherited episode and movie streaming releases');
 $found=array_values(array_filter($filtered['events'],static fn($e)=>$e['uuid']===$episode['uuid']))[0];release_check($found['show_title']===$show['data']['title'] && $found['label']==='Season 3 premiere' && $found['services'][0]['uuid']===$service['uuid'],'Episode cards retain the parent name, season premiere label and inherited service');
 release_check( $found['parent_url'] === Presentation::url( Presentation::record( $show['uuid'] ) ), 'Release guides link to the parent from the public calendar snapshot' );

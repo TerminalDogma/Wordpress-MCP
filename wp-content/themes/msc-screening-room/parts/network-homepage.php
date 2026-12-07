@@ -11,10 +11,13 @@ $settings = msc_network_homepage_sections( $identity );
 $homepage = HomepageLayout::settings( $identity, $preview ? array() : null );
 $rows = $homepage['rows'];
 $layout = array_merge( array(), ...$rows );
+$spotlight_id = $homepage['spotlight'];
 $modules = array_intersect_key( HomepageModules::available( $identity ), array_flip( $layout ) );
 $brand = $profile['name'];
-$samples = get_option( 'msc_cs_d_sample_posts', array() );
-$trending = in_array( 'trending', $layout, true ) ? msc_cs_d_trending( $preview ? get_queried_object_id() : 0, $samples ) : array( 'posts' => array() );
+// A removed section does not need to build its feed.
+$trending = in_array( 'trending', $layout, true )
+	? msc_cs_d_trending( $preview ? get_queried_object_id() : 0, get_option( 'msc_cs_d_sample_posts', array() ) )
+	: array( 'posts' => array() );
 $featured = in_array( 'featured', $layout, true ) ? msc_cs_d_posts( msc_cs_d_featured_ids(), array( 'post' ), 6 ) : array();
 $latest = in_array( 'latest', $layout, true ) ? get_posts( array(
 	'post_type' => 'post', 'post_status' => 'publish', 'has_password' => false,
@@ -29,7 +32,7 @@ $week_url = add_query_arg( array( 'calendar_view' => 'week', 'calendar_date' => 
 $catalog = array_filter( array( $settings['catalog'] => get_post_type_archive_link( $release_type ) ) );
 if ( $catalog && 'msc_game' === $release_type ) { $week_url = add_query_arg( 'release_type', $release_type, $week_url ); }
 if ( $is_realitytea && ( $people = get_post_type_archive_link( 'msc_person' ) ) ) { $catalog['People'] = $people; }
-$nav = array( 'News' => in_array( 'latest', $layout, true ) ? '#latest' : msc_news_category_url( 'News' ) );
+$nav = array( 'News' => $latest ? '#latest' : msc_news_category_url( 'News' ) );
 foreach ( $settings['nav'] as $label ) {
 	$nav[ $label ] = match ( true ) {
 		'Reviews' === $label && Reviews::enabled() => get_post_type_archive_link( 'msc_review' ),
@@ -40,6 +43,10 @@ foreach ( $settings['nav'] as $label ) {
 if ( 'b' === $identity && ( $comics = get_post_type_archive_link( 'msc_comic' ) ) ) { $nav['Comics'] = $comics; }
 $asset = '/assets/comingsoon/homepage-d.css';
 wp_enqueue_style( 'cs-homepage-d', get_template_directory_uri() . $asset, array( 'network-presentation' ), (string) filemtime( get_template_directory() . $asset ) );
+// The homepage controls its own head, so load timeline styles only for layouts that use them.
+if ( ( $spotlight_id && in_array( 'tea', $layout, true ) ) || array_filter( $layout, static fn( string $section ): bool => str_starts_with( $section, 'coverage:' ) ) ) {
+	wp_enqueue_style( EditorialCoverage::STYLESHEET );
+}
 if ( $preview ) {
 	add_filter( 'wp_robots', static function ( array $robots ): array {
 		unset( $robots['index'] );
@@ -139,7 +146,7 @@ $weekly_section = static function () use ( $week, $preview, $settings, $week_url
 
 $sections = array(
 	'weekly' => $weekly_section,
-	'tea' => static fn() => get_template_part( 'parts/realitytea-get-the-tea' ),
+	'tea' => static fn() => get_template_part( 'parts/realitytea-get-the-tea', null, array( 'spotlight' => $spotlight_id ) ),
 	'network' => static function () use ( $identity, $preview ): void {
 		if ( ! $preview ) { get_template_part( 'parts/across-the-network', null, array( 'identity' => $identity ) ); }
 	},
@@ -185,6 +192,9 @@ $sections['featured'] = static function () use ( $featured, $story_card ): void 
 	<?php }
 };
 $sections['latest'] = static function () use ( $latest, $story_card ): void {
+	if ( ! $latest ) {
+		return;
+	}
 	?>
 	<section id="latest" class="csd-frame csd-editorial" aria-labelledby="csd-latest-title">
 		<h2 id="csd-latest-title">Latest</h2>
@@ -247,6 +257,7 @@ $sections['latest'] = static function () use ( $latest, $story_card ): void {
 			$render_section( $row[0] );
 			continue;
 		}
+		// Keep original track weights for visible sections. Empty modules leave no panel.
 		$panels = array();
 		$tracks = array();
 		$widths = $homepage['widths'][ $index ];

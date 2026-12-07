@@ -1,7 +1,7 @@
 <?php
 namespace MSC;
 
-/** Editorial control for the shared theme's site-local homepages. */
+/** Store each site's homepage board and protect it against conflicting editor saves. */
 final class HomepageLayout {
 	public const OPTION = 'msc_homepage_layout';
 	public const MAX_COLUMNS = 4;
@@ -15,14 +15,25 @@ final class HomepageLayout {
 	}
 
 	private static function column_widths( $widths, int $columns ): ?array {
-		if ( $columns < 2 || $columns > self::MAX_COLUMNS || ! is_array( $widths ) || ! array_is_list( $widths ) || count( $widths ) !== $columns ) { return null; }
+		if ( $columns < 2 || $columns > self::MAX_COLUMNS || ! is_array( $widths ) || ! array_is_list( $widths ) || count( $widths ) !== $columns ) {
+			return null;
+		}
 		foreach ( $widths as $width ) {
-			if ( ! is_int( $width ) || $width < self::MIN_WIDTH ) { return null; }
+			if ( ! is_int( $width ) || $width < self::MIN_WIDTH || $width > 100 ) {
+				return null;
+			}
 		}
 		return 100 === array_sum( $widths ) ? $widths : null;
 	}
 
-	/** Normalize the saved settings against the sections and stories available to this site. */
+	/**
+	 * Keep editable slots and their optional desktop widths in parallel arrays.
+	 *
+	 * An empty string is a real empty slot. A null width entry means equal columns.
+	 * Legacy flat layouts become one full-width row per visible section.
+	 *
+	 * @return array{rows: list<list<string>>, widths: list<list<int>|null>, spotlight: int}
+	 */
 	public static function settings( string $identity, ?array $stored = null ): array {
 		$defaults = self::defaults( $identity );
 		$available = array_merge( $defaults, array_keys( HomepageModules::available( $identity ) ) );
@@ -30,8 +41,10 @@ final class HomepageLayout {
 		if ( array_key_exists( 'rows', $stored ) ) {
 			$groups = (array) $stored['rows'];
 		} else {
-			$order = array_merge( (array) ( $stored['order'] ?? array() ), $defaults );
-			$groups = array_map( static fn( $key ): array => array( $key ), array_diff( $order, (array) ( $stored['hidden'] ?? array() ) ) );
+			$order = array_filter( (array) ( $stored['order'] ?? array() ), 'is_string' );
+			$hidden = array_filter( (array) ( $stored['hidden'] ?? array() ), 'is_string' );
+			$visible = array_diff( array_merge( $order, $defaults ), $hidden );
+			$groups = array_map( static fn( string $key ): array => array( $key ), $visible );
 		}
 		$rows = array();
 		$widths = array();
@@ -41,16 +54,25 @@ final class HomepageLayout {
 		foreach ( array_slice( $groups, 0, self::MAX_ROWS, true ) as $index => $group ) {
 			$row = array();
 			foreach ( array_slice( (array) $group, 0, self::MAX_ROWS ) as $section ) {
-				if ( '' === $section ) { $row[] = ''; continue; }
-				if ( ! is_string( $section ) || isset( $seen[ $section ] ) ) { continue; }
+				if ( '' === $section ) {
+					$row[] = '';
+					continue;
+				}
+				if ( ! is_string( $section ) || isset( $seen[ $section ] ) ) {
+					continue;
+				}
 				if ( ! in_array( $section, $available, true ) ) {
-					if ( $topics >= 4 || ! EditorialCoverage::enabled( $identity ) || ! preg_match( '/^coverage:([1-9]\d*)$/D', $section, $match ) ||
-						EditorialCoverage::TYPE !== get_post_type( (int) $match[1] ) ) { continue; }
+					if ( $topics >= 4 || ! EditorialCoverage::enabled( $identity ) ||
+						! preg_match( '/^coverage:([1-9]\d*)$/D', $section, $match ) ||
+						EditorialCoverage::TYPE !== get_post_type( (int) $match[1] ) ) {
+						continue;
+					}
 					++$topics;
 				}
 				$row[] = $section;
 				$seen[ $section ] = true;
 			}
+			// Drop saved widths if a row was repaired, since the old positions no longer line up.
 			$preserve_widths = count( $row ) === count( (array) $group );
 			foreach ( array_chunk( $row, self::MAX_COLUMNS ) as $chunk ) {
 				$rows[] = $chunk;
@@ -58,7 +80,9 @@ final class HomepageLayout {
 			}
 		}
 		$spotlight = $stored['spotlight'] ?? 0;
-		$spotlight = 'f' === $identity && is_scalar( $spotlight ) && ctype_digit( (string) $spotlight ) ? (int) $spotlight : 0;
+		$spotlight = 'f' === $identity && is_scalar( $spotlight ) && ctype_digit( (string) $spotlight )
+			? (int) $spotlight
+			: 0;
 		return array(
 			'rows' => array_slice( $rows, 0, self::MAX_ROWS ),
 			'widths' => array_slice( $widths, 0, self::MAX_ROWS ),
@@ -106,30 +130,58 @@ final class HomepageLayout {
 		return hash( 'sha256', wp_json_encode( get_option( self::OPTION, array() ) ) );
 	}
 
+	/** Validate the form's two JSON lists before holding the save lock or changing stored options. */
+	private static function submitted_board( array $input ): ?array {
+		$encoded_rows = $input['msc_home_rows'] ?? '';
+		$encoded_widths = $input['msc_home_widths'] ?? '[]';
+		$rows = is_string( $encoded_rows ) && strlen( $encoded_rows ) <= 8192 ? json_decode( $encoded_rows, true, 4 ) : null;
+		$widths = is_string( $encoded_widths ) && strlen( $encoded_widths ) <= 2048 ? json_decode( $encoded_widths, true, 4 ) : null;
+		if ( ! is_array( $rows ) || ! array_is_list( $rows ) || count( $rows ) > self::MAX_ROWS ||
+			! is_array( $widths ) || ! array_is_list( $widths ) || count( $widths ) > count( $rows ) ) {
+			return null;
+		}
+		foreach ( $rows as $index => $row ) {
+			if ( ! is_array( $row ) || ! array_is_list( $row ) || ! $row || count( $row ) > self::MAX_COLUMNS ||
+				$row !== array_filter( $row, 'is_string' ) ) {
+				return null;
+			}
+			if ( isset( $widths[ $index ] ) && ! self::column_widths( $widths[ $index ], count( $row ) ) ) {
+				return null;
+			}
+		}
+		return array(
+			'rows' => $rows,
+			'widths' => $widths,
+			'spotlight' => $input['msc_tea_spotlight'] ?? 0,
+		);
+	}
+
 	public static function save(): void {
 		$identity = self::permitted();
 		check_admin_referer( 'msc_homepage_layout' );
 		$input = wp_unslash( $_POST );
 		$token = $input['layout_token'] ?? '';
 		$reset = 'reset' === ( $input['layout_action'] ?? '' );
-		$status = Database::lock( 'msc-homepage-layout:' . get_current_blog_id(), static function () use ( $identity, $token, $reset, $input ): string {
+		$board = $reset ? null : self::submitted_board( $input );
+		$status = Database::lock( 'msc-homepage-layout:' . get_current_blog_id(), static function () use ( $identity, $token, $reset, $board ): string {
+			// The lock orders writes. Refresh the option caches before comparing the editing token.
 			wp_cache_delete( self::OPTION, 'options' );
 			wp_cache_delete( 'notoptions', 'options' );
-			if ( ! is_string( $token ) || ! hash_equals( self::token(), $token ) ) { return 'conflict'; }
-			if ( $reset ) { delete_option( self::OPTION ); return 'reset'; }
-			$encoded = $input['msc_home_rows'] ?? '';
-			$rows = is_string( $encoded ) && strlen( $encoded ) <= 8192 ? json_decode( $encoded, true, 4 ) : null;
-			if ( ! is_array( $rows ) || ! array_is_list( $rows ) || count( $rows ) > self::MAX_ROWS ) { return 'invalid'; }
-			$encoded_widths = $input['msc_home_widths'] ?? '[]';
-			$widths = is_string( $encoded_widths ) && strlen( $encoded_widths ) <= 2048 ? json_decode( $encoded_widths, true, 4 ) : null;
-			if ( ! is_array( $widths ) || ! array_is_list( $widths ) || count( $widths ) > count( $rows ) ) { return 'invalid'; }
-			foreach ( $rows as $index => $row ) {
-				if ( ! is_array( $row ) || ! array_is_list( $row ) || ! $row || count( $row ) > self::MAX_COLUMNS || $row !== array_filter( $row, 'is_string' ) ) { return 'invalid'; }
-				if ( isset( $widths[ $index ] ) && ! self::column_widths( $widths[ $index ], count( $row ) ) ) { return 'invalid'; }
+			$autoloaded = wp_load_alloptions();
+			if ( isset( $autoloaded[ self::OPTION ] ) ) {
+				wp_cache_delete( 'alloptions', 'options' );
 			}
-			update_option( self::OPTION, self::settings( $identity, array(
-				'rows' => $rows, 'widths' => $widths, 'spotlight' => $input['msc_tea_spotlight'] ?? 0,
-			) ), false );
+			if ( ! is_string( $token ) || ! hash_equals( self::token(), $token ) ) {
+				return 'conflict';
+			}
+			if ( $reset ) {
+				delete_option( self::OPTION );
+				return 'reset';
+			}
+			if ( null === $board ) {
+				return 'invalid';
+			}
+			update_option( self::OPTION, self::settings( $identity, $board ), false );
 			return 'saved';
 		} );
 		wp_safe_redirect( add_query_arg( 'layout', $status, self::admin_url() ) );
@@ -148,15 +200,25 @@ final class HomepageLayout {
 		$card_names = $section_names;
 		foreach ( $optional as $key => $module ) { $card_names[ $key ] = $module['title']; }
 		foreach ( array_merge( array(), ...$layout['rows'] ) as $key ) {
-			if ( ! str_starts_with( $key, 'coverage:' ) ) { continue; }
+			if ( ! str_starts_with( $key, 'coverage:' ) ) {
+				continue;
+			}
 			$topic = get_post( (int) substr( $key, 9 ) );
 			if ( $topic ) {
-				$card_names[ $key ] = $topic->post_title . ( EditorialCoverage::public_post( $topic->ID, 'topic' ) ? '' : ' (unpublished)' );
+				$public = EditorialCoverage::public_post( $topic->ID, 'topic' );
+				$card_names[ $key ] = $public ? $topic->post_title : EditorialCoverage::unavailable_label( $topic->ID, 'Unavailable coverage timeline' );
 			}
 		}
-		$board = array( 'rows' => $layout['rows'], 'widths' => $layout['widths'], 'sections' => array_keys( $section_names ), 'labels' => array_map( array( Presentation::class, 'text' ), $card_names ),
+		$board = array(
+			'rows' => $layout['rows'],
+			'widths' => $layout['widths'],
+			'sections' => array_keys( $section_names ),
+			'labels' => array_map( array( Presentation::class, 'text' ), $card_names ),
 			'optional' => array_map( static fn( array $module ): string => $module['description'], $optional ),
-			'maxColumns' => self::MAX_COLUMNS, 'maxRows' => self::MAX_ROWS, 'minWidth' => self::MIN_WIDTH );
+			'maxColumns' => self::MAX_COLUMNS,
+			'maxRows' => self::MAX_ROWS,
+			'minWidth' => self::MIN_WIDTH,
+		);
 		$message = array(
 			'saved' => 'Homepage layout saved.', 'reset' => 'Original homepage layout restored.',
 			'conflict' => 'Someone updated the homepage while this screen was open. Review the current layout and save again.',
@@ -199,8 +261,14 @@ final class HomepageLayout {
 						<?php EditorialCoverage::picker( 'msc-tea-spotlight', 'topic', 'Search published coverage timelines', 'msc_tea_spotlight', 1 ); ?>
 						<input type="hidden" name="msc_tea_spotlight" value="0">
 						<ul id="msc-tea-spotlight" class="msc-editorial-rows" data-msc-ordered>
-							<?php $topic = $layout['spotlight'] ? get_post( $layout['spotlight'] ) : null;
-							if ( $topic ) { EditorialCoverage::row( (string) $topic->ID, $topic->post_title, 'msc_tea_spotlight', false ); } ?>
+							<?php
+							$topic = $layout['spotlight'] ? get_post( $layout['spotlight'] ) : null;
+							if ( $topic ) {
+								$public = EditorialCoverage::public_post( $topic->ID, 'topic' );
+								$title = $public ? $topic->post_title : EditorialCoverage::unavailable_label( $topic->ID, 'Unavailable coverage timeline' );
+								EditorialCoverage::row( (string) $topic->ID, $title, 'msc_tea_spotlight', false );
+							}
+							?>
 						</ul>
 					</section>
 				<?php } ?>

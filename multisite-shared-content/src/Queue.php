@@ -1,5 +1,7 @@
 <?php
 namespace MSC;
+
+/** Persistent jobs that keep the native WordPress posts in step with network records. */
 final class Queue {
 	private static function put( string $key, string $kind, int $record, int $site, string $type = '' ): void {
 		global $wpdb;
@@ -16,6 +18,7 @@ final class Queue {
 				if ( ! $j ) { break; }
 				try {
 					$scan_after = self::execute( $j );
+					// An edit can requeue this job while it runs. Leave the newer generation for the worker.
 					if ( null === $scan_after ) { Database::check( $wpdb->delete( $table, array( 'id' => $j['id'], 'generation' => $j['generation'] ) ) ); }
 					else { Database::check( $wpdb->query( $wpdb->prepare( "UPDATE $table SET scan_after=%d WHERE id=%d AND generation=%d", $scan_after, $j['id'], $j['generation'] ) ) ); }
 					++$ok;

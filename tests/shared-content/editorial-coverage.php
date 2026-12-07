@@ -30,6 +30,7 @@ $protected = wp_insert_post( array( 'post_title' => 'Protected fixture', 'post_s
 editorial_check( ! is_wp_error( $draft ) && ! is_wp_error( $protected ), 'Private visibility fixtures were created' );
 $ids = array( $stories[2], $draft, $stories[0], $protected, $stories[2], array( 1 ) );
 editorial_check( array_column( EditorialCoverage::articles( $ids ), 'ID' ) === array( $stories[2], $stories[0] ), 'Story selections preserve order while excluding drafts, protected posts and duplicate IDs' );
+editorial_check( EditorialCoverage::selections( $ids, array( $draft ) ) === array( $stories[2], $draft, $stories[0] ), 'Editing a timeline retains an already selected draft without accepting newly selected protected posts' );
 wp_delete_post( $draft, true );
 wp_delete_post( $protected, true );
 
