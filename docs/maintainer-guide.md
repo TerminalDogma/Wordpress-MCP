@@ -65,7 +65,7 @@ Editors insert a block in an article or select a timeline on the homepage board.
 
 ## Release data and homepage feeds
 
-`ReleaseCalendar` reads date fields through the shared lookup index and applies the current site’s publication and catalog rules. Exact windows include the start date and exclude the end date. Consumers can pass the types they need so the query skips unrelated entries. The **Coming to Streaming** section requests Movies and TV Shows, then checks that each result has a streaming provider. The weekly homepage feed can include episodes and uses their parent shows for the artwork and destination. Episode entries can inherit date-related provider information from their published parent.
+`ReleaseCalendar` reads date fields through the shared lookup index and applies the current site’s publication and catalog rules. Exact windows include the start date and exclude the end date. Consumers can pass the types they need so the query skips unrelated entries. The **Coming to Streaming** section accepts movie streaming dates and TV premieres with a named streaming provider. The weekly homepage feed can include episodes and uses their parent shows for the artwork and destination. Episode entries can inherit date-related provider information from their published parent.
 
 `UpcomingReleases` builds the public guide from these records. `ReleasePages` can also generate a WordPress draft for an editor to review. Review and badge rules live in `Reviews` and `ReviewScores`. News or review relationships use `ArticleMentions` and `CatalogArticles` to connect published stories to the relevant catalog record. [Release guide workflow](upcoming-releases.md) · [Review and badge workflow](reviews.md)
 
