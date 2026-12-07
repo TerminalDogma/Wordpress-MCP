@@ -108,6 +108,8 @@ On ComingSoon, SuperHeroHype, and Reality Tea, open **Coverage Timelines** in Wo
 
 Use **Homepage Layout** to build rows with one to four columns. Pick a row layout, then click an empty column to add a section. Drag a section between columns or use its **Move** button to place or swap it. Empty columns stay on the board for editing. The public homepage only displays columns with content, wrapping on smaller screens and stacking on phones. Add an editorial timeline and move it under Trending or elsewhere on the homepage. On Reality Tea, the **Get the Tea spotlight** can use a timeline above the existing person profiles. The card headline and destination are editable on the timeline. **Restore original layout** restores the standard section order and clears temporary timeline placements. Layout settings apply to the current site. The existing DogTime layout uses its own template.
 
+The **Optional sections** picker includes Latest Reviews, Trailers & First Looks, Interviews, Latest Features, Guides & How-Tos, Recently Updated in the Database, Coming to Streaming, Franchises to Explore, Comic Issue Spotlight, and Reality TV Recaps. The picker offers modules that fit the site. Story feeds use published articles and their categories or tags. Catalog and release modules read the current site’s public catalog. Empty modules won’t take up space on the homepage.
+
 To add the local Reality Tea demo, run `sh bin/shared-content.sh coverage-demo` after the network homepages are configured. The demo publishes five fictional Alex Cho news articles, embeds the coverage timeline in two of them, and selects it for the Get the Tea spotlight when the site has no saved homepage layout.
 
 ## Network homepages and Reality Tea

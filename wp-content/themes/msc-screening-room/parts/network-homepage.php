@@ -1,5 +1,5 @@
 <?php
-use MSC\{Attribution, EditorialCoverage, HomepageLayout, NetworkSites, Presentation, Reviews};
+use MSC\{Attribution, EditorialCoverage, HomepageLayout, HomepageModules, NetworkSites, Presentation, Reviews};
 
 require_once get_template_directory() . '/inc/comingsoon-preview.php';
 
@@ -10,6 +10,7 @@ $profile = NetworkSites::profiles()[ $identity ];
 $settings = msc_network_homepage_sections( $identity );
 $rows = HomepageLayout::rows( $identity, $preview );
 $layout = array_merge( array(), ...$rows );
+$modules = array_intersect_key( HomepageModules::available( $identity ), array_flip( $layout ) );
 $brand = $profile['name'];
 $samples = get_option( 'msc_cs_d_sample_posts', array() );
 $trending = in_array( 'trending', $layout, true ) ? msc_cs_d_trending( $preview ? get_queried_object_id() : 0, $samples ) : array( 'posts' => array() );
@@ -231,11 +232,13 @@ $sections['latest'] = static function () use ( $latest, $story_card ): void {
 <main id="main">
 	<h1 class="screen-reader-text"><?php echo esc_html( $brand ); ?></h1>
 	<?php
-	$render_section = static function ( string $section ) use ( $sections ): void {
+	$render_section = static function ( string $section ) use ( $sections, $modules ): void {
 		if ( isset( $sections[ $section ] ) ) {
 			$sections[ $section ]();
 		} elseif ( str_starts_with( $section, 'coverage:' ) ) {
 			echo EditorialCoverage::render( (int) substr( $section, 9 ), 'home' );
+		} elseif ( isset( $modules[ $section ] ) ) {
+			get_template_part( 'parts/homepage-module', null, array( 'key' => $section, 'module' => $modules[ $section ] ) );
 		}
 	};
 	foreach ( $rows as $row ) {

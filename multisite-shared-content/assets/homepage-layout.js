@@ -2,7 +2,7 @@ document.addEventListener('DOMContentLoaded', () => {
 	const board = document.querySelector('[data-msc-home-board]');
 	if (!board) return;
 
-	const {rows, sections, labels, maxColumns, maxRows} = JSON.parse(board.dataset.mscHomeBoard);
+	const {rows, sections, labels, optional, maxColumns, maxRows} = JSON.parse(board.dataset.mscHomeBoard);
 	const canvas = board.querySelector('[data-home-canvas]');
 	const addRow = board.querySelector('[data-home-add-row]');
 	const status = board.querySelector('[data-home-status]');
@@ -134,14 +134,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
 	function openLibrary(position) {
 		destination = position;
-		const choices = sections.filter(key => !rows.flat().includes(key));
 		dialog.querySelector('h2').textContent = `Add section to ${location(position)}`;
-		library.replaceChildren(...choices.map(key => {
-			const pick = button(labels[key], 'library');
-			pick.dataset.section = key;
-			return pick;
-		}));
-		if (!choices.length) library.append(element('p', 'description', 'All standard sections are on the board.'));
+		library.replaceChildren();
+		const placed = new Set(rows.flat());
+		for (const [heading, keys] of [['Standard sections', sections], ['Optional sections', Object.keys(optional)]]) {
+			const choices = keys.filter(key => !placed.has(key));
+			if (!choices.length) continue;
+			const grid = element('div', 'msc-home-library');
+			for (const key of choices) {
+				const pick = button(labels[key], 'library');
+				pick.dataset.section = key;
+				if (optional[key]) {
+					const description = element('span', 'msc-home-library-description', optional[key]);
+					description.id = `msc-home-description-${key}`;
+					pick.setAttribute('aria-describedby', description.id);
+					pick.append(description);
+				}
+				grid.append(pick);
+			}
+			library.append(element('h3', 'msc-home-library-heading', heading), grid);
+		}
+		if (!library.childElementCount) library.append(element('p', 'description', 'All available sections are on the board.'));
 		dialog.showModal();
 	}
 
@@ -175,7 +188,11 @@ document.addEventListener('DOMContentLoaded', () => {
 		}
 		if (control.hasAttribute('data-home-close')) { dialog.close(); return; }
 		const action = control.dataset.homeAction;
-		if (action === 'library') { placeSection(control.dataset.section, control.textContent); return; }
+		if (action === 'library') {
+			const key = control.dataset.section;
+			placeSection(key, labels[key]);
+			return;
+		}
 		if (action === 'cancel-move') {
 			const source = moving;
 			moving = null;

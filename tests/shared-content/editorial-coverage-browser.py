@@ -114,9 +114,21 @@ async def main():
         await page.goto(fixture['home'])
         await expect(page.locator('main > .msc-coverage--home')).to_have_count(0)
         await expect(page.locator('main > .csd-trending + .csd-week')).to_have_count(1)
+        await page.goto(fixture['layout'])
+        await page.get_by_role('button', name='Add row', exact=True).click()
+        await page.get_by_role('button', name='Add section to row 6, column 1').click()
+        await expect(chooser.get_by_role('heading', name='Optional sections')).to_be_visible()
+        await chooser.get_by_role('button', name='Interviews', exact=True).click()
+        await save_and_view_layout()
+        interviews = page.locator('[data-home-module="interviews"]')
+        await expect(interviews.get_by_role('link', name='Homepage interview fixture')).to_be_visible()
+        await expect(interviews.get_by_text('Private homepage interview fixture')).to_have_count(0)
+        await page.goto(fixture['layout'])
+        await page.get_by_role('button', name='Restore original layout', exact=True).click()
+        await page.wait_for_url('**layout=reset')
         assert not errors, errors
         await browser.close()
-    print('PASS: Public hub and article embed, add/remove and reorder sections, two through four columns, responsive stacking, timeline controls, and reset.')
+    print('PASS: Public hub and article embed, add/remove and reorder sections, two through four columns, responsive stacking, timeline controls, optional modules, and reset.')
 
 
 asyncio.run(main())

@@ -1,5 +1,5 @@
 <?php
-use MSC\{EditorialCoverage, HomepageLayout};
+use MSC\{EditorialCoverage, HomepageLayout, HomepageModules, Plugin};
 
 if ( '1' !== getenv( 'MSC_DISPOSABLE_TESTS' ) || 'f' !== get_option( 'msc_site_identity' ) ) { WP_CLI::error( 'Disposable Reality Tea site required.' ); }
 function editorial_check( $ok, string $message ): void {
@@ -42,6 +42,36 @@ editorial_check( array() === HomepageLayout::settings( 'f', array( 'rows' => arr
 editorial_check( array( array( 'trending', '' ), array( '' ) ) === HomepageLayout::settings( 'f', array( 'rows' => array( array( 'trending', '' ), array( '' ) ) ) )['rows'], 'The editor retains empty column slots and rows after saving' );
 editorial_check( array( array( 'weekly' ) ) === HomepageLayout::settings( 'c', array( 'rows' => array( array( 'weekly', $place ) ) ) )['rows'], 'Games homepages exclude unsupported editorial timelines' );
 editorial_check( ! EditorialCoverage::enabled( 'e' ) && EditorialCoverage::enabled( 'a' ) && EditorialCoverage::enabled( 'b' ), 'Movie and TV sites support the timeline and DogTime stays on its existing homepage' );
+$modules = HomepageModules::available( 'f' );
+editorial_check( isset( $modules['latest-recaps'], $modules['catalog-updates'], $modules['streaming-premieres'] ) && ! isset( $modules['comic-issues'] ), 'Optional modules follow site and catalog settings' );
+editorial_check( ! isset( HomepageModules::available( 'c' )['streaming-premieres'] ) && ! HomepageModules::available( 'e' ), 'Gaming and DogTime keep their own section choices' );
+$rows = array( array( 'featured', 'interviews' ), array( 'catalog-updates', 'latest-recaps' ) );
+editorial_check( HomepageLayout::settings( 'f', array( 'rows' => $rows ) )['rows'] === $rows && ! in_array( array( 'interviews' ), HomepageLayout::rows( 'f', true ), true ), 'Editors can save optional modules and the default layout stays intact' );
+$interview = wp_insert_post( array( 'post_title' => 'Homepage interview fixture', 'post_status' => 'publish' ), true );
+$private = wp_insert_post( array( 'post_title' => 'Private homepage interview fixture', 'post_status' => 'publish', 'post_password' => 'test-only' ), true );
+editorial_check( ! is_wp_error( $interview ) && ! is_wp_error( $private ), 'Interview feed fixtures were created' );
+wp_set_post_tags( $interview, array( 'Interview' ) );
+wp_set_post_tags( $private, array( 'Interview' ) );
+$items = HomepageModules::read( 'interviews', $modules['interviews'] )['items'];
+$ids = array_map( static fn( array $item ): int => $item['post']->ID, $items );
+editorial_check( in_array( $interview, $ids, true ) && ! in_array( $private, $ids, true ) && count( $ids ) <= 6, 'Optional editorial feeds follow tags, preserve the six-story cap and exclude password-protected posts' );
+$store = Plugin::store();
+$premiere = current_datetime()->modify( '+3 days' )->format( 'Y-m-d' );
+$create_show = static function ( string $title, string $service, bool $publish ) use ( $store, $premiere ): array {
+	$show = $store->create( 'msc_show', array( 'title' => $title, 'genres' => array( 'Reality TV' ), 'premiere_date' => $premiere, 'streaming_service' => $service ) );
+	Plugin::materializer()->sync( (int) $show['id'], get_current_blog_id() );
+	if ( $publish ) {
+		$mapping = $store->mapping( (int) $show['id'] );
+		$store->local( $show['uuid'], array(), array(), (int) $mapping['local_version'], 'publish' );
+	}
+	return $show;
+};
+$streaming = $create_show( 'Optional Streaming Coverage Sample', 'Hulu', true );
+$linear = $create_show( 'Optional Network Coverage Sample', '', true );
+$draft_show = $create_show( 'Optional Draft Coverage Sample', 'Hulu', false );
+$items = HomepageModules::read( 'streaming-premieres', $modules['streaming-premieres'] )['items'];
+$matched = array_column( array_column( $items, 'record' ), 'uuid' );
+editorial_check( in_array( $streaming['uuid'], $matched, true ) && ! in_array( $linear['uuid'], $matched, true ) && ! in_array( $draft_show['uuid'], $matched, true ), 'Coming to Streaming lists published streaming premieres and excludes broadcast-only and draft titles' );
 echo 'EDITORIAL_BROWSER_JSON:' . wp_json_encode( array(
 	'home' => home_url( '/' ), 'hub' => get_permalink( $topic ),
 	'article' => get_permalink( $stories[0] ), 'layout' => HomepageLayout::admin_url(),

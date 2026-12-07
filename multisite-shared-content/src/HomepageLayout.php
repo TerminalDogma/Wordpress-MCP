@@ -16,6 +16,7 @@ final class HomepageLayout {
 	/** Normalize the saved settings against the sections and stories available to this site. */
 	public static function settings( string $identity, ?array $stored = null ): array {
 		$defaults = self::defaults( $identity );
+		$available = array_merge( $defaults, array_keys( HomepageModules::available( $identity ) ) );
 		$stored ??= (array) get_option( self::OPTION, array() );
 		if ( array_key_exists( 'rows', $stored ) ) {
 			$groups = (array) $stored['rows'];
@@ -31,7 +32,7 @@ final class HomepageLayout {
 			foreach ( array_slice( (array) $group, 0, self::MAX_ROWS ) as $section ) {
 				if ( '' === $section ) { $row[] = ''; continue; }
 				if ( ! is_string( $section ) || isset( $seen[ $section ] ) ) { continue; }
-				if ( ! in_array( $section, $defaults, true ) ) {
+				if ( ! in_array( $section, $available, true ) ) {
 					if ( $topics >= 4 || ! EditorialCoverage::enabled( $identity ) || ! preg_match( '/^coverage:([1-9]\d*)$/D', $section, $match ) ||
 						EditorialCoverage::TYPE !== get_post_type( (int) $match[1] ) ) { continue; }
 					++$topics;
@@ -123,7 +124,9 @@ final class HomepageLayout {
 			'trending' => 'Trending', 'releases' => $labels['releases'], 'featured' => 'Featured',
 			'weekly' => $labels['week'], 'network' => 'Across the Network', 'latest' => 'Latest', 'tea' => 'Get the Tea',
 		), array_flip( self::defaults( $identity ) ) );
+		$optional = HomepageModules::available( $identity );
 		$card_names = $section_names;
+		foreach ( $optional as $key => $module ) { $card_names[ $key ] = $module['title']; }
 		foreach ( array_merge( array(), ...$layout['rows'] ) as $key ) {
 			if ( ! str_starts_with( $key, 'coverage:' ) ) { continue; }
 			$topic = get_post( (int) substr( $key, 9 ) );
@@ -132,6 +135,7 @@ final class HomepageLayout {
 			}
 		}
 		$board = array( 'rows' => $layout['rows'], 'sections' => array_keys( $section_names ), 'labels' => array_map( array( Presentation::class, 'text' ), $card_names ),
+			'optional' => array_map( static fn( array $module ): string => $module['description'], $optional ),
 			'maxColumns' => self::MAX_COLUMNS, 'maxRows' => self::MAX_ROWS );
 		$message = array(
 			'saved' => 'Homepage layout saved.', 'reset' => 'Original homepage layout restored.',
@@ -163,7 +167,7 @@ final class HomepageLayout {
 							<h2 id="msc-home-dialog-title">Add section</h2>
 							<button type="button" class="button" data-home-close>Close</button>
 						</div>
-						<div class="msc-home-library" data-home-library></div>
+						<div data-home-library></div>
 						<?php if ( EditorialCoverage::enabled( $identity ) ) { EditorialCoverage::picker( 'msc-home-coverage', 'topic', 'Find a published coverage timeline', '', 4, 'coverage:' ); } ?>
 					</dialog>
 				</div>

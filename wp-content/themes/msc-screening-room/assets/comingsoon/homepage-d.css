@@ -566,3 +566,52 @@
 @media (max-width: 360px) {
     .csd-story-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.csd-module {
+    margin-block: 1rem;
+    padding: clamp(.8rem, 1.35vw, 1.15rem);
+    border: 1px solid var(--csd-line);
+    border-block-start: 3px solid var(--csd-red);
+    border-radius: .5rem;
+    background: #fff;
+}
+.csd-home .csd-home-panel > .csd-module { border-block-start: 3px solid var(--csd-red); }
+.csd-module-heading {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: .45rem .85rem;
+    margin-block-end: .65rem;
+}
+.csd-home .csd-module-heading h2 { font-size: clamp(1.2rem, 2.5vw, 1.7rem); }
+.csd-home .csd-home-panel .csd-module-heading h2 { font-size: clamp(1.15rem, 4cqi, 1.5rem); }
+.csd-module-heading > a { font-size: .78rem; font-weight: 650; white-space: nowrap; }
+.csd-home .csd-module-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: .35rem 1.05rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.csd-module-grid li { min-width: 0; margin: 0; }
+.csd-module-card {
+    display: flex;
+    align-items: start;
+    gap: .65rem;
+    height: 100%;
+    padding: .5rem 0;
+    border-block-start: 1px solid var(--csd-line);
+    overflow-wrap: anywhere;
+}
+.csd-module-card:hover .csd-module-title { text-decoration: underline; text-underline-offset: .15em; }
+.csd-module-art { flex: 0 0 clamp(3.75rem, 7vw, 6rem); aspect-ratio: 16 / 9; }
+.csd-module-art.csd-module-poster { flex-basis: 2.55rem; aspect-ratio: 2 / 3; }
+.csd-module-art img { width: 100%; height: 100%; object-fit: cover; border-radius: .25rem; }
+.csd-module-poster img { object-fit: contain; background: var(--csd-paper); }
+.csd-module-copy { display: grid; gap: .16rem; min-width: 0; }
+.csd-module-title { font-weight: 730; line-height: 1.2; }
+.csd-module-detail, .csd-module-copy time { color: #4d535b; font-size: .73rem; line-height: 1.25; }
+.csd-home-panel .csd-module-art { flex-basis: clamp(3.4rem, 27cqi, 6rem); }
+.csd-home-panel .csd-module-art.csd-module-poster { flex-basis: 2.55rem; }
