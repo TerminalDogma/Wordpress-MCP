@@ -39,6 +39,7 @@ editorial_check( $settings['rows'] === array( array( 'trending' ), array( $place
 $settings = HomepageLayout::settings( 'f', array( 'rows' => array( array( 'trending', $place, 'weekly', 'latest', 'tea', 'unknown', $place ) ) ) );
 editorial_check( $settings['rows'] === array( array( 'trending', $place, 'weekly', 'latest' ), array( 'tea' ) ), 'Custom rows support four columns, keep overflow sections, and reject duplicates and unknown sections' );
 editorial_check( array() === HomepageLayout::settings( 'f', array( 'rows' => array() ) )['rows'], 'Removing every section does not restore the defaults' );
+editorial_check( array( array( 'trending', '' ), array( '' ) ) === HomepageLayout::settings( 'f', array( 'rows' => array( array( 'trending', '' ), array( '' ) ) ) )['rows'], 'The editor retains empty column slots and rows after saving' );
 editorial_check( array( array( 'weekly' ) ) === HomepageLayout::settings( 'c', array( 'rows' => array( array( 'weekly', $place ) ) ) )['rows'], 'Games homepages exclude unsupported editorial timelines' );
 editorial_check( ! EditorialCoverage::enabled( 'e' ) && EditorialCoverage::enabled( 'a' ) && EditorialCoverage::enabled( 'b' ), 'Movie and TV sites support the timeline and DogTime stays on its existing homepage' );
 echo 'EDITORIAL_BROWSER_JSON:' . wp_json_encode( array(

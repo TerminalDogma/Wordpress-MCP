@@ -196,13 +196,12 @@ final class EditorialCoverage {
 		<?php
 	}
 
-	public static function row( string $value, string $title, string $name, bool $ordered = true, ?bool $join = null ): void {
+	public static function row( string $value, string $title, string $name, bool $ordered = true ): void {
 		?>
 		<li class="msc-editorial-row" data-msc-row>
 			<?php if ( $ordered ) { ?><span class="dashicons dashicons-menu msc-editorial-drag" draggable="true" data-msc-drag aria-hidden="true"></span><?php } ?>
 			<input type="hidden" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $value ); ?>">
 			<span class="msc-editorial-row-title" data-msc-row-title><?php echo esc_html( Presentation::text( $title ) ); ?></span>
-			<?php if ( null !== $join ) { ?><label class="msc-home-join"><input type="checkbox" name="msc_home_join[]" value="<?php echo esc_attr( $value ); ?>" <?php checked( $join ); ?>> Beside previous section</label><?php } ?>
 			<?php if ( $ordered ) { ?>
 				<button type="button" class="button" data-msc-move="-1">Move up</button>
 				<button type="button" class="button" data-msc-move="1">Move down</button>

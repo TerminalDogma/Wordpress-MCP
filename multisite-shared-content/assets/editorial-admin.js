@@ -41,57 +41,6 @@ document.addEventListener('DOMContentLoaded', () => {
 		return row;
 	};
 
-	const board = document.querySelector('[data-msc-max-columns]');
-	if (board) {
-		const picker = document.getElementById('msc-home-add-section');
-		const add = document.querySelector('[data-msc-add-section]');
-		const maxColumns = Number(board.dataset.mscMaxColumns);
-		const updateBoard = () => {
-			const groups = [];
-			const sections = rows(board);
-			sections.forEach((row, index) => {
-				let join = row.querySelector('.msc-home-join input');
-				if (!join) {
-					const label = make('label', ' Beside previous section');
-					label.className = 'msc-home-join';
-					join = make('input');
-					join.type = 'checkbox';
-					join.name = 'msc_home_join[]';
-					join.value = valueOf(row);
-					label.prepend(join);
-					row.append(label);
-				}
-				let group = groups.at(-1);
-				join.disabled = index === 0;
-				if (!group || group.length >= maxColumns) join.checked = false;
-				if (!join.checked) {
-					group = [];
-					groups.push(group);
-				}
-				group.push(row);
-			});
-			groups.forEach(group => group.forEach((row, index) => {
-				const span = 12 / group.length;
-				row.style.gridColumn = `${index * span + 1} / span ${span}`;
-			}));
-			const selected = new Set(sections.map(valueOf));
-			Array.from(picker.options).forEach(option => { option.disabled = selected.has(option.value); });
-			if (picker.selectedOptions[0]?.disabled) picker.value = '';
-			add.disabled = !picker.value;
-		};
-		picker.addEventListener('change', updateBoard);
-		board.addEventListener('change', updateBoard);
-		add.addEventListener('click', () => {
-			const option = picker.selectedOptions[0];
-			if (!option?.value || option.disabled) return;
-			board.append(buildRow(option.textContent, option.value, 'msc_home_order[]', true));
-			updateBoard();
-			picker.focus();
-		});
-		new MutationObserver(updateBoard).observe(board, {childList: true});
-		updateBoard();
-	}
-
 	document.querySelectorAll('[data-msc-ordered]').forEach(list => {
 		let dragged;
 		const notice = make('p');
@@ -153,7 +102,7 @@ document.addEventListener('DOMContentLoaded', () => {
 		const list = document.getElementById(picker.dataset.target);
 		const limit = Number(picker.dataset.limit);
 		const prefix = picker.dataset.prefix || '';
-		const picked = () => rows(list).filter(row => valueOf(row).startsWith(prefix));
+		const picked = () => (list ? rows(list) : []).filter(row => valueOf(row).startsWith(prefix));
 		let timeout, active;
 		async function search(query) {
 			if (active) active.abort();
@@ -178,6 +127,10 @@ document.addEventListener('DOMContentLoaded', () => {
 					const pick = button(item.title, 'data-msc-pick');
 					pick.addEventListener('click', () => {
 						const value = prefix + item.id;
+						const selection = new CustomEvent('msc:editorial-pick', {
+							bubbles: true, cancelable: true, detail: {value, title: item.title}
+						});
+						if (!picker.dispatchEvent(selection) || !list) return;
 						const existing = picked();
 						if (existing.some(row => valueOf(row) === value)) {
 							status.textContent = item.title + ' is already selected.';

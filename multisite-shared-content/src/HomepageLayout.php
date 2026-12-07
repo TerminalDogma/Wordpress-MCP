@@ -5,6 +5,7 @@ namespace MSC;
 final class HomepageLayout {
 	public const OPTION = 'msc_homepage_layout';
 	public const MAX_COLUMNS = 4;
+	private const MAX_ROWS = 24;
 	private const PAGE = 'msc-homepage-layout';
 
 	public static function defaults( string $identity ): array {
@@ -25,9 +26,10 @@ final class HomepageLayout {
 		$rows = array();
 		$seen = array();
 		$topics = 0;
-		foreach ( array_slice( $groups, 0, 24 ) as $group ) {
+		foreach ( array_slice( $groups, 0, self::MAX_ROWS ) as $group ) {
 			$row = array();
-			foreach ( array_slice( (array) $group, 0, 24 ) as $section ) {
+			foreach ( array_slice( (array) $group, 0, self::MAX_ROWS ) as $section ) {
+				if ( '' === $section ) { $row[] = ''; continue; }
 				if ( ! is_string( $section ) || isset( $seen[ $section ] ) ) { continue; }
 				if ( ! in_array( $section, $defaults, true ) ) {
 					if ( $topics >= 4 || ! EditorialCoverage::enabled( $identity ) || ! preg_match( '/^coverage:([1-9]\d*)$/D', $section, $match ) ||
@@ -42,13 +44,14 @@ final class HomepageLayout {
 		$spotlight = $stored['spotlight'] ?? 0;
 		$spotlight = 'f' === $identity && is_scalar( $spotlight ) && ctype_digit( (string) $spotlight ) ? (int) $spotlight : 0;
 		return array(
-			'rows' => $rows,
+			'rows' => array_slice( $rows, 0, self::MAX_ROWS ),
 			'spotlight' => $spotlight && EditorialCoverage::TYPE === get_post_type( $spotlight ) ? $spotlight : 0,
 		);
 	}
 
 	public static function rows( string $identity, bool $preview = false ): array {
-		return self::settings( $identity, $preview ? array() : null )['rows'];
+		$rows = self::settings( $identity, $preview ? array() : null )['rows'];
+		return array_values( array_filter( array_map( static fn( array $row ): array => array_values( array_filter( $row ) ), $rows ) ) );
 	}
 
 	public static function supported( string $identity ): bool {
@@ -65,7 +68,10 @@ final class HomepageLayout {
 			if ( ! self::supported( $identity ) ) { return; }
 			$screen = add_menu_page( 'Homepage Layout', 'Homepage Layout', 'edit_others_posts', self::PAGE, array( self::class, 'screen' ), 'dashicons-layout', 7 );
 			add_action( 'admin_enqueue_scripts', static function ( string $hook ) use ( $screen ): void {
-				if ( $screen === $hook ) { EditorialCoverage::admin_assets(); }
+				if ( $screen !== $hook ) { return; }
+				EditorialCoverage::admin_assets();
+				$file = 'assets/homepage-layout.js';
+				wp_enqueue_script( 'msc-homepage-layout', plugins_url( $file, MSC_FILE ), array( 'msc-editorial-admin' ), (string) filemtime( dirname( MSC_FILE ) . '/' . $file ), true );
 			} );
 		} );
 		add_action( 'admin_post_msc_save_homepage_layout', array( self::class, 'save' ) );
@@ -94,18 +100,11 @@ final class HomepageLayout {
 			wp_cache_delete( 'notoptions', 'options' );
 			if ( ! is_string( $token ) || ! hash_equals( self::token(), $token ) ) { return 'conflict'; }
 			if ( $reset ) { delete_option( self::OPTION ); return 'reset'; }
-			$order = $input['msc_home_order'] ?? array();
-			$joins = $input['msc_home_join'] ?? array();
-			if ( '1' !== ( $input['msc_home_board'] ?? '' ) || ! is_array( $order ) || ! is_array( $joins ) ) { return 'invalid'; }
-			$rows = array();
-			foreach ( array_slice( $order, 0, 24 ) as $key ) {
-				if ( ! is_string( $key ) ) { continue; }
-				$last = count( $rows ) - 1;
-				if ( $last >= 0 && in_array( $key, $joins, true ) && count( $rows[ $last ] ) < self::MAX_COLUMNS ) {
-					$rows[ $last ][] = $key;
-				} else {
-					$rows[] = array( $key );
-				}
+			$encoded = $input['msc_home_rows'] ?? '';
+			$rows = is_string( $encoded ) && strlen( $encoded ) <= 8192 ? json_decode( $encoded, true, 4 ) : null;
+			if ( ! is_array( $rows ) || ! array_is_list( $rows ) || count( $rows ) > self::MAX_ROWS ) { return 'invalid'; }
+			foreach ( $rows as $row ) {
+				if ( ! is_array( $row ) || ! array_is_list( $row ) || ! $row || count( $row ) > self::MAX_COLUMNS || $row !== array_filter( $row, 'is_string' ) ) { return 'invalid'; }
 			}
 			update_option( self::OPTION, self::settings( $identity, array(
 				'rows' => $rows, 'spotlight' => $input['msc_tea_spotlight'] ?? 0,
@@ -124,6 +123,16 @@ final class HomepageLayout {
 			'trending' => 'Trending', 'releases' => $labels['releases'], 'featured' => 'Featured',
 			'weekly' => $labels['week'], 'network' => 'Across the Network', 'latest' => 'Latest', 'tea' => 'Get the Tea',
 		), array_flip( self::defaults( $identity ) ) );
+		$card_names = $section_names;
+		foreach ( array_merge( array(), ...$layout['rows'] ) as $key ) {
+			if ( ! str_starts_with( $key, 'coverage:' ) ) { continue; }
+			$topic = get_post( (int) substr( $key, 9 ) );
+			if ( $topic ) {
+				$card_names[ $key ] = $topic->post_title . ( EditorialCoverage::public_post( $topic->ID, 'topic' ) ? '' : ' (unpublished)' );
+			}
+		}
+		$board = array( 'rows' => $layout['rows'], 'sections' => array_keys( $section_names ), 'labels' => array_map( array( Presentation::class, 'text' ), $card_names ),
+			'maxColumns' => self::MAX_COLUMNS, 'maxRows' => self::MAX_ROWS );
 		$message = array(
 			'saved' => 'Homepage layout saved.', 'reset' => 'Original homepage layout restored.',
 			'conflict' => 'Someone updated the homepage while this screen was open. Review the current layout and save again.',
@@ -134,36 +143,30 @@ final class HomepageLayout {
 		<div class="wrap msc-editorial-wrap">
 			<h1>Homepage Layout <a class="page-title-action" href="<?php echo esc_url( home_url( '/' ) ); ?>">View homepage</a></h1>
 			<?php if ( is_string( $status ) && isset( $message[ $status ] ) ) { ?><div class="notice notice-info is-dismissible"><p><?php echo esc_html( $message[ $status ] ); ?></p></div><?php } ?>
-			<p>Add or remove sections, then drag to reorder them or use the move buttons. Check <strong>Beside previous section</strong> to share a row. Each row fits up to four sections.</p>
+			<p>Choose a column layout for each row. Click an empty column to add a section, or drag a section to another column.</p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<?php wp_nonce_field( 'msc_homepage_layout' ); ?>
 				<input type="hidden" name="action" value="msc_save_homepage_layout">
 				<input type="hidden" name="layout_token" value="<?php echo esc_attr( self::token() ); ?>">
-				<input type="hidden" name="msc_home_board" value="1">
-				<div class="msc-home-add">
-					<label for="msc-home-add-section">Available sections</label>
-					<select id="msc-home-add-section">
-						<option value="">Choose a section</option>
-						<?php foreach ( $section_names as $key => $label ) { ?>
-							<option value="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></option>
-						<?php } ?>
-					</select>
-					<button type="button" class="button" data-msc-add-section>Add section</button>
+				<input type="hidden" name="msc_home_rows" value="">
+				<noscript><p>Enable JavaScript to edit the homepage layout.</p></noscript>
+				<div class="msc-home-board" data-msc-home-board="<?php echo esc_attr( wp_json_encode( $board ) ); ?>" hidden>
+					<div class="msc-home-move-notice" data-home-move-notice hidden>
+						<span data-home-moving></span>
+						<button type="button" class="button" data-home-action="cancel-move">Cancel move</button>
+					</div>
+					<div class="msc-home-canvas" data-home-canvas></div>
+					<button type="button" class="button" data-home-add-row>Add row</button>
+					<p class="description" data-home-status role="status"></p>
+					<dialog class="msc-home-dialog" data-home-dialog aria-labelledby="msc-home-dialog-title">
+						<div class="msc-home-dialog-heading">
+							<h2 id="msc-home-dialog-title">Add section</h2>
+							<button type="button" class="button" data-home-close>Close</button>
+						</div>
+						<div class="msc-home-library" data-home-library></div>
+						<?php if ( EditorialCoverage::enabled( $identity ) ) { EditorialCoverage::picker( 'msc-home-coverage', 'topic', 'Find a published coverage timeline', '', 4, 'coverage:' ); } ?>
+					</dialog>
 				</div>
-				<?php if ( EditorialCoverage::enabled( $identity ) ) { EditorialCoverage::picker( 'msc-home-sections', 'topic', 'Add a published coverage timeline', 'msc_home_order[]', 4, 'coverage:' ); } ?>
-				<ol id="msc-home-sections" class="msc-editorial-rows" data-msc-ordered data-msc-max-columns="<?php echo esc_attr( self::MAX_COLUMNS ); ?>">
-					<?php foreach ( $layout['rows'] as $row ) {
-						foreach ( $row as $column => $key ) {
-							$label = $section_names[ $key ] ?? '';
-							if ( ! $label ) {
-								$topic = get_post( (int) substr( $key, 9 ) );
-								if ( ! $topic ) { continue; }
-								$label = 'Coverage: ' . $topic->post_title . ( EditorialCoverage::public_post( $topic->ID, 'topic' ) ? '' : ' (unpublished)' );
-							}
-							EditorialCoverage::row( $key, $label, 'msc_home_order[]', true, $column > 0 );
-						}
-					} ?>
-				</ol>
 				<?php if ( 'f' === $identity ) { ?>
 					<section class="msc-editorial-spotlight">
 						<h2>Get the Tea spotlight</h2>
@@ -177,7 +180,7 @@ final class HomepageLayout {
 					</section>
 				<?php } ?>
 				<p class="msc-editorial-save">
-					<button type="submit" class="button button-primary" name="layout_action" value="save">Save homepage layout</button>
+					<button type="submit" class="button button-primary" name="layout_action" value="save" disabled>Save homepage layout</button>
 					<button type="submit" class="button" name="layout_action" value="reset">Restore original layout</button>
 				</p>
 			</form>
