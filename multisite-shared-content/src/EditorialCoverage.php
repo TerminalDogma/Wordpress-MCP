@@ -196,18 +196,18 @@ final class EditorialCoverage {
 		<?php
 	}
 
-	public static function row( string $value, string $title, string $name, bool $ordered = true, bool $removable = true, ?bool $visible = null ): void {
+	public static function row( string $value, string $title, string $name, bool $ordered = true, ?bool $join = null ): void {
 		?>
 		<li class="msc-editorial-row" data-msc-row>
 			<?php if ( $ordered ) { ?><span class="dashicons dashicons-menu msc-editorial-drag" draggable="true" data-msc-drag aria-hidden="true"></span><?php } ?>
 			<input type="hidden" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $value ); ?>">
 			<span class="msc-editorial-row-title" data-msc-row-title><?php echo esc_html( Presentation::text( $title ) ); ?></span>
-			<?php if ( null !== $visible ) { ?><label><input type="checkbox" name="msc_home_visible[]" value="<?php echo esc_attr( $value ); ?>" <?php checked( $visible ); ?>> Show</label><?php } ?>
+			<?php if ( null !== $join ) { ?><label class="msc-home-join"><input type="checkbox" name="msc_home_join[]" value="<?php echo esc_attr( $value ); ?>" <?php checked( $join ); ?>> Beside previous section</label><?php } ?>
 			<?php if ( $ordered ) { ?>
 				<button type="button" class="button" data-msc-move="-1">Move up</button>
 				<button type="button" class="button" data-msc-move="1">Move down</button>
 			<?php } ?>
-			<?php if ( $removable ) { ?><button type="button" class="button-link-delete" data-msc-remove>Remove</button><?php } ?>
+			<button type="button" class="button-link-delete" data-msc-remove>Remove</button>
 		</li>
 		<?php
 	}

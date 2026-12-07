@@ -4,6 +4,7 @@ namespace MSC;
 /** Editorial control for the shared theme's site-local homepages. */
 final class HomepageLayout {
 	public const OPTION = 'msc_homepage_layout';
+	public const MAX_COLUMNS = 4;
 	private const PAGE = 'msc-homepage-layout';
 
 	public static function defaults( string $identity ): array {
@@ -15,29 +16,39 @@ final class HomepageLayout {
 	public static function settings( string $identity, ?array $stored = null ): array {
 		$defaults = self::defaults( $identity );
 		$stored ??= (array) get_option( self::OPTION, array() );
-		$order = array();
+		if ( array_key_exists( 'rows', $stored ) ) {
+			$groups = (array) $stored['rows'];
+		} else {
+			$order = array_merge( (array) ( $stored['order'] ?? array() ), $defaults );
+			$groups = array_map( static fn( $key ): array => array( $key ), array_diff( $order, (array) ( $stored['hidden'] ?? array() ) ) );
+		}
+		$rows = array();
+		$seen = array();
 		$topics = 0;
-		foreach ( array_slice( (array) ( $stored['order'] ?? array() ), 0, 16 ) as $section ) {
-			if ( ! is_string( $section ) || in_array( $section, $order, true ) ) { continue; }
-			if ( in_array( $section, $defaults, true ) ) { $order[] = $section; continue; }
-			if ( $topics >= 4 || ! EditorialCoverage::enabled( $identity ) || ! preg_match( '/^coverage:([1-9]\d*)$/D', $section, $match ) ) { continue; }
-			if ( EditorialCoverage::TYPE !== get_post_type( (int) $match[1] ) ) { continue; }
-			$order[] = $section;
-			++$topics;
+		foreach ( array_slice( $groups, 0, 24 ) as $group ) {
+			$row = array();
+			foreach ( array_slice( (array) $group, 0, 24 ) as $section ) {
+				if ( ! is_string( $section ) || isset( $seen[ $section ] ) ) { continue; }
+				if ( ! in_array( $section, $defaults, true ) ) {
+					if ( $topics >= 4 || ! EditorialCoverage::enabled( $identity ) || ! preg_match( '/^coverage:([1-9]\d*)$/D', $section, $match ) ||
+						EditorialCoverage::TYPE !== get_post_type( (int) $match[1] ) ) { continue; }
+					++$topics;
+				}
+				$row[] = $section;
+				$seen[ $section ] = true;
+			}
+			array_push( $rows, ...array_chunk( $row, self::MAX_COLUMNS ) );
 		}
 		$spotlight = $stored['spotlight'] ?? 0;
 		$spotlight = 'f' === $identity && is_scalar( $spotlight ) && ctype_digit( (string) $spotlight ) ? (int) $spotlight : 0;
 		return array(
-			'order' => array_values( array_unique( array_merge( $order, $defaults ) ) ),
-			'hidden' => array_values( array_filter( $defaults, static fn( string $name ): bool => in_array( $name, (array) ( $stored['hidden'] ?? array() ), true ) ) ),
+			'rows' => $rows,
 			'spotlight' => $spotlight && EditorialCoverage::TYPE === get_post_type( $spotlight ) ? $spotlight : 0,
 		);
 	}
 
 	public static function rows( string $identity, bool $preview = false ): array {
-		if ( $preview ) { return self::defaults( $identity ); }
-		$settings = self::settings( $identity );
-		return array_values( array_diff( $settings['order'], $settings['hidden'] ) );
+		return self::settings( $identity, $preview ? array() : null )['rows'];
 	}
 
 	public static function supported( string $identity ): bool {
@@ -83,12 +94,21 @@ final class HomepageLayout {
 			wp_cache_delete( 'notoptions', 'options' );
 			if ( ! is_string( $token ) || ! hash_equals( self::token(), $token ) ) { return 'conflict'; }
 			if ( $reset ) { delete_option( self::OPTION ); return 'reset'; }
-			$visible = (array) ( $input['msc_home_visible'] ?? array() );
-			$hidden = array_filter( self::defaults( $identity ), static fn( string $key ): bool => ! in_array( $key, $visible, true ) );
 			$order = $input['msc_home_order'] ?? array();
-			if ( ! is_array( $order ) || ! count( $order ) ) { return 'invalid'; }
+			$joins = $input['msc_home_join'] ?? array();
+			if ( '1' !== ( $input['msc_home_board'] ?? '' ) || ! is_array( $order ) || ! is_array( $joins ) ) { return 'invalid'; }
+			$rows = array();
+			foreach ( array_slice( $order, 0, 24 ) as $key ) {
+				if ( ! is_string( $key ) ) { continue; }
+				$last = count( $rows ) - 1;
+				if ( $last >= 0 && in_array( $key, $joins, true ) && count( $rows[ $last ] ) < self::MAX_COLUMNS ) {
+					$rows[ $last ][] = $key;
+				} else {
+					$rows[] = array( $key );
+				}
+			}
 			update_option( self::OPTION, self::settings( $identity, array(
-				'order' => $order, 'hidden' => $hidden, 'spotlight' => $input['msc_tea_spotlight'] ?? 0,
+				'rows' => $rows, 'spotlight' => $input['msc_tea_spotlight'] ?? 0,
 			) ), false );
 			return 'saved';
 		} );
@@ -99,10 +119,11 @@ final class HomepageLayout {
 	public static function screen(): void {
 		$identity = self::permitted();
 		$layout = self::settings( $identity );
-		$section_names = array(
-			'trending' => 'Trending', 'releases' => 'Latest & Upcoming Releases', 'featured' => 'Featured',
-			'weekly' => 'What’s On This Week', 'network' => 'Across the Network', 'latest' => 'Latest', 'tea' => 'Get the Tea',
-		);
+		$labels = \msc_network_homepage_sections( $identity );
+		$section_names = array_intersect_key( array(
+			'trending' => 'Trending', 'releases' => $labels['releases'], 'featured' => 'Featured',
+			'weekly' => $labels['week'], 'network' => 'Across the Network', 'latest' => 'Latest', 'tea' => 'Get the Tea',
+		), array_flip( self::defaults( $identity ) ) );
 		$message = array(
 			'saved' => 'Homepage layout saved.', 'reset' => 'Original homepage layout restored.',
 			'conflict' => 'Someone updated the homepage while this screen was open. Review the current layout and save again.',
@@ -113,22 +134,33 @@ final class HomepageLayout {
 		<div class="wrap msc-editorial-wrap">
 			<h1>Homepage Layout <a class="page-title-action" href="<?php echo esc_url( home_url( '/' ) ); ?>">View homepage</a></h1>
 			<?php if ( is_string( $status ) && isset( $message[ $status ] ) ) { ?><div class="notice notice-info is-dismissible"><p><?php echo esc_html( $message[ $status ] ); ?></p></div><?php } ?>
-			<p>Drag sections by the handle or use the move buttons. Uncheck Show to hide a section. Changes apply to this site when saved.</p>
+			<p>Add or remove sections, then drag to reorder them or use the move buttons. Check <strong>Beside previous section</strong> to share a row. Each row fits up to four sections.</p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<?php wp_nonce_field( 'msc_homepage_layout' ); ?>
 				<input type="hidden" name="action" value="msc_save_homepage_layout">
 				<input type="hidden" name="layout_token" value="<?php echo esc_attr( self::token() ); ?>">
+				<input type="hidden" name="msc_home_board" value="1">
+				<div class="msc-home-add">
+					<label for="msc-home-add-section">Available sections</label>
+					<select id="msc-home-add-section">
+						<option value="">Choose a section</option>
+						<?php foreach ( $section_names as $key => $label ) { ?>
+							<option value="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></option>
+						<?php } ?>
+					</select>
+					<button type="button" class="button" data-msc-add-section>Add section</button>
+				</div>
 				<?php if ( EditorialCoverage::enabled( $identity ) ) { EditorialCoverage::picker( 'msc-home-sections', 'topic', 'Add a published coverage timeline', 'msc_home_order[]', 4, 'coverage:' ); } ?>
-				<ol id="msc-home-sections" class="msc-editorial-rows" data-msc-ordered>
-					<?php foreach ( $layout['order'] as $key ) {
-						if ( isset( $section_names[ $key ] ) ) {
-							EditorialCoverage::row( $key, $section_names[ $key ], 'msc_home_order[]', true, false, ! in_array( $key, $layout['hidden'], true ) );
-						} else {
-							$topic = get_post( (int) substr( $key, 9 ) );
-							if ( $topic ) {
+				<ol id="msc-home-sections" class="msc-editorial-rows" data-msc-ordered data-msc-max-columns="<?php echo esc_attr( self::MAX_COLUMNS ); ?>">
+					<?php foreach ( $layout['rows'] as $row ) {
+						foreach ( $row as $column => $key ) {
+							$label = $section_names[ $key ] ?? '';
+							if ( ! $label ) {
+								$topic = get_post( (int) substr( $key, 9 ) );
+								if ( ! $topic ) { continue; }
 								$label = 'Coverage: ' . $topic->post_title . ( EditorialCoverage::public_post( $topic->ID, 'topic' ) ? '' : ' (unpublished)' );
-								EditorialCoverage::row( $key, $label, 'msc_home_order[]' );
 							}
+							EditorialCoverage::row( $key, $label, 'msc_home_order[]', true, $column > 0 );
 						}
 					} ?>
 				</ol>

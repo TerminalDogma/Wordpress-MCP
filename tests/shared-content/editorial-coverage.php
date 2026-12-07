@@ -12,7 +12,7 @@ editorial_check( $topic && 'publish' === $topic->post_status, 'The fictional cov
 $stories = (array) get_post_meta( $topic->ID, EditorialCoverage::STORIES, true );
 editorial_check( count( $stories ) === 5 && count( EditorialCoverage::articles( $stories ) ) === 5, 'The timeline contains five published news stories' );
 editorial_check( (int) HomepageLayout::settings( 'f' )['spotlight'] === $topic->ID, 'Get the Tea uses the installed sample spotlight' );
-editorial_check( HomepageLayout::rows( 'f' ) === HomepageLayout::defaults( 'f' ), 'Seeding the spotlight preserves the default section order' );
+editorial_check( array_merge( ...HomepageLayout::rows( 'f' ) ) === HomepageLayout::defaults( 'f' ), 'Seeding the spotlight preserves the default section order' );
 $spotlight = EditorialCoverage::render( $topic->ID, 'tea' );
 editorial_check( str_contains( $spotlight, get_permalink( $topic ) ) && substr_count( $spotlight, '<time ' ) === 5 && ! str_contains( $spotlight, '<img' ), 'The spotlight shows the five dated updates without artwork and links to the hub' );
 $profile = EditorialCoverage::public_post( (int) get_post_meta( $topic->ID, EditorialCoverage::SUBJECT, true ), 'subject' );
@@ -35,8 +35,11 @@ wp_delete_post( $protected, true );
 
 $place = 'coverage:' . $topic->ID;
 $settings = HomepageLayout::settings( 'f', array( 'order' => array( 'trending', $place, 'weekly', $place, 'network', 'unknown' ), 'hidden' => array( 'latest', 'unknown' ) ) );
-editorial_check( $settings['order'] === array( 'trending', $place, 'weekly', 'featured', 'tea', 'latest' ) && $settings['hidden'] === array( 'latest' ), 'Section saves retain position, restore omitted built-ins and reject unknown rows' );
-editorial_check( ! in_array( $place, HomepageLayout::settings( 'c', array( 'order' => array( $place ) ) )['order'], true ), 'Games homepages exclude unsupported editorial timelines' );
+editorial_check( $settings['rows'] === array( array( 'trending' ), array( $place ), array( 'weekly' ), array( 'featured' ), array( 'tea' ) ), 'Legacy layouts preserve section order and hidden sections' );
+$settings = HomepageLayout::settings( 'f', array( 'rows' => array( array( 'trending', $place, 'weekly', 'latest', 'tea', 'unknown', $place ) ) ) );
+editorial_check( $settings['rows'] === array( array( 'trending', $place, 'weekly', 'latest' ), array( 'tea' ) ), 'Custom rows support four columns, keep overflow sections, and reject duplicates and unknown sections' );
+editorial_check( array() === HomepageLayout::settings( 'f', array( 'rows' => array() ) )['rows'], 'Removing every section does not restore the defaults' );
+editorial_check( array( array( 'weekly' ) ) === HomepageLayout::settings( 'c', array( 'rows' => array( array( 'weekly', $place ) ) ) )['rows'], 'Games homepages exclude unsupported editorial timelines' );
 editorial_check( ! EditorialCoverage::enabled( 'e' ) && EditorialCoverage::enabled( 'a' ) && EditorialCoverage::enabled( 'b' ), 'Movie and TV sites support the timeline and DogTime stays on its existing homepage' );
 echo 'EDITORIAL_BROWSER_JSON:' . wp_json_encode( array(
 	'home' => home_url( '/' ), 'hub' => get_permalink( $topic ),

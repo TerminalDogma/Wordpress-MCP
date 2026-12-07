@@ -8,7 +8,8 @@ $identity = $preview ? 'a' : msc_network_homepage_identity();
 $is_realitytea = 'f' === $identity;
 $profile = NetworkSites::profiles()[ $identity ];
 $settings = msc_network_homepage_sections( $identity );
-$layout = HomepageLayout::rows( $identity, $preview );
+$rows = HomepageLayout::rows( $identity, $preview );
+$layout = array_merge( array(), ...$rows );
 $brand = $profile['name'];
 $samples = get_option( 'msc_cs_d_sample_posts', array() );
 $trending = in_array( 'trending', $layout, true ) ? msc_cs_d_trending( $preview ? get_queried_object_id() : 0, $samples ) : array( 'posts' => array() );
@@ -229,13 +230,35 @@ $sections['latest'] = static function () use ( $latest, $story_card ): void {
 <?php do_action( 'msc_screening_room_after_header' ); ?>
 <main id="main">
 	<h1 class="screen-reader-text"><?php echo esc_html( $brand ); ?></h1>
-	<?php foreach ( $layout as $section ) {
+	<?php
+	$render_section = static function ( string $section ) use ( $sections ): void {
 		if ( isset( $sections[ $section ] ) ) {
 			$sections[ $section ]();
 		} elseif ( str_starts_with( $section, 'coverage:' ) ) {
 			echo EditorialCoverage::render( (int) substr( $section, 9 ), 'home' );
 		}
-	} ?>
+	};
+	foreach ( $rows as $row ) {
+		if ( 1 === count( $row ) ) {
+			$render_section( $row[0] );
+			continue;
+		}
+		$panels = array();
+		foreach ( $row as $section ) {
+			ob_start();
+			$render_section( $section );
+			$html = trim( (string) ob_get_clean() );
+			if ( $html ) { $panels[] = $html; }
+		}
+		if ( count( $panels ) <= 1 ) {
+			echo $panels[0] ?? '';
+			continue;
+		}
+		?>
+		<div class="csd-frame csd-home-row" data-columns="<?php echo esc_attr( count( $panels ) ); ?>">
+			<?php foreach ( $panels as $panel ) { ?><div class="csd-home-panel"><?php echo $panel; ?></div><?php } ?>
+		</div>
+	<?php } ?>
 </main>
 <footer class="csd-footer">
 	<div class="csd-frame">
