@@ -671,6 +671,7 @@
 .csd-home-panel .csd-module-art.csd-module-poster { flex-basis: 2.55rem; }
 
 .csd-spotlight {
+    --spot-reveal: clamp(6rem, 19cqi, 13rem);
     container-type: inline-size;
     box-sizing: border-box;
     margin-block: 1rem;
@@ -714,23 +715,15 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(105deg, rgb(0 0 0 / .24), rgb(0 0 0 / .06) 65%, rgb(0 0 0 / .11));
+    --spot-shade: color-mix(in srgb, var(--spot-bg) var(--spot-copy-opacity), transparent);
+    /* The shared reveal length lets the image stay bright above the copy and keeps all text over the contrast-safe tint. */
+    background: linear-gradient(to bottom, rgb(0 0 0 / .04), rgb(0 0 0 / .08) calc(var(--spot-reveal) * .38),
+        var(--spot-shade) var(--spot-reveal), var(--spot-shade));
 }
 .csd-spotlight.has-background .csd-spotlight-header {
-    display: grid;
-    align-items: center;
-    min-block-size: clamp(9rem, 22cqi, 16rem);
+    padding-block-start: var(--spot-reveal);
 }
 .csd-spotlight-copy { min-width: 0; overflow-wrap: anywhere; }
-.csd-spotlight.has-background :is(.csd-spotlight-copy, .csd-spotlight-articles h3) {
-    background: color-mix(in srgb, var(--spot-bg) var(--spot-copy-opacity), transparent);
-    border-radius: .35rem;
-}
-.csd-spotlight.has-background .csd-spotlight-copy {
-    max-inline-size: min(33rem, 52%);
-    justify-self: start;
-    padding: .75rem .9rem;
-}
 .csd-home .csd-spotlight-copy h2 { margin: 0; font-size: clamp(1.65rem, 5cqi, 3.5rem); line-height: 1.02; }
 .csd-spotlight-copy p { margin: .7rem 0 0; max-width: 48ch; font-size: clamp(.95rem, 2cqi, 1.1rem); }
 .csd-spotlight-copy > a {
@@ -757,11 +750,8 @@
 .csd-spotlight-thumbnail { display: block; aspect-ratio: 16 / 9; margin-block-end: .4rem; overflow: hidden; border-radius: .25rem; }
 .csd-spotlight-thumbnail img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .csd-spotlight-articles h3 { margin: 0; font-size: clamp(1rem, 2cqi, 1.25rem); line-height: 1.2; }
-.csd-spotlight.has-background .csd-spotlight-articles h3 { width: fit-content; padding: .2rem .35rem; }
 
 @container (max-width: 36rem) {
-    .csd-spotlight.has-background .csd-spotlight-header { min-block-size: 0; padding-block-start: 3.5rem; }
-    .csd-spotlight.has-background .csd-spotlight-copy { max-inline-size: 100%; }
     .csd-home .csd-spotlight-articles { grid-template-columns: minmax(0, 1fr); }
     .csd-spotlight-articles a:has(.csd-spotlight-thumbnail) { display: grid; grid-template-columns: minmax(0, 30%) minmax(0, 1fr); align-items: start; gap: .55rem; }
     .csd-spotlight-thumbnail { margin-block-end: 0; }
