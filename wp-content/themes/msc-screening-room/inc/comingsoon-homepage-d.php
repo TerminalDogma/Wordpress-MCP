@@ -1,6 +1,6 @@
 <?php
 use Automattic\Jetpack\Stats\WPCOM_Stats;
-use MSC\{EntityCatalog, Presentation, ReleaseCalendar, Reviews, StreamingServices};
+use MSC\{EditorialCoverage, EntityCatalog, Presentation, ReleaseCalendar, Reviews, StreamingServices};
 
 function msc_network_homepage_identity(): string {
 	$key = get_option( 'msc_site_identity', '' );
@@ -62,26 +62,19 @@ function msc_cs_d_featured_slots( array $ids, string $type = 'post' ): array {
 
 function msc_cs_d_featured_story( WP_Post $post ): array {
 	require_once __DIR__ . '/comingsoon-preview.php';
-	$person = 'msc_person' === $post->post_type ? msc_rt_public_person( $post ) : null;
-	$image = $person
-		? ( Presentation::artwork( $person, 'medium' )['url'] ?? '' )
-		: ( get_the_post_thumbnail_url( $post, 'medium' ) ?: msc_cs_preview_art_url( msc_cs_preview_meta( $post, 'art' ) ) );
+	$coverage = EditorialCoverage::TYPE === $post->post_type;
+	$image = get_the_post_thumbnail_url( $post, 'medium' ) ?: msc_cs_preview_art_url( msc_cs_preview_meta( $post, 'art' ) );
+	$title = $coverage ? EditorialCoverage::headline( $post ) : wp_specialchars_decode( get_the_title( $post ), ENT_QUOTES );
 	return array(
 		'id' => $post->ID,
-		'title' => wp_specialchars_decode( get_the_title( $post ), ENT_QUOTES ) ?: '(No title)',
+		'title' => $title ?: '(No title)',
 		'image' => esc_url_raw( $image ),
 	);
 }
 
-function msc_rt_public_person( WP_Post $post ): ?array {
-	$uuid = get_post_meta( $post->ID, '_msc_uuid', true );
-	$record = $uuid && '' === $post->post_password ? \MSC\CatalogArchive::related( $uuid ) : null;
-	return $record && 'msc_person' === $record['type'] && $post->ID === (int) $record['mapping']['post_id'] ? $record : null;
-}
-
 function msc_cs_d_can_edit_featured( $section = 'featured' ): bool {
 	$identity = msc_network_homepage_identity();
-	$enabled = 'get-the-tea' === $section ? 'f' === $identity && \MSC\Schema::enabled( 'msc_person' ) : 'featured' === $section && '' !== $identity;
+	$enabled = 'get-the-tea' === $section ? 'f' === $identity && EditorialCoverage::enabled( $identity ) : 'featured' === $section && '' !== $identity;
 	return $enabled && current_user_can( 'edit_others_posts' );
 }
 
@@ -109,14 +102,14 @@ add_action( 'admin_post_msc_cs_d_save_featured', static function (): void {
 	if ( ! msc_cs_d_can_edit_featured( $section ) ) {
 		wp_die( 'You do not have permission to edit this section.', '', array( 'response' => 403 ) );
 	}
-	$is_people = 'get-the-tea' === $section;
-	check_admin_referer( $is_people ? 'msc_rt_save_get_the_tea' : 'msc_cs_d_save_featured' );
+	$is_tea = 'get-the-tea' === $section;
+	check_admin_referer( $is_tea ? 'msc_rt_save_get_the_tea' : 'msc_cs_d_save_featured' );
 	$ids = $_POST['featured_posts'] ?? null;
 	if ( ! is_array( $ids ) ) {
 		wp_die( 'Invalid selection.', '', array( 'response' => 400 ) );
 	}
-	$slots = msc_cs_d_featured_slots( wp_unslash( $ids ), $is_people ? 'msc_person' : 'post' );
-	update_option( $is_people ? 'msc_rt_get_the_tea' : 'msc_cs_d_featured_posts', array_map( static fn( ?WP_Post $post ): int => $post->ID ?? 0, $slots ), false );
+	$slots = msc_cs_d_featured_slots( wp_unslash( $ids ), $is_tea ? EditorialCoverage::TYPE : 'post' );
+	update_option( $is_tea ? EditorialCoverage::TEA_OPTION : 'msc_cs_d_featured_posts', array_map( static fn( ?WP_Post $post ): int => $post->ID ?? 0, $slots ), false );
 	wp_safe_redirect( add_query_arg( 'updated', '1', msc_cs_d_featured_admin_url( $section ) ) );
 	exit;
 } );
@@ -124,12 +117,12 @@ add_action( 'admin_post_msc_cs_d_save_featured', static function (): void {
 add_action( 'wp_ajax_msc_cs_d_search_featured', static function (): void {
 	$section = $_GET['section'] ?? 'featured';
 	if ( ! msc_cs_d_can_edit_featured( $section ) ) { wp_send_json_error( null, 403 ); }
-	$is_people = 'get-the-tea' === $section;
-	check_ajax_referer( $is_people ? 'msc_rt_search_get_the_tea' : 'msc_cs_d_search_featured' );
+	$is_tea = 'get-the-tea' === $section;
+	check_ajax_referer( $is_tea ? 'msc_rt_search_get_the_tea' : 'msc_cs_d_search_featured' );
 	$term = $_GET['term'] ?? '';
 	$term = is_string( $term ) ? sanitize_text_field( wp_unslash( $term ) ) : '';
 	$posts = get_posts( array(
-		'post_type' => $is_people ? 'msc_person' : 'post',
+		'post_type' => $is_tea ? EditorialCoverage::TYPE : 'post',
 		'post_status' => 'publish',
 		'has_password' => false,
 		'numberposts' => 15,
@@ -138,7 +131,6 @@ add_action( 'wp_ajax_msc_cs_d_search_featured', static function (): void {
 		'orderby' => '' === $term ? 'date' : 'relevance',
 		'msc_cs_d_include_samples' => true,
 	) );
-	if ( $is_people ) { $posts = array_values( array_filter( $posts, 'msc_rt_public_person' ) ); }
 	wp_send_json_success( array_map( 'msc_cs_d_featured_story', $posts ) );
 } );
 
@@ -148,8 +140,7 @@ function msc_cs_d_posts( array $ids, array $types, int $limit ): array {
 	foreach ( $ids as $id ) {
 		if ( ! is_numeric( $id ) || (int) $id <= 0 || isset( $posts[ (int) $id ] ) ) { continue; }
 		$post = get_post( (int) $id );
-		if ( ! $post || 'publish' !== $post->post_status || $post->post_password || ! in_array( $post->post_type, $types, true ) ) { continue; }
-		if ( 'msc_person' === $post->post_type && ! msc_rt_public_person( $post ) ) { continue; }
+		if ( ! $post || 'publish' !== $post->post_status || '' !== $post->post_password || ! in_array( $post->post_type, $types, true ) ) { continue; }
 		$posts[ $post->ID ] = $post;
 		if ( count( $posts ) >= $limit ) { break; }
 	}

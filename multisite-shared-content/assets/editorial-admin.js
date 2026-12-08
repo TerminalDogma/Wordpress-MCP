@@ -152,7 +152,7 @@ document.addEventListener('DOMContentLoaded', () => {
 					choice.append(pick);
 					results.append(choice);
 				});
-				status.textContent = result.data.length ? result.data.length + ' results.' : 'No matching published items.';
+				status.textContent = result.data.length ? result.data.length + ' results.' : 'No matches found.';
 			} catch (error) {
 				if (error.name !== 'AbortError' && active === controller) status.textContent = 'Search failed. Please try again.';
 			}

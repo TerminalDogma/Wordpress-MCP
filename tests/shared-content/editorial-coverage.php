@@ -21,7 +21,17 @@ $rail = EditorialCoverage::render( $topic->ID, 'home' );
 editorial_check( str_contains( $rail, get_permalink( $topic ) ) && substr_count( $rail, '<time ' ) === 5 && ! str_contains( $rail, '<img' ), 'The homepage timeline shows five dated updates and links to the hub' );
 $profile = EditorialCoverage::public_post( (int) get_post_meta( $topic->ID, EditorialCoverage::SUBJECT, true ), 'subject' );
 editorial_check( $profile && 'Alex Cho' === $profile->post_title, 'The sample timeline links to Alex Cho’s public profile' );
-update_option( 'msc_rt_get_the_tea', array( $profile->ID ), false );
+$finale = get_page_by_path( 'weekend-bakeoff-finale-format', OBJECT, EditorialCoverage::TYPE );
+editorial_check( $finale && array( $topic->ID, $finale->ID ) === get_option( EditorialCoverage::TEA_OPTION ), 'Get the Tea is seeded with one celebrity hub and one reality-TV hub' );
+editorial_check( 'Weekend Bakeoff Is Changing Its Finale' === EditorialCoverage::headline( $finale ), 'The hub has a separate homepage headline' );
+$finale_tag = (int) get_post_meta( $finale->ID, EditorialCoverage::STORY_TAG, true );
+$protected_story = wp_insert_post( array( 'post_title' => 'Protected hub story', 'post_status' => 'publish', 'post_password' => 'test-only' ), true );
+editorial_check( $finale_tag && ! is_wp_error( $protected_story ), 'The hub has its own tag and a protected test post' );
+wp_set_post_tags( $protected_story, array( $finale_tag ) );
+$tagged = EditorialCoverage::tagged_stories( $finale->ID, 1 );
+$followup_ids = array_column( $tagged->posts, 'ID' );
+editorial_check( 2 === count( $followup_ids ) && ! in_array( $protected_story, $followup_ids, true ) && ! array_intersect( get_post_meta( $finale->ID, EditorialCoverage::STORIES, true ), $followup_ids ), 'The hub shows tagged updates once and excludes password-protected posts' );
+wp_delete_post( $protected_story, true );
 update_post_meta( $topic->ID, '_msc_coverage_destination', 'subject' );
 $rail = EditorialCoverage::render( $topic->ID, 'home' );
 editorial_check( str_contains( $rail, get_permalink( $profile ) ) && str_contains( $rail, get_permalink( $topic ) ), 'A homepage card linking to a profile retains a link to the full timeline' );
@@ -88,4 +98,5 @@ editorial_check( in_array( $streaming['uuid'], $matched, true ) && ! in_array( $
 echo 'EDITORIAL_BROWSER_JSON:' . wp_json_encode( array(
 	'home' => home_url( '/' ), 'hub' => get_permalink( $topic ),
 	'article' => get_permalink( $stories[0] ), 'layout' => HomepageLayout::admin_url(),
+	'finale' => get_permalink( $finale ), 'tea' => msc_cs_d_featured_admin_url( 'get-the-tea' ),
 ) ) . "\n";

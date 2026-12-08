@@ -1,8 +1,10 @@
 <?php
-$is_people = 'get-the-tea' === $section;
-$noun = $is_people ? 'profile' : 'story';
-$items = $is_people ? 'profiles' : 'posts';
-$slots = msc_cs_d_featured_slots( $is_people ? (array) get_option( 'msc_rt_get_the_tea', array() ) : msc_cs_d_featured_ids(), $is_people ? 'msc_person' : 'post' );
+use MSC\EditorialCoverage;
+
+$is_tea = 'get-the-tea' === $section;
+$noun = $is_tea ? 'coverage hub' : 'story';
+$items = $is_tea ? 'coverage hubs' : 'posts';
+$slots = msc_cs_d_featured_slots( $is_tea ? (array) get_option( EditorialCoverage::TEA_OPTION, array() ) : msc_cs_d_featured_ids(), $is_tea ? EditorialCoverage::TYPE : 'post' );
 $stories = array_map( static fn( ?WP_Post $post ): ?array => $post ? msc_cs_d_featured_story( $post ) : null, $slots );
 ?>
 <div class="wrap msc-featured">
@@ -13,15 +15,18 @@ $stories = array_map( static fn( ?WP_Post $post ): ?array => $post ? msc_cs_d_fe
 	<?php if ( isset( $_GET['updated'] ) ) { ?>
 		<div class="notice notice-success is-dismissible"><p><?php echo esc_html( $title . ' saved.' ); ?></p></div>
 	<?php } ?>
+	<?php if ( $is_tea ) { ?>
+		<p>Choose the developing stories to feature on the homepage. <a href="<?php echo esc_url( admin_url( 'post-new.php?post_type=' . EditorialCoverage::TYPE ) ); ?>">Create a coverage hub</a> to set its headline, image and story tag.</p>
+	<?php } ?>
 	<noscript><p>Enable JavaScript to edit the positions.</p></noscript>
 	<form id="msc-featured-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"
 		data-stories="<?php echo esc_attr( wp_json_encode( $stories, JSON_INVALID_UTF8_SUBSTITUTE ) ); ?>"
 		data-section="<?php echo esc_attr( $section ); ?>" data-noun="<?php echo esc_attr( $noun ); ?>" data-items="<?php echo esc_attr( $items ); ?>"
 		data-search-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>"
-		data-search-nonce="<?php echo esc_attr( wp_create_nonce( $is_people ? 'msc_rt_search_get_the_tea' : 'msc_cs_d_search_featured' ) ); ?>" hidden>
+		data-search-nonce="<?php echo esc_attr( wp_create_nonce( $is_tea ? 'msc_rt_search_get_the_tea' : 'msc_cs_d_search_featured' ) ); ?>" hidden>
 		<input type="hidden" name="action" value="msc_cs_d_save_featured">
 		<input type="hidden" name="section" value="<?php echo esc_attr( $section ); ?>">
-		<?php wp_nonce_field( $is_people ? 'msc_rt_save_get_the_tea' : 'msc_cs_d_save_featured' ); ?>
+		<?php wp_nonce_field( $is_tea ? 'msc_rt_save_get_the_tea' : 'msc_cs_d_save_featured' ); ?>
 		<div class="msc-featured-layout">
 			<div>
 				<div class="msc-featured-board-heading">

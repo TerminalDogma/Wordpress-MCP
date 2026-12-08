@@ -102,7 +102,6 @@
 }
 .csd-home-panel .csd-release { scroll-snap-align: start; }
 .csd-home-panel .csd-story--list a { grid-template-columns: minmax(0, 32%) minmax(0, 1fr); gap: .6rem; }
-.csd-home-panel .csd-people-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .csd-home .csd-home-panel .csd-network-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .csd-home-panel .csd-network-story { flex-wrap: wrap; }
 @container (max-width: 380px) {
@@ -110,7 +109,6 @@
     .csd-home-panel .csd-trending-grid[data-count="3"],
     .csd-home .csd-home-panel .csd-network-grid { grid-template-columns: minmax(0, 1fr); }
     .csd-home-panel .csd-featured-grid .csd-story:nth-child(n) { grid-column: 1 / -1; }
-    .csd-home-panel .csd-people-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .csd-home-panel #latest .csd-story--grid a {
         display: grid;
         grid-template-columns: minmax(0, 32%) minmax(0, 1fr);
@@ -383,25 +381,33 @@
 .csd-week.csd-week--lead .csd-kicker, .csd-week.csd-week--lead .csd-release time { color: #95235e; }
 .csd-week.csd-week--lead .csd-release-kind { color: #635664; }
 .csd-week.csd-week--lead .csd-poster { background: #eadbe5; }
-.csd-people { background: var(--csd-week); color: #fff; padding-block: clamp(1.5rem, 3.5vw, 2.25rem); }
-.csd-people-grid {
+.csd-tea { background: var(--csd-week); color: #fff; padding-block: clamp(1.5rem, 3.5vw, 2.25rem); }
+.csd-tea-grid {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
     gap: clamp(.65rem, 2vw, 1.15rem);
     margin: 0;
     padding: 0;
     list-style: none;
 }
-.csd-people-grid a { display: block; }
-.csd-people-grid a:hover h3 { text-decoration: underline; text-underline-offset: .15em; }
-.csd-people-grid h3 { margin: .55rem 0 0; font-size: clamp(1.05rem, 2vw, 1.45rem); line-height: 1.1; }
-.csd-person-art { aspect-ratio: 4 / 5; overflow: hidden; border-radius: .45rem; background: #332132; }
-.csd-person-art > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 27%; }
-.csd-person-initials { display: grid; place-items: center; height: 100%; background: #75415d; color: #fff2fa; font: 700 clamp(2rem, 4vw, 3.1rem) Unna, Georgia, serif; }
-.csd-people-grid li:nth-child(3n + 2) .csd-person-initials { background: #9b4876; }
-.csd-people-grid li:nth-child(3n) .csd-person-initials { background: #604368; }
-@media (max-width: 850px) { .csd-people-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 500px) { .csd-people-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.csd-tea-grid li:only-child { max-width: 35rem; }
+.csd-tea-grid a {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    border: 1px solid #a67c9b;
+    border-radius: .55rem;
+    background: #382035;
+    color: #fff;
+}
+.csd-tea-grid a:hover h3 { text-decoration: underline; text-underline-offset: .15em; }
+.csd-tea-art { aspect-ratio: 16 / 9; overflow: hidden; background: #382035; }
+.csd-tea-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.csd-tea-copy { display: flex; flex: 1; flex-direction: column; gap: .5rem; padding: .95rem; }
+.csd-tea-copy h3 { margin: 0; font-size: clamp(1.2rem, 2vw, 1.7rem); line-height: 1.1; overflow-wrap: anywhere; }
+.csd-tea-copy p { margin: 0; color: #f4e2ed; font-size: .9rem; line-height: 1.4; }
+.csd-tea-action { margin-block-start: auto; padding-block-start: .1rem; color: var(--csd-accent); font-size: .8rem; font-weight: 700; }
 
 .csd-section-heading {
     display: flex;

@@ -30,7 +30,6 @@ try {
         Plugin::register_posts();
         $store = Plugin::store();
         $sites = get_sites( array( 'network_id' => get_current_network_id(), 'number' => 0, 'archived' => 0, 'spam' => 0, 'deleted' => 0, 'fields' => 'ids' ) );
-        $featured = array();
         $find = static function ( string $type, array $row ): ?array {
             $id = array( 'imdb' => $row['imdb'] );
             $matches = OpenImport::matches( $type, $id );
@@ -117,13 +116,9 @@ try {
                     Publication::publish( $id, 'global', (int) $local['local_version'], (int) $record['version'] );
                     break;
                 }
-                if ( $is_person && $row['rank'] <= 6 && ( $person = \MSC\Presentation::record( $id ) ) ) {
-                    $featured[] = (int) $person['mapping']['post_id'];
-                }
             }
             WP_CLI::log( 'Processed the 20 ' . ( $is_person ? 'People profiles.' : 'TV shows.' ) );
         }
-        add_option( 'msc_rt_get_the_tea', $featured, '', false );
     } );
 } finally { restore_current_blog(); }
 

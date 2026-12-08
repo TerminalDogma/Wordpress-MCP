@@ -1,36 +1,31 @@
 <?php
-use MSC\{Attribution, Presentation};
+use MSC\EditorialCoverage;
 
-$people = msc_cs_d_posts( (array) get_option( 'msc_rt_get_the_tea', array() ), array( 'msc_person' ), 6 );
-if ( ! $people ) { return; }
+$topics = msc_cs_d_posts( (array) get_option( EditorialCoverage::TEA_OPTION, array() ), array( EditorialCoverage::TYPE ), 6 );
+if ( ! $topics ) {
+	return;
+}
 ?>
-<section id="get-the-tea" class="csd-people" aria-labelledby="csd-people-title">
+<section id="get-the-tea" class="csd-tea" aria-labelledby="csd-tea-title">
 	<div class="csd-frame">
 		<div class="csd-section-heading">
-			<h2 id="csd-people-title">Get the Tea</h2>
-			<a class="csd-button csd-button--light" href="<?php echo esc_url( get_post_type_archive_link( 'msc_person' ) ); ?>">All people</a>
+			<h2 id="csd-tea-title">Get the Tea</h2>
 		</div>
-		<ul class="csd-people-grid">
-			<?php foreach ( $people as $post ) {
-				$person = msc_rt_public_person( $post );
-				if ( ! $person ) { continue; }
-				$title = $person['data']['title'];
-				$portrait = Presentation::artwork( $person, 'medium_large' );
-				$parts = preg_split( '/\s+/u', trim( $title ), -1, PREG_SPLIT_NO_EMPTY );
-				$initials = $parts ? mb_substr( $parts[0], 0, 1 ) . ( count( $parts ) > 1 ? mb_substr( end( $parts ), 0, 1 ) : '' ) : '';
-				?>
+		<ul class="csd-tea-grid" role="list">
+			<?php foreach ( $topics as $topic ) { ?>
 				<li>
-					<a href="<?php echo esc_url( Presentation::url( $person ) ); ?>">
-						<div class="csd-person-art">
-							<?php if ( $portrait ) { ?>
-								<img src="<?php echo esc_url( $portrait['url'] ); ?>" alt="" loading="lazy" decoding="async">
-							<?php } else { ?>
-								<span class="csd-person-initials" aria-hidden="true"><?php echo esc_html( mb_strtoupper( $initials ) ); ?></span>
-							<?php } ?>
+					<a href="<?php echo esc_url( get_permalink( $topic ) ); ?>">
+						<?php if ( has_post_thumbnail( $topic ) ) { ?>
+							<div class="csd-tea-art">
+								<?php echo get_the_post_thumbnail( $topic, 'medium_large', array( 'alt' => '', 'loading' => 'lazy' ) ); ?>
+							</div>
+						<?php } ?>
+						<div class="csd-tea-copy">
+							<h3><?php echo esc_html( EditorialCoverage::headline( $topic ) ); ?></h3>
+							<?php if ( $topic->post_excerpt ) { ?><p><?php echo esc_html( wp_trim_words( wp_strip_all_tags( $topic->post_excerpt ), 22 ) ); ?></p><?php } ?>
+							<span class="csd-tea-action">Follow the story <span aria-hidden="true">→</span></span>
 						</div>
-						<h3><?php echo esc_html( $title ); ?></h3>
 					</a>
-					<?php if ( $portrait ) { Attribution::collect_image( $person ); } ?>
 				</li>
 			<?php } ?>
 		</ul>

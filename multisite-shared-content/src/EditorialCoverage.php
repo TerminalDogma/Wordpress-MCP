@@ -6,7 +6,9 @@ final class EditorialCoverage {
 	public const TYPE = 'msc_coverage';
 	public const STORIES = '_msc_coverage_stories';
 	public const SUBJECT = '_msc_coverage_subject';
-	private const PROMO_TITLE = '_msc_coverage_promo_title';
+	public const STORY_TAG = '_msc_coverage_story_tag';
+	public const PROMO_TITLE = '_msc_coverage_promo_title';
+	public const TEA_OPTION = 'msc_rt_get_the_tea_topics';
 	private const DESTINATION = '_msc_coverage_destination';
 	public const LIMIT = 50;
 	private const WIDGET_LIMIT = 6;
@@ -125,6 +127,33 @@ final class EditorialCoverage {
 		return array_values( array_filter( $posts, 'is_post_publicly_viewable' ) );
 	}
 
+	/** Use the editor's homepage headline for both homepage placements. */
+	public static function headline( \WP_Post $topic ): string {
+		$headline = trim( (string) get_post_meta( $topic->ID, self::PROMO_TITLE, true ) );
+		return Presentation::text( '' === $headline ? $topic->post_title : $headline );
+	}
+
+	/** The hub can grow through tagging while the compact timeline keeps its curated milestones. */
+	public static function tagged_stories( int $topic_id, int $page ): ?\WP_Query {
+		$tag = (int) get_post_meta( $topic_id, self::STORY_TAG, true );
+		if ( ! $tag || ! term_exists( $tag, 'post_tag' ) || ! self::public_post( $topic_id, 'topic' ) ) {
+			return null;
+		}
+		$milestones = self::articles( (array) get_post_meta( $topic_id, self::STORIES, true ) );
+		return new \WP_Query( array(
+			'post_type' => 'post',
+			'post_status' => 'publish',
+			'has_password' => false,
+			'tag_id' => $tag,
+			'post__not_in' => array_column( $milestones, 'ID' ),
+			'posts_per_page' => 12,
+			'paged' => max( 1, $page ),
+			'orderby' => array( 'date' => 'DESC', 'ID' => 'DESC' ),
+			'ignore_sticky_posts' => true,
+			'msc_cs_d_include_samples' => true,
+		) );
+	}
+
 	private static function story_ids( array $ids ): array {
 		$ids = array_slice( array_values( $ids ), 0, self::LIMIT );
 		return array_values( array_unique( array_filter( array_map( array( self::class, 'id' ), $ids ) ) ) );
@@ -164,6 +193,14 @@ final class EditorialCoverage {
 		update_post_meta( $id, self::SUBJECT, $subject_id );
 		update_post_meta( $id, self::PROMO_TITLE, is_string( $title ) ? sanitize_text_field( $title ) : '' );
 		update_post_meta( $id, self::DESTINATION, $subject_id && 'subject' === ( $input['msc_coverage_destination'] ?? '' ) ? 'subject' : 'topic' );
+		if ( array_key_exists( 'msc_coverage_story_tag', $input ) ) {
+			$tag = self::id( $input['msc_coverage_story_tag'] );
+			if ( $tag && term_exists( $tag, 'post_tag' ) ) {
+				update_post_meta( $id, self::STORY_TAG, $tag );
+			} else {
+				delete_post_meta( $id, self::STORY_TAG );
+			}
+		}
 	}
 
 	public static function admin_assets(): void {
@@ -175,17 +212,25 @@ final class EditorialCoverage {
 		if ( ! self::enabled() || ! current_user_can( 'edit_posts' ) ) { wp_send_json_error( array(), 403 ); }
 		check_ajax_referer( 'msc_editorial_lookup' );
 		$mode = $_GET['mode'] ?? '';
+		$raw_search = $_GET['q'] ?? '';
+		$search = is_string( $raw_search ) ? sanitize_text_field( wp_unslash( $raw_search ) ) : '';
+		if ( 'tag' === $mode ) {
+			$tags = get_terms( array( 'taxonomy' => 'post_tag', 'hide_empty' => false, 'search' => $search, 'number' => 15 ) );
+			wp_send_json_success( is_wp_error( $tags ) ? array() : array_map( static fn( \WP_Term $tag ): array => array(
+				'id' => $tag->term_id,
+				'title' => Presentation::text( $tag->name ),
+			), $tags ) );
+		}
 		$types = match ( $mode ) {
 			'article' => array_values( array_filter( self::STORY_TYPES, 'post_type_exists' ) ),
 			'subject' => array_values( array_filter( self::SUBJECT_TYPES, array( Schema::class, 'enabled' ) ) ),
 			'topic' => array( self::TYPE ),
 			default => array(),
 		};
-		$search = $_GET['q'] ?? '';
-		if ( ! $types || ! is_string( $search ) ) { wp_send_json_success( array() ); }
+		if ( ! $types || ! is_string( $raw_search ) ) { wp_send_json_success( array() ); }
 		$posts = get_posts( array(
 			'post_type' => $types, 'post_status' => 'publish', 'has_password' => false, 'numberposts' => 15,
-			's' => sanitize_text_field( wp_unslash( $search ) ), 'search_columns' => array( 'post_title' ), 'msc_cs_d_include_samples' => true,
+			's' => $search, 'search_columns' => array( 'post_title' ), 'msc_cs_d_include_samples' => true,
 		) );
 		$results = array();
 		foreach ( $posts as $post ) {
@@ -203,6 +248,7 @@ final class EditorialCoverage {
 		$destination = get_post_meta( $topic->ID, self::DESTINATION, true );
 		$story_ids = self::story_ids( (array) get_post_meta( $topic->ID, self::STORIES, true ) );
 		$stories = array_column( self::articles( $story_ids ), null, 'ID' );
+		$tag = get_term( (int) get_post_meta( $topic->ID, self::STORY_TAG, true ), 'post_tag' );
 		?>
 		<p>Choose published articles to include. Their order here is the order readers will see on the full timeline.</p>
 		<?php self::picker( 'coverage-articles', 'article', 'Search published stories', 'msc_coverage_stories[]', self::LIMIT ); ?>
@@ -219,7 +265,7 @@ final class EditorialCoverage {
 			<div>
 				<p><label for="msc-coverage-promo">Homepage card headline</label><br>
 				<input class="widefat" id="msc-coverage-promo" name="msc_coverage_promo" value="<?php echo esc_attr( get_post_meta( $topic->ID, self::PROMO_TITLE, true ) ); ?>"></p>
-				<p><label for="msc-coverage-destination">Homepage card links to</label><br>
+				<p><label for="msc-coverage-destination">Standalone timeline headline links to</label><br>
 				<select id="msc-coverage-destination" name="msc_coverage_destination">
 					<option value="topic">The full coverage timeline</option>
 					<option value="subject" <?php selected( $destination, 'subject' ); ?>>The related database page</option>
@@ -235,6 +281,14 @@ final class EditorialCoverage {
 					} ?>
 				</ul>
 			</div>
+		</div>
+		<div>
+			<?php self::picker( 'coverage-story-tag', 'tag', 'Find a story tag', 'msc_coverage_story_tag', 1 ); ?>
+			<p class="description">Use a tag specific to this story. Published posts with the tag appear under More coverage on the hub. The selected timeline stories are shown first.</p>
+			<input type="hidden" name="msc_coverage_story_tag" value="0">
+			<ul id="coverage-story-tag" class="msc-editorial-rows" data-msc-ordered>
+				<?php if ( $tag instanceof \WP_Term ) { self::row( (string) $tag->term_id, $tag->name, 'msc_coverage_story_tag', false ); } ?>
+			</ul>
 		</div>
 		<p>In an article, add the <strong>Coverage Timeline</strong> block or use <code>[msc_coverage id="<?php echo (int) $topic->ID; ?>"]</code>.</p>
 		<?php
@@ -277,8 +331,7 @@ final class EditorialCoverage {
 		if ( ! $stories ) { return ''; }
 		$show_subject = 'full' === $context || ( 'home' === $context && 'subject' === get_post_meta( $id, self::DESTINATION, true ) );
 		$subject = $show_subject ? self::public_post( (int) get_post_meta( $id, self::SUBJECT, true ), 'subject' ) : null;
-		$promo = trim( (string) get_post_meta( $id, self::PROMO_TITLE, true ) );
-		$title = 'full' !== $context && $promo ? $promo : $topic->post_title;
+		$title = 'full' === $context ? $topic->post_title : self::headline( $topic );
 		$link = get_permalink( $topic );
 		$destination = $subject && 'home' === $context ? get_permalink( $subject ) : $link;
 		// Editors set the full timeline's order. Compact widgets read backward from its latest end.

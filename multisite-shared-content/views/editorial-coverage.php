@@ -3,7 +3,7 @@
 namespace MSC;
 
 $full = 'full' === $context;
-$heading = $full ? 'Timeline updates' : Presentation::text( $title );
+$heading = $full ? 'Timeline updates' : $title;
 $heading_id = wp_unique_id( 'msc-coverage-heading-' );
 $rail_id = $heading_id . '-rail';
 $date_format = 'M j, Y';
