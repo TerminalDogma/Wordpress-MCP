@@ -395,11 +395,10 @@
 .csd-tea-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1px;
+    gap: clamp(.65rem, 1.4vw, 1rem);
     margin: 0;
     padding: 0;
     list-style: none;
-    background: #6c4a61;
 }
 .csd-tea-grid[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
 .csd-tea-grid[data-count="3"] .csd-tea-brief { grid-column: 1 / -1; }
@@ -409,24 +408,24 @@
 .csd-tea-grid[data-count="5"] .csd-tea-brief { grid-column: span 2; }
 .csd-tea-grid a {
     display: grid;
+    align-content: start;
     height: 100%;
-    min-height: 0;
-    position: relative;
+    overflow: hidden;
+    border: 1px solid #79566b;
+    border-radius: .5rem;
+    background: #3b2636;
     color: inherit;
 }
 .csd-tea-grid a:hover h3 { text-decoration: underline; text-underline-offset: .15em; }
-.csd-tea-grid a:focus-visible { z-index: 1; outline-offset: -4px; }
-.csd-tea-art { aspect-ratio: 16 / 9; overflow: hidden; background: #382035; }
+.csd-tea-grid a:focus-visible { outline-offset: -4px; }
+/* The artwork occupies its own 16:9 row at every card size. */
+.csd-tea-art { aspect-ratio: var(--csd-image-ratio); align-self: start; overflow: hidden; background: #382035; }
 .csd-tea-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.csd-tea-lead { grid-column: span 2; background: #382035; }
+.csd-tea-lead { grid-column: span 2; }
 .csd-tea-grid[data-count="1"] .csd-tea-lead { grid-column: auto; }
-.csd-tea-lead a { align-content: end; min-height: clamp(14rem, 26vw, 20rem); }
-.csd-tea-lead .csd-tea-art { position: absolute; inset: 0; aspect-ratio: auto; }
-.csd-tea-lead .csd-tea-copy {
-    position: relative;
-    padding: 3.5rem clamp(.85rem, 3vw, 1.65rem) 1.1rem;
-    background: linear-gradient(transparent, #1b101a 85%);
-}
+.csd-tea-lead a { background: #33202f; }
+.csd-tea-copy { padding: .8rem .85rem .9rem; }
+.csd-tea-lead .csd-tea-copy { padding: clamp(.9rem, 1.8vw, 1.35rem); }
 .csd-tea-copy h3 {
     margin: .3rem 0;
     font-size: clamp(1.1rem, 1.6vw, 1.45rem);
@@ -437,9 +436,10 @@
 .csd-tea-kind, .csd-tea-status { font: 700 .76rem/1.35 system-ui, sans-serif; }
 .csd-tea-kind { color: var(--csd-accent); }
 .csd-tea-status { margin: 0; color: #eed8e6; }
-.csd-tea-brief a { grid-template-rows: auto 1fr; background: #3b2636; }
-.csd-tea-brief .csd-tea-copy { padding: .8rem .85rem .9rem; }
-.csd-tea-grid[data-count="3"] .csd-tea-brief a { grid-template: auto / minmax(0, 34%) minmax(0, 1fr); align-items: center; }
+.csd-tea-grid[data-count="3"] .csd-tea-brief a:has(.csd-tea-art) {
+    grid-template-columns: minmax(0, min(34%, 12rem)) minmax(0, 1fr);
+    align-items: center;
+}
 
 @container (max-width: 620px) {
     .csd-tea .csd-tea-grid[data-count] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -449,7 +449,7 @@
 }
 @container (max-width: 410px) {
     .csd-tea .csd-tea-grid[data-count] { grid-template-columns: minmax(0, 1fr); }
-    .csd-tea .csd-tea-grid[data-count] .csd-tea-brief a { grid-template: auto / minmax(0, 34%) minmax(0, 1fr); align-items: center; }
+    .csd-tea .csd-tea-grid[data-count] .csd-tea-brief a:has(.csd-tea-art) { grid-template-columns: minmax(0, 34%) minmax(0, 1fr); }
 }
 .csd-tea { container-type: inline-size; }
 

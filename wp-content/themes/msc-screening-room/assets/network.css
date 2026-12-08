@@ -104,6 +104,14 @@ body.single-msc_streaming .detail-hero{grid-template-columns:minmax(180px,300px)
     }
 }
 
+.news-article > .article-art {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+}
+
 .amazon-affiliate-link {
     display: inline-flex;
     align-items: center;

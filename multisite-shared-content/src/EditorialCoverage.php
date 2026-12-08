@@ -311,6 +311,7 @@ final class EditorialCoverage {
 		$status = get_post_meta( $topic->ID, self::TOPIC_STATUS, true );
 		?>
 		<p>Choose published articles to include. Their order here is the order readers will see on the full timeline.</p>
+		<p>Use a 1200 × 675 featured image or another 16:9 size for the homepage card and coverage hub.</p>
 		<?php self::picker( 'coverage-articles', 'article', 'Search published stories', 'msc_coverage_stories[]', self::LIMIT ); ?>
 		<ol id="coverage-articles" class="msc-editorial-rows" data-msc-ordered>
 			<?php foreach ( $story_ids as $id ) {

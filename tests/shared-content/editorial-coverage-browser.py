@@ -28,6 +28,12 @@ async def main():
         page = await context.new_page()
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
+
+        async def assert_widescreen_frames(frames, count):
+            await expect(frames).to_have_count(count)
+            sizes = await frames.evaluate_all('nodes => nodes.map(node => [node.offsetWidth, node.offsetHeight])')
+            assert all(height > 0 and abs(height - width * 9 / 16) <= 1 for width, height in sizes), sizes
+
         await page.goto(fixture['home'])
         tea = page.locator('#get-the-tea')
         tea_headlines = tea.locator('h3')
@@ -40,17 +46,28 @@ async def main():
         await expect(tea.locator('.csd-tea-brief')).to_have_count(4)
         await expect(tea.locator('.msc-coverage')).to_have_count(0)
         await expect(page.locator('head link[id="msc-editorial-coverage-css"]')).to_have_count(0)
+        for width in (320, 390, 768, 1440):
+            await page.set_viewport_size({'width': width, 'height': 900})
+            await assert_widescreen_frames(tea.locator('.csd-tea-art'), 6)
+            assert await tea.locator('.csd-tea-lead').evaluate_all('''cards => cards.every(card =>
+                card.querySelector('.csd-tea-copy').getBoundingClientRect().top >=
+                card.querySelector('.csd-tea-art').getBoundingClientRect().bottom - 1
+            )'''), f'Lead headlines overlap the artwork at {width}px'
         await tea.get_by_role('link', name=queen_headline, exact=False).click()
         await page.wait_for_url(fixture['royal'])
         await expect(page.locator('#more-coverage').get_by_role('heading', name='What to Know About the Queen’s Funeral and Burial')).to_be_visible()
         await page.goto(fixture['hub'])
         await expect(page.locator('.msc-hub-hero img')).to_have_count(1)
+        for width in (390, 768, 1440):
+            await page.set_viewport_size({'width': width, 'height': 900})
+            await assert_widescreen_frames(page.locator('.msc-hub-hero-art, .msc-hub-story-art'), 2)
         await expect(page.locator('#coverage-latest').get_by_role('link', name='Nicole Kidman and Keith Urban Finalize Their Divorce in Nashville')).to_be_visible()
         await page.locator('#msc-source-footer summary').click()
         await expect(page.locator('#msc-source-footer').get_by_role('link', name='Associated Press · Final divorce order')).to_have_count(1)
         await expect(page.locator('.msc-coverage--full li')).to_have_count(4)
         await expect(page.locator('#more-coverage .msc-coverage-hub-list li')).to_have_count(4)
         await page.goto(fixture['article'])
+        await assert_widescreen_frames(page.locator('.news-article > img.article-art'), 1)
         await expect(page.locator('.msc-coverage--embed li')).to_have_count(3)
         await expect(page.locator('head link[id="msc-editorial-coverage-css"]')).to_have_count(1)
         await page.locator('#msc-source-footer summary').click()
