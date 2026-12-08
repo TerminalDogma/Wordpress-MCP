@@ -1,6 +1,13 @@
 <?php
 namespace MSC;
 final class Media {
+	public static function admin_assets(): void {
+		wp_enqueue_media();
+		$file = 'assets/media.js';
+		wp_enqueue_script( 'msc-media', plugins_url( $file, MSC_FILE ), array( 'media-editor' ), (string) filemtime( dirname( MSC_FILE ) . '/' . $file ), true );
+		wp_add_inline_script( 'msc-media', 'window.mscMediaSite=' . (int) get_current_blog_id() . ';', 'before' );
+		wp_add_inline_script( 'msc-media', 'window.mscMediaImport=' . wp_json_encode( array( 'url' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( MediaImport::nonce_action() ) ) ) . ';', 'before' );
+	}
 	public static function preview( array $ref, bool $removable = false ): string {
 		if ( empty( $ref['site_id'] ) || empty( $ref['attachment_id'] ) ) { return ''; }
 		$url = self::url( $ref, 'medium' );
@@ -18,13 +25,16 @@ final class Media {
 	}
 	public static function control( string $name, string $id, $value, bool $multiple = false, string $context = '' ): void {
 		$value = is_array( $value ) ? $value : array();
-		echo '<div class="msc-media-control" data-multiple="' . ( $multiple ? '1' : '0' ) . '"><input type="hidden" class="msc-media-value" id="' . esc_attr( $id ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( wp_json_encode( $value ) ) . '"><div class="msc-media-previews" aria-live="polite">' . self::previews( $value, $multiple, true ) . '</div><button type="button" class="button msc-choose-media">' . ( $multiple ? 'Choose gallery images' : 'Choose image or media' ) . '</button><p class="description">Inherited images can come from another site. Choose a replacement from this site’s media library.</p>';
+		$spotlight = 'spotlight' === $context;
+		$label = $spotlight ? 'Choose background image' : ( $multiple ? 'Choose gallery images' : 'Choose image or media' );
+		echo '<div class="msc-media-control" data-multiple="' . ( $multiple ? '1' : '0' ) . '"' . ( $spotlight ? ' data-image-only="1"' : '' ) . '><input type="hidden" class="msc-media-value" id="' . esc_attr( $id ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( wp_json_encode( $value ) ) . '"><div class="msc-media-previews" aria-live="polite">' . self::previews( $value, $multiple, true ) . '</div><button type="button" class="button msc-choose-media">' . esc_html( $label ) . '</button>';
+		if ( ! $spotlight ) { echo '<p class="description">Inherited images can come from another site. Choose a replacement from this site’s media library.</p>'; }
 		if ( MediaImport::allowed() ) { self::web_control( $id, $context ); } echo '</div>';
 	}
 	private static function web_control( string $id, string $context ): void {
 		$uuid = is_string( $_GET['record'] ?? null ) ? sanitize_text_field( $_GET['record'] ) : ''; $r = $uuid ? Plugin::store()->resolved( $uuid ) : null; $title = '';
 		if ( $r ) { foreach ( Schema::get( $r['type'] )['fields'] as $key => $field ) { if ( 'post_title' === ( $field['property'] ?? '' ) ) { $title = (string) ( $r['data'][ $key ] ?? '' ); break; } } }
-		$kind = array( 'poster' => 'poster', 'headshot' => 'headshot', 'episode_image' => 'episode still', 'promotional_images' => 'promotional image', 'logo' => 'logo' )[ $context ] ?? 'image'; $query = trim( $title . ' ' . $kind );
+		$kind = array( 'poster' => 'poster', 'headshot' => 'headshot', 'episode_image' => 'episode still', 'promotional_images' => 'promotional image', 'logo' => 'logo', 'spotlight' => 'background' )[ $context ] ?? 'image'; $query = trim( $title . ' ' . $kind );
 		if ( $r && 'msc_game' === $r['type'] && 'poster' === $context ) { $kind = 'game cover'; $query = trim( $title . ' ' . $kind ); }
         echo '<details class="msc-web-image" data-image-kind="' . esc_attr( $kind ) . '"><summary>Google Images / image URL</summary><div class="msc-web-image-search"><label for="' . esc_attr( $id . '-query' ) . '">Search Google Images<input type="search" maxlength="160" class="msc-image-query" id="' . esc_attr( $id . '-query' ) . '" value="' . esc_attr( $query ) . '"></label><button type="button" class="button msc-search-google">Search images</button></div>';
         if ( ! ImageSearch::configured() ) { echo '<p class="description msc-image-search-setup">Image search needs a Serper API key. ' . ( current_user_can( 'manage_network_options' ) ? '<a href="' . esc_url( network_admin_url( 'admin.php?page=msc-image-search' ) ) . '">Configure Image Search</a>.' : 'Ask your network administrator to configure Image Search.' ) . '</p>'; }

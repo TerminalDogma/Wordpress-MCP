@@ -7,7 +7,7 @@ final class HomepageLayout {
 	public const MAX_COLUMNS = 4;
 	private const MAX_ROWS = 24;
 	private const MIN_WIDTH = 15;
-	private const PAGE = 'msc-homepage-layout';
+	public const PAGE = 'msc-homepage-layout';
 
 	public static function defaults( string $identity ): array {
 		return 'f' === $identity ? array( 'trending', 'weekly', 'featured', 'tea', 'latest' )
@@ -239,6 +239,9 @@ final class HomepageLayout {
 			<h1>Homepage Layout <a class="page-title-action" href="<?php echo esc_url( home_url( '/' ) ); ?>">View homepage</a></h1>
 			<?php if ( is_string( $status ) && isset( $message[ $status ] ) ) { ?><div class="notice notice-info is-dismissible"><p><?php echo esc_html( $message[ $status ] ); ?></p></div><?php } ?>
 			<p>Choose how many columns each row has and set their desktop widths. Click an empty column to add a section, or drag a section to another column.</p>
+			<?php if ( TopicSpotlight::supports_site( $identity ) ) { ?>
+				<p><a href="<?php echo esc_url( TopicSpotlight::admin_url() ); ?>">Topic Spotlight settings</a></p>
+			<?php } ?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<?php wp_nonce_field( 'msc_homepage_layout' ); ?>
 				<input type="hidden" name="action" value="msc_save_homepage_layout">

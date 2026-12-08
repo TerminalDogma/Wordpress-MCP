@@ -36,8 +36,10 @@
     function googleQuery(panel, useTitle) {
         var query = panel.querySelector('.msc-image-query');
         var title = document.querySelector('#msc-title');
-        if (useTitle && title && title.value.trim() && !panel.dataset.queryEdited) {
-            query.value = title.value.trim() + ' ' + panel.dataset.imageKind;
+        var spotlight = panel.closest('[data-msc-spotlight]');
+        var text = title ? title.value.trim() : spotlight?.querySelector('[data-spotlight-heading]').textContent.trim();
+        if (useTitle && text && !panel.dataset.queryEdited) {
+            query.value = text + ' ' + panel.dataset.imageKind;
         }
     }
     var searches = new WeakMap();
@@ -114,7 +116,7 @@
             } else { input.value = JSON.stringify(reference); previews.replaceChildren(); }
             previews.appendChild(card(model)); changed(control);
             panel.querySelector('.msc-image-url').value = '';
-            status.textContent = 'Image added to this site’s media library. Save the record to apply it.';
+            status.textContent = control.dataset.imageOnly ? 'Image added. Adjust the crop and save to apply it.' : 'Image added to this site’s media library. Save the record to apply it.';
             if (button.classList.contains('msc-import-search-image')) button.dataset.imported = '1';
         } catch (error) {
             status.textContent = error.message && !(error instanceof TypeError) && !(error instanceof SyntaxError) ? error.message : 'The image could not be imported. Check the image URL and try again.';
@@ -156,7 +158,10 @@
         if (!button || !wp.media) { return; }
         var control = button.closest('.msc-media-control');
         var multiple = control.dataset.multiple === '1';
-        var frame = wp.media({title: 'Choose shared content media', multiple: multiple, button: {text: 'Use this media'}});
+        var imageOnly = control.dataset.imageOnly === '1';
+        var options = {title: imageOnly ? 'Choose a background image' : 'Choose shared content media', multiple: multiple, button: {text: 'Use this media'}};
+        if (imageOnly) options.library = {type: 'image'};
+        var frame = wp.media(options);
         frame.on('select', function () {
             var models = frame.state().get('selection').toArray();
             var references = models.map(function (model) { return {site_id: window.mscMediaSite, attachment_id: model.id}; });

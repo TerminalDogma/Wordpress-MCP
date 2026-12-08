@@ -267,9 +267,10 @@ final class EditorialCoverage {
 	}
 
 	public static function lookup(): void {
-		if ( ! self::enabled() || ! current_user_can( 'edit_posts' ) ) { wp_send_json_error( array(), 403 ); }
-		check_ajax_referer( 'msc_editorial_lookup' );
 		$mode = $_GET['mode'] ?? '';
+		$spotlight = in_array( $mode, array( 'tag', 'spotlight-title' ), true ) && TopicSpotlight::can_edit();
+		if ( ( ! self::enabled() && ! $spotlight ) || ! current_user_can( 'edit_posts' ) ) { wp_send_json_error( array(), 403 ); }
+		check_ajax_referer( 'msc_editorial_lookup' );
 		$raw_search = $_GET['q'] ?? '';
 		$search = is_string( $raw_search ) ? sanitize_text_field( wp_unslash( $raw_search ) ) : '';
 		if ( 'tag' === $mode ) {
@@ -282,6 +283,7 @@ final class EditorialCoverage {
 		$types = match ( $mode ) {
 			'article' => array_values( array_filter( self::STORY_TYPES, 'post_type_exists' ) ),
 			'subject' => array_values( array_filter( self::SUBJECT_TYPES, array( Schema::class, 'enabled' ) ) ),
+			'spotlight-title' => $spotlight ? TopicSpotlight::title_types() : array(),
 			'topic' => array( self::TYPE ),
 			default => array(),
 		};
@@ -292,6 +294,15 @@ final class EditorialCoverage {
 		) );
 		$results = array();
 		foreach ( $posts as $post ) {
+			if ( 'spotlight-title' === $mode ) {
+				$record = TopicSpotlight::title( $post->ID );
+				if ( $record ) {
+					$label = get_post_type_object( $post->post_type )->labels->singular_name;
+					$year = substr( $record['data']['release_date'] ?? $record['data']['premiere_date'] ?? '', 0, 4 );
+					$results[] = array( 'id' => $post->ID, 'title' => Presentation::text( $post->post_title ) . ' · ' . $label . ( $year ? ' · ' . $year : '' ) );
+				}
+				continue;
+			}
 			if ( self::public_post( $post->ID, $mode ) ) {
 				$results[] = array( 'id' => $post->ID, 'title' => Presentation::text( $post->post_title ) );
 			}

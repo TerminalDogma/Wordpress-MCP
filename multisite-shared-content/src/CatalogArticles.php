@@ -5,7 +5,8 @@ namespace MSC;
 final class CatalogArticles {
     public const COVERAGE = array( 'reviews' => 'Reviews', 'interviews' => 'Interviews', 'features' => 'Features', 'news' => 'News' );
 
-    public static function query( array $record, int $page, string $kind = '', string $order = 'DESC', int $page_size = 4, bool $utc = false ): \WP_Query {
+    /** Keep featured coverage and catalog pages on the same tag and title matching rules. */
+    public static function topic_tax_query( array $record ): array {
         $data = $record['data'];
         $post_id = (int) ( $record['mapping']['post_id'] ?? 0 );
         $slug = $post_id ? get_post_field( 'post_name', $post_id ) : ( $data['slug'] ?? '' );
@@ -23,11 +24,15 @@ final class CatalogArticles {
             $tags = array( 'marvel-cinematic-universe', 'mcu', ...$tags );
         }
         $tag_match = array( 'taxonomy' => 'post_tag', 'field' => 'slug', 'terms' => $tags );
-        $tax = isset( ArticleMentions::TYPES[ $record['type'] ] ) && ! empty( $record['uuid'] ) ? array( array(
+        return isset( ArticleMentions::TYPES[ $record['type'] ] ) && ! empty( $record['uuid'] ) ? array( array(
             'relation' => 'OR',
             $tag_match,
             array( 'taxonomy' => ArticleMentions::TAXONOMY, 'field' => 'slug', 'terms' => $record['uuid'] ),
         ) ) : array( $tag_match );
+    }
+
+    public static function query( array $record, int $page, string $kind = '', string $order = 'DESC', int $page_size = 4, bool $utc = false ): \WP_Query {
+        $tax = self::topic_tax_query( $record );
         if ( isset( self::COVERAGE[ $kind ] ) ) {
             $news = 'news' === $kind;
             $slugs = $news ? array( 'reviews', 'review', 'interviews', 'interview', 'features', 'feature' ) : array( $kind, rtrim( $kind, 's' ) );

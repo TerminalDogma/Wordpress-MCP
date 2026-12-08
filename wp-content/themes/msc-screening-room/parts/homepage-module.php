@@ -1,10 +1,14 @@
 <?php
-use MSC\{Attribution, HomepageModules, Presentation};
+use MSC\{Attribution, HomepageModules, Presentation, TopicSpotlight};
 
 $key = $args['key'];
 $module = $args['module'];
 $model = HomepageModules::read( $key, $module );
 if ( ! $model['items'] ) { return; }
+if ( TopicSpotlight::KEY === $key ) {
+	get_template_part( 'parts/homepage-topic-spotlight', null, $model );
+	return;
+}
 $heading_id = 'csd-module-' . $key;
 ?>
 <section class="csd-frame csd-module" data-home-module="<?php echo esc_attr( $key ); ?>" aria-labelledby="<?php echo esc_attr( $heading_id ); ?>">

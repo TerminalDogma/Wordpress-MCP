@@ -1,5 +1,5 @@
 <?php
-use MSC\{EditorialCoverage, HomepageLayout, HomepageModules, Plugin};
+use MSC\{EditorialCoverage, HomepageLayout, HomepageModules, Plugin, TopicSpotlight};
 
 if ( '1' !== getenv( 'MSC_DISPOSABLE_TESTS' ) || 'f' !== get_option( 'msc_site_identity' ) ) { WP_CLI::error( 'Disposable Reality Tea site required.' ); }
 function editorial_check( $ok, string $message ): void {
@@ -89,6 +89,10 @@ editorial_check( ! EditorialCoverage::enabled( 'e' ) && EditorialCoverage::enabl
 $modules = HomepageModules::available( 'f' );
 editorial_check( isset( $modules['latest-recaps'], $modules['catalog-updates'], $modules['streaming-premieres'] ) && ! isset( $modules['comic-issues'] ), 'Optional modules follow site and catalog settings' );
 editorial_check( ! isset( HomepageModules::available( 'c' )['streaming-premieres'] ) && ! HomepageModules::available( 'e' ), 'Gaming and DogTime keep their own section choices' );
+foreach ( array( 'a' => true, 'b' => true, 'c' => true, 'd' => true, 'e' => false, 'f' => false ) as $identity => $supported ) {
+	$available = HomepageModules::available( $identity );
+	editorial_check( $supported === isset( $available[ TopicSpotlight::KEY ] ) && ! in_array( TopicSpotlight::KEY, HomepageLayout::defaults( $identity ), true ), 'Topic Spotlight is opt-in for identity ' . $identity );
+}
 $rows = array( array( 'featured', 'interviews' ), array( 'catalog-updates', 'latest-recaps' ) );
 editorial_check( HomepageLayout::settings( 'f', array( 'rows' => $rows ) )['rows'] === $rows && ! in_array( array( 'interviews' ), HomepageLayout::rows( 'f', true ), true ), 'Editors can save optional modules and the default layout stays intact' );
 $interview = wp_insert_post( array( 'post_title' => 'Homepage interview fixture', 'post_status' => 'publish' ), true );

@@ -26,10 +26,7 @@ final class Admin {
 			if ( 'msc' === ( $_GET['page'] ?? '' ) ) { wp_enqueue_script( 'msc-structured-editor', plugins_url( 'assets/structured-editor.js', MSC_FILE ), array(), MSC_VERSION, true ); }
 			if ( in_array( $_GET['page'] ?? '', array( 'msc-import', 'msc-omdb' ), true ) ) { wp_enqueue_script( 'msc-import-selection', plugins_url( 'assets/import-selection.js', MSC_FILE ), array(), MSC_VERSION, true ); }
 			if ( in_array( $_GET['page'] ?? '', array( 'msc', 'msc-acf' ), true ) ) {
-				wp_enqueue_media();
-				wp_enqueue_script( 'msc-media', plugins_url( 'assets/media.js', MSC_FILE ), array( 'media-editor' ), MSC_VERSION, true );
-				wp_add_inline_script( 'msc-media', 'window.mscMediaSite=' . (int) get_current_blog_id() . ';', 'before' );
-				wp_add_inline_script( 'msc-media', 'window.mscMediaImport=' . wp_json_encode( array( 'url' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( MediaImport::nonce_action() ) ) ) . ';', 'before' );
+				Media::admin_assets();
 			}
 		} );
 		foreach ( Schema::all() as $type => $schema ) {
