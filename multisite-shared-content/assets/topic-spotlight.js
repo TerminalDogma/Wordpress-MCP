@@ -10,8 +10,20 @@ document.addEventListener('DOMContentLoaded', () => {
 	const heading = form.querySelector('[data-spotlight-heading]');
 	const intro = form.querySelector('[data-spotlight-intro]');
 	const contrastMessage = form.querySelector('[data-spotlight-contrast]');
+	const dialog = form.closest('[data-home-spotlight-dialog]');
+	const mediaPreviews = form.querySelector('.msc-media-previews');
+	const previewDevice = form.querySelector('[data-spotlight-preview-device]');
+	const previewStatus = form.querySelector('[data-spotlight-preview-status]');
+	const previewStage = form.querySelector('[data-spotlight-preview-stage]');
+	const previewFrame = form.querySelector('[data-spotlight-preview-frame]');
 	let selection = fields.spotlight_image.value;
 	let drag;
+	let session;
+	let mediaFrame;
+	let previewTimer, previewRequest, previewKey, viewport, frameObserver, resizeHandle;
+
+	const chosen = type => form.querySelector(`#spotlight-${type} [data-msc-row]`);
+	const chosenLabel = type => chosen(type)?.querySelector('[data-msc-row-title]').textContent || '';
 
 	function refreshCrop() {
 		cover.style.setProperty('--spot-x', `${fields.crop_x.value}%`);
@@ -25,18 +37,30 @@ document.addEventListener('DOMContentLoaded', () => {
 		fields.crop_y.value = 50;
 		fields.crop_zoom.value = 100;
 		refreshCrop();
+		queueHomepagePreview();
 	}
 
 	function refreshPreview() {
 		form.querySelectorAll('[data-spotlight-source]').forEach(panel => {
 			panel.hidden = panel.dataset.spotlightSource !== fields.source.value;
 		});
-		const topic = form.querySelector(`#spotlight-${fields.source.value} [data-msc-row-title]`);
-		heading.textContent = fields.heading.value.trim() || topic?.textContent || 'Topic Spotlight';
+		heading.textContent = fields.heading.value.trim() || chosenLabel(fields.source.value) || 'Topic Spotlight';
 		intro.textContent = fields.intro.value.trim();
 		cover.style.setProperty('--spot-bg', fields.background.value);
 		cover.style.setProperty('--spot-text', fields.text_color.value);
 		refreshCrop();
+		if (session) queueHomepagePreview();
+	}
+
+	function readSettings() {
+		const topicId = type => Number(chosen(type)?.querySelector('input[type="hidden"]').value) || 0;
+		const ref = JSON.parse(fields.spotlight_image.value || '[]');
+		return {
+			source: fields.source.value, tag: topicId('tag'), title: topicId('title'), heading: fields.heading.value.trim(),
+			intro: fields.intro.value.trim(), background: fields.background.value, text: fields.text_color.value,
+			image: Number(ref.attachment_id) || 0, x: fields.crop_x.valueAsNumber, y: fields.crop_y.valueAsNumber,
+			zoom: fields.crop_zoom.valueAsNumber, shape: fields.crop_shape.value,
+		};
 	}
 
 	function luminance(color) {
@@ -55,28 +79,184 @@ document.addEventListener('DOMContentLoaded', () => {
 		return valid;
 	}
 
+	function showImage(url) {
+		crop.hidden = !url;
+		controls.hidden = !url;
+		if (url) image.src = url;
+		else image.removeAttribute('src');
+	}
+
+	function populateChoice(type, id, title) {
+		const list = form.querySelector(`#spotlight-${type}`);
+		list.replaceChildren();
+		if (!id) return;
+		const row = document.createElement('li');
+		row.className = 'msc-editorial-row';
+		row.dataset.mscRow = '';
+		const value = document.createElement('input');
+		value.type = 'hidden';
+		value.name = `spotlight_${type}`;
+		value.value = id;
+		const label = document.createElement('span');
+		label.className = 'msc-editorial-row-title';
+		label.dataset.mscRowTitle = '';
+		label.textContent = title;
+		const remove = document.createElement('button');
+		remove.type = 'button';
+		remove.className = 'button';
+		remove.dataset.mscRemove = '';
+		remove.textContent = 'Remove';
+		row.append(value, label, remove);
+		list.append(row);
+	}
+
+	function loadModel(model) {
+		form.reset();
+		form.querySelectorAll('[data-msc-picker] input[type="search"], .msc-image-query').forEach(input => {
+			input.value = '';
+			input.dispatchEvent(new Event('input', {bubbles: true}));
+		});
+		const web = form.querySelector('.msc-web-image');
+		if (web) {
+			delete web.dataset.queryEdited;
+			web.open = false;
+			web.querySelector('.msc-image-search-results').hidden = true;
+			web.querySelector('.msc-image-result-grid').replaceChildren();
+			web.querySelector('.msc-image-import-status').textContent = '';
+		}
+		const settings = model.settings;
+		for (const name of ['source', 'heading', 'intro', 'background']) fields[name].value = settings[name];
+		fields.text_color.value = settings.text;
+		for (const field of ['x', 'y', 'zoom', 'shape']) fields[`crop_${field}`].value = settings[field];
+		populateChoice('tag', settings.tag, model.tagLabel);
+		populateChoice('title', settings.title, model.titleLabel);
+		fields.spotlight_image.value = settings.image
+			? JSON.stringify({site_id: Number(window.mscMediaSite), attachment_id: settings.image}) : '[]';
+		selection = fields.spotlight_image.value;
+		// The model's markup comes from Media::previews or the same media component's rendered selection.
+		mediaPreviews.innerHTML = model.imagePreview;
+		showImage(model.imageUrl);
+	}
+
+	function resizeHomepagePreview() {
+		const doc = previewFrame.contentDocument;
+		if (!session || !viewport || !doc?.body || !previewStage.clientWidth) return;
+		const content = doc.querySelector('[data-spotlight-preview-content]') || doc.body;
+		const rect = content.getBoundingClientRect();
+		const height = Math.ceil(rect.top + Math.max(rect.height, content.scrollHeight));
+		const scale = Math.min(1, previewStage.clientWidth / viewport);
+		previewFrame.style.width = `${viewport}px`;
+		previewFrame.style.height = `${height}px`;
+		previewFrame.style.left = `${Math.max(0, (previewStage.clientWidth - viewport * scale) / 2)}px`;
+		previewFrame.style.transform = `scale(${scale})`;
+		previewStage.style.height = `${Math.ceil(height * scale)}px`;
+	}
+
+	function schedulePreviewResize() {
+		cancelAnimationFrame(resizeHandle);
+		resizeHandle = requestAnimationFrame(resizeHomepagePreview);
+	}
+
+	function queueHomepagePreview(force = false) {
+		if (!session?.context.preview || !previewFrame) return;
+		const {key: spotlightKey, preview, row, column} = session.context;
+		const data = new URLSearchParams({
+			action: 'msc_spotlight_preview', _ajax_nonce: preview.nonce, settings: JSON.stringify(readSettings()),
+			key: spotlightKey, device: previewDevice.value, row: JSON.stringify(row), column,
+		});
+		const key = data.toString();
+		if (!force && key === previewKey) return;
+		previewKey = key;
+		clearTimeout(previewTimer);
+		previewRequest?.abort();
+		previewRequest = null;
+		previewStatus.textContent = 'Updating preview…';
+		previewStage.setAttribute('aria-busy', 'true');
+		previewTimer = setTimeout(async () => {
+			const request = new AbortController();
+			previewRequest = request;
+			try {
+				const response = await fetch(preview.url, {
+					method: 'POST', credentials: 'same-origin', signal: request.signal, body: data,
+				});
+				const result = await response.json();
+				if (request !== previewRequest || !session) return;
+				const size = Number(result.data?.viewport);
+				if (!response.ok || !result.success || typeof result.data?.html !== 'string' || ![390, 1440].includes(size)) {
+					previewStatus.textContent = typeof result.data?.message === 'string'
+						? result.data.message : 'Preview unavailable. Retry to refresh it.';
+					return;
+				}
+				viewport = size;
+				previewFrame.style.width = `${viewport}px`;
+				previewFrame.srcdoc = result.data.html;
+				previewFrame.hidden = false;
+				previewStatus.textContent = '';
+			} catch (error) {
+				if (request === previewRequest) previewStatus.textContent = 'Preview unavailable. Retry to refresh it.';
+			} finally {
+				if (request === previewRequest) previewStage.removeAttribute('aria-busy');
+			}
+		}, force ? 0 : 250);
+	}
+
+	function importingImage() {
+		return [...form.querySelectorAll('.msc-import-search-image, .msc-import-image-url')]
+			.some(button => button.disabled && button.textContent === 'Importing…');
+	}
+
+	function reportPendingImport() {
+		previewStatus.textContent = 'Wait for the image import to finish.';
+	}
+
 	form.addEventListener('input', () => {
 		refreshPreview();
 		checkContrast();
 	});
 	form.addEventListener('msc:editorial-pick', () => setTimeout(refreshPreview, 0));
 	form.addEventListener('click', event => {
+		if (dialog && event.target.closest('.msc-choose-media, .msc-import-search-image, .msc-import-image-url') && importingImage()) {
+			event.preventDefault();
+			event.stopPropagation();
+			reportPendingImport();
+			return;
+		}
 		if (event.target.closest('[data-spotlight-reset]')) resetCrop();
 		if (event.target.closest('[data-msc-remove]')) setTimeout(refreshPreview, 0);
 	});
+	form.addEventListener('msc:media-frame', event => {
+		const picker = event.detail;
+		const button = event.target.querySelector('.msc-choose-media');
+		mediaFrame = picker;
+		picker.once('open', () => { form.inert = true; });
+		picker.once('close', () => {
+			form.inert = false;
+			mediaFrame = null;
+			picker.modal.detach();
+			button?.focus();
+		});
+	});
 	form.addEventListener('submit', event => {
-		if (checkContrast()) return;
+		if (!checkContrast()) {
+			event.preventDefault();
+			fields.text_color.focus();
+			return;
+		}
+		if (!session) return;
 		event.preventDefault();
-		fields.text_color.focus();
+		if (importingImage()) { reportPendingImport(); return; }
+		session.result = {
+			settings: readSettings(), tagLabel: chosenLabel('tag'), titleLabel: chosenLabel('title'),
+			imageUrl: image.getAttribute('src') || '', imagePreview: mediaPreviews.innerHTML,
+		};
+		dialog.close();
 	});
 	fields.spotlight_image.addEventListener('change', () => {
-		const original = form.querySelector('.msc-media-previews .msc-media-card a');
-		crop.hidden = !original;
-		controls.hidden = !original;
-		if (original) image.src = original.href;
-		else image.removeAttribute('src');
+		const original = mediaPreviews.querySelector('.msc-media-card a');
+		showImage(original?.href);
 		if (selection !== fields.spotlight_image.value) resetCrop();
 		selection = fields.spotlight_image.value;
+		refreshPreview();
 	});
 
 	crop.addEventListener('pointerdown', event => {
@@ -97,8 +277,68 @@ document.addEventListener('DOMContentLoaded', () => {
 		if (drag.panX > 1) fields.crop_x.value = position(drag.startX, event.clientX - drag.x, drag.panX);
 		if (drag.panY > 1) fields.crop_y.value = position(drag.startY, event.clientY - drag.y, drag.panY);
 		refreshCrop();
+		queueHomepagePreview();
 	});
 	crop.addEventListener('lostpointercapture', () => { drag = null; });
+	if (dialog) {
+		dialog.querySelector('[data-home-spotlight-close]').addEventListener('click', () => {
+			if (importingImage()) reportPendingImport();
+			else dialog.close();
+		});
+		dialog.addEventListener('cancel', event => {
+			if (mediaFrame) {
+				event.preventDefault();
+				mediaFrame.close();
+			} else if (importingImage()) {
+				event.preventDefault();
+				reportPendingImport();
+			}
+		});
+		dialog.addEventListener('close', () => {
+			clearTimeout(previewTimer);
+			previewRequest?.abort();
+			previewRequest = null;
+			previewKey = null;
+			viewport = null;
+			frameObserver?.disconnect();
+			cancelAnimationFrame(resizeHandle);
+			if (previewFrame) previewFrame.removeAttribute('srcdoc');
+			const completed = session;
+			session = null;
+			if (completed?.result) completed.onApply(completed.result);
+			else completed?.onCancel();
+		});
+		if (previewFrame) {
+			previewFrame.hidden = true;
+			previewFrame.tabIndex = -1;
+			previewDevice.addEventListener('change', () => queueHomepagePreview());
+			form.querySelector('[data-spotlight-preview-refresh]').addEventListener('click', () => queueHomepagePreview(true));
+			new ResizeObserver(schedulePreviewResize).observe(previewStage);
+			previewFrame.addEventListener('load', () => {
+				frameObserver?.disconnect();
+				const doc = previewFrame.contentDocument;
+				if (!session || !viewport || !doc?.body) return;
+				frameObserver = new ResizeObserver(schedulePreviewResize);
+				frameObserver.observe(doc.querySelector('[data-spotlight-preview-content]') || doc.body);
+				resizeHomepagePreview();
+			});
+		}
+		window.mscSpotlightEditor = {
+			open(model, context, onApply, onCancel) {
+				if (session) return;
+				loadModel(model);
+				session = {context, onApply, onCancel};
+				if (previewFrame) {
+					previewFrame.hidden = true;
+					previewStage.style.height = '';
+				}
+				dialog.showModal();
+				fields.source.focus();
+				checkContrast();
+				refreshPreview();
+			},
+		};
+	}
 	checkContrast();
 	refreshPreview();
 });

@@ -162,6 +162,13 @@
         var options = {title: imageOnly ? 'Choose a background image' : 'Choose shared content media', multiple: multiple, button: {text: 'Use this media'}};
         if (imageOnly) options.library = {type: 'image'};
         var frame = wp.media(options);
+        var dialog = control.closest('dialog[open]');
+        if (dialog && frame.modal) {
+            // The native dialog already makes the page inert. Core's body-level ARIA hiding would also hide this picker.
+            frame.modal.options.container = dialog;
+            frame.modal.focusManager.setAriaHiddenOnBodyChildren = function () {};
+            control.dispatchEvent(new CustomEvent('msc:media-frame', {bubbles: true, detail: frame}));
+        }
         frame.on('select', function () {
             var models = frame.state().get('selection').toArray();
             var references = models.map(function (model) { return {site_id: window.mscMediaSite, attachment_id: model.id}; });

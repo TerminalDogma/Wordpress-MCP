@@ -38,6 +38,9 @@ final class HomepageLayout {
 		$defaults = self::defaults( $identity );
 		$available = array_merge( $defaults, array_keys( HomepageModules::available( $identity ) ) );
 		$stored ??= (array) get_option( self::OPTION, array() );
+		if ( TopicSpotlight::supports_site( $identity ) ) {
+			$available = array_merge( $available, array_keys( TopicSpotlight::profiles( $stored ) ) );
+		}
 		if ( array_key_exists( 'rows', $stored ) ) {
 			$groups = (array) $stored['rows'];
 		} else {
@@ -121,11 +124,13 @@ final class HomepageLayout {
 			add_action( 'admin_enqueue_scripts', static function ( string $hook ) use ( $screen ): void {
 				if ( $screen !== $hook ) { return; }
 				EditorialCoverage::admin_assets();
+				if ( TopicSpotlight::can_edit() ) { TopicSpotlight::admin_assets(); }
 				$file = 'assets/homepage-layout.js';
 				wp_enqueue_script( 'msc-homepage-layout', plugins_url( $file, MSC_FILE ), array( 'msc-editorial-admin' ), (string) filemtime( dirname( MSC_FILE ) . '/' . $file ), true );
 			} );
 		} );
 		add_action( 'admin_post_msc_save_homepage_layout', array( self::class, 'save' ) );
+		add_action( 'wp_ajax_msc_spotlight_preview', array( TopicSpotlightPreview::class, 'render' ) );
 	}
 
 	private static function permitted(): string {
@@ -152,39 +157,7 @@ final class HomepageLayout {
 		} );
 	}
 
-	/** Add the spotlight before Latest or clear its existing slot, preserving other rows and widths. */
-	public static function topic_spotlight_placement( array $layout, bool $show ): ?array {
-		$before = count( $layout['rows'] );
-		foreach ( $layout['rows'] as $index => $row ) {
-			$slot = array_search( TopicSpotlight::KEY, $row, true );
-			if ( false !== $slot ) {
-				if ( ! $show && count( $row ) === 1 ) {
-					array_splice( $layout['rows'], $index, 1 );
-					array_splice( $layout['widths'], $index, 1 );
-				} elseif ( ! $show ) {
-					$layout['rows'][ $index ][ $slot ] = '';
-				}
-				return $layout;
-			}
-			if ( in_array( 'latest', $row, true ) ) { $before = $index; }
-		}
-		if ( ! $show ) { return $layout; }
-		if ( self::MAX_ROWS <= count( $layout['rows'] ) ) {
-			foreach ( $layout['rows'] as $index => $row ) {
-				$slot = array_search( '', $row, true );
-				if ( false !== $slot ) {
-					$layout['rows'][ $index ][ $slot ] = TopicSpotlight::KEY;
-					return $layout;
-				}
-			}
-			return null;
-		}
-		array_splice( $layout['rows'], $before, 0, array( array( TopicSpotlight::KEY ) ) );
-		array_splice( $layout['widths'], $before, 0, array( null ) );
-		return $layout;
-	}
-
-	/** Validate the form's two JSON lists before holding the save lock or changing stored options. */
+	/** Validate the board before holding the save lock or changing stored options. */
 	private static function submitted_board( array $input ): ?array {
 		$encoded_rows = $input['msc_home_rows'] ?? '';
 		$encoded_widths = $input['msc_home_widths'] ?? '[]';
@@ -216,19 +189,37 @@ final class HomepageLayout {
 		$token = $input['layout_token'] ?? '';
 		$reset = 'reset' === ( $input['layout_action'] ?? '' );
 		$board = $reset ? null : self::submitted_board( $input );
-		$status = self::with_write_lock( static function () use ( $identity, $token, $reset, $board ): string {
+		$status = self::with_write_lock( static function () use ( $identity, $token, $reset, $board, $input ): string {
 			if ( ! is_string( $token ) || ! hash_equals( self::token(), $token ) ) {
 				return 'conflict';
 			}
-			if ( $reset ) {
-				delete_option( self::OPTION );
-				return 'reset';
-			}
-			if ( null === $board ) {
+			if ( ! $reset && null === $board ) {
 				return 'invalid';
 			}
-			update_option( self::OPTION, self::settings( $identity, $board ), false );
-			return 'saved';
+			$previous = (array) get_option( self::OPTION, array() );
+			$board = $reset ? array() : $board;
+			if ( TopicSpotlight::supports_site( $identity ) ) {
+				$spotlights = TopicSpotlight::profiles( $previous );
+				if ( ! $reset ) {
+					$raw = $input['msc_home_spotlights'] ?? '[]';
+					$profiles = is_string( $raw ) && strlen( $raw ) <= 262144 ? json_decode( $raw, true, 5 ) : null;
+					if ( ! is_array( $profiles ) ) { return 'invalid'; }
+					$placed = array_flip( array_merge( array(), ...$board['rows'] ) );
+					foreach ( $profiles as $key => $recipe ) {
+						if ( ! is_string( $key ) || ! TopicSpotlight::is_key( $key ) || ! is_array( $recipe ) ) { return 'invalid'; }
+						if ( ! isset( $placed[ $key ] ) && ! isset( $spotlights[ $key ] ) ) { continue; }
+						try {
+							$spotlights[ $key ] = TopicSpotlight::sanitize_profile( $recipe, $spotlights[ $key ] ?? array() );
+						} catch ( \InvalidArgumentException $error ) {
+							return 'spotlight-' . $error->getMessage();
+						}
+					}
+				}
+				$board['spotlights'] = $spotlights;
+			}
+			$settings = self::settings( $identity, $board ) + array_intersect_key( $board, array( 'spotlights' => true ) );
+			if ( $settings !== $previous && ! update_option( self::OPTION, $settings, false ) ) { return 'write-error'; }
+			return $reset ? 'reset' : 'saved';
 		} );
 		wp_safe_redirect( add_query_arg( 'layout', $status, self::admin_url() ) );
 		exit;
@@ -245,6 +236,17 @@ final class HomepageLayout {
 		$optional = HomepageModules::available( $identity );
 		$card_names = $section_names;
 		foreach ( $optional as $key => $module ) { $card_names[ $key ] = $module['title']; }
+		$spotlight_data = array();
+		if ( TopicSpotlight::supports_site( $identity ) ) {
+			$spotlight_data = array_map( array( TopicSpotlight::class, 'editor_data' ), TopicSpotlight::profiles( (array) get_option( self::OPTION, array() ) ) );
+			foreach ( $spotlight_data as $key => $model ) {
+				$recipe = $model['settings'];
+				$card_names[ $key ] = $recipe['heading'] ?: ( 'tag' === $recipe['source'] ? $model['tagLabel'] : $model['titleLabel'] ) ?: 'Topic Spotlight';
+			}
+			if ( in_array( TopicSpotlight::KEY, array_merge( array(), ...$layout['rows'] ), true ) && ! isset( $spotlight_data[ TopicSpotlight::KEY ] ) ) {
+				$spotlight_data[ TopicSpotlight::KEY ] = TopicSpotlight::editor_data( TopicSpotlight::defaults() );
+			}
+		}
 		foreach ( array_merge( array(), ...$layout['rows'] ) as $key ) {
 			if ( ! str_starts_with( $key, 'coverage:' ) ) {
 				continue;
@@ -265,10 +267,20 @@ final class HomepageLayout {
 			'maxRows' => self::MAX_ROWS,
 			'minWidth' => self::MIN_WIDTH,
 		);
+		if ( TopicSpotlight::supports_site( $identity ) ) {
+			$board['spotlights'] = (object) $spotlight_data;
+			$board['spotlightDefaults'] = TopicSpotlight::editor_data( TopicSpotlight::defaults() );
+			$board['spotlightPreview'] = array( 'url' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( TopicSpotlightPreview::ACTION ) );
+		}
 		$message = array(
 			'saved' => 'Homepage layout saved.', 'reset' => 'Original homepage layout restored.',
 			'conflict' => 'Someone updated the homepage while this screen was open. Review the current layout and save again.',
 			'invalid' => 'The layout could not be saved. Reload the screen and try again.',
+			'spotlight-source' => 'Choose an available tag or catalog title for the spotlight.',
+			'spotlight-image' => 'Choose a public spotlight image from this site’s Media Library.',
+			'spotlight-contrast' => 'Choose spotlight text and background colors with stronger contrast.',
+			'spotlight-invalid' => 'A spotlight has invalid settings. Review its settings and save the homepage layout again.',
+			'write-error' => 'The homepage layout could not be written. Please try again.',
 		);
 		$status = $_GET['layout'] ?? '';
 		?>
@@ -276,15 +288,13 @@ final class HomepageLayout {
 			<h1>Homepage Layout <a class="page-title-action" href="<?php echo esc_url( home_url( '/' ) ); ?>">View homepage</a></h1>
 			<?php if ( is_string( $status ) && isset( $message[ $status ] ) ) { ?><div class="notice notice-info is-dismissible"><p><?php echo esc_html( $message[ $status ] ); ?></p></div><?php } ?>
 			<p>Choose how many columns each row has and set their desktop widths. Click an empty column to add a section, or drag a section to another column.</p>
-			<?php if ( TopicSpotlight::supports_site( $identity ) ) { ?>
-				<p><a href="<?php echo esc_url( TopicSpotlight::admin_url() ); ?>">Topic Spotlight settings</a></p>
-			<?php } ?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<?php wp_nonce_field( 'msc_homepage_layout' ); ?>
 				<input type="hidden" name="action" value="msc_save_homepage_layout">
 				<input type="hidden" name="layout_token" value="<?php echo esc_attr( self::token() ); ?>">
 				<input type="hidden" name="msc_home_rows" value="">
 				<input type="hidden" name="msc_home_widths" value="">
+				<?php if ( TopicSpotlight::supports_site( $identity ) ) { ?><input type="hidden" name="msc_home_spotlights" value="{}"><?php } ?>
 				<noscript><p>Enable JavaScript to edit the homepage layout.</p></noscript>
 				<div class="msc-home-board" data-msc-home-board="<?php echo esc_attr( wp_json_encode( $board ) ); ?>" hidden>
 					<div class="msc-home-move-notice" data-home-move-notice hidden>
@@ -308,6 +318,7 @@ final class HomepageLayout {
 					<button type="submit" class="button" name="layout_action" value="reset" formnovalidate>Restore original layout</button>
 				</p>
 			</form>
+			<?php if ( TopicSpotlight::supports_site( $identity ) ) { TopicSpotlight::editor(); } ?>
 		</div>
 		<?php
 	}

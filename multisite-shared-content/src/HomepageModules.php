@@ -19,7 +19,7 @@ final class HomepageModules {
 			'guides' => array( 'title' => 'Guides & How-Tos', 'description' => 'Articles filed as guides, walkthroughs or how-tos.', 'terms' => array( 'guides', 'guide', 'walkthroughs', 'walkthrough', 'how-to' ) ),
 		);
 		if ( TopicSpotlight::supports_site( $identity ) ) {
-			$modules[ TopicSpotlight::KEY ] = array( 'title' => 'Topic Spotlight', 'description' => 'Show recent coverage from a tag or catalog title. Set the heading, colors and background in Topic Spotlight settings.' );
+			$modules[ TopicSpotlight::KEY ] = array( 'title' => 'Topic Spotlight', 'description' => 'Show recent coverage from a tag or catalog title with its own heading, colors and background.' );
 		}
 		if ( 'f' === $identity ) {
 			$modules['latest-recaps'] = array( 'title' => 'Reality TV Recaps', 'description' => 'Episode and reunion recaps from the Reality Tea newsroom.', 'terms' => array( 'recaps', 'recap', 'tv-recap' ) );
@@ -41,7 +41,7 @@ final class HomepageModules {
 	}
 
 	public static function read( string $key, array $module ): array {
-		if ( TopicSpotlight::KEY === $key ) { return TopicSpotlight::read(); }
+		if ( TopicSpotlight::is_key( $key ) ) { return TopicSpotlight::read( $module['settings'] ?? null ); }
 		if ( isset( $module['types'] ) ) { return self::catalog( $module['types'] ); }
 		if ( 'streaming-premieres' === $key ) { return self::streaming(); }
 		return self::editorial( $module['terms'], 'latest-reviews' === $key );

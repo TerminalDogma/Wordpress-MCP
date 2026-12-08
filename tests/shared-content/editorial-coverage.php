@@ -93,12 +93,16 @@ foreach ( array( 'a' => true, 'b' => true, 'c' => true, 'd' => true, 'e' => fals
 	$available = HomepageModules::available( $identity );
 	editorial_check( $supported === isset( $available[ TopicSpotlight::KEY ] ) && ! in_array( TopicSpotlight::KEY, HomepageLayout::defaults( $identity ), true ), 'Topic Spotlight is opt-in for identity ' . $identity );
 }
-$spotlight_layout = array( 'rows' => array( array( 'featured', 'weekly' ), array( 'latest' ) ), 'widths' => array( array( 75, 25 ), null ) );
-$placed_spotlight = HomepageLayout::topic_spotlight_placement( $spotlight_layout, true );
-editorial_check( array( array( 'featured', 'weekly' ), array( TopicSpotlight::KEY ), array( 'latest' ) ) === $placed_spotlight['rows'] && array( array( 75, 25 ), null, null ) === $placed_spotlight['widths'], 'Saving a spotlight places it above Latest and preserves existing widths' );
-editorial_check( $placed_spotlight === HomepageLayout::topic_spotlight_placement( $placed_spotlight, true ) && $spotlight_layout === HomepageLayout::topic_spotlight_placement( $placed_spotlight, false ), 'Repeated saves leave the position in place and hiding reverses the automatic placement' );
-$split_spotlight = array( 'rows' => array( array( TopicSpotlight::KEY, 'latest' ) ), 'widths' => array( array( 25, 75 ) ) );
-editorial_check( array( 'rows' => array( array( '', 'latest' ) ), 'widths' => array( array( 25, 75 ) ) ) === HomepageLayout::topic_spotlight_placement( $split_spotlight, false ), 'Hiding a spotlight in a split row keeps its other section and widths' );
+$spotlight_key = TopicSpotlight::KEY . ':' . wp_generate_uuid4();
+$spotlight_layout = array(
+	'rows' => array( array( TopicSpotlight::KEY, $spotlight_key ), array( 'latest' ) ),
+	'widths' => array( array( 67, 33 ), null ),
+	'spotlights' => array( TopicSpotlight::KEY => TopicSpotlight::defaults(), $spotlight_key => TopicSpotlight::defaults() ),
+);
+editorial_check( HomepageLayout::settings( 'a', $spotlight_layout ) === array_intersect_key( $spotlight_layout, array( 'rows' => true, 'widths' => true ) ), 'Two saved spotlights keep their independent slots and shared row widths' );
+editorial_check( array( array( 'latest' ) ) === HomepageLayout::settings( 'f', $spotlight_layout )['rows'], 'Unsupported sites exclude Topic Spotlight placements' );
+unset( $spotlight_layout['spotlights'][ $spotlight_key ] );
+editorial_check( array( array( TopicSpotlight::KEY ), array( 'latest' ) ) === HomepageLayout::settings( 'a', $spotlight_layout )['rows'], 'The layout drops a placement without a matching spotlight profile' );
 $rows = array( array( 'featured', 'interviews' ), array( 'catalog-updates', 'latest-recaps' ) );
 editorial_check( HomepageLayout::settings( 'f', array( 'rows' => $rows ) )['rows'] === $rows && ! in_array( array( 'interviews' ), HomepageLayout::rows( 'f', true ), true ), 'Editors can save optional modules and the default layout stays intact' );
 $interview = wp_insert_post( array( 'post_title' => 'Homepage interview fixture', 'post_status' => 'publish' ), true );

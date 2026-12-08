@@ -1,13 +1,15 @@
 <?php
-use MSC\{Attribution, Presentation};
+use MSC\{Attribution, Presentation, TopicSpotlight};
 
+$key = $args['key'] ?? TopicSpotlight::KEY;
+$heading_id = 'csd-spotlight-title' . ( TopicSpotlight::KEY === $key ? '' : '-' . sanitize_html_class( str_replace( TopicSpotlight::KEY . ':', '', $key ) ) );
 $background = $args['image'];
 $has_art = $background && wp_get_attachment_image_url( $background['attachment_id'] );
 if ( $has_art ) {
 	Attribution::collect_html( $args['title'] . ' — background', Attribution::media_html( $background ) );
 }
 ?>
-<section class="csd-frame csd-spotlight<?php echo $has_art ? ' has-background' : ''; ?>" data-home-module="topic-spotlight" aria-labelledby="csd-spotlight-title" style="<?php echo esc_attr( $args['style'] ); ?>">
+<section class="csd-frame csd-spotlight<?php echo $has_art ? ' has-background' : ''; ?>" data-home-module="topic-spotlight" data-spotlight-instance="<?php echo esc_attr( $key ); ?>" aria-labelledby="<?php echo esc_attr( $heading_id ); ?>" style="<?php echo esc_attr( $args['style'] ); ?>">
 	<?php if ( $has_art ) { ?>
 		<div class="csd-spotlight-background" aria-hidden="true">
 			<div class="csd-spotlight-crop">
@@ -17,7 +19,7 @@ if ( $has_art ) {
 	<?php } ?>
 	<header class="csd-spotlight-header">
 		<div class="csd-spotlight-copy">
-			<h2 id="csd-spotlight-title"><?php echo esc_html( Presentation::text( $args['title'] ) ); ?></h2>
+			<h2 id="<?php echo esc_attr( $heading_id ); ?>"><?php echo esc_html( Presentation::text( $args['title'] ) ); ?></h2>
 			<?php if ( $args['intro'] ) { ?><p><?php echo esc_html( $args['intro'] ); ?></p><?php } ?>
 			<?php if ( $args['url'] ) { ?><a href="<?php echo esc_url( $args['url'] ); ?>"><?php echo esc_html( $args['link_label'] ); ?> <span aria-hidden="true">→</span></a><?php } ?>
 		</div>

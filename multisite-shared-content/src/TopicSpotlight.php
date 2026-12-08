@@ -6,7 +6,6 @@ final class TopicSpotlight {
 	public const KEY = 'topic-spotlight';
 	public const OPTION = 'msc_topic_spotlight';
 	private const PAGE = 'msc-topic-spotlight';
-	private const ACTION = 'msc_save_topic_spotlight';
 	private const LIMIT = 4;
 	private const DEFAULTS = array(
 		'source' => 'tag', 'tag' => 0, 'title' => 0, 'heading' => '', 'intro' => '',
@@ -21,6 +20,24 @@ final class TopicSpotlight {
 
 	public static function can_edit(): bool {
 		return self::supports_site() && 'msc-screening-room' === get_template() && current_user_can( 'edit_others_posts' );
+	}
+
+	public static function is_key( string $key ): bool {
+		$prefix = self::KEY . ':';
+		return self::KEY === $key || ( str_starts_with( $key, $prefix ) && wp_is_uuid( substr( $key, strlen( $prefix ) ), 4 ) );
+	}
+
+	public static function profiles( array $stored ): array {
+		if ( array_key_exists( 'spotlights', $stored ) ) {
+			if ( ! is_array( $stored['spotlights'] ) ) { return array(); }
+			return array_filter( $stored['spotlights'], static fn( $profile, $key ): bool => is_string( $key ) && self::is_key( $key ) && is_array( $profile ), ARRAY_FILTER_USE_BOTH );
+		}
+		$legacy = get_option( self::OPTION, array() );
+		return is_array( $legacy ) && $legacy ? array( self::KEY => $legacy ) : array();
+	}
+
+	public static function defaults(): array {
+		return self::DEFAULTS;
 	}
 
 	public static function title_types(): array {
@@ -48,14 +65,82 @@ final class TopicSpotlight {
 		return array( 'site_id' => get_current_blog_id(), 'attachment_id' => $id );
 	}
 
-	private static function settings(): array {
-		return array_replace( self::DEFAULTS, (array) get_option( self::OPTION, array() ) );
+	private static function integer( $value ): ?int {
+		if ( is_int( $value ) ) { return $value; }
+		$number = is_string( $value ) ? filter_var( $value, FILTER_VALIDATE_INT ) : false;
+		return false === $number ? null : $number;
 	}
 
-	public static function read(): array {
+	private static function color( $value ): ?string {
+		$hex = is_string( $value ) ? sanitize_hex_color( $value ) : null;
+		if ( ! $hex ) { return null; }
+		$hex = strtolower( $hex );
+		return 4 === strlen( $hex ) ? '#' . preg_replace( '/(.)/', '$1$1', substr( $hex, 1 ) ) : $hex;
+	}
+
+	/** Normalize stored recipes without discarding unavailable catalog or media references. */
+	private static function normalize( array $input ): array {
+		$shape = $input['shape'] ?? null;
+		return array(
+			'source' => 'title' === ( $input['source'] ?? null ) ? 'title' : 'tag',
+			'tag' => max( 0, self::integer( $input['tag'] ?? null ) ?? 0 ),
+			'title' => max( 0, self::integer( $input['title'] ?? null ) ?? 0 ),
+			'heading' => is_string( $input['heading'] ?? null ) ? mb_substr( sanitize_text_field( $input['heading'] ), 0, 120 ) : '',
+			'intro' => is_string( $input['intro'] ?? null ) ? mb_substr( sanitize_textarea_field( $input['intro'] ), 0, 260 ) : '',
+			'background' => self::color( $input['background'] ?? null ) ?? self::DEFAULTS['background'],
+			'text' => self::color( $input['text'] ?? null ) ?? self::DEFAULTS['text'],
+			'image' => max( 0, self::integer( $input['image'] ?? null ) ?? 0 ),
+			'x' => max( 0, min( 100, self::integer( $input['x'] ?? null ) ?? self::DEFAULTS['x'] ) ),
+			'y' => max( 0, min( 100, self::integer( $input['y'] ?? null ) ?? self::DEFAULTS['y'] ) ),
+			'zoom' => max( 100, min( 300, self::integer( $input['zoom'] ?? null ) ?? self::DEFAULTS['zoom'] ) ),
+			'shape' => is_string( $shape ) && isset( self::SHAPES[ $shape ] ) ? $shape : self::DEFAULTS['shape'],
+		);
+	}
+
+	/** Validate a submitted recipe against the same site's current catalog and media library. */
+	public static function sanitize_profile( array $input, array $previous = array() ): array {
+		$input += self::DEFAULTS;
+		$previous = self::normalize( $previous );
+		$tag = self::integer( $input['tag'] );
+		$title = self::integer( $input['title'] );
+		if ( ! in_array( $input['source'], array( 'tag', 'title' ), true ) || null === $tag || $tag < 0 || null === $title || $title < 0 ||
+			( $tag && $tag !== $previous['tag'] && ! self::tag( $tag ) ) ||
+			( $title && $title !== $previous['title'] && ! self::title( $title ) ) ) { throw new \InvalidArgumentException( 'source' ); }
+		$image = self::integer( $input['image'] );
+		if ( null === $image || $image < 0 || ( $image && $image !== $previous['image'] && ( ! self::image( $image ) || ! current_user_can( 'read_post', $image ) ) ) ) {
+			throw new \InvalidArgumentException( 'image' );
+		}
+		$background = self::color( $input['background'] );
+		$text = self::color( $input['text'] );
+		if ( ! $background || ! $text || self::contrast( self::luminance( self::channels( $text ) ), self::luminance( self::channels( $background ) ) ) < 4.5 ) {
+			throw new \InvalidArgumentException( 'contrast' );
+		}
+		if ( ! is_string( $input['heading'] ) || ! is_string( $input['intro'] ) ||
+			! is_string( $input['shape'] ) || ! isset( self::SHAPES[ $input['shape'] ] ) ||
+			null === self::integer( $input['x'] ) || null === self::integer( $input['y'] ) || null === self::integer( $input['zoom'] ) ) {
+			throw new \InvalidArgumentException( 'invalid' );
+		}
+		return self::normalize( $input );
+	}
+
+	public static function editor_data( array $settings ): array {
+		$settings = self::normalize( $settings );
+		$tag = self::tag( $settings['tag'] );
+		$title = self::title( $settings['title'] );
+		$ref = self::image( $settings['image'] );
+		return array(
+			'settings' => $settings,
+			'tagLabel' => $settings['tag'] ? Presentation::text( $tag->name ?? 'Unavailable tag' ) : '',
+			'titleLabel' => $settings['title'] ? Presentation::text( $title['data']['title'] ?? 'Unavailable title' ) : '',
+			'imageUrl' => $ref ? (string) wp_get_attachment_image_url( $settings['image'], 'full' ) : '',
+			'imagePreview' => Media::previews( $ref, false, true ),
+		);
+	}
+
+	public static function read( ?array $settings = null ): array {
 		$empty = array( 'items' => array() );
 		if ( ! self::supports_site() ) { return $empty; }
-		$settings = self::settings();
+		$settings = self::normalize( $settings ?? ( self::profiles( (array) get_option( HomepageLayout::OPTION, array() ) )[ self::KEY ] ?? array() ) );
 		if ( 'title' === $settings['source'] ) {
 			$record = self::title( (int) $settings['title'] );
 			if ( ! $record ) { return $empty; }
@@ -95,30 +180,22 @@ final class TopicSpotlight {
 	}
 
 	public static function boot(): void {
+		// Redirect old bookmarks before WordPress rejects the retired menu slug.
 		add_action( 'admin_menu', static function (): void {
-			if ( ! self::can_edit() ) { return; }
-			$screen = add_submenu_page( HomepageLayout::PAGE, 'Topic Spotlight', 'Topic Spotlight', 'edit_others_posts', self::PAGE, array( self::class, 'screen' ) );
-			add_action( 'admin_enqueue_scripts', static function ( string $hook ) use ( $screen ): void {
-				if ( $hook !== $screen ) { return; }
-				EditorialCoverage::admin_assets();
-				Media::admin_assets();
-				$file = 'assets/topic-spotlight.js';
-				wp_enqueue_script( 'msc-topic-spotlight', plugins_url( $file, MSC_FILE ), array( 'msc-editorial-admin', 'msc-media' ), (string) filemtime( dirname( MSC_FILE ) . '/' . $file ), true );
-			} );
-		}, 20 );
-		add_action( 'admin_post_' . self::ACTION, array( self::class, 'save' ) );
+			if ( 'GET' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || self::PAGE !== ( $_GET['page'] ?? '' ) || ! self::can_edit() ) { return; }
+			wp_safe_redirect( self::admin_url() );
+			exit;
+		} );
 	}
 
 	public static function admin_url(): string {
-		return admin_url( 'admin.php?page=' . self::PAGE );
+		return add_query_arg( 'edit_spotlight', self::KEY, HomepageLayout::admin_url() );
 	}
 
-	private static function token(): string {
-		return hash( 'sha256', wp_json_encode( get_option( self::OPTION, array() ) ) );
-	}
-
-	private static function scalar( array $input, string $key ): string {
-		return is_string( $input[ $key ] ?? null ) ? $input[ $key ] : '';
+	public static function admin_assets(): void {
+		Media::admin_assets();
+		$file = 'assets/topic-spotlight.js';
+		wp_enqueue_script( 'msc-topic-spotlight', plugins_url( $file, MSC_FILE ), array( 'msc-editorial-admin', 'msc-media' ), (string) filemtime( dirname( MSC_FILE ) . '/' . $file ), true );
 	}
 
 	private static function channels( string $color ): array {
@@ -139,7 +216,7 @@ final class TopicSpotlight {
 		return ( max( $first, $second ) + 0.05 ) / ( min( $first, $second ) + 0.05 );
 	}
 
-	/** Keep the photo visible and test the small text backings against the least favorable image pixel. */
+	/** Keep the photo visible and test the gradient behind the text against the least favorable image pixel. */
 	private static function copy_opacity( string $background, string $text ): int {
 		$rgb = self::channels( $background );
 		$ink = self::luminance( self::channels( $text ) );
@@ -154,88 +231,13 @@ final class TopicSpotlight {
 		return 100;
 	}
 
-	public static function save(): void {
-		if ( ! self::can_edit() ) { wp_die( 'You cannot edit this spotlight.', '', array( 'response' => 403 ) ); }
-		check_admin_referer( self::ACTION );
-		$input = wp_unslash( $_POST );
-		$token = self::scalar( $input, 'spotlight_token' );
-		$status = HomepageLayout::with_write_lock( static function () use ( $input, $token ): string {
-			wp_cache_delete( self::OPTION, 'options' );
-			if ( ! hash_equals( self::token(), $token ) ) { return 'conflict'; }
-			$previous = self::settings();
-			$source = self::scalar( $input, 'source' );
-			$tag = max( 0, (int) self::scalar( $input, 'spotlight_tag' ) );
-			$title = max( 0, (int) self::scalar( $input, 'spotlight_title' ) );
-			if ( ! in_array( $source, array( 'tag', 'title' ), true ) ||
-				( $tag && $tag !== $previous['tag'] && ! self::tag( $tag ) ) ||
-				( $title && $title !== $previous['title'] && ! self::title( $title ) ) ) { return 'source'; }
-			$media = json_decode( self::scalar( $input, 'spotlight_image' ), true, 4 );
-			$id = is_array( $media ) ? ( $media['attachment_id'] ?? 0 ) : 0;
-			if ( ! is_int( $id ) || ( $id && ( ( $media['site_id'] ?? 0 ) !== get_current_blog_id() || ! self::image( $id ) || ! current_user_can( 'read_post', $id ) ) ) ) { return 'image'; }
-			$background = sanitize_hex_color( self::scalar( $input, 'background' ) );
-			$text = sanitize_hex_color( self::scalar( $input, 'text_color' ) );
-			if ( ! $text || ! $background ) { return 'contrast'; }
-			if ( self::contrast( self::luminance( self::channels( $text ) ), self::luminance( self::channels( $background ) ) ) < 4.5 ) { return 'contrast'; }
-			$shape = self::scalar( $input, 'crop_shape' );
-			$settings = array(
-				'source' => $source, 'tag' => $tag, 'title' => $title,
-				'heading' => mb_substr( sanitize_text_field( self::scalar( $input, 'heading' ) ), 0, 120 ),
-				'intro' => mb_substr( sanitize_textarea_field( self::scalar( $input, 'intro' ) ), 0, 260 ),
-				'background' => $background, 'text' => $text, 'image' => $id,
-				'x' => max( 0, min( 100, (int) self::scalar( $input, 'crop_x' ) ) ),
-				'y' => max( 0, min( 100, (int) self::scalar( $input, 'crop_y' ) ) ),
-				'zoom' => max( 100, min( 300, (int) self::scalar( $input, 'crop_zoom' ) ) ),
-				'shape' => isset( self::SHAPES[ $shape ] ) ? $shape : self::DEFAULTS['shape'],
-				'placement_configured' => true,
-			);
-			if ( $settings !== get_option( self::OPTION ) && ! update_option( self::OPTION, $settings, false ) ) { return 'write-error'; }
-
-			$layout = HomepageLayout::settings( get_option( 'msc_site_identity', '' ) );
-			$placement = HomepageLayout::topic_spotlight_placement( $layout, '0' !== self::scalar( $input, 'show_spotlight' ) );
-			if ( null === $placement ) { return 'layout-full'; }
-			if ( $placement !== $layout && ! update_option( HomepageLayout::OPTION, $placement, false ) ) { return 'placement-error'; }
-			return 'saved';
-		} );
-		wp_safe_redirect( add_query_arg( 'status', $status, self::admin_url() ) );
-		exit;
-	}
-
-	public static function screen(): void {
-		if ( ! self::can_edit() ) { wp_die( 'You cannot edit this spotlight.', '', array( 'response' => 403 ) ); }
-		$settings = self::settings();
-		$tag = self::tag( $settings['tag'] );
-		$record = self::title( $settings['title'] );
-		$ref = self::image( $settings['image'] );
-		$placed = in_array( self::KEY, array_merge( array(), ...HomepageLayout::rows( get_option( 'msc_site_identity', '' ) ) ), true );
-		$matches = $placed && ! empty( self::read()['items'] );
-		$source_exists = 'title' === $settings['source'] ? (bool) $record : (bool) $tag;
-		$status = self::scalar( $_GET, 'status' );
-		$show = $placed || empty( $settings['placement_configured'] ) || in_array( $status, array( 'layout-full', 'placement-error' ), true );
-		$notices = array(
-			'saved' => 'Topic Spotlight saved.', 'source' => 'Choose an available tag or title.',
-			'image' => 'Choose a public image from this site’s Media Library.',
-			'contrast' => 'Choose text and background colors with stronger contrast.',
-			'conflict' => 'Someone changed this spotlight while it was open. Review their changes and try again.',
-			'write-error' => 'The spotlight could not be saved. Please try again.',
-			'layout-full' => 'Spotlight settings saved. Free a slot in Homepage Layout, then check Show on homepage and save again.',
-			'placement-error' => 'Spotlight settings saved. The homepage placement could not be updated. Please save again.',
-		);
+	public static function editor(): void {
+		if ( ! self::can_edit() ) { return; }
+		$settings = self::DEFAULTS;
 		?>
-		<div class="wrap msc-editorial-wrap">
-			<h1>Topic Spotlight</h1>
-			<p><a href="<?php echo esc_url( HomepageLayout::admin_url() ); ?>">Open Homepage Layout</a>
-				<?php if ( $matches ) { ?> · <a href="<?php echo esc_url( home_url( '/#csd-spotlight-title' ) ); ?>">View spotlight on homepage</a><?php } ?>
-			</p>
-			<?php if ( isset( $notices[ $status ] ) ) { ?><div class="notice <?php echo 'saved' === $status ? 'notice-success' : 'notice-error'; ?>"><p><?php echo esc_html( $notices[ $status ] ); ?></p></div><?php } ?>
-			<?php if ( $placed && ! $matches ) { ?>
-				<div class="notice notice-warning"><p><?php echo $source_exists
-					? 'No published articles match this spotlight. It will appear when a matching article is published.'
-					: 'Choose an article tag or catalog title to show this spotlight on the homepage.'; ?></p></div>
-			<?php } ?>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-msc-spotlight>
-				<?php wp_nonce_field( self::ACTION ); ?>
-				<input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION ); ?>">
-				<input type="hidden" name="spotlight_token" value="<?php echo esc_attr( self::token() ); ?>">
+		<dialog class="msc-home-dialog msc-home-spotlight-dialog" data-home-spotlight-dialog aria-labelledby="msc-home-spotlight-title">
+			<form method="dialog" data-msc-spotlight>
+				<h2 id="msc-home-spotlight-title">Topic Spotlight settings</h2>
 				<div class="msc-spotlight-editor">
 					<div class="msc-spotlight-form">
 						<h2>Articles</h2>
@@ -243,12 +245,12 @@ final class TopicSpotlight {
 						<div data-spotlight-source="tag" <?php if ( 'tag' !== $settings['source'] ) { ?>hidden<?php } ?>>
 							<?php EditorialCoverage::picker( 'spotlight-tag', 'tag', 'Find an article tag', 'spotlight_tag', 1 ); ?>
 							<input type="hidden" name="spotlight_tag" value="0">
-							<ul id="spotlight-tag" class="msc-editorial-rows" data-msc-ordered><?php if ( $settings['tag'] ) { EditorialCoverage::row( (string) $settings['tag'], $tag->name ?? 'Unavailable tag', 'spotlight_tag', false ); } ?></ul>
+							<ul id="spotlight-tag" class="msc-editorial-rows" data-msc-ordered></ul>
 						</div>
 						<div data-spotlight-source="title" <?php if ( 'title' !== $settings['source'] ) { ?>hidden<?php } ?>>
 							<?php EditorialCoverage::picker( 'spotlight-title', 'spotlight-title', 'Find a movie, TV show or game', 'spotlight_title', 1 ); ?>
 							<input type="hidden" name="spotlight_title" value="0">
-							<ul id="spotlight-title" class="msc-editorial-rows" data-msc-ordered><?php if ( $settings['title'] ) { EditorialCoverage::row( (string) $settings['title'], $record['data']['title'] ?? 'Unavailable title', 'spotlight_title', false ); } ?></ul>
+							<ul id="spotlight-title" class="msc-editorial-rows" data-msc-ordered></ul>
 							<p class="description">The feed uses the title’s article tags and Media Mentioned links, where available.</p>
 						</div>
 						<h2>Heading and colors</h2>
@@ -260,20 +262,20 @@ final class TopicSpotlight {
 						</div>
 						<p role="status" data-spotlight-contrast></p>
 						<h2>Background image</h2>
-						<?php Media::control( 'spotlight_image', 'msc-title-spotlight-image', $ref, false, 'spotlight' ); ?>
+						<?php Media::control( 'spotlight_image', 'msc-title-spotlight-image', array(), false, 'spotlight' ); ?>
 					</div>
 					<div class="msc-spotlight-preview">
-						<h2>Preview and crop</h2>
+						<h2>Crop frame</h2>
 						<div class="msc-spotlight-cover" data-spotlight-cover style="<?php echo esc_attr( self::style( $settings ) ); ?>">
-							<div class="msc-spotlight-crop" data-spotlight-crop <?php if ( ! $ref ) { ?>hidden<?php } ?>>
-								<img alt="" <?php if ( $ref ) { ?>src="<?php echo esc_url( wp_get_attachment_image_url( $settings['image'], 'full' ) ); ?>"<?php } ?>>
+							<div class="msc-spotlight-crop" data-spotlight-crop hidden>
+								<img alt="">
 							</div>
 							<div class="msc-spotlight-preview-copy">
 								<strong data-spotlight-heading><?php echo esc_html( $settings['heading'] ?: 'Topic Spotlight' ); ?></strong>
 								<p data-spotlight-intro><?php echo esc_html( $settings['intro'] ); ?></p>
 							</div>
 						</div>
-						<fieldset class="msc-spotlight-adjustments" data-spotlight-adjustments <?php if ( ! $ref ) { ?>hidden<?php } ?>>
+						<fieldset class="msc-spotlight-adjustments" data-spotlight-adjustments hidden>
 							<legend class="screen-reader-text">Crop controls</legend>
 							<p>Choose a shape, then drag the image or use the controls to frame it.</p>
 							<label>Crop shape <select name="crop_shape">
@@ -284,12 +286,21 @@ final class TopicSpotlight {
 							<label>Zoom <input type="range" name="crop_zoom" min="100" max="300" value="<?php echo (int) $settings['zoom']; ?>"></label>
 							<button type="button" class="button" data-spotlight-reset>Reset crop</button>
 						</fieldset>
+						<h2>Homepage preview</h2>
+						<div class="msc-spotlight-preview-actions">
+							<label>Preview device <select data-spotlight-preview-device><option value="desktop">Desktop</option><option value="mobile">Mobile</option></select></label>
+							<button type="button" class="button" data-spotlight-preview-refresh>Retry</button>
+						</div>
+						<p data-spotlight-preview-status role="status"></p>
+						<div data-spotlight-preview-stage><iframe title="Homepage spotlight preview" data-spotlight-preview-frame sandbox="allow-same-origin"></iframe></div>
 					</div>
 				</div>
-				<p><input type="hidden" name="show_spotlight" value="0"><label><input type="checkbox" name="show_spotlight" value="1" <?php checked( $show ); ?>> Show on homepage</label></p>
-				<?php submit_button( 'Save spotlight' ); ?>
+				<p class="msc-spotlight-dialog-actions">
+					<button type="submit" class="button button-primary">Apply spotlight settings</button>
+					<button type="button" class="button" data-home-spotlight-close>Cancel</button>
+				</p>
 			</form>
-		</div>
+		</dialog>
 		<?php
 	}
 }

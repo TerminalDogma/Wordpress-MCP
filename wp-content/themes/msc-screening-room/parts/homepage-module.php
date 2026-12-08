@@ -5,8 +5,8 @@ $key = $args['key'];
 $module = $args['module'];
 $model = HomepageModules::read( $key, $module );
 if ( ! $model['items'] ) { return; }
-if ( TopicSpotlight::KEY === $key ) {
-	get_template_part( 'parts/homepage-topic-spotlight', null, $model );
+if ( TopicSpotlight::is_key( $key ) ) {
+	get_template_part( 'parts/homepage-topic-spotlight', null, $model + array( 'key' => $key ) );
 	return;
 }
 $heading_id = 'csd-module-' . $key;

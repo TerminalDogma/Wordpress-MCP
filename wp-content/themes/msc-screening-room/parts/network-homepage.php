@@ -1,17 +1,28 @@
 <?php
-use MSC\{Attribution, EditorialCoverage, HomepageLayout, HomepageModules, NetworkSites, Presentation, Reviews};
+use MSC\{Attribution, EditorialCoverage, HomepageLayout, HomepageModules, NetworkSites, Presentation, Reviews, TopicSpotlight};
 
 require_once get_template_directory() . '/inc/comingsoon-preview.php';
 
 $preview = ! empty( $args['preview'] );
+$spotlight_preview = $args['spotlight_preview'] ?? null;
 $identity = $preview ? 'a' : msc_network_homepage_identity();
 $is_realitytea = 'f' === $identity;
 $profile = NetworkSites::profiles()[ $identity ];
 $settings = msc_network_homepage_sections( $identity );
-$homepage = HomepageLayout::settings( $identity, $preview ? array() : null );
+$stored_homepage = $preview ? array( 'spotlights' => array() ) : (array) get_option( HomepageLayout::OPTION, array() );
+if ( $spotlight_preview ) {
+	$stored_homepage = array( 'rows' => array( array_keys( $spotlight_preview['weights'] ) ), 'spotlights' => $spotlight_preview['recipes'] );
+}
+$homepage = HomepageLayout::settings( $identity, $stored_homepage );
 $rows = $homepage['rows'];
 $layout = array_merge( array(), ...$rows );
-$modules = array_intersect_key( HomepageModules::available( $identity ), array_flip( $layout ) );
+$modules = HomepageModules::available( $identity );
+if ( TopicSpotlight::supports_site( $identity ) ) {
+	foreach ( TopicSpotlight::profiles( $stored_homepage ) as $key => $recipe ) {
+		$modules[ $key ] = array( 'settings' => $recipe );
+	}
+}
+$modules = array_intersect_key( $modules, array_flip( $layout ) );
 $brand = $profile['name'];
 // A removed section does not need to build its feed.
 $trending = in_array( 'trending', $layout, true )
@@ -216,6 +227,59 @@ $sections['latest'] = static function () use ( $latest, $story_card ): void {
 	<?php
 };
 
+$render_section = static function ( string $section ) use ( $sections, $modules ): void {
+	if ( isset( $sections[ $section ] ) ) {
+		$sections[ $section ]();
+	} elseif ( str_starts_with( $section, 'coverage:' ) ) {
+		echo EditorialCoverage::render( (int) substr( $section, 9 ), 'home' );
+	} elseif ( isset( $modules[ $section ] ) ) {
+		get_template_part( 'parts/homepage-module', null, array( 'key' => $section, 'module' => $modules[ $section ] ) );
+	}
+};
+$render_rows = static function ( ?array $focus = null ) use ( $rows, $homepage, $render_section ): void {
+	foreach ( $rows as $index => $row ) {
+		if ( 1 === count( $row ) ) {
+			$render_section( $row[0] );
+			continue;
+		}
+		// Empty modules leave no panel. The editor previews the selected panel in the same visible tracks.
+		$panels = array();
+		$tracks = array();
+		$widths = $homepage['widths'][ $index ];
+		foreach ( $row as $column => $section ) {
+			if ( '' === $section ) { continue; }
+			ob_start();
+			$render_section( $section );
+			$html = trim( (string) ob_get_clean() );
+			if ( $html ) {
+				$panels[ $section ] = $html;
+				$width = $focus ? $focus['weights'][ $section ] : ( $widths[ $column ] ?? null );
+				if ( $width ) { $tracks[] = sprintf( 'minmax(0, %dfr)', $width ); }
+			}
+		}
+		if ( $focus && ! isset( $panels[ $focus['key'] ] ) ) { continue; }
+		if ( count( $panels ) <= 1 ) {
+			echo reset( $panels ) ?: '';
+			continue;
+		}
+		?>
+		<div class="csd-frame csd-home-row" data-columns="<?php echo esc_attr( count( $panels ) ); ?>"<?php if ( $tracks ) { ?> style="--home-tracks: <?php echo esc_attr( implode( ' ', $tracks ) ); ?>"<?php } ?>>
+			<?php
+			$column = 0;
+			foreach ( $panels as $section => $panel ) {
+				++$column;
+				if ( $focus && $section !== $focus['key'] ) { continue; }
+				?>
+				<div class="csd-home-panel"<?php if ( $focus && $focus['desktop'] ) { ?> style="grid-column:<?php echo (int) $column; ?>"<?php } ?>><?php echo $panel; ?></div>
+			<?php } ?>
+		</div>
+	<?php }
+};
+if ( $spotlight_preview ) {
+	$render_rows( $spotlight_preview );
+	return;
+}
+
 ?><!doctype html>
 <html <?php language_attributes(); ?>>
 <head>
@@ -248,43 +312,8 @@ $sections['latest'] = static function () use ( $latest, $story_card ): void {
 <main id="main">
 	<h1 class="screen-reader-text"><?php echo esc_html( $brand ); ?></h1>
 	<?php
-	$render_section = static function ( string $section ) use ( $sections, $modules ): void {
-		if ( isset( $sections[ $section ] ) ) {
-			$sections[ $section ]();
-		} elseif ( str_starts_with( $section, 'coverage:' ) ) {
-			echo EditorialCoverage::render( (int) substr( $section, 9 ), 'home' );
-		} elseif ( isset( $modules[ $section ] ) ) {
-			get_template_part( 'parts/homepage-module', null, array( 'key' => $section, 'module' => $modules[ $section ] ) );
-		}
-	};
-	foreach ( $rows as $index => $row ) {
-		if ( 1 === count( $row ) ) {
-			$render_section( $row[0] );
-			continue;
-		}
-		// Keep original track weights for visible sections. Empty modules leave no panel.
-		$panels = array();
-		$tracks = array();
-		$widths = $homepage['widths'][ $index ];
-		foreach ( $row as $column => $section ) {
-			if ( '' === $section ) { continue; }
-			ob_start();
-			$render_section( $section );
-			$html = trim( (string) ob_get_clean() );
-			if ( $html ) {
-				$panels[] = $html;
-				if ( $widths ) { $tracks[] = sprintf( 'minmax(0, %dfr)', $widths[ $column ] ); }
-			}
-		}
-		if ( count( $panels ) <= 1 ) {
-			echo $panels[0] ?? '';
-			continue;
-		}
-		?>
-		<div class="csd-frame csd-home-row" data-columns="<?php echo esc_attr( count( $panels ) ); ?>"<?php if ( $tracks ) { ?> style="--home-tracks: <?php echo esc_attr( implode( ' ', $tracks ) ); ?>"<?php } ?>>
-			<?php foreach ( $panels as $panel ) { ?><div class="csd-home-panel"><?php echo $panel; ?></div><?php } ?>
-		</div>
-	<?php } ?>
+	$render_rows();
+	?>
 </main>
 <footer class="csd-footer">
 	<div class="csd-frame">

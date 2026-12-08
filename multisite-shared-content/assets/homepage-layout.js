@@ -3,7 +3,10 @@ document.addEventListener('DOMContentLoaded', () => {
 	if (!board) return;
 
 	// These two arrays share row indexes. Widths belong to the slots, so swapping sections leaves the proportions alone.
-	const {rows, widths, sections, labels, optional, maxColumns, maxRows, minWidth} = JSON.parse(board.dataset.mscHomeBoard);
+	const {
+		rows, widths, sections, labels, optional, maxColumns, maxRows, minWidth,
+		spotlights = {}, spotlightDefaults, spotlightPreview,
+	} = JSON.parse(board.dataset.mscHomeBoard);
 	const canvas = board.querySelector('[data-home-canvas]');
 	const addRow = board.querySelector('[data-home-add-row]');
 	const status = board.querySelector('[data-home-status]');
@@ -12,6 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
 	const library = board.querySelector('[data-home-library]');
 	const form = board.closest('form');
 	const save = form.querySelector('[value="save"]');
+	const spotlightField = form.elements.msc_home_spotlights;
 	const widthPresets = {
 		2: [[75, 25], [25, 75], [67, 33], [33, 67], [60, 40], [40, 60]],
 		3: [[50, 25, 25], [25, 50, 25], [25, 25, 50]],
@@ -50,11 +54,20 @@ document.addEventListener('DOMContentLoaded', () => {
 		return Array.from({length: count}, (_, index) => base + (index < 100 % count ? 1 : 0));
 	};
 	const formatPreset = values => values.join(' / ');
+	const hasSpotlight = key => Object.hasOwn(spotlights, key);
+	const spotlightLabel = model => model.settings.heading.trim() ||
+		(model.settings.source === 'title' ? model.titleLabel : model.tagLabel) || 'Topic Spotlight';
+	Object.entries(spotlights).forEach(([key, model]) => { labels[key] = spotlightLabel(model); });
 
 	function syncWidths() {
 		// Update the preview in place so typing a percentage keeps focus and the current input value.
 		form.elements.msc_home_rows.value = JSON.stringify(rows);
 		form.elements.msc_home_widths.value = JSON.stringify(widths);
+		if (spotlightField) {
+			spotlightField.value = JSON.stringify(Object.fromEntries(
+				Object.entries(spotlights).map(([key, model]) => [key, model.settings]),
+			));
+		}
 		save.disabled = false;
 		canvas.querySelectorAll('[data-home-row]').forEach(group => {
 			const row = Number(group.dataset.homeRow);
@@ -183,6 +196,9 @@ document.addEventListener('DOMContentLoaded', () => {
 					if (key.startsWith('coverage:')) slot.append(element('span', 'msc-home-card-kind', 'Coverage timeline'));
 					slot.append(element('strong', 'msc-home-card-title', labels[key]));
 					const actions = element('div', 'msc-home-slot-actions');
+					if (hasSpotlight(key)) {
+						actions.append(button('Configure', 'configure-spotlight', `Configure ${labels[key]} spotlight`));
+					}
 					actions.append(button('Move', 'move', `Move ${labels[key]}`), button('Remove', 'remove', `Remove ${labels[key]}`, 'button-link button-link-delete'));
 					slot.append(actions);
 				} else {
@@ -221,12 +237,78 @@ document.addEventListener('DOMContentLoaded', () => {
 		return true;
 	}
 
+	function spotlightPosition(key) {
+		const row = rows.findIndex(columns => columns.includes(key));
+		return row === -1 ? null : {row, column: rows[row].indexOf(key)};
+	}
+
+	function spotlightContext(key, position) {
+		if (!position) return {key, preview: spotlightPreview, row: [], column: 0};
+		const columns = rows[position.row];
+		const weights = validWidths(widths[position.row], columns.length) ? widths[position.row] : null;
+		const row = columns.map((section, index) => ({
+			key: section, weight: weights?.[index] ?? 1,
+			settings: index !== position.column && hasSpotlight(section) ? spotlights[section].settings : undefined,
+		}));
+		return {key, preview: spotlightPreview, row, column: position.column};
+	}
+
+	function configureSpotlight(key, temporary = false) {
+		const model = spotlights[key];
+		const position = spotlightPosition(key);
+		const restoreFocus = () => {
+			if (!position) return;
+			const configure = canvas.querySelector(`[data-row="${position.row}"][data-column="${position.column}"] [data-home-action="configure-spotlight"]`);
+			if (configure) configure.focus();
+			else focusSlot(position);
+		};
+		const cancel = () => {
+			if (temporary) {
+				if (position && valueAt(position) === key) rows[position.row][position.column] = '';
+				delete spotlights[key];
+				delete labels[key];
+				render();
+			}
+			restoreFocus();
+		};
+		if (!model || !window.mscSpotlightEditor) {
+			cancel();
+			status.textContent = 'The spotlight editor could not open.';
+			return;
+		}
+		window.mscSpotlightEditor.open(model, spotlightContext(key, position), updated => {
+			spotlights[key] = updated;
+			labels[key] = spotlightLabel(updated);
+			render();
+			restoreFocus();
+			status.textContent = 'Spotlight settings applied. Save the homepage layout to publish your changes.';
+		}, cancel);
+	}
+
+	function newSpotlightKey() {
+		if (typeof crypto.randomUUID === 'function') return `topic-spotlight:${crypto.randomUUID()}`;
+		const bytes = crypto.getRandomValues(new Uint8Array(16));
+		bytes[6] = (bytes[6] & 15) | 64;
+		bytes[8] = (bytes[8] & 63) | 128;
+		const hex = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+		return `topic-spotlight:${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+	}
+
+	function addSpotlight() {
+		if (!destination || !spotlightDefaults) return;
+		const key = newSpotlightKey();
+		spotlights[key] = {...spotlightDefaults, settings: {...spotlightDefaults.settings}};
+		if (placeSection(key, 'Topic Spotlight')) configureSpotlight(key, true);
+		else delete spotlights[key];
+	}
+
 	function openLibrary(position) {
 		destination = position;
 		dialog.querySelector('h2').textContent = `Add section to ${location(position)}`;
 		library.replaceChildren();
 		const placed = new Set(rows.flat());
-		for (const [heading, keys] of [['Standard sections', sections], ['Optional sections', Object.keys(optional)]]) {
+		const general = Object.keys(optional).filter(key => key !== 'topic-spotlight' && !hasSpotlight(key));
+		for (const [heading, keys] of [['Standard sections', sections], ['Optional sections', general]]) {
 			const choices = keys.filter(key => !placed.has(key));
 			if (!choices.length) continue;
 			const grid = element('div', 'msc-home-library');
@@ -242,6 +324,16 @@ document.addEventListener('DOMContentLoaded', () => {
 				grid.append(pick);
 			}
 			library.append(element('h3', 'msc-home-library-heading', heading), grid);
+		}
+		if (spotlightDefaults) {
+			const grid = element('div', 'msc-home-library');
+			grid.append(button('New Topic Spotlight', 'new-spotlight'));
+			Object.keys(spotlights).filter(key => !placed.has(key)).forEach(key => {
+				const pick = button(labels[key], 'library');
+				pick.dataset.section = key;
+				grid.append(pick);
+			});
+			library.append(element('h3', 'msc-home-library-heading', 'Topic Spotlights'), grid);
 		}
 		if (!library.childElementCount) library.append(element('p', 'description', 'All available sections are on the board.'));
 		dialog.showModal();
@@ -303,6 +395,7 @@ document.addEventListener('DOMContentLoaded', () => {
 		}
 		if (control.hasAttribute('data-home-close')) { dialog.close(); return; }
 		const action = control.dataset.homeAction;
+		if (action === 'new-spotlight') { addSpotlight(); return; }
 		if (action === 'library') {
 			const key = control.dataset.section;
 			placeSection(key, labels[key]);
@@ -322,6 +415,7 @@ document.addEventListener('DOMContentLoaded', () => {
 		if (slot) {
 			const position = slotAt(slot);
 			if (action === 'choose') { openLibrary(position); return; }
+			if (action === 'configure-spotlight') { configureSpotlight(valueAt(position)); return; }
 			if (action === 'move') {
 				moving = position;
 				render();
@@ -401,4 +495,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
 	render();
 	board.hidden = false;
+	const url = new URL(window.location.href);
+	const edit = url.searchParams.get('edit_spotlight');
+	if (hasSpotlight(edit)) {
+		url.searchParams.delete('edit_spotlight');
+		window.history.replaceState(window.history.state, '', url);
+		requestAnimationFrame(() => configureSpotlight(edit));
+	}
 });
