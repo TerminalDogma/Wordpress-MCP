@@ -145,9 +145,10 @@ final class TopicSpotlight {
 		$ink = self::luminance( self::channels( $text ) );
 		$light_ink = $ink >= self::luminance( $rgb );
 		$pixel = $light_ink ? 255 : 0;
+		$round = $light_ink ? 'ceil' : 'floor';
 		foreach ( array( 60, 70, 80, 90, 95 ) as $percent ) {
 			$alpha = $percent / 100;
-			$blend = self::luminance( array_map( static fn( int $channel ): float => $channel * $alpha + $pixel * ( 1 - $alpha ), $rgb ) );
+			$blend = self::luminance( array_map( static fn( int $channel ): float => $round( $channel * $alpha + $pixel * ( 1 - $alpha ) ), $rgb ) );
 			if ( $light_ink === ( $ink >= $blend ) && self::contrast( $ink, $blend ) >= 4.5 ) { return $percent; }
 		}
 		return 100;
