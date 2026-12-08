@@ -1,5 +1,5 @@
 <?php
-use MSC\Presentation;
+use MSC\{EditorialCoverage, Presentation};
 
 $page = $args['page'];
 $coverage = $args['coverage'];
@@ -22,7 +22,10 @@ $seen_art = array();
 				// Avoid putting the same artwork on consecutive cards when articles reuse the hub image.
 				$art = get_post_thumbnail_id( $story );
 				$show_art = $art && $art !== $hub_art && ! isset( $seen_art[ $art ] );
-				if ( $show_art ) { $seen_art[ $art ] = true; }
+				if ( $show_art ) {
+					$seen_art[ $art ] = true;
+					EditorialCoverage::collect_archive_art( $story );
+				}
 				?>
 				<li>
 					<a href="<?php echo esc_url( get_permalink( $story ) ); ?>">

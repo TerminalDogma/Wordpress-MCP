@@ -114,7 +114,7 @@ The **Optional sections** picker includes Latest Reviews, Trailers & First Looks
 
 To feature a developing story on Reality Tea, open **Get the Tea → Create a coverage hub**. Set the card headline, featured image, story category, current status, and optional excerpt. Choose a tag specific to the story so newly published posts using that tag appear on the hub. Select the important updates to show in the timeline and publish the hub. Back in **Get the Tea**, set **Homepage section heading** and arrange up to six published hubs. The first two positions get larger cards.
 
-Run `sh bin/shared-content.sh coverage-demo` to add six fictional celebrity and reality TV stories with 48 articles. The command fills the board with six hubs on a new installation or when it still points to the earlier sample stories. An existing selection with a custom hub stays in place.
+Run `sh bin/shared-content.sh coverage-demo` to fill six **From the Archive** slots with 48 dated articles on royal, celebrity and reality TV stories. Reporting links and illustration credits appear in each page’s footer. The command fills the board on a new installation or when it still contains only the earlier sample stories. An existing selection with a custom hub stays in place.
 
 ## Network homepages and Reality Tea
 

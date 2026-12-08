@@ -1,5 +1,5 @@
 <?php
-/** Publish six fictional developing stories on the local Reality Tea demo. */
+/** Publish six sourced archival story packages on the local Reality Tea demo. */
 use MSC\{Database, EditorialCoverage, HomepageLayout};
 
 if ( 'local' !== wp_get_environment_type() || ! current_user_can( 'manage_network_options' ) ) {
@@ -52,7 +52,10 @@ try {
 			$id = wp_insert_attachment( array(
 				'post_title' => $title,
 				'post_mime_type' => 'image/webp',
-				'meta_input' => array( '_msc_editorial_coverage_demo' => $key ),
+				'meta_input' => array(
+					'_msc_editorial_coverage_demo' => $key,
+					'_msc_manual_image_source' => array( 'credit' => 'Editorial illustration prepared for the Reality Tea demo' ),
+				),
 			), $upload['file'], 0, true );
 			if ( is_wp_error( $id ) || ! $id ) {
 				wp_delete_file( $upload['file'] );
@@ -68,15 +71,19 @@ try {
 		}
 		$hubs = array();
 		foreach ( $fixture as $slug => $story ) {
-			$cover = $attach( $slug, $story['title'] . ' — fictional illustration' );
-			$update_art = $attach( $slug . '-update', $story['title'] . ' — follow-up illustration' );
+			$cover = $attach( $slug, $story['title'] . ' — editorial illustration' );
+			$update_art = $attach( $slug . '-update', $story['title'] . ' — context illustration' );
 			$hub = $find( EditorialCoverage::TYPE, $slug );
 			if ( ! $hub ) {
 				$hub = $post( array(
 					'post_type' => EditorialCoverage::TYPE, 'post_status' => 'draft', 'post_name' => $slug,
 					'post_title' => $story['title'], 'post_excerpt' => $story['deck'],
-					'post_content' => '<p><em>Fictional sample coverage for the Reality Tea demo.</em></p>' . wpautop( implode( "\n\n", array_map( 'esc_html', $story['overview'] ) ) ),
-					'meta_input' => array( '_msc_editorial_coverage_demo' => $slug, '_thumbnail_id' => $cover ),
+					'post_content' => '<p><em>From the archive · ' . esc_html( $story['period'] ) . '</em></p>' . wpautop( implode( "\n\n", array_map( 'esc_html', $story['overview'] ) ) ),
+					'meta_input' => array(
+						'_msc_editorial_coverage_demo' => $slug,
+						'_thumbnail_id' => $cover,
+						EditorialCoverage::ARCHIVE_SOURCES => array_values( $story['sources'] ),
+					),
 				) );
 			}
 			$tag = term_exists( $slug, 'post_tag' ) ?: wp_insert_term( $story['title'], 'post_tag', array( 'slug' => $slug ) );
@@ -87,13 +94,14 @@ try {
 			$hub_url = get_post_permalink( $hub, false, true );
 			$milestones = array();
 			$article_count = count( $story['articles'] );
-			foreach ( $story['articles'] as $index => list( $key, $milestone, $title, $lead, $detail ) ) {
+			foreach ( $story['articles'] as $index => list( $key, $milestone, $on, $source_key, $title, $lead, $detail ) ) {
 				$article_key = $slug . '-' . $key;
 				$id = $find( 'post', $article_key );
 				if ( ! $id ) {
-					$days_ago = ( $article_count - $index - 1 ) * 2;
-					$date = current_datetime()->modify( '-' . $days_ago . ' days' )->modify( '-1 hour' );
-					$content = '<p><em>Fictional news article for the Reality Tea demo.</em></p>' . wpautop( esc_html( $lead ) . "\n\n" . esc_html( $detail ) );
+					$date = new DateTimeImmutable( $on, wp_timezone() );
+					// Use the event date. Times break ties between updates on the same day.
+					$date = $date->setTime( 9 + $index, 0 );
+					$content = wpautop( esc_html( $lead ) . "\n\n" . esc_html( $detail ) );
 					$content .= '<p><a href="' . esc_url( $hub_url ) . '">Read the full coverage.</a></p>';
 					if ( 0 === $index ) {
 						$content .= "\n<!-- wp:msc/coverage-timeline " . wp_json_encode( array( 'id' => $hub ) ) . " /-->";
@@ -103,7 +111,11 @@ try {
 						'post_title' => $title, 'post_excerpt' => $lead, 'post_content' => $content,
 						'post_date' => $date->format( 'Y-m-d H:i:s' ), 'post_date_gmt' => gmdate( 'Y-m-d H:i:s', $date->getTimestamp() ),
 						'post_category' => array( (int) $news['term_id'] ),
-						'meta_input' => array( '_msc_editorial_coverage_demo' => $article_key, '_thumbnail_id' => $index >= $article_count - 2 ? $update_art : $cover ),
+						'meta_input' => array(
+							'_msc_editorial_coverage_demo' => $article_key,
+							'_thumbnail_id' => $index >= $article_count - 2 ? $update_art : $cover,
+							EditorialCoverage::ARCHIVE_SOURCES => array( $story['sources'][ $source_key ] ),
+						),
 					) );
 					$tagged = wp_set_post_tags( $id, array( $tag_id ) );
 					if ( is_wp_error( $tagged ) ) {
@@ -132,23 +144,29 @@ try {
 			WP_CLI::log( get_permalink( $hub ) );
 		}
 
-		// Upgrade the old two-card sample and keep any selection that includes a custom hub.
-		$old_baking = $find( EditorialCoverage::TYPE, 'alex-cho-baking-school' );
-		$old_finale = $find( EditorialCoverage::TYPE, 'weekend-bakeoff-finale-format' );
+		// Swap in the archive lineup on boards that still contain only the older demo hubs.
+		$older = array_map( static fn( string $slug ): int => $find( EditorialCoverage::TYPE, $slug ), array(
+			'alex-cho-baking-school', 'weekend-bakeoff-finale-format', 'amara-vale-divorce', 'last-table-walkout',
+			'juno-reyes-tour-evacuation', 'house-of-glass-reunion-boycott', 'alliance-vote-leak', 'mira-sol-masters-dispute',
+		) );
 		$saved = get_option( EditorialCoverage::TEA_OPTION, false );
 		$selected = array_filter( array_map( 'absint', (array) $saved ) );
-		if ( false === $saved || ( $selected && ! array_diff( $selected, array( $old_baking, $old_finale ) ) ) ) {
+		if ( false === $saved || ( $selected && ! array_diff( $selected, $older ) ) ) {
 			update_option( EditorialCoverage::TEA_OPTION, $hubs, false );
-			add_option( EditorialCoverage::TEA_HEADING, 'Developing Stories', '', false );
+			$heading = get_option( EditorialCoverage::TEA_HEADING, false );
+			if ( false === $heading || 'Developing Stories' === $heading ) {
+				update_option( EditorialCoverage::TEA_HEADING, 'From the Archive', false );
+			}
 		}
 
 		// The earlier demo put the baking school timeline directly above the cards.
+		$old_baking = $older[0];
 		$default = HomepageLayout::settings( 'f', array() );
 		$old_layout = HomepageLayout::settings( 'f', array( 'spotlight' => $old_baking ) );
 		if ( $old_baking && $old_layout !== $default && HomepageLayout::settings( 'f' ) === $old_layout ) {
 			update_option( HomepageLayout::OPTION, $default, false );
 		}
-		WP_CLI::success( 'Six Reality Tea coverage hubs and 48 fictional news articles are ready.' );
+		WP_CLI::success( 'Six Reality Tea archival hubs and 48 sourced articles are ready.' );
 	} );
 } finally {
 	restore_current_blog();

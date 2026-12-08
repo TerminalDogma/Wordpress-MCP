@@ -17,6 +17,7 @@ if ( ! $topics ) {
 				<li class="<?php echo $lead ? 'csd-tea-lead' : 'csd-tea-brief'; ?>">
 					<a href="<?php echo esc_url( get_permalink( $topic ) ); ?>">
 						<?php if ( has_post_thumbnail( $topic ) ) { ?>
+							<?php EditorialCoverage::collect_archive_art( $topic ); ?>
 							<div class="csd-tea-art">
 								<?php echo get_the_post_thumbnail( $topic, 'medium_large', array( 'alt' => '', 'loading' => 'lazy' ) ); ?>
 							</div>

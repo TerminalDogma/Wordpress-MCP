@@ -12,7 +12,8 @@ final class EditorialCoverage {
 	public const TEA_HEADING = 'msc_rt_get_the_tea_heading';
 	public const TOPIC_KIND = '_msc_coverage_kind';
 	public const TOPIC_STATUS = '_msc_coverage_status';
-	public const KINDS = array( 'celebrity' => 'Celebrity news', 'reality-tv' => 'Reality TV' );
+	public const ARCHIVE_SOURCES = '_msc_coverage_archive_sources';
+	public const KINDS = array( 'celebrity' => 'Celebrity news', 'reality-tv' => 'Reality TV', 'royals' => 'Royals', 'court' => 'Court cases' );
 	private const DESTINATION = '_msc_coverage_destination';
 	public const LIMIT = 50;
 	private const WIDGET_LIMIT = 6;
@@ -71,6 +72,7 @@ final class EditorialCoverage {
 		} );
 		add_action( 'save_post_' . self::TYPE, array( self::class, 'save' ) );
 		add_action( 'wp_ajax_msc_editorial_lookup', array( self::class, 'lookup' ) );
+		add_action( 'wp', array( self::class, 'collect_archive_credits' ) );
 		add_action( 'admin_enqueue_scripts', static function (): void {
 			if ( self::TYPE === ( get_current_screen()->post_type ?? '' ) ) { self::admin_assets(); }
 		} );
@@ -139,6 +141,36 @@ final class EditorialCoverage {
 
 	public static function tea_heading(): string {
 		return (string) get_option( self::TEA_HEADING, '' ) ?: 'Get the Tea';
+	}
+
+	/** Put archive reporting links and illustration credits in the shared page footer. */
+	public static function collect_archive_credits(): void {
+		if ( ! self::enabled() || ! is_singular( array( 'post', self::TYPE ) ) ) {
+			return;
+		}
+		$post = get_queried_object();
+		if ( ! $post instanceof \WP_Post || post_password_required( $post ) ) {
+			return;
+		}
+		$sources = (array) get_post_meta( $post->ID, self::ARCHIVE_SOURCES, true );
+		if ( ! $sources ) {
+			return;
+		}
+		foreach ( $sources as $source ) {
+			if ( is_array( $source ) && is_string( $source['url'] ?? null ) && is_string( $source['attribution'] ?? null ) ) {
+				$link = '<span class="msc-source"><a href="' . esc_url( $source['url'] ) . '">' . esc_html( $source['attribution'] ) . '</a></span>';
+				Attribution::collect_html( get_the_title( $post ), $link );
+			}
+		}
+		self::collect_archive_art( $post );
+	}
+
+	public static function collect_archive_art( \WP_Post $post ): void {
+		$attachment = get_post_thumbnail_id( $post );
+		if ( $attachment ) {
+			$ref = array( 'site_id' => get_current_blog_id(), 'attachment_id' => $attachment );
+			Attribution::collect_html( get_the_title( $post ) . ' — image', Attribution::media_html( $ref ) );
+		}
 	}
 
 	/** Treat the status as a short editorial update, for example “Production suspended”. */

@@ -8,17 +8,17 @@ function editorial_check( $ok, string $message ): void {
 }
 
 $slugs = array(
-	'amara-vale-divorce',
-	'last-table-walkout',
-	'juno-reyes-tour-evacuation',
-	'house-of-glass-reunion-boycott',
-	'alliance-vote-leak',
-	'mira-sol-masters-dispute',
+	'nicole-kidman-keith-urban-divorce',
+	'queen-elizabeth-ii-death-and-funeral',
+	'britney-spears-conservatorship',
+	'harry-meghan-royal-exit',
+	'matthew-perry-death-federal-case',
+	'jen-shah-telemarketing-fraud',
 );
 $hubs = array_map( static fn( string $slug ): ?WP_Post => get_page_by_path( $slug, OBJECT, EditorialCoverage::TYPE ), $slugs );
 editorial_check( array_column( $hubs, 'post_status' ) === array_fill( 0, 6, 'publish' ), 'All six developing-story hubs are published' );
 editorial_check( array_column( $hubs, 'ID' ) === get_option( EditorialCoverage::TEA_OPTION ), 'The six homepage positions use the developing-story hubs in order' );
-editorial_check( 'Developing Stories' === EditorialCoverage::tea_heading(), 'The editor-defined homepage heading is seeded' );
+editorial_check( 'From the Archive' === EditorialCoverage::tea_heading(), 'The editor-defined archive heading is seeded' );
 $categories = array();
 foreach ( $hubs as $hub ) {
 	$milestones = EditorialCoverage::milestones( $hub->ID );
@@ -29,10 +29,14 @@ foreach ( $hubs as $hub ) {
 		has_post_thumbnail( $hub ) && $status && count( $milestones ) === 4 && 4 === count( $tagged->posts ),
 		$hub->post_title . ' has artwork, a status, four timeline events, and four follow-ups'
 	);
+	foreach ( array_merge( $milestones, $tagged->posts ) as $story ) {
+		$sources = get_post_meta( $story->ID, EditorialCoverage::ARCHIVE_SOURCES, true );
+		editorial_check( $story->post_date < '2026-06-01' && filter_var( $sources[0]['url'] ?? '', FILTER_VALIDATE_URL ), $story->post_title . ' has a historical date and reference' );
+	}
 }
-editorial_check( 3 === count( array_filter( $categories, static fn( string $kind ): bool => 'Celebrity news' === $kind ) ) && 3 === count( array_filter( $categories, static fn( string $kind ): bool => 'Reality TV' === $kind ) ), 'The homepage shows both celebrity and reality TV stories' );
+editorial_check( array( 'Celebrity news', 'Royals', 'Celebrity news', 'Royals', 'Court cases', 'Reality TV' ) === $categories, 'The homepage shows celebrity, royal, court and reality TV coverage' );
 
-list( $topic, $finale ) = $hubs;
+list( $topic, $royal ) = $hubs;
 $stories = (array) get_post_meta( $topic->ID, EditorialCoverage::STORIES, true );
 $place = 'coverage:' . $topic->ID;
 $seeded = array( array( 'trending' ), array( 'weekly' ), array( 'featured' ), array( $place ), array( 'tea' ), array( 'latest' ) );
@@ -41,17 +45,17 @@ $legacy = HomepageLayout::settings( 'f', array( 'spotlight' => $topic->ID ) );
 editorial_check( $legacy['rows'] === $seeded && ! isset( $legacy['spotlight'] ), 'A saved spotlight becomes a standalone row' );
 $rail = EditorialCoverage::render( $topic->ID, 'home' );
 editorial_check( str_contains( $rail, get_permalink( $topic ) ) && substr_count( $rail, '<time ' ) === 4 && ! str_contains( $rail, '<img' ), 'The homepage timeline shows four dated updates and links to the hub' );
-editorial_check( 'Why The Last Table Finalists Walked Off Live TV' === EditorialCoverage::headline( $finale ), 'The hub has a separate homepage headline' );
-$finale_tag = (int) get_post_meta( $finale->ID, EditorialCoverage::STORY_TAG, true );
+editorial_check( 'Queen Elizabeth II’s Death and the 11 Days That Followed' === EditorialCoverage::headline( $royal ), 'The royal hub has a separate homepage headline' );
+$royal_tag = (int) get_post_meta( $royal->ID, EditorialCoverage::STORY_TAG, true );
 $protected_story = wp_insert_post( array( 'post_title' => 'Protected hub story', 'post_status' => 'publish', 'post_password' => 'test-only' ), true );
-editorial_check( $finale_tag && ! is_wp_error( $protected_story ), 'The hub has its own tag and a protected test post' );
-wp_set_post_tags( $protected_story, array( $finale_tag ) );
-$tagged = EditorialCoverage::tagged_stories( $finale->ID, 1 );
+editorial_check( $royal_tag && ! is_wp_error( $protected_story ), 'The hub has its own tag and a protected test post' );
+wp_set_post_tags( $protected_story, array( $royal_tag ) );
+$tagged = EditorialCoverage::tagged_stories( $royal->ID, 1 );
 $followup_ids = array_column( $tagged->posts, 'ID' );
-editorial_check( 4 === count( $followup_ids ) && ! in_array( $protected_story, $followup_ids, true ) && ! array_intersect( get_post_meta( $finale->ID, EditorialCoverage::STORIES, true ), $followup_ids ), 'The hub shows tagged updates once and excludes password-protected posts' );
+editorial_check( 4 === count( $followup_ids ) && ! in_array( $protected_story, $followup_ids, true ) && ! array_intersect( get_post_meta( $royal->ID, EditorialCoverage::STORIES, true ), $followup_ids ), 'The hub shows tagged updates once and excludes password-protected posts' );
 wp_delete_post( $protected_story, true );
 $public = EditorialCoverage::render( $topic->ID, 'full' );
-editorial_check( substr_count( $public, '<time ' ) === 4 && strpos( $public, 'Announce Their Separation' ) < strpos( $public, 'Hand Over Company Records' ), 'The full view keeps all stories in editorial order' );
+editorial_check( substr_count( $public, '<time ' ) === 4 && strpos( $public, 'Files for Divorce From Keith Urban' ) < strpos( $public, 'Finalize Their Divorce in Nashville' ), 'The full view keeps all stories in editorial order' );
 editorial_check( str_contains( do_shortcode( '[msc_coverage id="' . $topic->ID . '"]' ), 'msc-coverage--embed' ), 'The shortcode renders the published editorial module' );
 editorial_check( str_contains( do_blocks( '<!-- wp:msc/coverage-timeline ' . wp_json_encode( array( 'id' => $topic->ID ) ) . ' /-->' ), 'msc-coverage--embed' ), 'The article block renders the same module' );
 $draft = wp_insert_post( array( 'post_title' => 'Private fixture draft', 'post_status' => 'draft' ), true );
@@ -112,5 +116,5 @@ editorial_check( in_array( $streaming['uuid'], $matched, true ) && ! in_array( $
 echo 'EDITORIAL_BROWSER_JSON:' . wp_json_encode( array(
 	'home' => home_url( '/' ), 'hub' => get_permalink( $topic ),
 	'article' => get_permalink( $stories[0] ), 'layout' => HomepageLayout::admin_url(),
-	'finale' => get_permalink( $finale ), 'tea' => msc_cs_d_featured_admin_url( 'get-the-tea' ),
+	'royal' => get_permalink( $royal ), 'tea' => msc_cs_d_featured_admin_url( 'get-the-tea' ),
 ) ) . "\n";
