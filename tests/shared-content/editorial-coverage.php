@@ -7,37 +7,51 @@ function editorial_check( $ok, string $message ): void {
 	WP_CLI::log( 'PASS: ' . $message );
 }
 
-$topic = get_page_by_path( 'alex-cho-baking-school', OBJECT, EditorialCoverage::TYPE );
-editorial_check( $topic && 'publish' === $topic->post_status, 'The fictional coverage timeline is published' );
+$slugs = array(
+	'amara-vale-divorce',
+	'last-table-walkout',
+	'juno-reyes-tour-evacuation',
+	'house-of-glass-reunion-boycott',
+	'alliance-vote-leak',
+	'mira-sol-masters-dispute',
+);
+$hubs = array_map( static fn( string $slug ): ?WP_Post => get_page_by_path( $slug, OBJECT, EditorialCoverage::TYPE ), $slugs );
+editorial_check( array_column( $hubs, 'post_status' ) === array_fill( 0, 6, 'publish' ), 'All six developing-story hubs are published' );
+editorial_check( array_column( $hubs, 'ID' ) === get_option( EditorialCoverage::TEA_OPTION ), 'The six homepage positions use the developing-story hubs in order' );
+editorial_check( 'Developing Stories' === EditorialCoverage::tea_heading(), 'The editor-defined homepage heading is seeded' );
+$categories = array();
+foreach ( $hubs as $hub ) {
+	$milestones = EditorialCoverage::milestones( $hub->ID );
+	$tagged = EditorialCoverage::tagged_stories( $hub->ID, 1, $milestones );
+	list( $kind, $status ) = EditorialCoverage::story_labels( $hub->ID );
+	$categories[] = $kind;
+	editorial_check(
+		has_post_thumbnail( $hub ) && $status && count( $milestones ) === 4 && 4 === count( $tagged->posts ),
+		$hub->post_title . ' has artwork, a status, four timeline events, and four follow-ups'
+	);
+}
+editorial_check( 3 === count( array_filter( $categories, static fn( string $kind ): bool => 'Celebrity news' === $kind ) ) && 3 === count( array_filter( $categories, static fn( string $kind ): bool => 'Reality TV' === $kind ) ), 'The homepage shows both celebrity and reality TV stories' );
+
+list( $topic, $finale ) = $hubs;
 $stories = (array) get_post_meta( $topic->ID, EditorialCoverage::STORIES, true );
-editorial_check( count( $stories ) === 5 && count( EditorialCoverage::articles( $stories ) ) === 5, 'The timeline contains five published news stories' );
 $place = 'coverage:' . $topic->ID;
-$rows = HomepageLayout::rows( 'f' );
 $seeded = array( array( 'trending' ), array( 'weekly' ), array( 'featured' ), array( $place ), array( 'tea' ), array( 'latest' ) );
-editorial_check( $rows === $seeded, 'The demo places the timeline in a standalone row above Get the Tea' );
+editorial_check( array_merge( ...HomepageLayout::rows( 'f' ) ) === HomepageLayout::defaults( 'f' ), 'Seeding the featured hubs preserves the standard layout' );
 $legacy = HomepageLayout::settings( 'f', array( 'spotlight' => $topic->ID ) );
 editorial_check( $legacy['rows'] === $seeded && ! isset( $legacy['spotlight'] ), 'A saved spotlight becomes a standalone row' );
 $rail = EditorialCoverage::render( $topic->ID, 'home' );
-editorial_check( str_contains( $rail, get_permalink( $topic ) ) && substr_count( $rail, '<time ' ) === 5 && ! str_contains( $rail, '<img' ), 'The homepage timeline shows five dated updates and links to the hub' );
-$profile = EditorialCoverage::public_post( (int) get_post_meta( $topic->ID, EditorialCoverage::SUBJECT, true ), 'subject' );
-editorial_check( $profile && 'Alex Cho' === $profile->post_title, 'The sample timeline links to Alex Cho’s public profile' );
-$finale = get_page_by_path( 'weekend-bakeoff-finale-format', OBJECT, EditorialCoverage::TYPE );
-editorial_check( $finale && array( $topic->ID, $finale->ID ) === get_option( EditorialCoverage::TEA_OPTION ), 'Get the Tea is seeded with one celebrity hub and one reality-TV hub' );
-editorial_check( 'Weekend Bakeoff Is Changing Its Finale' === EditorialCoverage::headline( $finale ), 'The hub has a separate homepage headline' );
+editorial_check( str_contains( $rail, get_permalink( $topic ) ) && substr_count( $rail, '<time ' ) === 4 && ! str_contains( $rail, '<img' ), 'The homepage timeline shows four dated updates and links to the hub' );
+editorial_check( 'Why The Last Table Finalists Walked Off Live TV' === EditorialCoverage::headline( $finale ), 'The hub has a separate homepage headline' );
 $finale_tag = (int) get_post_meta( $finale->ID, EditorialCoverage::STORY_TAG, true );
 $protected_story = wp_insert_post( array( 'post_title' => 'Protected hub story', 'post_status' => 'publish', 'post_password' => 'test-only' ), true );
 editorial_check( $finale_tag && ! is_wp_error( $protected_story ), 'The hub has its own tag and a protected test post' );
 wp_set_post_tags( $protected_story, array( $finale_tag ) );
 $tagged = EditorialCoverage::tagged_stories( $finale->ID, 1 );
 $followup_ids = array_column( $tagged->posts, 'ID' );
-editorial_check( 2 === count( $followup_ids ) && ! in_array( $protected_story, $followup_ids, true ) && ! array_intersect( get_post_meta( $finale->ID, EditorialCoverage::STORIES, true ), $followup_ids ), 'The hub shows tagged updates once and excludes password-protected posts' );
+editorial_check( 4 === count( $followup_ids ) && ! in_array( $protected_story, $followup_ids, true ) && ! array_intersect( get_post_meta( $finale->ID, EditorialCoverage::STORIES, true ), $followup_ids ), 'The hub shows tagged updates once and excludes password-protected posts' );
 wp_delete_post( $protected_story, true );
-update_post_meta( $topic->ID, '_msc_coverage_destination', 'subject' );
-$rail = EditorialCoverage::render( $topic->ID, 'home' );
-editorial_check( str_contains( $rail, get_permalink( $profile ) ) && str_contains( $rail, get_permalink( $topic ) ), 'A homepage card linking to a profile retains a link to the full timeline' );
-delete_post_meta( $topic->ID, '_msc_coverage_destination' );
 $public = EditorialCoverage::render( $topic->ID, 'full' );
-editorial_check( substr_count( $public, '<time ' ) === 5 && strpos( $public, 'Announces a Baking School' ) < strpos( $public, 'Welcomes Its First Public Class' ), 'The full view keeps all stories in editorial order' );
+editorial_check( substr_count( $public, '<time ' ) === 4 && strpos( $public, 'Announce Their Separation' ) < strpos( $public, 'Hand Over Company Records' ), 'The full view keeps all stories in editorial order' );
 editorial_check( str_contains( do_shortcode( '[msc_coverage id="' . $topic->ID . '"]' ), 'msc-coverage--embed' ), 'The shortcode renders the published editorial module' );
 editorial_check( str_contains( do_blocks( '<!-- wp:msc/coverage-timeline ' . wp_json_encode( array( 'id' => $topic->ID ) ) . ' /-->' ), 'msc-coverage--embed' ), 'The article block renders the same module' );
 $draft = wp_insert_post( array( 'post_title' => 'Private fixture draft', 'post_status' => 'draft' ), true );

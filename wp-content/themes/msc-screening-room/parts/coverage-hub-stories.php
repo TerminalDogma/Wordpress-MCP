@@ -1,24 +1,38 @@
 <?php
-use MSC\{EditorialCoverage, Presentation};
+use MSC\Presentation;
 
-$requested = $_GET['coverage_page'] ?? '';
-$page = is_string( $requested ) && preg_match( '/^[1-9][0-9]{0,5}$/D', $requested ) ? (int) $requested : 1;
-$coverage = EditorialCoverage::tagged_stories( get_the_ID(), $page );
+$page = $args['page'];
+$coverage = $args['coverage'];
 if ( ! $coverage || ( ! $coverage->posts && 1 === $page ) ) {
 	return;
 }
 
 $link = get_permalink();
 $page_url = static fn( int $number ): string => ( $number > 1 ? add_query_arg( 'coverage_page', $number, $link ) : $link ) . '#more-coverage';
+$hub_art = get_post_thumbnail_id();
+$lead_art = $coverage->posts ? get_post_thumbnail_id( $coverage->posts[0] ) : 0;
+$has_lead = 4 === count( $coverage->posts ) && $lead_art && $lead_art !== $hub_art;
+$seen_art = array();
 ?>
 <section id="more-coverage" class="msc-coverage-hub-stories" aria-labelledby="more-coverage-heading">
 	<h2 id="more-coverage-heading">More coverage</h2>
 	<?php if ( $coverage->posts ) { ?>
-		<ul class="msc-coverage-hub-list" role="list">
-			<?php foreach ( $coverage->posts as $story ) { ?>
+		<ul class="msc-coverage-hub-list<?php echo $has_lead ? ' has-lead' : ''; ?>" role="list">
+			<?php foreach ( $coverage->posts as $story ) {
+				// Avoid putting the same artwork on consecutive cards when articles reuse the hub image.
+				$art = get_post_thumbnail_id( $story );
+				$show_art = $art && $art !== $hub_art && ! isset( $seen_art[ $art ] );
+				if ( $show_art ) { $seen_art[ $art ] = true; }
+				?>
 				<li>
-					<a href="<?php echo esc_url( get_permalink( $story ) ); ?>"><?php echo esc_html( Presentation::text( $story->post_title ) ); ?></a>
-					<time datetime="<?php echo esc_attr( get_post_time( DATE_W3C, true, $story ) ); ?>"><?php echo esc_html( get_the_date( 'M j, Y', $story ) ); ?></time>
+					<a href="<?php echo esc_url( get_permalink( $story ) ); ?>">
+						<?php if ( $show_art ) { ?><div class="msc-hub-story-art"><?php echo get_the_post_thumbnail( $story, 'medium_large', array( 'alt' => '', 'loading' => 'lazy' ) ); ?></div><?php } ?>
+						<div class="msc-hub-story-copy">
+							<time datetime="<?php echo esc_attr( get_post_time( DATE_W3C, true, $story ) ); ?>"><?php echo esc_html( get_the_date( 'M j, Y', $story ) ); ?></time>
+							<h3><?php echo esc_html( Presentation::text( $story->post_title ) ); ?></h3>
+							<?php if ( $story->post_excerpt ) { ?><p><?php echo esc_html( wp_trim_words( wp_strip_all_tags( $story->post_excerpt ), 24 ) ); ?></p><?php } ?>
+						</div>
+					</a>
 				</li>
 			<?php } ?>
 		</ul>

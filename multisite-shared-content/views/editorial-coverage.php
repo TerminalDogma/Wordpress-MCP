@@ -45,6 +45,7 @@ if ( ! $full ) {
 					<div class="msc-coverage-event">
 						<time datetime="<?php echo esc_attr( get_post_time( DATE_W3C, true, $story ) ); ?>"><?php echo esc_html( get_the_date( $date_format, $story ) ); ?></time>
 						<a href="<?php echo esc_url( get_permalink( $story ) ); ?>"><?php echo esc_html( Presentation::text( $story->post_title ) ); ?></a>
+						<?php if ( $full && $story->post_excerpt ) { ?><p><?php echo esc_html( wp_trim_words( wp_strip_all_tags( $story->post_excerpt ), 26 ) ); ?></p><?php } ?>
 					</div>
 					<span class="msc-coverage-marker" aria-hidden="true"></span>
 				</li>

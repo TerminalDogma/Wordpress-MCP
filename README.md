@@ -112,9 +112,9 @@ Use **Homepage Layout** to build rows with one to four columns. Pick a row layou
 
 The **Optional sections** picker includes Latest Reviews, Trailers & First Looks, Interviews, Latest Features, Guides & How-Tos, Recently Updated in the Database, Coming to Streaming, Franchises to Explore, Comic Issue Spotlight, and Reality TV Recaps. The picker offers modules that fit the site. Story feeds use published articles and their categories or tags. Catalog and release modules read the current site’s public catalog. Empty modules won’t take up space on the homepage.
 
-To feature a developing story on Reality Tea, open **Get the Tea → Create a coverage hub**. Set a homepage headline, a featured image, and an optional excerpt. Choose a tag specific to the story so newly published posts using that tag appear on the hub. Select the important updates that should appear in the timeline, then publish the hub. Back in **Get the Tea**, choose and arrange up to six published hubs. Each card opens its own story hub.
+To feature a developing story on Reality Tea, open **Get the Tea → Create a coverage hub**. Set the card headline, featured image, story category, current status, and optional excerpt. Choose a tag specific to the story so newly published posts using that tag appear on the hub. Select the important updates to show in the timeline and publish the hub. Back in **Get the Tea**, set **Homepage section heading** and arrange up to six published hubs. The first two positions get larger cards.
 
-Run `sh bin/shared-content.sh coverage-demo` to add the fictional Alex Cho baking school and Weekend Bakeoff finale examples and their ten articles. The command fills the two card positions on a site that has yet to curate story hubs.
+Run `sh bin/shared-content.sh coverage-demo` to add six fictional celebrity and reality TV stories with 48 articles. The command fills the board with six hubs on a new installation or when it still points to the earlier sample stories. An existing selection with a custom hub stays in place.
 
 ## Network homepages and Reality Tea
 

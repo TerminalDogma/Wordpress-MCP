@@ -381,33 +381,77 @@
 .csd-week.csd-week--lead .csd-kicker, .csd-week.csd-week--lead .csd-release time { color: #95235e; }
 .csd-week.csd-week--lead .csd-release-kind { color: #635664; }
 .csd-week.csd-week--lead .csd-poster { background: #eadbe5; }
-.csd-tea { background: var(--csd-week); color: #fff; padding-block: clamp(1.5rem, 3.5vw, 2.25rem); }
+.csd-tea {
+    background: #271522;
+    color: #fff9fd;
+    padding-block: clamp(1.6rem, 4vw, 3rem);
+}
+.csd-home .csd-tea h2 {
+    margin: 0 0 1rem;
+    padding-block-end: .65rem;
+    border-bottom: 2px solid var(--csd-accent);
+    overflow-wrap: anywhere;
+}
 .csd-tea-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-    gap: clamp(.65rem, 2vw, 1.15rem);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1px;
     margin: 0;
     padding: 0;
     list-style: none;
+    background: #6c4a61;
 }
-.csd-tea-grid li:only-child { max-width: 35rem; }
+.csd-tea-grid[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
+.csd-tea-grid[data-count="3"] .csd-tea-brief { grid-column: 1 / -1; }
+.csd-tea-grid[data-count="4"] .csd-tea-brief { grid-column: span 2; }
+.csd-tea-grid[data-count="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.csd-tea-grid[data-count="5"] .csd-tea-lead { grid-column: span 3; }
+.csd-tea-grid[data-count="5"] .csd-tea-brief { grid-column: span 2; }
 .csd-tea-grid a {
-    display: flex;
-    flex-direction: column;
+    display: grid;
     height: 100%;
-    overflow: hidden;
-    border: 1px solid #a67c9b;
-    border-radius: .55rem;
-    background: #382035;
-    color: #fff;
+    min-height: 0;
+    position: relative;
+    color: inherit;
 }
 .csd-tea-grid a:hover h3 { text-decoration: underline; text-underline-offset: .15em; }
+.csd-tea-grid a:focus-visible { z-index: 1; outline-offset: -4px; }
 .csd-tea-art { aspect-ratio: 16 / 9; overflow: hidden; background: #382035; }
 .csd-tea-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.csd-tea-copy { display: flex; flex: 1; flex-direction: column; gap: .5rem; padding: .95rem; }
-.csd-tea-copy h3 { margin: 0; font-size: clamp(1.2rem, 2vw, 1.7rem); line-height: 1.1; overflow-wrap: anywhere; }
-.csd-tea-copy p { margin: 0; color: #f4e2ed; font-size: .9rem; line-height: 1.4; }
-.csd-tea-action { margin-block-start: auto; padding-block-start: .1rem; color: var(--csd-accent); font-size: .8rem; font-weight: 700; }
+.csd-tea-lead { grid-column: span 2; background: #382035; }
+.csd-tea-grid[data-count="1"] .csd-tea-lead { grid-column: auto; }
+.csd-tea-lead a { align-content: end; min-height: clamp(14rem, 26vw, 20rem); }
+.csd-tea-lead .csd-tea-art { position: absolute; inset: 0; aspect-ratio: auto; }
+.csd-tea-lead .csd-tea-copy {
+    position: relative;
+    padding: 3.5rem clamp(.85rem, 3vw, 1.65rem) 1.1rem;
+    background: linear-gradient(transparent, #1b101a 85%);
+}
+.csd-tea-copy h3 {
+    margin: .3rem 0;
+    font-size: clamp(1.1rem, 1.6vw, 1.45rem);
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+}
+.csd-tea-lead .csd-tea-copy h3 { font-size: clamp(1.5rem, 3.2vw, 2.65rem); }
+.csd-tea-kind, .csd-tea-status { font: 700 .76rem/1.35 system-ui, sans-serif; }
+.csd-tea-kind { color: var(--csd-accent); }
+.csd-tea-status { margin: 0; color: #eed8e6; }
+.csd-tea-brief a { grid-template-rows: auto 1fr; background: #3b2636; }
+.csd-tea-brief .csd-tea-copy { padding: .8rem .85rem .9rem; }
+.csd-tea-grid[data-count="3"] .csd-tea-brief a { grid-template: auto / minmax(0, 34%) minmax(0, 1fr); align-items: center; }
+
+@container (max-width: 620px) {
+    .csd-tea .csd-tea-grid[data-count] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .csd-tea .csd-tea-grid[data-count] .csd-tea-lead { grid-column: 1 / -1; }
+    .csd-tea .csd-tea-grid[data-count] .csd-tea-brief { grid-column: auto; }
+    .csd-tea .csd-tea-grid[data-count="3"] .csd-tea-brief { grid-column: 1 / -1; }
+}
+@container (max-width: 410px) {
+    .csd-tea .csd-tea-grid[data-count] { grid-template-columns: minmax(0, 1fr); }
+    .csd-tea .csd-tea-grid[data-count] .csd-tea-brief a { grid-template: auto / minmax(0, 34%) minmax(0, 1fr); align-items: center; }
+}
+.csd-tea { container-type: inline-size; }
 
 .csd-section-heading {
     display: flex;

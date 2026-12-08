@@ -9,6 +9,10 @@ final class EditorialCoverage {
 	public const STORY_TAG = '_msc_coverage_story_tag';
 	public const PROMO_TITLE = '_msc_coverage_promo_title';
 	public const TEA_OPTION = 'msc_rt_get_the_tea_topics';
+	public const TEA_HEADING = 'msc_rt_get_the_tea_heading';
+	public const TOPIC_KIND = '_msc_coverage_kind';
+	public const TOPIC_STATUS = '_msc_coverage_status';
+	public const KINDS = array( 'celebrity' => 'Celebrity news', 'reality-tv' => 'Reality TV' );
 	private const DESTINATION = '_msc_coverage_destination';
 	public const LIMIT = 50;
 	private const WIDGET_LIMIT = 6;
@@ -133,13 +137,27 @@ final class EditorialCoverage {
 		return Presentation::text( '' === $headline ? $topic->post_title : $headline );
 	}
 
+	public static function tea_heading(): string {
+		return (string) get_option( self::TEA_HEADING, '' ) ?: 'Get the Tea';
+	}
+
+	/** Treat the status as a short editorial update, for example “Production suspended”. */
+	public static function story_labels( int $id ): array {
+		$kind = (string) get_post_meta( $id, self::TOPIC_KIND, true );
+		return array( self::KINDS[ $kind ] ?? '', (string) get_post_meta( $id, self::TOPIC_STATUS, true ) );
+	}
+
+	public static function milestones( int $id ): array {
+		return self::articles( (array) get_post_meta( $id, self::STORIES, true ) );
+	}
+
 	/** The hub can grow through tagging while the compact timeline keeps its curated milestones. */
-	public static function tagged_stories( int $topic_id, int $page ): ?\WP_Query {
+	public static function tagged_stories( int $topic_id, int $page, ?array $milestones = null ): ?\WP_Query {
 		$tag = (int) get_post_meta( $topic_id, self::STORY_TAG, true );
 		if ( ! $tag || ! term_exists( $tag, 'post_tag' ) || ! self::public_post( $topic_id, 'topic' ) ) {
 			return null;
 		}
-		$milestones = self::articles( (array) get_post_meta( $topic_id, self::STORIES, true ) );
+		$milestones ??= self::milestones( $topic_id );
 		return new \WP_Query( array(
 			'post_type' => 'post',
 			'post_status' => 'publish',
@@ -193,6 +211,14 @@ final class EditorialCoverage {
 		update_post_meta( $id, self::SUBJECT, $subject_id );
 		update_post_meta( $id, self::PROMO_TITLE, is_string( $title ) ? sanitize_text_field( $title ) : '' );
 		update_post_meta( $id, self::DESTINATION, $subject_id && 'subject' === ( $input['msc_coverage_destination'] ?? '' ) ? 'subject' : 'topic' );
+		$kind = $input['msc_coverage_kind'] ?? null;
+		if ( is_string( $kind ) ) {
+			update_post_meta( $id, self::TOPIC_KIND, isset( self::KINDS[ $kind ] ) ? $kind : '' );
+		}
+		$status = $input['msc_coverage_status'] ?? null;
+		if ( is_string( $status ) ) {
+			update_post_meta( $id, self::TOPIC_STATUS, mb_substr( sanitize_text_field( $status ), 0, 85 ) );
+		}
 		if ( array_key_exists( 'msc_coverage_story_tag', $input ) ) {
 			$tag = self::id( $input['msc_coverage_story_tag'] );
 			if ( $tag && term_exists( $tag, 'post_tag' ) ) {
@@ -249,6 +275,8 @@ final class EditorialCoverage {
 		$story_ids = self::story_ids( (array) get_post_meta( $topic->ID, self::STORIES, true ) );
 		$stories = array_column( self::articles( $story_ids ), null, 'ID' );
 		$tag = get_term( (int) get_post_meta( $topic->ID, self::STORY_TAG, true ), 'post_tag' );
+		$kind = get_post_meta( $topic->ID, self::TOPIC_KIND, true );
+		$status = get_post_meta( $topic->ID, self::TOPIC_STATUS, true );
 		?>
 		<p>Choose published articles to include. Their order here is the order readers will see on the full timeline.</p>
 		<?php self::picker( 'coverage-articles', 'article', 'Search published stories', 'msc_coverage_stories[]', self::LIMIT ); ?>
@@ -265,6 +293,15 @@ final class EditorialCoverage {
 			<div>
 				<p><label for="msc-coverage-promo">Homepage card headline</label><br>
 				<input class="widefat" id="msc-coverage-promo" name="msc_coverage_promo" value="<?php echo esc_attr( get_post_meta( $topic->ID, self::PROMO_TITLE, true ) ); ?>"></p>
+				<p><label for="msc-coverage-kind">Story category</label><br>
+				<select id="msc-coverage-kind" name="msc_coverage_kind">
+					<option value="">None</option>
+					<?php foreach ( self::KINDS as $key => $label ) { ?>
+						<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $kind, $key ); ?>><?php echo esc_html( $label ); ?></option>
+					<?php } ?>
+				</select></p>
+				<p><label for="msc-coverage-status">Current status</label><br>
+				<input class="widefat" id="msc-coverage-status" name="msc_coverage_status" maxlength="85" value="<?php echo esc_attr( $status ); ?>"></p>
 				<p><label for="msc-coverage-destination">Standalone timeline headline links to</label><br>
 				<select id="msc-coverage-destination" name="msc_coverage_destination">
 					<option value="topic">The full coverage timeline</option>
@@ -323,11 +360,11 @@ final class EditorialCoverage {
 		<?php
 	}
 
-	public static function render( int $id, string $context = 'home' ): string {
+	public static function render( int $id, string $context = 'home', ?array $milestones = null ): string {
 		if ( ! self::enabled() ) { return ''; }
 		$topic = self::public_post( $id, 'topic' );
 		if ( ! $topic ) { return ''; }
-		$stories = self::articles( (array) get_post_meta( $id, self::STORIES, true ) );
+		$stories = $milestones ?? self::milestones( $id );
 		if ( ! $stories ) { return ''; }
 		$show_subject = 'full' === $context || ( 'home' === $context && 'subject' === get_post_meta( $id, self::DESTINATION, true ) );
 		$subject = $show_subject ? self::public_post( (int) get_post_meta( $id, self::SUBJECT, true ), 'subject' ) : null;

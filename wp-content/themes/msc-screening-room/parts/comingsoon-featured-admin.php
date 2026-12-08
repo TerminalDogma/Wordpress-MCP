@@ -27,6 +27,12 @@ $stories = array_map( static fn( ?WP_Post $post ): ?array => $post ? msc_cs_d_fe
 		<input type="hidden" name="action" value="msc_cs_d_save_featured">
 		<input type="hidden" name="section" value="<?php echo esc_attr( $section ); ?>">
 		<?php wp_nonce_field( $is_tea ? 'msc_rt_save_get_the_tea' : 'msc_cs_d_save_featured' ); ?>
+		<?php if ( $is_tea ) { ?>
+			<p>
+				<label for="msc-tea-heading"><strong>Homepage section heading</strong></label><br>
+				<input class="regular-text" id="msc-tea-heading" name="msc_tea_heading" maxlength="100" value="<?php echo esc_attr( get_option( EditorialCoverage::TEA_HEADING, '' ) ); ?>" placeholder="Get the Tea">
+			</p>
+		<?php } ?>
 		<div class="msc-featured-layout">
 			<div>
 				<div class="msc-featured-board-heading">

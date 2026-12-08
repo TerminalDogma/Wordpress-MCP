@@ -110,6 +110,10 @@ add_action( 'admin_post_msc_cs_d_save_featured', static function (): void {
 	}
 	$slots = msc_cs_d_featured_slots( wp_unslash( $ids ), $is_tea ? EditorialCoverage::TYPE : 'post' );
 	update_option( $is_tea ? EditorialCoverage::TEA_OPTION : 'msc_cs_d_featured_posts', array_map( static fn( ?WP_Post $post ): int => $post->ID ?? 0, $slots ), false );
+	$heading = $_POST['msc_tea_heading'] ?? null;
+	if ( $is_tea && is_string( $heading ) ) {
+		update_option( EditorialCoverage::TEA_HEADING, mb_substr( sanitize_text_field( wp_unslash( $heading ) ), 0, 100 ), false );
+	}
 	wp_safe_redirect( add_query_arg( 'updated', '1', msc_cs_d_featured_admin_url( $section ) ) );
 	exit;
 } );
