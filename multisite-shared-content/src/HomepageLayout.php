@@ -140,6 +140,50 @@ final class HomepageLayout {
 		return hash( 'sha256', wp_json_encode( get_option( self::OPTION, array() ) ) );
 	}
 
+	/** Both editors use the same lock so a saved board cannot overwrite a newer placement. */
+	public static function with_write_lock( callable $write ): string {
+		return Database::lock( 'msc-homepage-layout:' . get_current_blog_id(), static function () use ( $write ): string {
+			wp_cache_delete( self::OPTION, 'options' );
+			wp_cache_delete( 'notoptions', 'options' );
+			if ( isset( wp_load_alloptions()[ self::OPTION ] ) ) {
+				wp_cache_delete( 'alloptions', 'options' );
+			}
+			return $write();
+		} );
+	}
+
+	/** Add the spotlight before Latest or clear its existing slot, preserving other rows and widths. */
+	public static function topic_spotlight_placement( array $layout, bool $show ): ?array {
+		$before = count( $layout['rows'] );
+		foreach ( $layout['rows'] as $index => $row ) {
+			$slot = array_search( TopicSpotlight::KEY, $row, true );
+			if ( false !== $slot ) {
+				if ( ! $show && count( $row ) === 1 ) {
+					array_splice( $layout['rows'], $index, 1 );
+					array_splice( $layout['widths'], $index, 1 );
+				} elseif ( ! $show ) {
+					$layout['rows'][ $index ][ $slot ] = '';
+				}
+				return $layout;
+			}
+			if ( in_array( 'latest', $row, true ) ) { $before = $index; }
+		}
+		if ( ! $show ) { return $layout; }
+		if ( self::MAX_ROWS <= count( $layout['rows'] ) ) {
+			foreach ( $layout['rows'] as $index => $row ) {
+				$slot = array_search( '', $row, true );
+				if ( false !== $slot ) {
+					$layout['rows'][ $index ][ $slot ] = TopicSpotlight::KEY;
+					return $layout;
+				}
+			}
+			return null;
+		}
+		array_splice( $layout['rows'], $before, 0, array( array( TopicSpotlight::KEY ) ) );
+		array_splice( $layout['widths'], $before, 0, array( null ) );
+		return $layout;
+	}
+
 	/** Validate the form's two JSON lists before holding the save lock or changing stored options. */
 	private static function submitted_board( array $input ): ?array {
 		$encoded_rows = $input['msc_home_rows'] ?? '';
@@ -172,14 +216,7 @@ final class HomepageLayout {
 		$token = $input['layout_token'] ?? '';
 		$reset = 'reset' === ( $input['layout_action'] ?? '' );
 		$board = $reset ? null : self::submitted_board( $input );
-		$status = Database::lock( 'msc-homepage-layout:' . get_current_blog_id(), static function () use ( $identity, $token, $reset, $board ): string {
-			// The lock orders writes. Refresh the option caches before comparing the editing token.
-			wp_cache_delete( self::OPTION, 'options' );
-			wp_cache_delete( 'notoptions', 'options' );
-			$autoloaded = wp_load_alloptions();
-			if ( isset( $autoloaded[ self::OPTION ] ) ) {
-				wp_cache_delete( 'alloptions', 'options' );
-			}
+		$status = self::with_write_lock( static function () use ( $identity, $token, $reset, $board ): string {
 			if ( ! is_string( $token ) || ! hash_equals( self::token(), $token ) ) {
 				return 'conflict';
 			}

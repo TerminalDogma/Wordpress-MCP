@@ -134,9 +134,8 @@ final class TopicSpotlight {
 		check_admin_referer( self::ACTION );
 		$input = wp_unslash( $_POST );
 		$token = self::scalar( $input, 'spotlight_token' );
-		$status = Database::lock( 'msc-topic-spotlight:' . get_current_blog_id(), static function () use ( $input, $token ): string {
+		$status = HomepageLayout::with_write_lock( static function () use ( $input, $token ): string {
 			wp_cache_delete( self::OPTION, 'options' );
-			wp_cache_delete( 'notoptions', 'options' );
 			if ( ! hash_equals( self::token(), $token ) ) { return 'conflict'; }
 			$previous = self::settings();
 			$source = self::scalar( $input, 'source' );
@@ -154,7 +153,7 @@ final class TopicSpotlight {
 			$colors = array( self::luminance( $text ), self::luminance( $background ) );
 			if ( ( max( $colors ) + 0.05 ) / ( min( $colors ) + 0.05 ) < 4.5 ) { return 'contrast'; }
 			$shape = self::scalar( $input, 'crop_shape' );
-			update_option( self::OPTION, array(
+			$settings = array(
 				'source' => $source, 'tag' => $tag, 'title' => $title,
 				'heading' => mb_substr( sanitize_text_field( self::scalar( $input, 'heading' ) ), 0, 120 ),
 				'intro' => mb_substr( sanitize_textarea_field( self::scalar( $input, 'intro' ) ), 0, 260 ),
@@ -163,7 +162,14 @@ final class TopicSpotlight {
 				'y' => max( 0, min( 100, (int) self::scalar( $input, 'crop_y' ) ) ),
 				'zoom' => max( 100, min( 300, (int) self::scalar( $input, 'crop_zoom' ) ) ),
 				'shape' => isset( self::SHAPES[ $shape ] ) ? $shape : self::DEFAULTS['shape'],
-			), false );
+				'placement_configured' => true,
+			);
+			if ( $settings !== get_option( self::OPTION ) && ! update_option( self::OPTION, $settings, false ) ) { return 'write-error'; }
+
+			$layout = HomepageLayout::settings( get_option( 'msc_site_identity', '' ) );
+			$placement = HomepageLayout::topic_spotlight_placement( $layout, '0' !== self::scalar( $input, 'show_spotlight' ) );
+			if ( null === $placement ) { return 'layout-full'; }
+			if ( $placement !== $layout && ! update_option( HomepageLayout::OPTION, $placement, false ) ) { return 'placement-error'; }
 			return 'saved';
 		} );
 		wp_safe_redirect( add_query_arg( 'status', $status, self::admin_url() ) );
@@ -177,18 +183,31 @@ final class TopicSpotlight {
 		$record = self::title( $settings['title'] );
 		$ref = self::image( $settings['image'] );
 		$placed = in_array( self::KEY, array_merge( array(), ...HomepageLayout::rows( get_option( 'msc_site_identity', '' ) ) ), true );
+		$matches = $placed && ! empty( self::read()['items'] );
+		$source_exists = 'title' === $settings['source'] ? (bool) $record : (bool) $tag;
 		$status = self::scalar( $_GET, 'status' );
+		$show = $placed || empty( $settings['placement_configured'] ) || in_array( $status, array( 'layout-full', 'placement-error' ), true );
 		$notices = array(
 			'saved' => 'Topic Spotlight saved.', 'source' => 'Choose an available tag or title.',
 			'image' => 'Choose a public image from this site’s Media Library.',
 			'contrast' => 'Choose text and background colors with stronger contrast.',
 			'conflict' => 'Someone changed this spotlight while it was open. Review their changes and try again.',
+			'write-error' => 'The spotlight could not be saved. Please try again.',
+			'layout-full' => 'Spotlight settings saved. Free a slot in Homepage Layout, then check Show on homepage and save again.',
+			'placement-error' => 'Spotlight settings saved. The homepage placement could not be updated. Please save again.',
 		);
 		?>
 		<div class="wrap msc-editorial-wrap">
 			<h1>Topic Spotlight</h1>
-			<p><?php echo $placed ? 'Topic Spotlight is placed on this site’s homepage.' : 'Add Topic Spotlight from the optional sections in Homepage Layout.'; ?> <a href="<?php echo esc_url( HomepageLayout::admin_url() ); ?>">Open Homepage Layout</a></p>
+			<p><a href="<?php echo esc_url( HomepageLayout::admin_url() ); ?>">Open Homepage Layout</a>
+				<?php if ( $matches ) { ?> · <a href="<?php echo esc_url( home_url( '/#csd-spotlight-title' ) ); ?>">View spotlight on homepage</a><?php } ?>
+			</p>
 			<?php if ( isset( $notices[ $status ] ) ) { ?><div class="notice <?php echo 'saved' === $status ? 'notice-success' : 'notice-error'; ?>"><p><?php echo esc_html( $notices[ $status ] ); ?></p></div><?php } ?>
+			<?php if ( $placed && ! $matches ) { ?>
+				<div class="notice notice-warning"><p><?php echo $source_exists
+					? 'No published articles match this spotlight. It will appear when a matching article is published.'
+					: 'Choose an article tag or catalog title to show this spotlight on the homepage.'; ?></p></div>
+			<?php } ?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-msc-spotlight>
 				<?php wp_nonce_field( self::ACTION ); ?>
 				<input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION ); ?>">
@@ -243,6 +262,7 @@ final class TopicSpotlight {
 						</fieldset>
 					</div>
 				</div>
+				<p><input type="hidden" name="show_spotlight" value="0"><label><input type="checkbox" name="show_spotlight" value="1" <?php checked( $show ); ?>> Show on homepage</label></p>
 				<?php submit_button( 'Save spotlight' ); ?>
 			</form>
 		</div>
