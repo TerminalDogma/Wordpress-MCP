@@ -228,6 +228,10 @@ document.addEventListener('DOMContentLoaded', () => {
 		const picker = event.detail;
 		const button = event.target.querySelector('.msc-choose-media');
 		mediaFrame = picker;
+		// Let WordPress handle Escape without letting the browser cancel the enclosing editor as well.
+		picker.modal.el.addEventListener('keydown', key => {
+			if (key.key === 'Escape') key.preventDefault();
+		}, {capture: true});
 		picker.once('open', () => { form.inert = true; });
 		picker.once('close', () => {
 			form.inert = false;
