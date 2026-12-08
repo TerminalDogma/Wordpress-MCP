@@ -84,12 +84,17 @@ $story_card = static function ( WP_Post $post, string $layout, int $rank = 0 ) u
 	</article>
 	<?php
 };
-$release_card = static function ( array $item, bool $weekly = false ) use ( $identity ): void {
+$service_badge = static function ( ?array $service ): void {
+	if ( ! $service ) { return; }
+	?><span class="csd-service"><?php if ( $service['logo'] ) { ?><img src="<?php echo esc_url( $service['logo'] ); ?>" alt="" loading="lazy"><?php } ?><?php echo esc_html( $service['title'] ); ?></span><?php
+};
+$release_card = static function ( array $item, bool $weekly = false ) use ( $identity, $is_realitytea, $service_badge ): void {
 	$record = $item['record'];
 	$review = 'a' === $identity && ! $weekly ? msc_cs_d_movie_score( $record ) : Reviews::own( $record );
 	$platforms = array_slice( $item['platforms'] ?? array(), 0, 3 );
 	$kind = $platforms && 'msc_game' === $record['type'] ? implode( ' · ', $platforms ) : $item['kind'];
 	$service = $item['service'] ?? null;
+	$service_below_poster = $weekly && $is_realitytea;
 	$airtime = $item['airtime'] ?? array();
 	$date = isset( $item['date'] ) ? new DateTimeImmutable( $item['date'], wp_timezone() ) : null;
 	?>
@@ -98,7 +103,7 @@ $release_card = static function ( array $item, bool $weekly = false ) use ( $ide
 			<div class="csd-poster">
 				<?php echo Presentation::image( $record, 'csd-poster-image', 'medium_large' ); Attribution::collect_image( $record ); ?>
 				<?php if ( $review ) { ?><span class="csd-score<?php echo $review['award'] ? ' award-' . esc_attr( $review['award'] ) : ''; ?>"><strong><?php echo esc_html( Reviews::number( $review['score'] ) ); ?><small>/10</small></strong><span><?php echo empty( $review['sample'] ) ? 'Review score' : 'Sample score'; ?></span></span><?php } ?>
-				<?php if ( $service ) { ?><span class="csd-service"><?php if ( $service['logo'] ) { ?><img src="<?php echo esc_url( $service['logo'] ); ?>" alt="" loading="lazy"><?php } ?><?php echo esc_html( $service['title'] ); ?></span><?php } ?>
+				<?php if ( ! $service_below_poster ) { $service_badge( $service ); } ?>
 			</div>
 			<?php if ( $date ) { ?>
 				<div class="csd-release-when">
@@ -108,6 +113,7 @@ $release_card = static function ( array $item, bool $weekly = false ) use ( $ide
 			<?php } ?>
 			<h3><?php echo esc_html( $item['title'] ); ?></h3>
 			<span class="csd-release-kind"><?php echo esc_html( $kind ); ?></span>
+			<?php if ( $service_below_poster ) { $service_badge( $service ); } ?>
 		</a>
 	</li>
 	<?php

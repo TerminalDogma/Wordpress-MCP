@@ -99,13 +99,23 @@ Database::lock( 'network-homepage-examples', static function () use ( $site_id )
         );
         $titles = array();
         $original = array();
+        $poster_art = array();
+        $prepare_poster = static function ( string $key, string $title, string $legacy_key ) use ( $site_id, $find, $media, &$original, &$poster_art ): void {
+            // Upgrade the seed artwork without overwriting a poster an editor chose.
+            $legacy_id = $find( 'attachment', $legacy_key );
+            if ( $legacy_id ) {
+                $original[ $key ]['poster'] = array( 'site_id' => $site_id, 'attachment_id' => $legacy_id );
+            }
+            $poster_art[ $key ] = $media( $key . '-landscape-poster', $title . ' poster' );
+        };
         foreach ( $shows as $key => list( $title, $synopsis, $day, $person ) ) {
             $original[ $key ] = array( 'excerpt' => $synopsis, 'content' => '<p>' . esc_html( $synopsis ) . '</p>' );
+            $prepare_poster( $key, $title, $key . '-poster' );
             $titles[ $key ] = $catalog( 'msc_show', array(
                 'slug' => sanitize_title( $title ), 'title' => $title,
                 'genres' => array( 'Reality TV' ), 'premiere_date' => current_datetime()->modify( $day )->format( 'Y-m-d' ),
                 'actors' => $person ? array( $person ) : array(), 'number_of_seasons' => 1,
-                'poster' => $media( $key . '-poster', $title . ' poster' ), 'featured_image' => $media( $key, $title . ' publicity still' ),
+                'poster' => $poster_art[ $key ], 'featured_image' => $media( $key, $title . ' publicity still' ),
             ) + $original[ $key ] );
         }
 
@@ -123,11 +133,12 @@ Database::lock( 'network-homepage-examples', static function () use ( $site_id )
                 'content' => '<p><em>Fictional series and schedule for the network prototype.</em></p><p>' . esc_html( $synopsis ) . '</p>',
                 'excerpt' => $synopsis,
             );
+            $prepare_poster( $key, $title, $poster );
             $titles[ $key ] = $catalog( 'msc_show', array(
                 'slug' => $key, 'title' => $title, 'genres' => array( 'Reality TV' ),
                 'premiere_date' => min( $last, $today->modify( '+' . $offset . ' days' )->format( 'Y-m-d' ) ),
                 'air_time' => $airtime, 'time_zone' => 'America/New_York', $outlet => $channel,
-                'poster' => $media( $poster, $title . ' poster' ), 'featured_image' => $media( $picture, $title . ' publicity still' ),
+                'poster' => $poster_art[ $key ], 'featured_image' => $media( $picture, $title . ' publicity still' ),
             ) + $original[ $key ] );
         }
 
@@ -144,6 +155,7 @@ Database::lock( 'network-homepage-examples', static function () use ( $site_id )
             $fields = $show['schedule'] + array(
                 'content' => $paragraphs( $show['overview'] ) . '<p><em>Fictional series and schedule for the network prototype.</em></p>',
                 'excerpt' => $show['overview'][0],
+                'poster' => $poster_art[ $key ],
                 'country' => 'United States', 'language' => 'English', 'time_zone' => 'America/New_York',
                 'status' => $premiere > $today ? 'Upcoming' : 'Returning Series',
                 'actors' => $cast, 'number_of_seasons' => max( array_column( $show['episodes'], 0 ) ),

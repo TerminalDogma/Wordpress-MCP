@@ -136,7 +136,7 @@ Run this command to add Reality Tea to an existing local network or refresh its 
 sh bin/shared-content.sh network-homepages
 ```
 
-The installer creates `/site-f/` with fictional reality TV shows, episodes, profiles, and related coverage. It moves the stock Hello World post to the Trash and initializes Featured Posts when no editorial selection exists.
+The installer creates `/site-f/` with fictional reality TV shows, episodes, profiles, and related coverage. Each of the six fictional series has an original 1200 × 675 poster. Rerunning the installer refreshes the original sample posters and keeps any artwork selected by editors. It moves the stock Hello World post to the Trash and initializes Featured Posts when no editorial selection exists.
 
 On Reality Tea, **What’s On This Week** follows Trending. **Get the Tea** appears below Featured by default. The TV Shows directory and its facets include series with a reality TV genre. Editors can set **Airtime** and **Airtime time zone** on TV shows and episodes, or the equivalent streaming fields on movies. The weekly homepage cards display the time and the network or service when available.
 
