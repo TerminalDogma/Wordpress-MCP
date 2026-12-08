@@ -3,11 +3,9 @@
 namespace MSC;
 
 $full = 'full' === $context;
-$tea = 'tea' === $context;
 $heading = $full ? 'Timeline updates' : Presentation::text( $title );
 $heading_id = wp_unique_id( 'msc-coverage-heading-' );
 $rail_id = $heading_id . '-rail';
-$show_action = ! $full && ( ! $tea || $destination !== $link );
 $date_format = 'M j, Y';
 if ( ! $full ) {
 	$year = wp_date( 'Y' );
@@ -26,7 +24,7 @@ if ( ! $full ) {
 					<h2 id="<?php echo esc_attr( $heading_id ); ?>"><a href="<?php echo esc_url( $destination ); ?>"><?php echo esc_html( $heading ); ?></a></h2>
 				</div>
 				<div class="msc-coverage-actions">
-					<?php if ( $show_action ) { ?><a class="msc-coverage-link" href="<?php echo esc_url( $link ); ?>">Full timeline</a><?php } ?>
+					<a class="msc-coverage-link" href="<?php echo esc_url( $link ); ?>">Full timeline</a>
 					<?php if ( count( $items ) > 1 ) { ?>
 						<div class="msc-coverage-controls" data-coverage-controls hidden>
 							<button type="button" data-coverage-step="-1" aria-controls="<?php echo esc_attr( $rail_id ); ?>" aria-label="Show newer updates"></button>

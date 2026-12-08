@@ -14,17 +14,16 @@
 	padding-block: .75rem;
 	background: var(--coverage-tint, #f8f7f9);
 }
-.msc-coverage--tea, .msc-coverage--embed, .msc-coverage--full {
+.msc-coverage--embed, .msc-coverage--full {
 	border: 1px solid var(--coverage-edge);
 	border-radius: .65rem;
 	margin-block: 1.2rem;
 	padding: .75rem .9rem;
 }
-.msc-coverage--tea, .msc-coverage--embed {
+.msc-coverage--embed {
 	border-inline-start: 3px solid var(--coverage-accent);
 	background: var(--coverage-tint, #fff);
 }
-.msc-coverage--tea { margin-block: 0 1.15rem; }
 .msc-coverage-lead {
 	display: flex;
 	flex-wrap: wrap;
@@ -231,6 +230,6 @@
 .msc-coverage-subject a { font-weight: 700; margin-inline-start: .3rem; }
 
 @media (max-width: 420px) {
-	.msc-coverage--tea, .msc-coverage--embed, .msc-coverage--full { padding: .65rem .6rem; }
+	.msc-coverage--embed, .msc-coverage--full { padding: .65rem .6rem; }
 	.msc-coverage--full .msc-coverage-updates li { grid-template-columns: 4.2rem .68rem minmax(0, 1fr); }
 }

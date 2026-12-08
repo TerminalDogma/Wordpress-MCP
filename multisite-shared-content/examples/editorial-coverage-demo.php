@@ -107,7 +107,10 @@ try {
 			if ( is_wp_error( $result ) ) { throw new RuntimeException( $result->get_error_message() ); }
 			update_post_meta( $topic_id, $meta, 1 );
 			// A demo is opt-in. Leave an already curated homepage layout in place.
-			add_option( HomepageLayout::OPTION, HomepageLayout::settings( 'f', array( 'spotlight' => $topic_id ) ), '', false );
+			$rows = HomepageLayout::rows( 'f', true );
+			$tea_row = array_search( array( 'tea' ), $rows, true );
+			array_splice( $rows, $tea_row, 0, array( array( 'coverage:' . $topic_id ) ) );
+			add_option( HomepageLayout::OPTION, HomepageLayout::settings( 'f', array( 'rows' => $rows ) ), '', false );
 		}
 		foreach ( array_merge( array( $topic_id ), $ids ) as $id ) { WP_CLI::log( get_permalink( $id ) ); }
 		WP_CLI::success( 'The Alex Cho timeline and five fictional news articles are ready.' );

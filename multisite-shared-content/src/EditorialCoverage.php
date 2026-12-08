@@ -219,7 +219,7 @@ final class EditorialCoverage {
 			<div>
 				<p><label for="msc-coverage-promo">Homepage card headline</label><br>
 				<input class="widefat" id="msc-coverage-promo" name="msc_coverage_promo" value="<?php echo esc_attr( get_post_meta( $topic->ID, self::PROMO_TITLE, true ) ); ?>"></p>
-				<p><label for="msc-coverage-destination">Get the Tea card links to</label><br>
+				<p><label for="msc-coverage-destination">Homepage card links to</label><br>
 				<select id="msc-coverage-destination" name="msc_coverage_destination">
 					<option value="topic">The full coverage timeline</option>
 					<option value="subject" <?php selected( $destination, 'subject' ); ?>>The related database page</option>
@@ -275,12 +275,12 @@ final class EditorialCoverage {
 		if ( ! $topic ) { return ''; }
 		$stories = self::articles( (array) get_post_meta( $id, self::STORIES, true ) );
 		if ( ! $stories ) { return ''; }
-		$show_subject = 'full' === $context || ( 'tea' === $context && 'subject' === get_post_meta( $id, self::DESTINATION, true ) );
+		$show_subject = 'full' === $context || ( 'home' === $context && 'subject' === get_post_meta( $id, self::DESTINATION, true ) );
 		$subject = $show_subject ? self::public_post( (int) get_post_meta( $id, self::SUBJECT, true ), 'subject' ) : null;
 		$promo = trim( (string) get_post_meta( $id, self::PROMO_TITLE, true ) );
 		$title = 'full' !== $context && $promo ? $promo : $topic->post_title;
 		$link = get_permalink( $topic );
-		$destination = $subject && 'tea' === $context ? get_permalink( $subject ) : $link;
+		$destination = $subject && 'home' === $context ? get_permalink( $subject ) : $link;
 		// Editors set the full timeline's order. Compact widgets read backward from its latest end.
 		$recent = array_reverse( $stories );
 		if ( 'embed' === $context && is_singular( self::STORY_TYPES ) ) {

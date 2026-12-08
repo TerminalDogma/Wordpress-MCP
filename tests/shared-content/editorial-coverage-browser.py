@@ -4,7 +4,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
 from playwright.async_api import async_playwright, expect
 
@@ -29,7 +29,10 @@ async def main():
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         await page.goto(fixture['home'])
-        await expect(page.locator('#get-the-tea .msc-coverage--tea')).to_have_count(1)
+        tea = page.locator('#get-the-tea')
+        await expect(page.locator('main > .msc-coverage--home + #get-the-tea')).to_have_count(1)
+        await expect(tea.get_by_role('link', name='Alex Cho', exact=True)).to_be_visible()
+        await expect(tea.locator('.msc-coverage')).to_have_count(0)
         await expect(page.locator('head link[id="msc-editorial-coverage-css"]')).to_have_count(1)
         await page.goto(fixture['hub'])
         await expect(page.locator('.msc-coverage--full li')).to_have_count(5)
@@ -37,18 +40,19 @@ async def main():
         await expect(page.locator('.msc-coverage--embed li')).to_have_count(4)
         await expect(page.locator('head link[id="msc-editorial-coverage-css"]')).to_have_count(1)
 
-        await page.goto(config['WORDPRESS_URL'].rstrip('/') + '/wp-login.php')
+        login_query = urlencode({'redirect_to': fixture['layout']})
+        await page.goto(config['WORDPRESS_URL'].rstrip('/') + '/wp-login.php?' + login_query)
         await page.fill('#user_login', config['WORDPRESS_ADMIN_USER'])
         await page.fill('#user_pass', config['WORDPRESS_ADMIN_PASSWORD'])
         await page.click('#wp-submit')
-        await page.wait_for_url('**/wp-admin/**')
-        await page.goto(fixture['layout'])
+        await page.wait_for_url(fixture['layout'], wait_until='domcontentloaded')
         async def save_and_view_layout():
             await page.get_by_role('button', name='Save homepage layout', exact=True).click()
             await page.wait_for_url('**layout=saved')
             await page.goto(fixture['home'])
 
-        await page.locator('#msc-tea-spotlight').get_by_role('button', name='Remove', exact=True).click()
+        await expect(page.get_by_role('heading', name='Get the Tea spotlight')).to_have_count(0)
+        await page.get_by_role('button', name='Remove row 4', exact=True).click()
         first_row = page.get_by_role('region', name='Row 1', exact=True)
         await first_row.get_by_role('button', name='2 columns', exact=True).click()
         await first_row.get_by_role('button', name='Add section to row 1, column 2').click()
@@ -134,11 +138,17 @@ async def main():
         assert await rail.evaluate('element => element.scrollLeft > 0')
 
         await page.goto(fixture['layout'])
+        await page.get_by_role('button', name='Remove Get the Tea', exact=True).click()
+        await save_and_view_layout()
+        await expect(tea).to_have_count(0)
+        await expect(panel.nth(1).locator('.msc-coverage--home')).to_have_count(1)
+        await page.goto(fixture['layout'])
         await page.get_by_role('button', name='Restore original layout', exact=True).click()
         await page.wait_for_url('**layout=reset')
         await page.goto(fixture['home'])
         await expect(page.locator('main > .msc-coverage--home')).to_have_count(0)
         await expect(page.locator('main > .csd-trending + .csd-week')).to_have_count(1)
+        await expect(tea.get_by_role('link', name='Alex Cho', exact=True)).to_be_visible()
         await expect(page.locator('link[id="msc-editorial-coverage-css"]')).to_have_count(0)
         await page.goto(fixture['layout'])
         await page.get_by_role('button', name='Add row', exact=True).click()
@@ -161,7 +171,7 @@ async def main():
         await expect(page.locator('[data-home-module="interviews"]')).to_have_count(0)
         assert not errors, errors
         await browser.close()
-    print('PASS: Public hub and article embed, add/remove and reorder sections, two through four columns, responsive stacking, timeline controls, optional modules, and reset.')
+    print('PASS: Separate Get the Tea and timeline sections, public hub and article embed, independent removal, layout controls, responsive stacking, optional modules, and reset.')
 
 
 asyncio.run(main())

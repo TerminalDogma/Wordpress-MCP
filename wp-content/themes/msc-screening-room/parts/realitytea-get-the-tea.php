@@ -1,9 +1,8 @@
 <?php
-use MSC\{Attribution, EditorialCoverage, Presentation};
+use MSC\{Attribution, Presentation};
 
 $people = msc_cs_d_posts( (array) get_option( 'msc_rt_get_the_tea', array() ), array( 'msc_person' ), 6 );
-$spotlight = EditorialCoverage::render( (int) ( $args['spotlight'] ?? 0 ), 'tea' );
-if ( ! $people && ! $spotlight ) { return; }
+if ( ! $people ) { return; }
 ?>
 <section id="get-the-tea" class="csd-people" aria-labelledby="csd-people-title">
 	<div class="csd-frame">
@@ -11,8 +10,6 @@ if ( ! $people && ! $spotlight ) { return; }
 			<h2 id="csd-people-title">Get the Tea</h2>
 			<a class="csd-button csd-button--light" href="<?php echo esc_url( get_post_type_archive_link( 'msc_person' ) ); ?>">All people</a>
 		</div>
-		<?php echo $spotlight; ?>
-		<?php if ( $people ) { ?>
 		<ul class="csd-people-grid">
 			<?php foreach ( $people as $post ) {
 				$person = msc_rt_public_person( $post );
@@ -37,6 +34,5 @@ if ( ! $people && ! $spotlight ) { return; }
 				</li>
 			<?php } ?>
 		</ul>
-		<?php } ?>
 	</div>
 </section>

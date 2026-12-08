@@ -11,15 +11,20 @@ $topic = get_page_by_path( 'alex-cho-baking-school', OBJECT, EditorialCoverage::
 editorial_check( $topic && 'publish' === $topic->post_status, 'The fictional coverage timeline is published' );
 $stories = (array) get_post_meta( $topic->ID, EditorialCoverage::STORIES, true );
 editorial_check( count( $stories ) === 5 && count( EditorialCoverage::articles( $stories ) ) === 5, 'The timeline contains five published news stories' );
-editorial_check( (int) HomepageLayout::settings( 'f' )['spotlight'] === $topic->ID, 'Get the Tea uses the installed sample spotlight' );
-editorial_check( array_merge( ...HomepageLayout::rows( 'f' ) ) === HomepageLayout::defaults( 'f' ), 'Seeding the spotlight preserves the default section order' );
-$spotlight = EditorialCoverage::render( $topic->ID, 'tea' );
-editorial_check( str_contains( $spotlight, get_permalink( $topic ) ) && substr_count( $spotlight, '<time ' ) === 5 && ! str_contains( $spotlight, '<img' ), 'The spotlight shows the five dated updates without artwork and links to the hub' );
+$place = 'coverage:' . $topic->ID;
+$rows = HomepageLayout::rows( 'f' );
+$seeded = array( array( 'trending' ), array( 'weekly' ), array( 'featured' ), array( $place ), array( 'tea' ), array( 'latest' ) );
+editorial_check( $rows === $seeded, 'The demo places the timeline in a standalone row above Get the Tea' );
+$legacy = HomepageLayout::settings( 'f', array( 'spotlight' => $topic->ID ) );
+editorial_check( $legacy['rows'] === $seeded && ! isset( $legacy['spotlight'] ), 'A saved spotlight becomes a standalone row' );
+$rail = EditorialCoverage::render( $topic->ID, 'home' );
+editorial_check( str_contains( $rail, get_permalink( $topic ) ) && substr_count( $rail, '<time ' ) === 5 && ! str_contains( $rail, '<img' ), 'The homepage timeline shows five dated updates and links to the hub' );
 $profile = EditorialCoverage::public_post( (int) get_post_meta( $topic->ID, EditorialCoverage::SUBJECT, true ), 'subject' );
 editorial_check( $profile && 'Alex Cho' === $profile->post_title, 'The sample timeline links to Alex Cho’s public profile' );
+update_option( 'msc_rt_get_the_tea', array( $profile->ID ), false );
 update_post_meta( $topic->ID, '_msc_coverage_destination', 'subject' );
-$spotlight = EditorialCoverage::render( $topic->ID, 'tea' );
-editorial_check( str_contains( $spotlight, get_permalink( $profile ) ) && str_contains( $spotlight, get_permalink( $topic ) ), 'Profile destination retains a link to the full timeline' );
+$rail = EditorialCoverage::render( $topic->ID, 'home' );
+editorial_check( str_contains( $rail, get_permalink( $profile ) ) && str_contains( $rail, get_permalink( $topic ) ), 'A homepage card linking to a profile retains a link to the full timeline' );
 delete_post_meta( $topic->ID, '_msc_coverage_destination' );
 $public = EditorialCoverage::render( $topic->ID, 'full' );
 editorial_check( substr_count( $public, '<time ' ) === 5 && strpos( $public, 'Announces a Baking School' ) < strpos( $public, 'Welcomes Its First Public Class' ), 'The full view keeps all stories in editorial order' );
@@ -34,7 +39,6 @@ editorial_check( EditorialCoverage::selections( $ids, array( $draft ) ) === arra
 wp_delete_post( $draft, true );
 wp_delete_post( $protected, true );
 
-$place = 'coverage:' . $topic->ID;
 $settings = HomepageLayout::settings( 'f', array( 'order' => array( 'trending', $place, 'weekly', $place, 'network', 'unknown' ), 'hidden' => array( 'latest', 'unknown' ) ) );
 editorial_check( $settings['rows'] === array( array( 'trending' ), array( $place ), array( 'weekly' ), array( 'featured' ), array( 'tea' ) ), 'Legacy layouts preserve section order and hidden sections' );
 $settings = HomepageLayout::settings( 'f', array( 'rows' => array( array( 'trending', $place, 'weekly', 'latest', 'tea', 'unknown', $place ) ) ) );
@@ -44,6 +48,10 @@ editorial_check( array( array( 'trending', '' ), array( '' ) ) === HomepageLayou
 $weighted_rows = array( array( 'trending', '' ), array( 'featured', 'tea', 'weekly' ), array( 'latest' ) );
 $widths = array( array( 75, 25 ), array( 48, 30, 22 ), null );
 editorial_check( HomepageLayout::settings( 'f', array( 'rows' => $weighted_rows, 'widths' => $widths ) )['widths'] === $widths, 'Valid desktop widths stay aligned to the original slots, including empty slots' );
+$migrated = HomepageLayout::settings( 'f', array( 'rows' => $weighted_rows, 'widths' => $widths, 'spotlight' => $topic->ID ) );
+editorial_check( array( $weighted_rows[0], array( $place ), $weighted_rows[1], $weighted_rows[2] ) === $migrated['rows'] && array( $widths[0], null, $widths[1], $widths[2] ) === $migrated['widths'], 'Migrating a spotlight preserves existing rows and their widths' );
+editorial_check( $seeded === HomepageLayout::settings( 'f', array( 'rows' => $seeded, 'spotlight' => $topic->ID ) )['rows'], 'An already placed timeline stays in its own row without duplication' );
+editorial_check( array( array( 'latest' ) ) === HomepageLayout::settings( 'f', array( 'rows' => array( array( 'latest' ) ), 'spotlight' => $topic->ID ) )['rows'], 'A hidden legacy spotlight stays hidden when Get the Tea was removed' );
 editorial_check( HomepageLayout::settings( 'f', array( 'rows' => $weighted_rows, 'widths' => array( array( 75, 24 ), array( 51, '30', 19 ) ) ) )['widths'] === array( null, null, null ), 'Malformed and mismatched widths fall back to equal columns' );
 editorial_check( array( array( 'weekly' ) ) === HomepageLayout::settings( 'c', array( 'rows' => array( array( 'weekly', $place ) ) ) )['rows'], 'Games homepages exclude unsupported editorial timelines' );
 editorial_check( ! EditorialCoverage::enabled( 'e' ) && EditorialCoverage::enabled( 'a' ) && EditorialCoverage::enabled( 'b' ), 'Movie and TV sites support the timeline and DogTime stays on its existing homepage' );

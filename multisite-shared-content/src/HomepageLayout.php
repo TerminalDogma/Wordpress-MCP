@@ -32,7 +32,7 @@ final class HomepageLayout {
 	 * An empty string is a real empty slot. A null width entry means equal columns.
 	 * Legacy flat layouts become one full-width row per visible section.
 	 *
-	 * @return array{rows: list<list<string>>, widths: list<list<int>|null>, spotlight: int}
+	 * @return array{rows: list<list<string>>, widths: list<list<int>|null>}
 	 */
 	public static function settings( string $identity, ?array $stored = null ): array {
 		$defaults = self::defaults( $identity );
@@ -79,14 +79,24 @@ final class HomepageLayout {
 				$widths[] = $preserve_widths ? self::column_widths( $stored_widths[ $index ] ?? null, count( $chunk ) ) : null;
 			}
 		}
-		$spotlight = $stored['spotlight'] ?? 0;
-		$spotlight = 'f' === $identity && is_scalar( $spotlight ) && ctype_digit( (string) $spotlight )
-			? (int) $spotlight
-			: 0;
+		// Older Reality Tea layouts put the spotlight inside Get the Tea. Preserve its position as a separate row.
+		$spotlight = $stored['spotlight'] ?? '';
+		if ( 'f' === $identity && isset( $seen['tea'] ) && count( $rows ) < self::MAX_ROWS && $topics < 4 &&
+			is_scalar( $spotlight ) && ctype_digit( (string) $spotlight ) && (int) $spotlight > 0 ) {
+			$key = 'coverage:' . (int) $spotlight;
+			if ( ! isset( $seen[ $key ] ) && EditorialCoverage::TYPE === get_post_type( (int) $spotlight ) ) {
+				foreach ( $rows as $index => $row ) {
+					if ( in_array( 'tea', $row, true ) ) {
+						array_splice( $rows, $index, 0, array( array( $key ) ) );
+						array_splice( $widths, $index, 0, array( null ) );
+						break;
+					}
+				}
+			}
+		}
 		return array(
 			'rows' => array_slice( $rows, 0, self::MAX_ROWS ),
 			'widths' => array_slice( $widths, 0, self::MAX_ROWS ),
-			'spotlight' => $spotlight && EditorialCoverage::TYPE === get_post_type( $spotlight ) ? $spotlight : 0,
 		);
 	}
 
@@ -152,7 +162,6 @@ final class HomepageLayout {
 		return array(
 			'rows' => $rows,
 			'widths' => $widths,
-			'spotlight' => $input['msc_tea_spotlight'] ?? 0,
 		);
 	}
 
@@ -254,24 +263,6 @@ final class HomepageLayout {
 						<?php if ( EditorialCoverage::enabled( $identity ) ) { EditorialCoverage::picker( 'msc-home-coverage', 'topic', 'Find a published coverage timeline', '', 4, 'coverage:' ); } ?>
 					</dialog>
 				</div>
-				<?php if ( 'f' === $identity ) { ?>
-					<section class="msc-editorial-spotlight">
-						<h2>Get the Tea spotlight</h2>
-						<p>Pick a timeline to show above the existing person profiles.</p>
-						<?php EditorialCoverage::picker( 'msc-tea-spotlight', 'topic', 'Search published coverage timelines', 'msc_tea_spotlight', 1 ); ?>
-						<input type="hidden" name="msc_tea_spotlight" value="0">
-						<ul id="msc-tea-spotlight" class="msc-editorial-rows" data-msc-ordered>
-							<?php
-							$topic = $layout['spotlight'] ? get_post( $layout['spotlight'] ) : null;
-							if ( $topic ) {
-								$public = EditorialCoverage::public_post( $topic->ID, 'topic' );
-								$title = $public ? $topic->post_title : EditorialCoverage::unavailable_label( $topic->ID, 'Unavailable coverage timeline' );
-								EditorialCoverage::row( (string) $topic->ID, $title, 'msc_tea_spotlight', false );
-							}
-							?>
-						</ul>
-					</section>
-				<?php } ?>
 				<p class="msc-editorial-save">
 					<button type="submit" class="button button-primary" name="layout_action" value="save" disabled>Save homepage layout</button>
 					<button type="submit" class="button" name="layout_action" value="reset" formnovalidate>Restore original layout</button>

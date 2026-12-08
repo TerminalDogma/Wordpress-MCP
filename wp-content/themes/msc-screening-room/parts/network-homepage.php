@@ -11,7 +11,6 @@ $settings = msc_network_homepage_sections( $identity );
 $homepage = HomepageLayout::settings( $identity, $preview ? array() : null );
 $rows = $homepage['rows'];
 $layout = array_merge( array(), ...$rows );
-$spotlight_id = $homepage['spotlight'];
 $modules = array_intersect_key( HomepageModules::available( $identity ), array_flip( $layout ) );
 $brand = $profile['name'];
 // A removed section does not need to build its feed.
@@ -44,7 +43,7 @@ if ( 'b' === $identity && ( $comics = get_post_type_archive_link( 'msc_comic' ) 
 $asset = '/assets/comingsoon/homepage-d.css';
 wp_enqueue_style( 'cs-homepage-d', get_template_directory_uri() . $asset, array( 'network-presentation' ), (string) filemtime( get_template_directory() . $asset ) );
 // The homepage controls its own head, so load timeline styles only for layouts that use them.
-if ( ( $spotlight_id && in_array( 'tea', $layout, true ) ) || array_filter( $layout, static fn( string $section ): bool => str_starts_with( $section, 'coverage:' ) ) ) {
+if ( array_filter( $layout, static fn( string $section ): bool => str_starts_with( $section, 'coverage:' ) ) ) {
 	wp_enqueue_style( EditorialCoverage::STYLESHEET );
 }
 if ( $preview ) {
@@ -146,7 +145,7 @@ $weekly_section = static function () use ( $week, $preview, $settings, $week_url
 
 $sections = array(
 	'weekly' => $weekly_section,
-	'tea' => static fn() => get_template_part( 'parts/realitytea-get-the-tea', null, array( 'spotlight' => $spotlight_id ) ),
+	'tea' => static fn() => get_template_part( 'parts/realitytea-get-the-tea' ),
 	'network' => static function () use ( $identity, $preview ): void {
 		if ( ! $preview ) { get_template_part( 'parts/across-the-network', null, array( 'identity' => $identity ) ); }
 	},
