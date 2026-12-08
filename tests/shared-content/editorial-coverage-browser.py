@@ -37,9 +37,9 @@ async def main():
         await page.goto(fixture['home'])
         tea = page.locator('#get-the-tea')
         tea_headlines = tea.locator('h3')
-        lead_headline = 'Nicole Kidman and Keith Urban Divorce After 19 Years'
-        queen_headline = 'Queen Elizabeth II’s Death and the 11 Days That Followed'
-        await expect(tea.get_by_role('heading', name='From the Archive')).to_be_visible()
+        lead_headline = 'Nicole Kidman Files for Divorce From Keith Urban After 19 Years'
+        queen_headline = 'Queen Elizabeth II Lies in State as Britain Prepares for Her Funeral'
+        await expect(tea.get_by_role('heading', name='Get the Tea')).to_be_visible()
         await expect(tea_headlines).to_have_count(6)
         await expect(tea_headlines.nth(0)).to_have_text(lead_headline)
         await expect(tea.locator('.csd-tea-lead')).to_have_count(2)
@@ -55,15 +55,16 @@ async def main():
             )'''), f'Lead headlines overlap the artwork at {width}px'
         await tea.get_by_role('link', name=queen_headline, exact=False).click()
         await page.wait_for_url(fixture['royal'])
-        await expect(page.locator('#more-coverage').get_by_role('heading', name='What to Know About the Queen’s Funeral and Burial')).to_be_visible()
+        await expect(page.locator('#coverage-latest').get_by_role('link', name='What to Know About the Queen’s Funeral and Burial')).to_be_visible()
         await page.goto(fixture['hub'])
         await expect(page.locator('.msc-hub-hero img')).to_have_count(1)
         for width in (390, 768, 1440):
             await page.set_viewport_size({'width': width, 'height': 900})
             await assert_widescreen_frames(page.locator('.msc-hub-hero-art, .msc-hub-story-art'), 2)
-        await expect(page.locator('#coverage-latest').get_by_role('link', name='Nicole Kidman and Keith Urban Finalize Their Divorce in Nashville')).to_be_visible()
+        await expect(page.locator('#coverage-latest').get_by_role('link', name='What Is Confirmed in Nicole Kidman’s Divorce Filing?')).to_be_visible()
+        await expect(page.get_by_role('heading', name='Where things stand')).to_be_visible()
         await page.locator('#msc-source-footer summary').click()
-        await expect(page.locator('#msc-source-footer').get_by_role('link', name='Associated Press · Final divorce order')).to_have_count(1)
+        await expect(page.locator('#msc-source-footer').get_by_role('link', name='Associated Press · Divorce filing')).to_have_count(1)
         await expect(page.locator('.msc-coverage--full li')).to_have_count(4)
         await expect(page.locator('#more-coverage .msc-coverage-hub-list li')).to_have_count(4)
         await page.goto(fixture['article'])

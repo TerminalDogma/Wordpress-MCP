@@ -56,7 +56,7 @@
     padding: var(--hub-gutter) 0;
     align-items: start;
 }
-.msc-hub-briefing.has-latest { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+.msc-hub-briefing.has-latest:has(.msc-hub-overview) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
 .msc-hub-overview { font-size: 1.08rem; max-width: 68ch; }
 .msc-hub-overview h2 { margin-block: 0 .65rem; font-size: clamp(1.5rem, 2.5vw, 2rem); }
 .msc-hub-latest {
@@ -97,7 +97,7 @@
 .msc-coverage-hub-pages { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; }
 
 @media (max-width: 720px) {
-    .msc-hub-hero.has-art, .msc-hub-briefing.has-latest { grid-template-columns: minmax(0, 1fr); }
+    .msc-hub-hero.has-art, .msc-hub-briefing.has-latest:has(.msc-hub-overview) { grid-template-columns: minmax(0, 1fr); }
     .msc-hub-hero-copy { padding: 1rem; }
     .msc-coverage-hub-list.has-lead { grid-template-columns: minmax(0, 1fr); }
     .msc-coverage-hub-list.has-lead li:first-child { grid-row: auto; }

@@ -58,10 +58,6 @@ while ( have_posts() ) {
 		<?php } ?>
 
 		<div class="msc-hub-briefing<?php echo $latest ? ' has-latest' : ''; ?>">
-			<div class="prose msc-hub-overview">
-				<?php if ( trim( get_post_field( 'post_content', $topic_id, 'raw' ) ) ) { ?><h2>What happened</h2><?php } ?>
-				<?php the_content(); ?>
-			</div>
 			<?php if ( $latest ) { ?>
 				<aside class="msc-hub-latest" id="coverage-latest" aria-labelledby="coverage-latest-title">
 					<h2 id="coverage-latest-title">Latest development</h2>
@@ -69,6 +65,12 @@ while ( have_posts() ) {
 					<h3><a href="<?php echo esc_url( get_permalink( $latest ) ); ?>"><?php echo esc_html( Presentation::text( $latest->post_title ) ); ?></a></h3>
 					<?php if ( $latest->post_excerpt ) { ?><p><?php echo esc_html( wp_trim_words( wp_strip_all_tags( $latest->post_excerpt ), 33 ) ); ?></p><?php } ?>
 				</aside>
+			<?php } ?>
+			<?php if ( trim( get_post_field( 'post_content', $topic_id, 'raw' ) ) ) { ?>
+				<div class="prose msc-hub-overview">
+					<h2>Where things stand</h2>
+					<?php the_content(); ?>
+				</div>
 			<?php } ?>
 		</div>
 		<?php if ( $milestones ) { ?>

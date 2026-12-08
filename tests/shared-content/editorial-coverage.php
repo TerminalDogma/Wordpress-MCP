@@ -18,21 +18,24 @@ $slugs = array(
 $hubs = array_map( static fn( string $slug ): ?WP_Post => get_page_by_path( $slug, OBJECT, EditorialCoverage::TYPE ), $slugs );
 editorial_check( array_column( $hubs, 'post_status' ) === array_fill( 0, 6, 'publish' ), 'All six developing-story hubs are published' );
 editorial_check( array_column( $hubs, 'ID' ) === get_option( EditorialCoverage::TEA_OPTION ), 'The six homepage positions use the developing-story hubs in order' );
-editorial_check( 'From the Archive' === EditorialCoverage::tea_heading(), 'The editor-defined archive heading is seeded' );
+$snapshots = require WP_PLUGIN_DIR . '/multisite-shared-content/examples/realitytea-active-coverage.php';
+editorial_check( 'Get the Tea' === EditorialCoverage::tea_heading(), 'The homepage uses the default developing-story heading' );
 $categories = array();
 foreach ( $hubs as $hub ) {
 	$milestones = EditorialCoverage::milestones( $hub->ID );
 	$tagged = EditorialCoverage::tagged_stories( $hub->ID, 1, $milestones );
 	list( $kind, $status ) = EditorialCoverage::story_labels( $hub->ID );
+	$snapshot = $snapshots[ $hub->post_name ];
 	$categories[] = $kind;
 	editorial_check(
-		has_post_thumbnail( $hub ) && $status && count( $milestones ) === 4 && 4 === count( $tagged->posts ),
+		has_post_thumbnail( $hub ) && $snapshot['status'] === $status && count( $milestones ) === 4 && 4 === count( $tagged->posts ),
 		$hub->post_title . ' has artwork, a status, four timeline events, and four follow-ups'
 	);
 	foreach ( array_merge( $milestones, $tagged->posts ) as $story ) {
 		$sources = get_post_meta( $story->ID, EditorialCoverage::ARCHIVE_SOURCES, true );
-		editorial_check( $story->post_date < '2026-06-01' && filter_var( $sources[0]['url'] ?? '', FILTER_VALIDATE_URL ), $story->post_title . ' has a historical date and reference' );
+		editorial_check( substr( $story->post_date, 0, 10 ) <= $snapshot['as_of'] && filter_var( $sources[0]['url'] ?? '', FILTER_VALIDATE_URL ), $story->post_title . ' is sourced and falls within the demo coverage date' );
 	}
+	editorial_check( str_contains( $hub->post_content, esc_html( $snapshot['overview'][0] ) ) && ! str_contains( $hub->post_content, 'From the archive' ), 'The hub opens with the current state of the story' );
 }
 editorial_check( array( 'Celebrity news', 'Royals', 'Celebrity news', 'Royals', 'Court cases', 'Reality TV' ) === $categories, 'The homepage shows celebrity, royal, court and reality TV coverage' );
 
@@ -45,7 +48,7 @@ $legacy = HomepageLayout::settings( 'f', array( 'spotlight' => $topic->ID ) );
 editorial_check( $legacy['rows'] === $seeded && ! isset( $legacy['spotlight'] ), 'A saved spotlight becomes a standalone row' );
 $rail = EditorialCoverage::render( $topic->ID, 'home' );
 editorial_check( str_contains( $rail, get_permalink( $topic ) ) && substr_count( $rail, '<time ' ) === 4 && ! str_contains( $rail, '<img' ), 'The homepage timeline shows four dated updates and links to the hub' );
-editorial_check( 'Queen Elizabeth II’s Death and the 11 Days That Followed' === EditorialCoverage::headline( $royal ), 'The royal hub has a separate homepage headline' );
+editorial_check( $snapshots[ $royal->post_name ]['headline'] === EditorialCoverage::headline( $royal ), 'The royal hub has a separate homepage headline' );
 $royal_tag = (int) get_post_meta( $royal->ID, EditorialCoverage::STORY_TAG, true );
 $protected_story = wp_insert_post( array( 'post_title' => 'Protected hub story', 'post_status' => 'publish', 'post_password' => 'test-only' ), true );
 editorial_check( $royal_tag && ! is_wp_error( $protected_story ), 'The hub has its own tag and a protected test post' );
@@ -55,7 +58,7 @@ $followup_ids = array_column( $tagged->posts, 'ID' );
 editorial_check( 4 === count( $followup_ids ) && ! in_array( $protected_story, $followup_ids, true ) && ! array_intersect( get_post_meta( $royal->ID, EditorialCoverage::STORIES, true ), $followup_ids ), 'The hub shows tagged updates once and excludes password-protected posts' );
 wp_delete_post( $protected_story, true );
 $public = EditorialCoverage::render( $topic->ID, 'full' );
-editorial_check( substr_count( $public, '<time ' ) === 4 && strpos( $public, 'Files for Divorce From Keith Urban' ) < strpos( $public, 'Finalize Their Divorce in Nashville' ), 'The full view keeps all stories in editorial order' );
+editorial_check( substr_count( $public, '<time ' ) === 4 && strpos( $public, 'Files for Divorce From Keith Urban' ) < strpos( $public, 'Divorce Could Take at Least 90 Days' ) && ! str_contains( $public, 'Finalize Their Divorce' ), 'The full view shows the filing and waiting period in order' );
 editorial_check( str_contains( do_shortcode( '[msc_coverage id="' . $topic->ID . '"]' ), 'msc-coverage--embed' ), 'The shortcode renders the published editorial module' );
 editorial_check( str_contains( do_blocks( '<!-- wp:msc/coverage-timeline ' . wp_json_encode( array( 'id' => $topic->ID ) ) . ' /-->' ), 'msc-coverage--embed' ), 'The article block renders the same module' );
 $draft = wp_insert_post( array( 'post_title' => 'Private fixture draft', 'post_status' => 'draft' ), true );
