@@ -228,15 +228,10 @@ document.addEventListener('DOMContentLoaded', () => {
 		const picker = event.detail;
 		const button = event.target.querySelector('.msc-choose-media');
 		mediaFrame = picker;
-		// Let WordPress handle Escape without letting the browser cancel the enclosing editor as well.
-		picker.modal.el.addEventListener('keydown', key => {
-			if (key.key === 'Escape') key.preventDefault();
-		}, {capture: true});
 		picker.once('open', () => { form.inert = true; });
 		picker.once('close', () => {
 			form.inert = false;
 			mediaFrame = null;
-			picker.modal.detach();
 			button?.focus();
 		});
 	});
@@ -285,6 +280,10 @@ document.addEventListener('DOMContentLoaded', () => {
 	});
 	crop.addEventListener('lostpointercapture', () => { drag = null; });
 	if (dialog) {
+		// Let WordPress handle Escape without letting the browser cancel the enclosing editor as well.
+		dialog.addEventListener('keydown', event => {
+			if (event.key === 'Escape' && mediaFrame?.modal.el.contains(event.target)) event.preventDefault();
+		}, {capture: true});
 		dialog.querySelector('[data-home-spotlight-close]').addEventListener('click', () => {
 			if (importingImage()) reportPendingImport();
 			else dialog.close();

@@ -145,7 +145,7 @@ final class HomepageLayout {
 		return hash( 'sha256', wp_json_encode( get_option( self::OPTION, array() ) ) );
 	}
 
-	/** Both editors use the same lock so a saved board cannot overwrite a newer placement. */
+	/** Serialize board and spotlight saves before checking the submitted layout token. */
 	public static function with_write_lock( callable $write ): string {
 		return Database::lock( 'msc-homepage-layout:' . get_current_blog_id(), static function () use ( $write ): string {
 			wp_cache_delete( self::OPTION, 'options' );

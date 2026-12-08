@@ -43,6 +43,7 @@
         }
     }
     var searches = new WeakMap();
+    var dialogFrames = new WeakMap();
     function resultCard(item) {
         var article = document.createElement('article'); article.className = 'msc-image-result'; article.dataset.imageUrl = item.url;
         var preview = document.createElement('div'); preview.className = 'msc-image-result-preview';
@@ -157,16 +158,26 @@
         var button = event.target.closest('.msc-choose-media');
         if (!button || !wp.media) { return; }
         var control = button.closest('.msc-media-control');
+        var dialog = control.closest('dialog[open]');
+        var savedFrame = dialogFrames.get(control);
+        if (dialog && savedFrame) {
+            savedFrame.state().get('selection').reset();
+            wp.media.frame = savedFrame;
+            control.dispatchEvent(new CustomEvent('msc:media-frame', {bubbles: true, detail: savedFrame}));
+            savedFrame.open();
+            return;
+        }
         var multiple = control.dataset.multiple === '1';
         var imageOnly = control.dataset.imageOnly === '1';
         var options = {title: imageOnly ? 'Choose a background image' : 'Choose shared content media', multiple: multiple, button: {text: 'Use this media'}};
         if (imageOnly) options.library = {type: 'image'};
         var frame = wp.media(options);
-        var dialog = control.closest('dialog[open]');
         if (dialog && frame.modal) {
             // The native dialog already makes the page inert. Core's body-level ARIA hiding would also hide this picker.
             frame.modal.options.container = dialog;
             frame.modal.focusManager.setAriaHiddenOnBodyChildren = function () {};
+            // Keep the uploader mounted so it can finish initializing if the picker is dismissed immediately.
+            dialogFrames.set(control, frame);
             control.dispatchEvent(new CustomEvent('msc:media-frame', {bubbles: true, detail: frame}));
         }
         frame.on('select', function () {
