@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlencode, urlparse
@@ -37,30 +38,39 @@ async def main():
         await page.goto(fixture['home'])
         tea = page.locator('#get-the-tea')
         tea_headlines = tea.locator('h3')
-        lead_headline = 'Nicole Kidman Files for Divorce From Keith Urban After 19 Years'
-        queen_headline = 'Queen Elizabeth II Lies in State as Britain Prepares for Her Funeral'
+        lead_headline = 'Nicole Kidman’s Dramatic Divorce!'
+        queen_headline = 'Britain Prepares for the Queen’s Funeral'
         await expect(tea.get_by_role('heading', name='Get the Tea')).to_be_visible()
         await expect(tea_headlines).to_have_count(6)
         await expect(tea_headlines.nth(0)).to_have_text(lead_headline)
-        await expect(tea.locator('.csd-tea-lead')).to_have_count(2)
-        await expect(tea.locator('.csd-tea-brief')).to_have_count(4)
+        cards = tea.locator('.csd-tea-card > a')
+        await expect(cards).to_have_count(6)
+        assert await cards.evaluate_all('links => links.every(link => link.textContent.trim() === link.querySelector("h3").textContent.trim())')
+        await expect(cards.first.locator('img')).to_have_attribute('src', re.compile('coverage-nicole-kidman-portrait'))
         await expect(tea.locator('.msc-coverage')).to_have_count(0)
         await expect(page.locator('head link[id="msc-editorial-coverage-css"]')).to_have_count(0)
         for width in (320, 390, 768, 1440):
             await page.set_viewport_size({'width': width, 'height': 900})
             await assert_widescreen_frames(tea.locator('.csd-tea-art'), 6)
-            assert await tea.locator('.csd-tea-lead').evaluate_all('''cards => cards.every(card =>
-                card.querySelector('.csd-tea-copy').getBoundingClientRect().top >=
-                card.querySelector('.csd-tea-art').getBoundingClientRect().bottom - 1
-            )'''), f'Lead headlines overlap the artwork at {width}px'
+            dimensions = await cards.evaluate_all('''links => links.map(link => {
+                const art = link.querySelector('.csd-tea-art').getBoundingClientRect();
+                const title = link.querySelector('h3').getBoundingClientRect();
+                return [art.width, title.top >= art.bottom - 1 || title.left >= art.right - 1];
+            })''')
+            assert max(size for size, _ in dimensions) <= 190, (width, dimensions)
+            assert max(size for size, _ in dimensions) - min(size for size, _ in dimensions) <= 1, (width, dimensions)
+            assert all(separated for _, separated in dimensions), (width, dimensions)
         await tea.get_by_role('link', name=queen_headline, exact=False).click()
         await page.wait_for_url(fixture['royal'])
         await expect(page.locator('#coverage-latest').get_by_role('link', name='What to Know About the Queen’s Funeral and Burial')).to_be_visible()
         await page.goto(fixture['hub'])
         await expect(page.locator('.msc-hub-hero img')).to_have_count(1)
+        hub_images = page.locator('.msc-hub-hero-art, .msc-hub-story-art')
+        count = await hub_images.count()
+        assert 2 <= count <= 3
         for width in (390, 768, 1440):
             await page.set_viewport_size({'width': width, 'height': 900})
-            await assert_widescreen_frames(page.locator('.msc-hub-hero-art, .msc-hub-story-art'), 2)
+            await assert_widescreen_frames(hub_images, count)
         await expect(page.locator('#coverage-latest').get_by_role('link', name='What Is Confirmed in Nicole Kidman’s Divorce Filing?')).to_be_visible()
         await expect(page.get_by_role('heading', name='Where things stand')).to_be_visible()
         await page.locator('#msc-source-footer summary').click()

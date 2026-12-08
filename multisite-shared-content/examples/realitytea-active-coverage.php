@@ -3,7 +3,9 @@
 return array(
 	'nicole-kidman-keith-urban-divorce' => array(
 		'as_of' => '2025-09-30',
-		'headline' => 'Nicole Kidman Files for Divorce From Keith Urban After 19 Years',
+		'headline' => 'Nicole Kidman’s Dramatic Divorce!',
+		'previous_headline' => 'Nicole Kidman Files for Divorce From Keith Urban After 19 Years',
+		'cover' => 'nicole-kidman-portrait',
 		'status' => 'Divorce filed. Tennessee’s 90-day waiting period begins.',
 		'deck' => 'The divorce petition lands in a Nashville court one day after reports of the couple’s separation.',
 		'overview' => array(
@@ -31,7 +33,8 @@ return array(
 	),
 	'queen-elizabeth-ii-death-and-funeral' => array(
 		'as_of' => '2022-09-16',
-		'headline' => 'Queen Elizabeth II Lies in State as Britain Prepares for Her Funeral',
+		'headline' => 'Britain Prepares for the Queen’s Funeral',
+		'previous_headline' => 'Queen Elizabeth II Lies in State as Britain Prepares for Her Funeral',
 		'status' => 'Public mourning continues ahead of the September 19 state funeral.',
 		'deck' => 'The public is paying its respects at Westminster Hall while preparations continue for the state funeral and burial at Windsor.',
 		'overview' => array(
@@ -57,7 +60,8 @@ return array(
 	),
 	'britney-spears-conservatorship' => array(
 		'as_of' => '2021-09-29',
-		'headline' => 'Britney Spears’s Father Suspended as Court Weighs Ending Conservatorship',
+		'headline' => 'Britney Spears’s Father Suspended From Conservatorship',
+		'previous_headline' => 'Britney Spears’s Father Suspended as Court Weighs Ending Conservatorship',
 		'status' => 'Her father is out as estate conservator. The November hearing is next.',
 		'deck' => 'A judge has suspended James Spears from oversight of Britney Spears’s estate. The court still has to decide whether the conservatorship will end.',
 		'overview' => array(
@@ -83,7 +87,8 @@ return array(
 	),
 	'harry-meghan-royal-exit' => array(
 		'as_of' => '2021-03-07',
-		'headline' => 'Harry and Meghan’s Oprah Interview Puts Their Royal Exit Back in the Spotlight',
+		'headline' => 'Harry and Meghan Speak Out to Oprah',
+		'previous_headline' => 'Harry and Meghan’s Oprah Interview Puts Their Royal Exit Back in the Spotlight',
 		'status' => 'The interview has aired. Buckingham Palace’s response is still pending.',
 		'deck' => 'Harry and Meghan have told Oprah Winfrey why they left working royal life. Their account raises questions the palace has yet to answer.',
 		'overview' => array(
@@ -104,7 +109,8 @@ return array(
 	),
 	'matthew-perry-death-federal-case' => array(
 		'as_of' => '2025-08-18',
-		'headline' => 'Matthew Perry Case Takes a New Turn as Jasveen Sangha Agrees to Plead Guilty',
+		'headline' => 'New Plea Deal in Matthew Perry’s Death',
+		'previous_headline' => 'Matthew Perry Case Takes a New Turn as Jasveen Sangha Agrees to Plead Guilty',
 		'status' => 'Plea agreement announced. The court has yet to sentence Sangha.',
 		'deck' => 'Federal prosecutors say Jasveen Sangha has agreed to plead guilty to five charges, including a count connected to the ketamine supplied before Perry’s death.',
 		'overview' => array(
@@ -127,7 +133,9 @@ return array(
 	),
 	'jen-shah-telemarketing-fraud' => array(
 		'as_of' => '2023-01-06',
-		'headline' => 'Real Housewives Star Jen Shah Sentenced in Federal Fraud Case',
+		'headline' => 'Jen Shah Sentenced to Prison',
+		'previous_headline' => 'Real Housewives Star Jen Shah Sentenced in Federal Fraud Case',
+		'cover' => 'jen-shah-portrait',
 		'status' => 'Sentenced to 78 months. Ordered to report to prison in February.',
 		'deck' => 'A federal judge has sentenced the Real Housewives of Salt Lake City cast member to six and a half years in prison following her guilty plea in a telemarketing fraud case.',
 		'overview' => array(

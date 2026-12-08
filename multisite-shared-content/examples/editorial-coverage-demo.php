@@ -80,7 +80,8 @@ try {
 			$active_articles = array_values( array_filter( $articles, static fn( array $article ): bool => $article[2] <= $snapshot['as_of'] ) );
 			$secondary_art_keys = array_column( $snapshot['articles'], 0 );
 			$sources = array_values( array_intersect_key( $story['sources'], array_flip( array_column( $active_articles, 3 ) ) ) );
-			$cover = $attach( $slug, $story['title'] . ' — editorial illustration' );
+			$cover_key = $snapshot['cover'] ?? $slug;
+			$cover = $attach( $cover_key, $story['title'] . ' — editorial illustration' );
 			$update_art = $attach( $slug . '-update', $story['title'] . ' — context illustration' );
 			$hub = $find( EditorialCoverage::TYPE, $slug );
 			if ( ! $hub ) {
@@ -162,7 +163,7 @@ try {
 				if ( is_wp_error( $result ) ) {
 					throw new RuntimeException( $result->get_error_message() );
 				}
-				update_post_meta( $hub, '_msc_editorial_demo_seeded', 2 );
+				update_post_meta( $hub, '_msc_editorial_demo_seeded', 3 );
 			} elseif ( 1 === $seeded && 'publish' === get_post_status( $hub ) ) {
 				$changes = array();
 				$archive_copy = '<p><em>From the archive · ' . esc_html( $story['period'] ) . '</em></p>' . $paragraphs( $story['overview'] );
@@ -191,7 +192,17 @@ try {
 						update_post_meta( $hub, $meta, $snapshot[ $field ] );
 					}
 				}
-				update_post_meta( $hub, '_msc_editorial_demo_seeded', 2 );
+			}
+			if ( in_array( $seeded, array( 1, 2 ), true ) && 'publish' === get_post_status( $hub ) ) {
+				// Refresh only stock card copy and artwork. Editors may have changed either independently.
+				if ( $snapshot['previous_headline'] === get_post_meta( $hub, EditorialCoverage::PROMO_TITLE, true ) ) {
+					update_post_meta( $hub, EditorialCoverage::PROMO_TITLE, $snapshot['headline'] );
+				}
+				$previous_cover = $cover_key !== $slug ? $find( 'attachment', $slug ) : 0;
+				if ( $previous_cover && $previous_cover === get_post_thumbnail_id( $hub ) ) {
+					update_post_meta( $hub, '_thumbnail_id', $cover );
+				}
+				update_post_meta( $hub, '_msc_editorial_demo_seeded', 3 );
 			}
 			$hubs[] = $hub;
 			WP_CLI::log( get_permalink( $hub ) );
