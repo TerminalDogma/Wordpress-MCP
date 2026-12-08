@@ -7,11 +7,15 @@ if ( $has_art ) {
 	Attribution::collect_html( $args['title'] . ' — background', Attribution::media_html( $background ) );
 }
 ?>
-<section class="csd-frame csd-spotlight" data-home-module="topic-spotlight" aria-labelledby="csd-spotlight-title" style="<?php echo esc_attr( $args['style'] ); ?>">
-	<header class="csd-spotlight-header<?php echo $has_art ? ' has-art' : ''; ?>">
-		<?php if ( $has_art ) { ?>
-			<div class="csd-spotlight-background"><?php echo wp_get_attachment_image( $background['attachment_id'], 'large', false, array( 'alt' => '', 'loading' => 'lazy', 'decoding' => 'async', 'sizes' => '(max-width: 680px) 100vw, 620px' ) ); ?></div>
-		<?php } ?>
+<section class="csd-frame csd-spotlight<?php echo $has_art ? ' has-background' : ''; ?>" data-home-module="topic-spotlight" aria-labelledby="csd-spotlight-title" style="<?php echo esc_attr( $args['style'] ); ?>">
+	<?php if ( $has_art ) { ?>
+		<div class="csd-spotlight-background" aria-hidden="true">
+			<div class="csd-spotlight-crop">
+				<?php echo wp_get_attachment_image( $background['attachment_id'], 'large', false, array( 'alt' => '', 'loading' => 'lazy', 'decoding' => 'async', 'sizes' => '(max-width: 1168px) 100vw, 1120px' ) ); ?>
+			</div>
+		</div>
+	<?php } ?>
+	<header class="csd-spotlight-header">
 		<div class="csd-spotlight-copy">
 			<h2 id="csd-spotlight-title"><?php echo esc_html( Presentation::text( $args['title'] ) ); ?></h2>
 			<?php if ( $args['intro'] ) { ?><p><?php echo esc_html( $args['intro'] ); ?></p><?php } ?>

@@ -84,11 +84,13 @@ final class TopicSpotlight {
 	}
 
 	private static function style( array $settings ): string {
-		return sprintf( '--spot-bg:%s;--spot-text:%s;--spot-x:%d%%;--spot-y:%d%%;--spot-zoom:%.2F;--spot-ratio:%s',
-			sanitize_hex_color( $settings['background'] ) ?: self::DEFAULTS['background'],
-			sanitize_hex_color( $settings['text'] ) ?: self::DEFAULTS['text'],
+		$background = sanitize_hex_color( $settings['background'] ) ?: self::DEFAULTS['background'];
+		$text = sanitize_hex_color( $settings['text'] ) ?: self::DEFAULTS['text'];
+		return sprintf( '--spot-bg:%s;--spot-text:%s;--spot-x:%d%%;--spot-y:%d%%;--spot-zoom:%.2F;--spot-ratio:%s;--spot-copy-opacity:%d%%',
+			$background, $text,
 			(int) $settings['x'], (int) $settings['y'], (int) $settings['zoom'] / 100,
-			isset( self::SHAPES[ $settings['shape'] ] ) ? $settings['shape'] : self::DEFAULTS['shape']
+			isset( self::SHAPES[ $settings['shape'] ] ) ? $settings['shape'] : self::DEFAULTS['shape'],
+			self::copy_opacity( $background, $text )
 		);
 	}
 
@@ -119,14 +121,36 @@ final class TopicSpotlight {
 		return is_string( $input[ $key ] ?? null ) ? $input[ $key ] : '';
 	}
 
-	private static function luminance( string $color ): float {
-		$rgb = str_split( ltrim( $color, '#' ) );
-		$rgb = 3 === count( $rgb ) ? array_map( static fn( string $v ): string => $v . $v, $rgb ) : str_split( ltrim( $color, '#' ), 2 );
-		$linear = array_map( static function ( string $component ): float {
-			$value = hexdec( $component ) / 255;
+	private static function channels( string $color ): array {
+		$hex = ltrim( $color, '#' );
+		if ( 3 === strlen( $hex ) ) { $hex = preg_replace( '/(.)/', '$1$1', $hex ); }
+		return array_map( 'hexdec', str_split( $hex, 2 ) );
+	}
+
+	private static function luminance( array $rgb ): float {
+		$linear = array_map( static function ( float $component ): float {
+			$value = $component / 255;
 			return $value <= 0.04045 ? $value / 12.92 : ( ( $value + 0.055 ) / 1.055 ) ** 2.4;
 		}, $rgb );
 		return 0.2126 * $linear[0] + 0.7152 * $linear[1] + 0.0722 * $linear[2];
+	}
+
+	private static function contrast( float $first, float $second ): float {
+		return ( max( $first, $second ) + 0.05 ) / ( min( $first, $second ) + 0.05 );
+	}
+
+	/** Keep the photo visible and test the small text backings against the least favorable image pixel. */
+	private static function copy_opacity( string $background, string $text ): int {
+		$rgb = self::channels( $background );
+		$ink = self::luminance( self::channels( $text ) );
+		$light_ink = $ink >= self::luminance( $rgb );
+		$pixel = $light_ink ? 255 : 0;
+		foreach ( array( 60, 70, 80, 90, 95 ) as $percent ) {
+			$alpha = $percent / 100;
+			$blend = self::luminance( array_map( static fn( int $channel ): float => $channel * $alpha + $pixel * ( 1 - $alpha ), $rgb ) );
+			if ( $light_ink === ( $ink >= $blend ) && self::contrast( $ink, $blend ) >= 4.5 ) { return $percent; }
+		}
+		return 100;
 	}
 
 	public static function save(): void {
@@ -150,8 +174,7 @@ final class TopicSpotlight {
 			$background = sanitize_hex_color( self::scalar( $input, 'background' ) );
 			$text = sanitize_hex_color( self::scalar( $input, 'text_color' ) );
 			if ( ! $text || ! $background ) { return 'contrast'; }
-			$colors = array( self::luminance( $text ), self::luminance( $background ) );
-			if ( ( max( $colors ) + 0.05 ) / ( min( $colors ) + 0.05 ) < 4.5 ) { return 'contrast'; }
+			if ( self::contrast( self::luminance( self::channels( $text ) ), self::luminance( self::channels( $background ) ) ) < 4.5 ) { return 'contrast'; }
 			$shape = self::scalar( $input, 'crop_shape' );
 			$settings = array(
 				'source' => $source, 'tag' => $tag, 'title' => $title,
