@@ -105,16 +105,23 @@ $release_card = static function ( array $item, bool $weekly = false ) use ( $ide
 	$platforms = array_slice( $item['platforms'] ?? array(), 0, 3 );
 	$kind = $platforms && 'msc_game' === $record['type'] ? implode( ' · ', $platforms ) : $item['kind'];
 	$service = $item['service'] ?? null;
-	$service_below_poster = $weekly && $is_realitytea;
+	$realitytea_week = $weekly && $is_realitytea;
+	$portrait = $realitytea_week ? msc_realitytea_weekly_poster( $record ) : array();
 	$airtime = $item['airtime'] ?? array();
 	$date = isset( $item['date'] ) ? new DateTimeImmutable( $item['date'], wp_timezone() ) : null;
 	?>
 	<li class="csd-release">
 		<a href="<?php echo esc_url( $item['url'] ); ?>">
-			<div class="csd-poster">
-				<?php echo Presentation::image( $record, 'csd-poster-image', 'medium_large' ); Attribution::collect_image( $record ); ?>
+			<div class="csd-poster<?php echo $realitytea_week && ! $portrait ? ' csd-poster--fallback' : ''; ?>">
+				<?php if ( $portrait ) { ?>
+					<img class="csd-poster-image" src="<?php echo esc_url( $portrait['url'] ); ?>" alt="" loading="lazy" decoding="async">
+					<?php Attribution::collect_html( $item['title'] . ' — image', Attribution::media_html( $portrait['reference'] ) ); ?>
+				<?php } else {
+					echo Presentation::image( $record, 'csd-poster-image', 'medium_large' );
+					Attribution::collect_image( $record );
+				} ?>
 				<?php if ( $review ) { ?><span class="csd-score<?php echo $review['award'] ? ' award-' . esc_attr( $review['award'] ) : ''; ?>"><strong><?php echo esc_html( Reviews::number( $review['score'] ) ); ?><small>/10</small></strong><span><?php echo empty( $review['sample'] ) ? 'Review score' : 'Sample score'; ?></span></span><?php } ?>
-				<?php if ( ! $service_below_poster ) { $service_badge( $service ); } ?>
+				<?php if ( ! $realitytea_week ) { $service_badge( $service ); } ?>
 			</div>
 			<?php if ( $date ) { ?>
 				<div class="csd-release-when">
@@ -124,7 +131,7 @@ $release_card = static function ( array $item, bool $weekly = false ) use ( $ide
 			<?php } ?>
 			<h3><?php echo esc_html( $item['title'] ); ?></h3>
 			<span class="csd-release-kind"><?php echo esc_html( $kind ); ?></span>
-			<?php if ( $service_below_poster ) { $service_badge( $service ); } ?>
+			<?php if ( $realitytea_week ) { $service_badge( $service ); } ?>
 		</a>
 	</li>
 	<?php

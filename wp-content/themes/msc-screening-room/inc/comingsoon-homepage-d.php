@@ -1,6 +1,6 @@
 <?php
 use Automattic\Jetpack\Stats\WPCOM_Stats;
-use MSC\{EditorialCoverage, EntityCatalog, Presentation, ReleaseCalendar, Reviews, StreamingServices};
+use MSC\{EditorialCoverage, EntityCatalog, Media, Presentation, ReleaseCalendar, Reviews, StreamingServices};
 
 function msc_network_homepage_identity(): string {
 	$key = get_option( 'msc_site_identity', '' );
@@ -237,6 +237,25 @@ function msc_cs_d_release_title( array $event, ?array $record = null ): ?array {
 	if ( ! $record || '' === $event['show_title'] ) { return null; }
 	$show = Presentation::record( $record['data']['parent_show'] ?? '' );
 	return $show && 'msc_show' === $show['type'] ? $show : null;
+}
+
+/** Reality Tea's weekly rail can use portrait art from the show while the title page uses widescreen key art. */
+function msc_realitytea_weekly_poster( array $record ): array {
+	$data = $record['data'];
+	$references = array_merge( array( $data['poster'] ?? array() ), (array) ( $data['promotional_images'] ?? array() ), array( $data['featured_image'] ?? array() ) );
+	foreach ( $references as $reference ) {
+		if ( empty( $reference['site_id'] ) || empty( $reference['attachment_id'] ) || ! ( $url = Media::url( $reference, 'medium_large' ) ) ) { continue; }
+		switch_to_blog( (int) $reference['site_id'] );
+		try {
+			$size = wp_get_attachment_metadata( (int) $reference['attachment_id'] );
+		} finally {
+			restore_current_blog();
+		}
+		if ( ! empty( $size['width'] ) && $size['width'] < ( $size['height'] ?? 0 ) ) {
+			return array( 'reference' => $reference, 'url' => $url );
+		}
+	}
+	return array();
 }
 
 function msc_cs_d_airtime( array $source, ?array $parent, string $date ): array {

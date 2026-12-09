@@ -100,22 +100,25 @@ Database::lock( 'network-homepage-examples', static function () use ( $site_id )
         $titles = array();
         $original = array();
         $poster_art = array();
-        $prepare_poster = static function ( string $key, string $title, string $legacy_key ) use ( $site_id, $find, $media, &$original, &$poster_art ): void {
+        $portrait_art = array();
+        $prepare_poster = static function ( string $key, string $title, string $legacy_key, string $portrait_key ) use ( $site_id, $find, $media, &$original, &$poster_art, &$portrait_art ): void {
             // Upgrade the seed artwork without overwriting a poster an editor chose.
             $legacy_id = $find( 'attachment', $legacy_key );
             if ( $legacy_id ) {
                 $original[ $key ]['poster'] = array( 'site_id' => $site_id, 'attachment_id' => $legacy_id );
             }
             $poster_art[ $key ] = $media( $key . '-landscape-poster', $title . ' poster' );
+            $portrait_art[ $key ] = $media( $portrait_key, $title . ' portrait poster' );
         };
         foreach ( $shows as $key => list( $title, $synopsis, $day, $person ) ) {
             $original[ $key ] = array( 'excerpt' => $synopsis, 'content' => '<p>' . esc_html( $synopsis ) . '</p>' );
-            $prepare_poster( $key, $title, $key . '-poster' );
+            $prepare_poster( $key, $title, $key . '-poster', $key . '-poster' );
             $titles[ $key ] = $catalog( 'msc_show', array(
                 'slug' => sanitize_title( $title ), 'title' => $title,
                 'genres' => array( 'Reality TV' ), 'premiere_date' => current_datetime()->modify( $day )->format( 'Y-m-d' ),
                 'actors' => $person ? array( $person ) : array(), 'number_of_seasons' => 1,
                 'poster' => $poster_art[ $key ], 'featured_image' => $media( $key, $title . ' publicity still' ),
+                'promotional_images' => array( $portrait_art[ $key ] ),
             ) + $original[ $key ] );
         }
 
@@ -123,22 +126,23 @@ Database::lock( 'network-homepage-examples', static function () use ( $site_id )
         $week = ReleaseCalendar::range( $today->format( 'Y-m' ), 'week', $today->format( 'Y-m-d' ) );
         $last = ( new DateTimeImmutable( $week['end'], wp_timezone() ) )->modify( '-1 day' )->format( 'Y-m-d' );
         $weekly = array(
-            array( 'Reunion Room', 'Hosts and cast members revisit the decisions that changed the season, from the first shared dinner to the final service.', 'reunion', 'reunion-poster', '20:00', 'network', 'Studio Eight' ),
-            array( 'The Final Plate', 'Returning bakers get one last chance to revise a signature dish with the same pantry and a shorter clock.', 'alex-cho', 'alex-cho-poster', '19:30', 'streaming_service', 'Hulu' ),
-            array( 'The Route Reset', 'Former teams take on a fresh course and choose which earlier challenge to attempt again.', 'second-route', 'second-route-poster', '21:00', 'network', 'Fieldhouse TV' ),
+            array( 'Reunion Room', 'Hosts and cast members revisit the decisions that changed the season, from the first shared dinner to the final service.', 'reunion', 'reunion-poster', 'reunion-poster', '20:00', 'network', 'Studio Eight' ),
+            array( 'The Final Plate', 'Returning bakers get one last chance to revise a signature dish with the same pantry and a shorter clock.', 'alex-cho', 'alex-cho-poster', 'the-final-plate-portrait-poster', '19:30', 'streaming_service', 'Hulu' ),
+            array( 'The Route Reset', 'Former teams take on a fresh course and choose which earlier challenge to attempt again.', 'second-route', 'second-route-poster', 'the-route-reset-portrait-poster', '21:00', 'network', 'Fieldhouse TV' ),
         );
-        foreach ( $weekly as $offset => list( $title, $synopsis, $picture, $poster, $airtime, $outlet, $channel ) ) {
+        foreach ( $weekly as $offset => list( $title, $synopsis, $picture, $legacy_poster, $portrait_poster, $airtime, $outlet, $channel ) ) {
             $key = sanitize_title( $title );
             $original[ $key ] = array(
                 'content' => '<p><em>Fictional series and schedule for the network prototype.</em></p><p>' . esc_html( $synopsis ) . '</p>',
                 'excerpt' => $synopsis,
             );
-            $prepare_poster( $key, $title, $poster );
+            $prepare_poster( $key, $title, $legacy_poster, $portrait_poster );
             $titles[ $key ] = $catalog( 'msc_show', array(
                 'slug' => $key, 'title' => $title, 'genres' => array( 'Reality TV' ),
                 'premiere_date' => min( $last, $today->modify( '+' . $offset . ' days' )->format( 'Y-m-d' ) ),
                 'air_time' => $airtime, 'time_zone' => 'America/New_York', $outlet => $channel,
                 'poster' => $poster_art[ $key ], 'featured_image' => $media( $picture, $title . ' publicity still' ),
+                'promotional_images' => array( $portrait_art[ $key ] ),
             ) + $original[ $key ] );
         }
 
@@ -167,6 +171,10 @@ Database::lock( 'network-homepage-examples', static function () use ( $site_id )
                 if ( empty( $data[ $field ] ) || ( $original[ $key ][ $field ] ?? null ) === $data[ $field ] ) {
                     if ( ( $data[ $field ] ?? null ) !== $value && array() !== $value ) { $changes[ $field ] = $value; }
                 }
+            }
+            // Existing editorial galleries take precedence over the new portrait variant.
+            if ( empty( $data['promotional_images'] ) ) {
+                $changes['promotional_images'] = array( $portrait_art[ $key ] );
             }
             if ( $changes ) { $record = $store->update( $record['uuid'], $changes, (int) $record['version'] ); }
             $mapping = $store->mapping( (int) $record['id'] );
