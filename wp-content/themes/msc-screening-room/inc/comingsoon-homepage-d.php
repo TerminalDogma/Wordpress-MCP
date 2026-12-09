@@ -328,6 +328,7 @@ function msc_cs_d_week_cards( array $events, string $release_type, string $nearb
 	} );
 	$items = array();
 	$is_game = 'msc_game' === $release_type;
+	$use_portraits = 'f' === msc_network_homepage_identity();
 	foreach ( $events as $event ) {
 		$included = match ( $event['type'] ) {
 			'msc_movie' => 'msc_movie' === $release_type && 'streaming_release_date' === $event['field'],
@@ -341,7 +342,9 @@ function msc_cs_d_week_cards( array $events, string $release_type, string $nearb
 		if ( ! $record || ! \MSC\NetworkSites::show_in_catalog( $record ) ) { continue; }
 		$key = $record['uuid'];
 		if ( ! $is_game && ! $nearby_from ) { $key .= ':' . $event['date']; }
-		if ( isset( $items[ $key ] ) || ( $nearby_from && ! Presentation::artwork( $record, 'medium_large' ) ) ) { continue; }
+		if ( isset( $items[ $key ] ) ) { continue; }
+		$portrait = $use_portraits ? msc_realitytea_weekly_poster( $record ) : array();
+		if ( $nearby_from && ! $portrait && ! Presentation::artwork( $record, 'medium_large' ) ) { continue; }
 		$parent = 'msc_episode' === $source['type'] ? $record : null;
 		$kind = $event['kind'];
 		if ( $parent ) {
@@ -356,6 +359,7 @@ function msc_cs_d_week_cards( array $events, string $release_type, string $nearb
 			'kind' => $kind,
 			'url' => Presentation::url( $record ),
 			'record' => $record,
+			'portrait' => $portrait,
 			'service' => $is_game ? null : msc_cs_d_week_outlet( $source, $parent, $event['services'] ),
 			'airtime' => $is_game ? array() : msc_cs_d_airtime( $source, $parent, $event['date'] ),
 			'platforms' => $event['platforms'],

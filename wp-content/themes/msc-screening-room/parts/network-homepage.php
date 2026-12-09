@@ -106,7 +106,7 @@ $release_card = static function ( array $item, bool $weekly = false ) use ( $ide
 	$kind = $platforms && 'msc_game' === $record['type'] ? implode( ' · ', $platforms ) : $item['kind'];
 	$service = $item['service'] ?? null;
 	$realitytea_week = $weekly && $is_realitytea;
-	$portrait = $realitytea_week ? msc_realitytea_weekly_poster( $record ) : array();
+	$portrait = $item['portrait'] ?? array();
 	$airtime = $item['airtime'] ?? array();
 	$date = isset( $item['date'] ) ? new DateTimeImmutable( $item['date'], wp_timezone() ) : null;
 	?>
