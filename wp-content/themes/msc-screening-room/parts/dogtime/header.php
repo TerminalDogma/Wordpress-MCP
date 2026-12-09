@@ -40,7 +40,18 @@ $social = array(
 ?>
 <!doctype html>
 <html <?php language_attributes(); ?>>
-<head><meta charset="<?php bloginfo( 'charset' ); ?>"><meta name="viewport" content="width=device-width, initial-scale=1"><?php wp_head(); ?></head>
+<head><meta charset="<?php bloginfo( 'charset' ); ?>"><meta name="viewport" content="width=device-width, initial-scale=1"><?php wp_head(); ?>
+    <noscript><style>
+            :is([data-dogtime-menu], [data-dogtime-search], [data-dogtime-close]) { display: none; }
+            #dogtime-search-form { display: flex; position: static; grid-area: auto / 1 / auto / -1; transform: none; width: 100%; }
+            @media (max-width: 1249px) {
+                .xe-site-header__nav { grid-area: auto / 1 / auto / -1; justify-self: stretch; }
+                #xe-header-main-nav { position: static; flex-flow: row wrap; width: 100%; height: auto; padding: 0;
+                    visibility: visible; opacity: 1; overflow: visible; border: 0; box-shadow: none; }
+                #xe-header-main-nav > .menu-item { width: auto; }
+            }
+        </style></noscript>
+</head>
 <body <?php body_class( 'dogtime-site' ); ?> data-identity="e">
 <?php wp_body_open(); ?>
 <div id="page" class="site">

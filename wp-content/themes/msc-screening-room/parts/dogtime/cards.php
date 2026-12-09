@@ -1,6 +1,7 @@
 <?php
 $carousel = 'carousel' === $args['layout'];
 $label = $args['label'];
+$priority = ! empty( $args['priority'] );
 $id = wp_unique_id( 'dogtime-cards-' );
 ?>
 <section class="wp-block-xwp-curated-content is-layout-<?php echo esc_attr( $args['layout'] ); ?> <?php echo $label ? 'has-title ' : ''; ?>dogtime-collection<?php echo $carousel ? ' is-style-spacing-medium-const has-scrolling' : ' is-style-spacing-huge'; ?>" <?php if ( $label ) : ?>aria-labelledby="<?php echo esc_attr( $id ); ?>-title"<?php endif; ?>>
@@ -15,6 +16,10 @@ $id = wp_unique_id( 'dogtime-cards-' );
         </div>
     <?php endif; ?>
     <div class="wp-block-xwp-curated-content__cards wp-block-xwp-curated-content__scroll-row" id="<?php echo esc_attr( $id ); ?>"<?php if ( $carousel ) : ?> tabindex="0" aria-label="<?php echo esc_attr( $label ); ?>"<?php endif; ?>>
-        <?php foreach ( $args['posts'] as $card_post ) { msc_dogtime_story( $card_post, true, $args['excerpt'] ); } ?>
+        <?php foreach ( $args['posts'] as $card_post ) {
+            $lead = $priority && has_post_thumbnail( $card_post );
+            msc_dogtime_story( $card_post, true, $args['excerpt'], $lead );
+            if ( $lead ) { $priority = false; }
+        } ?>
     </div>
 </section>

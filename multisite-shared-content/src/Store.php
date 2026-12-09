@@ -67,6 +67,17 @@ final class Store {
 		$id = $wpdb->get_var( $wpdb->prepare( 'SELECT record_id FROM ' . Database::table( 'maps' ) . ' WHERE site_id=%d AND post_id=%d', $site ?? get_current_blog_id(), $post ) );
 		return $id ? $this->get( (int) $id ) : null;
 	}
+	/** Look up native post mappings together when rendering a list of public posts. */
+	public function record_ids_for_posts( array $posts ): array {
+		if ( ! $posts ) { return array(); }
+		global $wpdb;
+		$placeholders = implode( ',', array_fill( 0, count( $posts ), '%d' ) );
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			'SELECT post_id,record_id FROM ' . Database::table( 'maps' ) . " WHERE site_id=%d AND post_id IN ($placeholders)",
+			get_current_blog_id(), ...array_values( $posts )
+		), ARRAY_A );
+		return array_column( $rows, 'record_id', 'post_id' );
+	}
 	public function overrides( int $id, ?int $site = null ): array {
 		global $wpdb; $result = array();
 		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT field,value FROM ' . Database::table( 'overrides' ) . ' WHERE record_id=%d AND site_id=%d', $id, $site ?? get_current_blog_id() ), ARRAY_A );

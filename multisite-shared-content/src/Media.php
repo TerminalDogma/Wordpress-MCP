@@ -61,4 +61,17 @@ final class Media {
 		finally { restore_current_blog(); }
 		return $url ?: (string) apply_filters( 'msc_media_fallback_url', '', $ref );
 	}
+
+	/** Render responsive metadata on the site that owns a resolved image. */
+	public static function image_markup( array $ref, string $size, array $attributes ): string {
+		$id = (int) ( $ref['attachment_id'] ?? 0 );
+		$owner = (int) ( $ref['site_id'] ?? 0 );
+		if ( ! $id || ! $owner ) { return ''; }
+		if ( get_current_blog_id() === $owner ) { return wp_get_attachment_image( $id, $size, false, $attributes ); }
+		$site = get_site( $owner );
+		if ( ! $site || (int) $site->network_id !== get_current_network_id() || $site->deleted || $site->archived ) { return ''; }
+		switch_to_blog( $owner );
+		try { return wp_get_attachment_image( $id, $size, false, $attributes ); }
+		finally { restore_current_blog(); }
+	}
 }

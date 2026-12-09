@@ -57,9 +57,12 @@ function msc_cs_preview_format( WP_Post $story ): string {
 	};
 }
 
-function msc_cs_preview_art( WP_Post $story, bool $priority = false ): void {
+function msc_cs_preview_art( WP_Post $story, bool $priority = false, string $sizes = '' ): void {
 	if ( has_post_thumbnail( $story ) ) {
-		echo get_the_post_thumbnail( $story, 'large', array( 'class' => 'cs-art', 'alt' => '', 'loading' => $priority ? 'eager' : 'lazy' ) );
+		$attributes = array( 'class' => 'cs-art', 'alt' => '', 'loading' => $priority ? 'eager' : 'lazy' );
+		if ( $priority ) { $attributes['fetchpriority'] = 'high'; }
+		if ( '' !== $sizes ) { $attributes['sizes'] = $sizes; }
+		echo get_the_post_thumbnail( $story, 'large', $attributes );
 		return;
 	}
 	$art = msc_cs_preview_meta( $story, 'art' );
@@ -67,7 +70,8 @@ function msc_cs_preview_art( WP_Post $story, bool $priority = false ): void {
 	if ( ! $url ) { return; }
 	$attrs = ' width="508" height="508"';
 	if ( 'meridian' === $art ) {
-		$attrs = ' width="1440" height="960" srcset="' . esc_attr( dirname( $url ) . '/meridian-small.webp 760w, ' . $url . ' 1440w' ) . '" sizes="(max-width: 680px) 94vw, (max-width: 1200px) 70vw, 900px"';
+		$sizes = $sizes ?: '(max-width: 680px) 94vw, (max-width: 1200px) 70vw, 900px';
+		$attrs = ' width="1440" height="960" srcset="' . esc_attr( dirname( $url ) . '/meridian-small.webp 760w, ' . $url . ' 1440w' ) . '" sizes="' . esc_attr( $sizes ) . '"';
 	}
 	echo '<img class="cs-art cs-art--' . esc_attr( $art ) . '" src="' . esc_url( $url ) . '" alt="" decoding="async" ' . ( $priority ? 'fetchpriority="high"' : 'loading="lazy"' ) . $attrs . '>';
 }

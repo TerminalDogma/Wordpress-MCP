@@ -22,9 +22,34 @@ try {
         $episode_model = CatalogArchive::build( array( 'msc_episode' ), array( 'catalog_q' => $prefix, 'catalog_facet' => $show['uuid'] ) ); ar_check( 1 === count( $episode_model['records'] ) && isset( $episode_model['facets'][ $show['uuid'] ] ), 'Episode catalogs provide a published parent-Show filter' );
         $person_model = CatalogArchive::build( array( 'msc_person' ), array( 'catalog_q' => $prefix, 'catalog_facet' => 'Director' ) ); ar_check( 'people' === $person_model['spec']['layout'] && count( $person_model['records'] ) === 1, 'People use profession filtering and the portrait directory model' );
         ob_start(); msc_archive_card( $model['records'][0] ); $html = ob_get_clean(); ar_check( ! str_contains( $html, $excerpt ) && ! str_contains( $html, $description ) && str_contains( $html, 'PG-13' ) && str_contains( $html, '91 min' ), 'Movie cards show useful metadata without rendering excerpts or descriptions' );
+        $block = array( 'blockName' => 'msc/record', 'attrs' => array( 'uuid' => $hidden[2]['uuid'] ), 'innerBlocks' => array(), 'innerHTML' => '', 'innerContent' => array() );
+        add_filter( 'post_password_required', '__return_false' );
+        try { ar_check( '' === render_block( $block ), 'A protected record never renders in a public embed, even for a viewer who unlocked it' ); }
+        finally { remove_filter( 'post_password_required', '__return_false' ); }
     } );
     ar_at( $sites['b'], static function () use ( $prefix ) { $model = CatalogArchive::build( array( 'msc_movie' ), array( 'catalog_q' => $prefix . ' Local', 'catalog_year' => '2095', 'catalog_facet' => 'Mystery' ) ); ar_check( 1 === count( $model['records'] ) && '2095-03-04' === $model['records'][0]['catalog_date'], 'Archive search, dates and facets respect local overrides on Site B' ); } );
     ar_at( $sites['d'], static function () use ( $prefix, $game, $pc, $tag ) { $model = CatalogArchive::build( array( 'msc_game' ), array( 'catalog_q' => $prefix, 'catalog_year' => '2094' ) ); ar_check( array( $game['uuid'] ) === array_column( $model['records'], 'uuid' ) && array( 'PlayStation 5' ) === $model['records'][0]['data']['platforms'], 'Sony archives use the projected Sony release year and platform labels' ); ar_check( ! isset( $model['facets'][ 'PC_ONLY_' . $tag ] ) && ! isset( $model['platforms']['PC (Microsoft Windows)'] ), 'Stale native PC projections cannot leak titles or options after a policy change' ); } );
+    ar_at( $sites['d'], static function () use ( $game, $pc ) {
+        Plugin::register_posts();
+        $id = msc_local_post_id( $pc['uuid'] );
+        $allowed = msc_local_post_id( $game['uuid'] );
+        $request = static function ( string $route, array $params = array() ): WP_REST_Response {
+            $query = new WP_REST_Request( 'GET', $route );
+            $query->set_query_params( $params );
+            return rest_do_request( $query );
+        };
+        $user = get_current_user_id();
+        wp_set_current_user( 0 );
+        try {
+            ar_check( '' === render_block( array( 'blockName' => 'msc/record', 'attrs' => array( 'uuid' => $pc['uuid'] ), 'innerBlocks' => array(), 'innerHTML' => '', 'innerContent' => array() ) ), 'A stale PC-only projection cannot appear in a Sony-site embed' );
+            ar_check( 404 === $request( '/wp/v2/msc_game/' . $id )->get_status() && 200 === $request( '/wp/v2/msc_game/' . $allowed )->get_status(), 'Native REST single-item reads honor the current Sony policy' );
+            ar_check( 404 === $request( '/wp/v2/msc_game/00' . $id )->get_status() && 404 === $request( '/wp/v2/msc_game/' . $allowed, array( 'id' => $id ) )->get_status(), 'Native REST checks the same normalized post identity as WordPress core' );
+            $collection = $request( '/wp/v2/msc_game', array( 'include' => array( $id, $allowed ) ) );
+            $search = $request( '/wp/v2/search', array( 'subtype' => array( 'msc_game' ), 'include' => array( $id, $allowed ) ) );
+            ar_check( array( $allowed ) === array_column( $collection->get_data(), 'id' ) && array( $allowed ) === array_column( $search->get_data(), 'id' ), 'Native REST collections and search omit stale PC-only projections' );
+        } finally { wp_set_current_user( $user ); }
+        ar_check( 200 === $request( '/wp/v2/msc_game/' . $id, array( 'context' => 'edit' ) )->get_status(), 'Authorized native REST edit context still reads the projection' );
+    } );
     foreach ( $entities as $type => $entity ) { ar_at( in_array( $type, array( 'msc_developer', 'msc_publisher', 'msc_console' ), true ) ? $sites['c'] : $sites['a'], static function () use ( $type, $prefix ) { $model = CatalogArchive::build( array( $type ), array( 'catalog_q' => $prefix ) ); ar_check( 1 === count( $model['records'] ) && in_array( $model['spec']['layout'], array( 'directory', 'hardware' ), true ), 'Entity catalogs have an appropriate directory or hardware model' ); } ); }
 } finally { wp_set_current_user( 1 ); NetworkSites::apply( $saved ); }
 WP_CLI::success( $GLOBALS['ar_checks'] . ' archive filtering, privacy, projection and excerpt-preservation checks passed.' );

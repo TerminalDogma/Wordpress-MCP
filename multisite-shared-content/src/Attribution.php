@@ -22,7 +22,9 @@ final class Attribution {
         return $html . '</span>';
     }
     public static function render( array $record, ?array $fields = null ): string {
-        $global = Plugin::store()->get( $record['id'] ); $provenance = $global['data']['additional_metadata']['open_import']['fields'] ?? array(); $sources = array();
+        // Versioned records include their complete global data. Archive projections omit provenance.
+        $global = isset( $record['version'], $record['global'] ) ? $record['global'] : ( Plugin::store()->get( $record['id'] )['data'] ?? array() );
+        $provenance = $global['additional_metadata']['open_import']['fields'] ?? array(); $sources = array();
         foreach ( $provenance as $field => $entry ) {
             if ( $fields && ! in_array( $field, $fields, true ) || ! array_key_exists( $field, $record['data'] ) || ! is_array( $entry ) || ! isset( $entry['hash'], $entry['source'] ) || $entry['hash'] !== OpenImport::hash( $record['data'][ $field ] ) ) { continue; }
             $source = $entry['source']; $sources[ OpenImport::hash( $source ) ] = $source;

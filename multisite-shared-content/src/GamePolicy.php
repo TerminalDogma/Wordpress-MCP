@@ -32,7 +32,41 @@ final class GamePolicy {
         elseif ( ! array_key_exists( 'release_date', $record['overrides'] ?? array() ) && ! $dates && ! empty( $record['global']['release_dates'] ?? $record['data']['release_dates'] ) ) { $d['release_date'] = ''; }
         return $record;
     }
+    /** Check live membership while projections are being synchronized after a policy change. */
+    private static function accepts_native_post( \WP_Post $post ): bool {
+        if ( ! in_array( $post->post_type, array( 'msc_game', 'msc_console' ), true ) ) { return true; }
+        $linked = Plugin::store()->by_post( (int) $post->ID );
+        $record = $linked ? Plugin::store()->resolved( (int) $linked['id'] ) : null;
+        return $record && 'active' === $record['state'] && self::accepts( $record );
+    }
+    private static function guard_native_rest(): void {
+        add_filter( 'rest_request_before_callbacks', static function ( $response, array $handler, \WP_REST_Request $request ) {
+            if ( is_wp_error( $response ) || 'edit' === $request['context'] || ! in_array( $request->get_method(), array( 'GET', 'HEAD' ), true ) ||
+                ! preg_match( '~^/wp/v2/(msc_game|msc_console)/[0-9]+/?$~iD', $request->get_route(), $match ) || 'all' === self::mode() ) {
+                return $response;
+            }
+            $id = (int) $request['id'];
+            $post = $id > 0 ? get_post( $id ) : null;
+            return $post && strtolower( $match[1] ) === $post->post_type && ! self::accepts_native_post( $post )
+                ? new \WP_Error( 'rest_post_invalid_id', 'Invalid post ID.', array( 'status' => 404 ) )
+                : $response;
+        }, 10, 3 );
+        $mark_query = static function ( array $args, \WP_REST_Request $request ): array {
+            if ( ( '/wp/v2/search' === strtolower( rtrim( $request->get_route(), '/' ) ) || 'edit' !== $request['context'] ) && 'all' !== self::mode() ) {
+                $args['msc_public_rest_platform_policy'] = true;
+            }
+            return $args;
+        };
+        foreach ( array( 'rest_msc_game_query', 'rest_msc_console_query', 'rest_post_search_query' ) as $hook ) {
+            add_filter( $hook, $mark_query, 10, 2 );
+        }
+        add_filter( 'posts_results', static function ( array $posts, \WP_Query $query ): array {
+            // Keep the core pagination counts during sync, but do not include stale titles in the response.
+            return $query->get( 'msc_public_rest_platform_policy' ) ? array_values( array_filter( $posts, array( self::class, 'accepts_native_post' ) ) ) : $posts;
+        }, 10, 2 );
+    }
     public static function boot(): void {
+        self::guard_native_rest();
         add_action( 'template_redirect', static function () {
             if ( ! is_singular() ) { return; } $type = get_post_type(); if ( ! isset( Schema::all()[ $type ] ) ) { return; }
             $r = Plugin::store()->by_post( get_queried_object_id() );

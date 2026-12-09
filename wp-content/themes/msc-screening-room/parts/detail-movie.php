@@ -63,7 +63,7 @@ $hero_scores = $research ? array_filter( $scores, static fn( $row ) => 'editoria
 
     <header class="movie-hero">
         <div class="hero-art">
-            <?php echo Presentation::image( $record, 'movie-poster' ); Attribution::collect_image( $record ); ?>
+            <?php echo Presentation::image( $record, 'movie-poster', 'medium_large', '', '(max-width: 360px) 104px, (max-width: 680px) 85px, (max-width: 810px) 144px, 160px' ); Attribution::collect_image( $record ); ?>
             <?php if ( $review ) { echo ReviewScores::badge_row( $sample_review ? array_replace( $review, array( 'name' => 'Sample review score' ) ) : $review ); } ?>
         </div>
         <div class="movie-hero-copy">

@@ -21,7 +21,7 @@ $logo_base = get_template_directory_uri() . '/assets/network/logo-';
 				<li><a class="csd-network-story" href="<?php echo esc_url( get_permalink( $post_record ) ); ?>" rel="external">
 					<?php if ( $thumbnail || $demo_art || $preview_art ) { ?>
 						<span class="csd-story-art csd-network-art" aria-hidden="true">
-							<?php if ( $thumbnail ) { echo $thumbnail; } elseif ( $demo_art ) { msc_news_art( $post_record ); } else { ?>
+							<?php if ( $thumbnail ) { echo $thumbnail; } elseif ( $demo_art ) { msc_news_art( $post_record, 'csd-demo-art', '80px' ); } else { ?>
 								<img src="<?php echo esc_url( $preview_art ); ?>" alt="" loading="lazy" decoding="async">
 							<?php } ?>
 						</span>

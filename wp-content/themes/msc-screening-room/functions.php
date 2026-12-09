@@ -45,7 +45,8 @@ add_action( 'wp_enqueue_scripts', static function () {
 }, 30 );
 add_action( 'wp_enqueue_scripts', static function () {
     if ( msc_screen_movie_view() || is_singular( 'msc_show' ) ) {
-        wp_enqueue_style( 'msc-title-details', get_template_directory_uri() . '/assets/title-details.css', array( 'msc-reviews' ), MSC_VERSION );
+        $asset = '/assets/title-details.css';
+        wp_enqueue_style( 'msc-title-details', get_template_directory_uri() . $asset, array( 'msc-reviews' ), (string) filemtime( get_template_directory() . $asset ) );
     }
 }, 30 );
 add_action( 'wp_enqueue_scripts', static function () {
@@ -56,7 +57,12 @@ add_action( 'wp_enqueue_scripts', static function () {
     if ( $movie ) { wp_enqueue_script( 'msc-movies', get_template_directory_uri() . '/assets/movies.js', array(), MSC_VERSION, true ); }
 }, 35 );
 add_action( 'after_setup_theme', static function () { add_theme_support( 'title-tag' ); add_theme_support( 'post-thumbnails' ); add_theme_support( 'html5', array( 'search-form', 'gallery', 'caption', 'style', 'script' ) ); } );
-add_action( 'wp_enqueue_scripts', static function () { if ( msc_dogtime_site() ) { return; } wp_enqueue_style( 'screening-room', get_stylesheet_uri(), array(), '2.10.4' ); $stylesheet = '/assets/network.css'; wp_enqueue_style( 'network-presentation', get_template_directory_uri() . $stylesheet, array( 'screening-room' ), (string) filemtime( get_template_directory() . $stylesheet ) ); wp_enqueue_script( 'network-presentation', get_template_directory_uri() . '/assets/network.js', array(), '2.10.4', true ); } );
+add_action( 'wp_enqueue_scripts', static function () {
+    if ( msc_dogtime_site() ) { return; }
+    $stylesheet = '/assets/network.css';
+    wp_enqueue_style( 'screening-room', get_stylesheet_uri(), array(), (string) filemtime( get_stylesheet_directory() . '/style.css' ) );
+    wp_enqueue_style( 'network-presentation', get_template_directory_uri() . $stylesheet, array( 'screening-room' ), (string) filemtime( get_template_directory() . $stylesheet ) );
+} );
 function msc_screen_identity(): array { return class_exists( '\MSC\Presentation' ) ? \MSC\Presentation::identity() : array( 'name' => get_bloginfo( 'name' ), 'label' => 'Catalog', 'tagline' => get_bloginfo( 'description' ) ); }
 function msc_screen_record(): ?array { $r = function_exists( 'msc_from_post' ) ? msc_from_post( get_the_ID() ) : null; return $r ? \MSC\Presentation::record( $r['id'] ) : null; }
 function msc_screen_genre( string $genre, string $type ): string {
@@ -106,7 +112,21 @@ function msc_network_switcher(): void {
     foreach ( get_sites( array( 'number' => 100 ) ) as $site ) { $key = \MSC\NetworkSites::key( $site->path ); if ( $key ) { echo '<a href="' . esc_url( get_home_url( (int) $site->blog_id, '/' ) ) . '"' . ( (int) $site->blog_id === get_current_blog_id() ? ' aria-current="page"' : '' ) . '>Site ' . esc_html( strtoupper( $key ) ) . '</a>'; } }
 }
 function msc_news_category_url( string $name ): string { $term = get_term_by( 'slug', sanitize_title( $name ), 'category' ); return $term ? (string) get_category_link( $term->term_id ) : add_query_arg( 's', $name, home_url( '/' ) ); }
-function msc_news_art( WP_Post $post, string $class = '' ): void { $art = min( 7, max( 0, (int) get_post_meta( $post->ID, '_msc_demo_art', true ) ) ); echo '<span class="news-art art-' . $art . ' ' . esc_attr( $class ) . '" role="img" aria-label="Original artwork for ' . esc_attr( $post->post_title ) . '"></span>'; }
+function msc_news_art( WP_Post $post, string $class = '', string $sizes = '', bool $priority = false ): void {
+    $art = min( 7, max( 0, (int) get_post_meta( $post->ID, '_msc_demo_art', true ) ) );
+    if ( '' === $sizes ) {
+        echo '<span class="news-art art-' . $art . ' ' . esc_attr( $class ) . '" role="img" aria-label="Original artwork for ' . esc_attr( $post->post_title ) . '"></span>';
+        return;
+    }
+
+    // The individual tiles keep small cards from downloading both full editorial sprites.
+    $base = get_template_directory_uri() . '/assets/network/editorial-card-' . $art . '-';
+    $srcset = array_map( static fn( int $width ): string => $base . $width . '.webp ' . $width . 'w', array( 240, 480, 800 ) );
+    printf( '<img class="%s" src="%s" srcset="%s" sizes="%s" width="800" height="450" alt="" decoding="async" %s>',
+        esc_attr( $class ), esc_url( $base . '480.webp' ), esc_attr( implode( ', ', $srcset ) ),
+        esc_attr( $priority ? $sizes : 'auto, ' . $sizes ), $priority ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'
+    );
+}
 function msc_news_card( WP_Post $post, string $class = '', bool $score = false ): void {
     $category = get_the_category( $post->ID ); $label = get_post_meta( $post->ID, '_msc_release_page_key', true ) ? 'Release guide' : ( $category[0]->name ?? 'News' );
     echo '<article class="news-card ' . esc_attr( $class ) . '"><a href="' . esc_url( get_permalink( $post ) ) . '"><div class="news-art-wrap">';

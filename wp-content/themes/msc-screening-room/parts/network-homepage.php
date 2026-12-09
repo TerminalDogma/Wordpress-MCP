@@ -68,7 +68,9 @@ if ( $preview ) {
 $label_for = static function ( WP_Post $post ): string {
 	return msc_cs_preview_meta( $post, 'label' ) ?: ( get_the_category( $post->ID )[0]->name ?? '' );
 };
-$story_card = static function ( WP_Post $post, string $layout, int $rank = 0 ) use ( $label_for ): void {
+$grid_sizes = '(max-width: 360px) calc(100vw - 30px), (max-width: 650px) calc(50vw - 22px), (max-width: 1168px) calc(33.33vw - 27px), 363px';
+$list_sizes = '(max-width: 650px) 30vw, 192px';
+$story_card = static function ( WP_Post $post, string $layout, string $sizes, int $rank = 0, bool $priority = false ) use ( $label_for ): void {
 	$label = $label_for( $post );
 	$lead = 'trending' === $layout && 1 === $rank;
 	$byline = $lead ? msc_cs_preview_meta( $post, 'byline' ) ?: get_the_author_meta( 'display_name', $post->post_author ) : '';
@@ -78,9 +80,9 @@ $story_card = static function ( WP_Post $post, string $layout, int $rank = 0 ) u
 			<div class="csd-story-art">
 				<?php
 				if ( ! has_post_thumbnail( $post ) && get_post_meta( $post->ID, '_msc_network_demo_slug', true ) ) {
-					msc_news_art( $post );
+					msc_news_art( $post, 'csd-demo-art', $sizes, $priority );
 				} else {
-					msc_cs_preview_art( $post, $lead );
+					msc_cs_preview_art( $post, $priority, $sizes );
 				}
 				?>
 				<?php if ( $rank ) { ?><span class="csd-rank">#<?php echo esc_html( $rank ); ?></span><?php } ?>
@@ -175,15 +177,27 @@ $sections = array(
 	},
 );
 $sections['trending'] = static function () use ( $trending, $story_card ): void {
-	if ( $trending['posts'] ) { ?>
+	$count = count( $trending['posts'] );
+	if ( $count ) {
+		$lead_sizes = match ( $count ) {
+			1 => '(max-width: 650px) calc(100vw - 30px), (max-width: 1168px) calc(100vw - 48px), 1120px',
+			2 => '(max-width: 650px) calc(100vw - 30px), (max-width: 1168px) calc(50vw - 29px), 555px',
+			default => '(max-width: 650px) calc(100vw - 30px), (max-width: 850px) calc(100vw - 48px), (max-width: 1168px) calc(66.67vw - 38px), 747px',
+		};
+		$other_sizes = '(max-width: 650px) calc(100vw - 30px), (max-width: 850px) calc(50vw - 29px), (max-width: 1168px) calc(33.33vw - 21px), 368px';
+		?>
 	<section class="csd-trending" aria-labelledby="csd-trending-title">
 		<div class="csd-frame">
 			<div class="csd-trending-heading">
 				<h2 id="csd-trending-title"><?php echo esc_html( $trending['title'] ); ?></h2>
 				<?php if ( $trending['label'] ) { ?><span><?php echo esc_html( $trending['label'] ); ?></span><?php } ?>
 			</div>
-			<div class="csd-trending-grid" data-count="<?php echo esc_attr( count( $trending['posts'] ) ); ?>">
-				<?php foreach ( $trending['posts'] as $index => $post ) { $story_card( $post, 'trending', $trending['label'] ? $index + 1 : 0 ); } ?>
+			<div class="csd-trending-grid" data-count="<?php echo esc_attr( $count ); ?>">
+				<?php foreach ( $trending['posts'] as $index => $post ) {
+					$first = 0 === $index;
+					$sizes = $first || 2 === $count ? $lead_sizes : $other_sizes;
+					$story_card( $post, 'trending', $sizes, $trending['label'] ? $index + 1 : 0, $first );
+				} ?>
 			</div>
 		</div>
 	</section>
@@ -204,17 +218,17 @@ $sections['releases'] = static function () use ( $releases, $settings, $release_
 	</section>
 	<?php }
 };
-$sections['featured'] = static function () use ( $featured, $story_card ): void {
+$sections['featured'] = static function () use ( $featured, $story_card, $grid_sizes ): void {
 	if ( $featured ) { ?>
 	<section id="featured" class="csd-frame csd-editorial" aria-labelledby="csd-featured-title">
 		<h2 id="csd-featured-title">Featured</h2>
 		<div class="csd-story-grid csd-featured-grid" data-count="<?php echo esc_attr( count( $featured ) ); ?>">
-			<?php foreach ( $featured as $post ) { $story_card( $post, 'grid' ); } ?>
+			<?php foreach ( $featured as $post ) { $story_card( $post, 'grid', $grid_sizes ); } ?>
 		</div>
 	</section>
 	<?php }
 };
-$sections['latest'] = static function () use ( $latest, $story_card ): void {
+$sections['latest'] = static function () use ( $latest, $story_card, $grid_sizes, $list_sizes ): void {
 	if ( ! $latest ) {
 		return;
 	}
@@ -222,12 +236,12 @@ $sections['latest'] = static function () use ( $latest, $story_card ): void {
 	<section id="latest" class="csd-frame csd-editorial" aria-labelledby="csd-latest-title">
 		<h2 id="csd-latest-title">Latest</h2>
 		<div class="csd-story-grid">
-			<?php foreach ( array_slice( $latest, 0, 6 ) as $post ) { $story_card( $post, 'grid' ); } ?>
+			<?php foreach ( array_slice( $latest, 0, 6 ) as $post ) { $story_card( $post, 'grid', $grid_sizes ); } ?>
 		</div>
 		<?php if ( count( $latest ) > 6 ) { ?>
 		<section class="csd-more" aria-labelledby="csd-more-title">
 			<h2 id="csd-more-title">More</h2>
-			<?php foreach ( array_slice( $latest, 6 ) as $post ) { $story_card( $post, 'list' ); } ?>
+			<?php foreach ( array_slice( $latest, 6 ) as $post ) { $story_card( $post, 'list', $list_sizes ); } ?>
 		</section>
 		<?php } ?>
 	</section>

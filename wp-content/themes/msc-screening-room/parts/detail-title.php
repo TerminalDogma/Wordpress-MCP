@@ -5,6 +5,9 @@ $record = $args['record'];
 $data = $record['data'];
 $title = $data['title'];
 $is_movie = 'msc_movie' === $record['type'];
+$poster_sizes = 'f' === get_option( 'msc_site_identity' ) && ! $is_movie
+    ? '(max-width: 760px) calc(100vw - 64px), 440px'
+    : '(max-width: 330px) 86px, (max-width: 492px) 26vw, (max-width: 760px) 128px, (max-width: 1129px) 17vw, 192px';
 $archive = get_post_type_archive_link( $record['type'] );
 $capture = static function ( callable $render ): string {
     ob_start();
@@ -55,7 +58,7 @@ $has_sidebar = $metadata || $website || $franchises || $timelines;
 
     <header class="screen-title-hero">
         <div class="hero-art">
-            <?php echo Presentation::image( $record, 'screen-title-poster' ); ?>
+            <?php echo Presentation::image( $record, 'screen-title-poster', 'medium_large', '', $poster_sizes ); ?>
             <?php echo ReviewScores::badge( $record ); Attribution::collect_image( $record ); ?>
         </div>
         <div class="hero-copy">

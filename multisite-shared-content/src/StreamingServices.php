@@ -3,6 +3,8 @@ namespace MSC;
 
 /** Published service entries and portable logo assets; no public API requests. */
 final class StreamingServices {
+    private static array $directories = array();
+
     public static function brands(): array {
         return array(
             'netflix' => array( 'Netflix', 'https://www.netflix.com/', array() ),
@@ -18,14 +20,18 @@ final class StreamingServices {
     public static function name( string $name ): string { return mb_strtolower( preg_replace( '/\s+/u', ' ', trim( $name ) ) ); }
     public static function directory(): array {
         if ( ! Schema::enabled( 'msc_streaming' ) ) { return array(); }
+        $scope = Presentation::public_render_scope();
+        if ( '' !== $scope && isset( self::$directories[ $scope ] ) ) { return self::$directories[ $scope ]; }
         $out = array();
         $posts = get_posts( array( 'post_type' => 'msc_streaming', 'post_status' => 'publish', 'posts_per_page' => -1, 'orderby' => 'title', 'order' => 'ASC', 'has_password' => false ) );
+        $ids = Plugin::store()->record_ids_for_posts( array_column( $posts, 'ID' ) );
         foreach ( $posts as $post ) {
-            $g = Plugin::store()->by_post( $post->ID ); $r = $g ? Presentation::record( $g['id'] ) : null;
+            $r = isset( $ids[ $post->ID ] ) ? Presentation::record( $ids[ $post->ID ] ) : null;
             if ( ! $r ) { continue; }
             $out[ $r['uuid'] ] = array( 'logo_ref' => $r['data']['logo'] ?? array(), 'uuid' => $r['uuid'], 'title' => $r['data']['title'], 'url' => Presentation::url( $r ), 'logo' => Media::url( (array) ( $r['data']['logo'] ?? array() ), 'medium' ), 'website' => $r['data']['official_website'] ?? ( self::brands()[ $r['data']['external_ids']['msc_streaming_service'] ?? '' ][1] ?? '' ), 'key' => $r['data']['external_ids']['msc_streaming_service'] ?? '' );
         }
         uasort( $out, static fn( $a, $b ) => array( ! isset( self::brands()[ $a['key'] ] ), $a['title'] ) <=> array( ! isset( self::brands()[ $b['key'] ] ), $b['title'] ) );
+        if ( '' !== $scope ) { self::$directories[ $scope ] = $out; }
         return $out;
     }
     /** Explicit local empty assignments suppress inheritance, just like other relationships. */

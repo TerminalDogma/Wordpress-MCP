@@ -20,6 +20,7 @@
 .movie-poster {
     display: block;
     width: 100%;
+    height: auto;
     aspect-ratio: 2 / 3;
     object-fit: contain;
     border-radius: var(--movie-radius);

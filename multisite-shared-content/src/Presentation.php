@@ -4,6 +4,7 @@ namespace MSC;
 /** Public presentation helpers always enforce this site's publication state. */
 final class Presentation {
 	private const INITIAL_CREDITS = 10;
+	private static array $records = array();
 
 	/** Decode source text before the output context applies HTML escaping. */
 	public static function text( string $value ): string { return html_entity_decode( $value, ENT_QUOTES | ENT_HTML5, 'UTF-8' ); }
@@ -24,8 +25,30 @@ final class Presentation {
 		};
 		add_action( 'admin_head', $style ); add_action( 'wp_head', $style );
 	}
+	/** Limit memoization to one anonymous page render, with separate snapshots per network and site. */
+	public static function public_render_scope(): string {
+		if ( 'GET' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! did_action( 'template_redirect' ) ||
+			is_admin() || is_user_logged_in() || wp_doing_ajax() || wp_doing_cron() || wp_is_serving_rest_request() ) {
+			return '';
+		}
+		return get_current_network_id() . ':' . get_current_blog_id();
+	}
 	public static function record( $id ): ?array {
-		$r = Plugin::store()->resolved( $id );
+		$scope = self::public_render_scope();
+		if ( '' === $scope || ! is_scalar( $id ) ) {
+			$r = Plugin::store()->resolved( $id );
+		} else {
+			$key = (string) $id;
+			if ( ! array_key_exists( $key, self::$records[ $scope ] ?? array() ) ) {
+				$r = Plugin::store()->resolved( $id );
+				self::$records[ $scope ][ $key ] = $r;
+				if ( $r ) {
+					self::$records[ $scope ][ $r['id'] ] = $r;
+					self::$records[ $scope ][ $r['uuid'] ] = $r;
+				}
+			}
+			$r = self::$records[ $scope ][ $key ];
+		}
 		return $r && self::is_public( $r ) ? GamePolicy::project( $r ) : null;
 	}
 	public static function is_public( array $r ): bool {
@@ -70,9 +93,20 @@ final class Presentation {
 		}
 		return array();
 	}
-	public static function image( array $r, string $class = '', string $size = 'large', ?string $alt = null ): string {
-		$d = $r['data']; $url = self::artwork( $r, $size )['url'] ?? Media::url( array(), $size );
-		if ( $url ) { return '<img class="' . esc_attr( $class ) . '" src="' . esc_url( $url ) . '" alt="' . esc_attr( $alt ?? $d['title'] ?? '' ) . '" loading="lazy" decoding="async">'; }
+	public static function image( array $r, string $class = '', string $size = 'large', ?string $alt = null, string $hero_sizes = '' ): string {
+		$d = $r['data'];
+		$art = self::artwork( $r, $size );
+		$url = $art['url'] ?? Media::url( array(), $size );
+		$image_alt = $alt ?? $d['title'] ?? '';
+		if ( $hero_sizes && ! empty( $art['reference'] ) ) {
+			$html = Media::image_markup( (array) $art['reference'], $size, array(
+				'class' => $class, 'alt' => $image_alt, 'sizes' => $hero_sizes,
+				'loading' => 'eager', 'fetchpriority' => 'high', 'decoding' => 'async',
+			) );
+			if ( $html ) { return $html; }
+		}
+		$loading = $hero_sizes ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
+		if ( $url ) { return '<img class="' . esc_attr( $class ) . '" src="' . esc_url( $url ) . '" alt="' . esc_attr( $image_alt ) . '" ' . $loading . ' decoding="async">'; }
 		$accessibility = '' === $alt ? 'aria-hidden="true"' : 'aria-label="No image available"';
 		return '<div class="art-placeholder ' . esc_attr( $class ) . '" ' . $accessibility . '><span>' . esc_html( mb_substr( $d['title'] ?? '?', 0, 1 ) ) . '</span></div>';
 	}

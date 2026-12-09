@@ -116,6 +116,7 @@ final class OpenAdmin {
     public static function step(): void {
         check_ajax_referer( 'msc_open_step', 'nonce' );
         try { $job = OpenImport::batch_step( sanitize_text_field( $_POST['token'] ?? '' ) ); wp_send_json_success( array( 'index' => $job['index'], 'total' => count( $job['items'] ), 'results' => $job['results'] ) ); }
-        catch ( \Throwable $e ) { wp_send_json_error( array( 'message' => $e->getMessage(), 'retry' => $e instanceof SourceError && 429 === $e->status ), $e instanceof SourceError ? $e->status : 400 ); }
+        catch ( SourceError $e ) { wp_send_json_error( array( 'message' => $e->getMessage(), 'retry' => 429 === $e->status ), $e->status ); }
+        catch ( \Throwable $e ) { wp_send_json_error( array( 'message' => 'The import could not continue. Please try again.', 'retry' => false ), 500 ); }
     }
 }

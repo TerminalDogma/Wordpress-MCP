@@ -22,6 +22,7 @@
 }
 .screen-title-poster {
     width: 100%;
+    height: auto;
     display: block;
     aspect-ratio: 2 / 3;
     object-fit: contain;

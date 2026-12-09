@@ -70,14 +70,27 @@ final class Plugin {
 			wp_add_inline_script( 'msc-editor', 'window.mscEditor=' . wp_json_encode( array( 'types' => array_keys( Schema::all() ), 'version' => $r ? (int) self::store()->mapping( (int) $r['id'] )['local_version'] : null, 'shared' => isset( Schema::all()[ get_current_screen()->post_type ?? '' ] ) ) ) . ';', 'before' );
 		} );
 		add_filter( 'post_thumbnail_html', static function ( $html, $post_id ) {
-			$r = self::store()->by_post( (int) $post_id );
-			if ( ! $r ) { return $html; } $data = self::store()->resolved( (int) $r['id'] )['data']; $url = Media::url( (array) ( $data['featured_image'] ?? array() ) );
-			return $url ? '<img src="' . esc_url( $url ) . '" alt="' . esc_attr( $data['title'] ?? '' ) . '" loading="lazy">' : '';
+			$image = self::shared_thumbnail( (int) $post_id );
+			if ( null === $image ) { return $html; }
+			return $image['url'] ? '<img src="' . esc_url( $image['url'] ) . '" alt="' . esc_attr( $image['alt'] ) . '" loading="lazy">' : '';
 		}, 10, 2 );
-		add_filter( 'has_post_thumbnail', static function ( $has, $post ) { $post = get_post( $post ); if ( ! $post ) { return $has; } $r = self::store()->by_post( (int) $post->ID ); return $r ? (bool) Media::url( (array) ( self::store()->resolved( $r['id'] )['data']['featured_image'] ?? array() ) ) : $has; }, 10, 2 );
+		add_filter( 'has_post_thumbnail', static function ( $has, $post ) {
+			$post = get_post( $post );
+			$image = $post ? self::shared_thumbnail( (int) $post->ID ) : null;
+			return null === $image ? $has : (bool) $image['url'];
+		}, 10, 2 );
 		Seo::boot(); Admin::boot(); Acf::boot(); Presentation::boot(); OpenAdmin::boot(); EpisodeAdmin::boot(); PersonReview::boot(); Propagation::boot(); GamePolicy::boot(); NetworkSites::boot(); IgdbAdmin::boot(); ReleaseCalendar::boot(); UpcomingReleases::boot(); BulkPublication::boot(); TrainingCatalog::boot(); if ( defined( 'MSC_ENABLE_LEGACY_OMDB' ) && MSC_ENABLE_LEGACY_OMDB ) { OmdbAdmin::boot(); }
 		if ( defined( 'WP_CLI' ) && WP_CLI ) { \WP_CLI::add_command( 'msc', CLI::class ); }
 		do_action( 'msc_register_field_types' );
+	}
+	/** Ordinary articles use their native thumbnail without a shared-record lookup. */
+	private static function shared_thumbnail( int $post_id ): ?array {
+		$type = get_post_type( $post_id );
+		if ( ! $type || ! str_starts_with( $type, 'msc_' ) || ! isset( Schema::all()[ $type ] ) ) { return null; }
+		$record = self::store()->by_post( $post_id );
+		if ( ! $record ) { return null; }
+		$data = self::store()->resolved( (int) $record['id'] )['data'] ?? array();
+		return array( 'url' => Media::url( (array) ( $data['featured_image'] ?? array() ) ), 'alt' => $data['title'] ?? '' );
 	}
 	public static function register_posts(): void {
 		foreach ( Schema::all() as $type => $schema ) {
@@ -139,8 +152,9 @@ final class Plugin {
 	private static function block(): void {
 		wp_register_script( 'msc-record-block', plugins_url( 'blocks/record/editor.js', MSC_FILE ), array( 'wp-blocks', 'wp-element', 'wp-components', 'wp-block-editor' ), MSC_VERSION, true );
 		register_block_type( dirname( MSC_FILE ) . '/blocks/record', array( 'editor_script' => 'msc-record-block', 'render_callback' => static function ( $a ) {
-			$r = self::store()->resolved( $a['uuid'] ?? '' );
-			if ( ! $r || ! Schema::enabled( $r['type'] ) || 'active' !== $r['state'] || empty( $r['mapping']['post_id'] ) || ! empty( $r['mapping']['suppressed'] ) || 'publish' !== get_post_status( (int) $r['mapping']['post_id'] ) || 'publish' !== $r['mapping']['status'] ) { return ''; }
+			$r = Presentation::record( $a['uuid'] ?? '' );
+			// Public embeds must not copy protected content into an independently cacheable page.
+			if ( ! $r || '' !== get_post_field( 'post_password', (int) $r['mapping']['post_id'], 'raw' ) || ! NetworkSites::show_in_catalog( $r ) ) { return ''; }
 			Attribution::collect( $r, array( 'title', Overview::source( $r['type'], $r['data'] ) ) );
 			return '<aside ' . get_block_wrapper_attributes( array( 'class' => 'msc-record' ) ) . '><h3><a href="' . esc_url( get_permalink( (int) $r['mapping']['post_id'] ) ) . '">' . esc_html( $r['data']['title'] ?? '' ) . '</a></h3><p>' . esc_html( Overview::summary( $r, 55 ) ) . '</p></aside>';
 		} ) );

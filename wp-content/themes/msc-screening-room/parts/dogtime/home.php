@@ -33,7 +33,7 @@ $breeds = $archive ? get_posts( array(
 ) ) : array();
 ?>
 <h1 class="screen-reader-text">DogTime</h1>
-<div class="alignwide"><?php msc_dogtime_collection( 'TOP STORIES', array_slice( $news, 0, 3 ), '3-columns', true ); ?></div>
+<div class="alignwide"><?php msc_dogtime_collection( 'TOP STORIES', array_slice( $news, 0, 3 ), '3-columns', true, true ); ?></div>
 <div class="alignwide"><?php msc_dogtime_collection( 'DOG TRAINING', $training, 'carousel' ); ?></div>
 <div class="alignwide"><?php msc_dogtime_collection( 'DOG ESSENTIALS', $essentials, 'carousel' ); ?></div>
 <div class="wp-block-columns alignwide is-style-spacing-huge dogtime-columns">
