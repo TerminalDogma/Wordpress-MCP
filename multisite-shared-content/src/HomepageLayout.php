@@ -277,6 +277,7 @@ final class HomepageLayout {
 			'conflict' => 'Someone updated the homepage while this screen was open. Review the current layout and save again.',
 			'invalid' => 'The layout could not be saved. Reload the screen and try again.',
 			'spotlight-source' => 'Choose an available tag or catalog title for the spotlight.',
+			'spotlight-stories' => 'Choose up to four published stories from this site for the spotlight.',
 			'spotlight-image' => 'Choose a public spotlight image from this site’s Media Library.',
 			'spotlight-contrast' => 'Choose spotlight text and background colors with stronger contrast.',
 			'spotlight-invalid' => 'A spotlight has invalid settings. Review its settings and save the homepage layout again.',

@@ -8,6 +8,7 @@ final class TopicSpotlight {
 	private const PAGE = 'msc-topic-spotlight';
 	private const LIMIT = 4;
 	private const DEFAULTS = array(
+		'story_mode' => 'auto', 'stories' => array(),
 		'source' => 'tag', 'tag' => 0, 'title' => 0, 'heading' => '', 'intro' => '',
 		'background' => '#161a29', 'text' => '#ffffff', 'image' => 0, 'x' => 50, 'y' => 50, 'zoom' => 100, 'shape' => '2/1',
 	);
@@ -71,6 +72,16 @@ final class TopicSpotlight {
 		return false === $number ? null : $number;
 	}
 
+	private static function story_ids( array $values ): array {
+		$ids = array_map( array( self::class, 'integer' ), array_slice( $values, 0, self::LIMIT ) );
+		return array_values( array_unique( array_filter( $ids, static fn( ?int $id ): bool => $id > 0 ) ) );
+	}
+
+	/** Run the shared visibility query and keep only standard posts, in the editor's order. */
+	private static function manual_posts( array $ids ): array {
+		return array_values( array_filter( EditorialCoverage::articles( $ids ), static fn( \WP_Post $post ): bool => 'post' === $post->post_type ) );
+	}
+
 	private static function color( $value ): ?string {
 		$hex = is_string( $value ) ? sanitize_hex_color( $value ) : null;
 		if ( ! $hex ) { return null; }
@@ -78,10 +89,12 @@ final class TopicSpotlight {
 		return 4 === strlen( $hex ) ? '#' . preg_replace( '/(.)/', '$1$1', substr( $hex, 1 ) ) : $hex;
 	}
 
-	/** Normalize stored recipes without discarding unavailable catalog or media references. */
+	/** Normalize stored recipes without discarding unavailable references. */
 	private static function normalize( array $input ): array {
 		$shape = $input['shape'] ?? null;
 		return array(
+			'story_mode' => 'manual' === ( $input['story_mode'] ?? null ) ? 'manual' : 'auto',
+			'stories' => is_array( $input['stories'] ?? null ) ? self::story_ids( $input['stories'] ) : array(),
 			'source' => 'title' === ( $input['source'] ?? null ) ? 'title' : 'tag',
 			'tag' => max( 0, self::integer( $input['tag'] ?? null ) ?? 0 ),
 			'title' => max( 0, self::integer( $input['title'] ?? null ) ?? 0 ),
@@ -99,8 +112,8 @@ final class TopicSpotlight {
 
 	/** Validate a submitted recipe against the same site's current catalog and media library. */
 	public static function sanitize_profile( array $input, array $previous = array() ): array {
-		$input += self::DEFAULTS;
 		$previous = self::normalize( $previous );
+		$input += array( 'stories' => $previous['stories'] ) + self::DEFAULTS;
 		$tag = self::integer( $input['tag'] );
 		$title = self::integer( $input['title'] );
 		if ( ! in_array( $input['source'], array( 'tag', 'title' ), true ) || null === $tag || $tag < 0 || null === $title || $title < 0 ||
@@ -120,6 +133,18 @@ final class TopicSpotlight {
 			null === self::integer( $input['x'] ) || null === self::integer( $input['y'] ) || null === self::integer( $input['zoom'] ) ) {
 			throw new \InvalidArgumentException( 'invalid' );
 		}
+		if ( ! in_array( $input['story_mode'], array( 'auto', 'manual' ), true ) || ! is_array( $input['stories'] ) ||
+			! array_is_list( $input['stories'] ) || count( $input['stories'] ) > self::LIMIT ) {
+			throw new \InvalidArgumentException( 'stories' );
+		}
+		$ids = self::story_ids( $input['stories'] );
+		if ( array_filter( $input['stories'], static fn( $id ): bool => self::integer( $id ) <= 0 ) ) {
+			throw new \InvalidArgumentException( 'stories' );
+		}
+		$new_ids = array_diff( $ids, $previous['stories'] );
+		if ( count( $new_ids ) !== count( self::manual_posts( $new_ids ) ) ) {
+			throw new \InvalidArgumentException( 'stories' );
+		}
 		return self::normalize( $input );
 	}
 
@@ -128,12 +153,19 @@ final class TopicSpotlight {
 		$tag = self::tag( $settings['tag'] );
 		$title = self::title( $settings['title'] );
 		$ref = self::image( $settings['image'] );
+		$public = array_column( self::manual_posts( $settings['stories'] ), 'post_title', 'ID' );
+		ob_start();
+		foreach ( $settings['stories'] as $id ) {
+			EditorialCoverage::row( (string) $id, $public[ $id ] ?? EditorialCoverage::unavailable_label( $id, 'Unavailable story' ), 'spotlight_stories[]' );
+		}
+		$rows = (string) ob_get_clean();
 		return array(
 			'settings' => $settings,
 			'tagLabel' => $settings['tag'] ? Presentation::text( $tag->name ?? 'Unavailable tag' ) : '',
 			'titleLabel' => $settings['title'] ? Presentation::text( $title['data']['title'] ?? 'Unavailable title' ) : '',
 			'imageUrl' => $ref ? (string) wp_get_attachment_image_url( $settings['image'], 'full' ) : '',
 			'imagePreview' => Media::previews( $ref, false, true ),
+			'storyRows' => $rows,
 		);
 	}
 
@@ -141,26 +173,34 @@ final class TopicSpotlight {
 		$empty = array( 'items' => array() );
 		if ( ! self::supports_site() ) { return $empty; }
 		$settings = self::normalize( $settings ?? ( self::profiles( (array) get_option( HomepageLayout::OPTION, array() ) )[ self::KEY ] ?? array() ) );
+		$topic = 'Topic Spotlight';
+		$tax = array();
+		$link = $link_label = '';
 		if ( 'title' === $settings['source'] ) {
-			$record = self::title( (int) $settings['title'] );
-			if ( ! $record ) { return $empty; }
-			$topic = $record['data']['title'];
-			$tax = CatalogArticles::topic_tax_query( $record );
-			$link = Presentation::url( $record );
-			$link_label = 'View title profile';
-		} else {
-			$tag = self::tag( (int) $settings['tag'] );
-			if ( ! $tag ) { return $empty; }
+			$record = self::title( $settings['title'] );
+			if ( $record ) {
+				$topic = $record['data']['title'];
+				$tax = CatalogArticles::topic_tax_query( $record );
+				$link = Presentation::url( $record );
+				$link_label = 'View title profile';
+			}
+		} elseif ( $tag = self::tag( $settings['tag'] ) ) {
 			$topic = $tag->name;
 			$tax = array( array( 'taxonomy' => 'post_tag', 'field' => 'term_id', 'terms' => array( $tag->term_id ) ) );
 			$link = get_term_link( $tag );
 			$link_label = 'More coverage';
 		}
-		$posts = get_posts( array(
-			'post_type' => 'post', 'post_status' => 'publish', 'has_password' => false,
-			'tax_query' => $tax, 'numberposts' => self::LIMIT,
-			'orderby' => array( 'date' => 'DESC', 'ID' => 'DESC' ), 'msc_cs_d_include_samples' => true,
-		) );
+		if ( 'manual' === $settings['story_mode'] ) {
+			$posts = self::manual_posts( $settings['stories'] );
+		} elseif ( $tax ) {
+			$posts = get_posts( array(
+				'post_type' => 'post', 'post_status' => 'publish', 'has_password' => false,
+				'tax_query' => $tax, 'numberposts' => self::LIMIT,
+				'orderby' => array( 'date' => 'DESC', 'ID' => 'DESC' ), 'msc_cs_d_include_samples' => true,
+			) );
+		} else {
+			return $empty;
+		}
 		return array(
 			'items' => $posts, 'title' => $settings['heading'] ?: $topic, 'intro' => $settings['intro'],
 			'url' => is_string( $link ) ? $link : '', 'link_label' => $link_label,
@@ -241,6 +281,12 @@ final class TopicSpotlight {
 				<div class="msc-spotlight-editor">
 					<div class="msc-spotlight-form">
 						<h2>Articles</h2>
+						<label>Story selection <select name="story_mode"><option value="auto">Automatic</option><option value="manual">Manual</option></select></label>
+						<div data-spotlight-story-picker hidden>
+							<?php EditorialCoverage::picker( 'spotlight-stories', 'spotlight-story', 'Find a published story', 'spotlight_stories[]', self::LIMIT ); ?>
+							<p class="description">Choose up to four stories. Drag them or use Move up and Move down to change their order. The tag or title is optional in manual mode.</p>
+							<ol id="spotlight-stories" class="msc-editorial-rows" data-msc-ordered></ol>
+						</div>
 						<label>Coverage source <select name="source"><option value="tag" <?php selected( $settings['source'], 'tag' ); ?>>Article tag</option><option value="title" <?php selected( $settings['source'], 'title' ); ?>>Catalog title</option></select></label>
 						<div data-spotlight-source="tag" <?php if ( 'tag' !== $settings['source'] ) { ?>hidden<?php } ?>>
 							<?php EditorialCoverage::picker( 'spotlight-tag', 'tag', 'Find an article tag', 'spotlight_tag', 1 ); ?>

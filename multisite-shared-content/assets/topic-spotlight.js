@@ -16,6 +16,8 @@ document.addEventListener('DOMContentLoaded', () => {
 	const previewStatus = form.querySelector('[data-spotlight-preview-status]');
 	const previewStage = form.querySelector('[data-spotlight-preview-stage]');
 	const previewFrame = form.querySelector('[data-spotlight-preview-frame]');
+	const storyPicker = form.querySelector('[data-spotlight-story-picker]');
+	const storyList = form.querySelector('#spotlight-stories');
 	let selection = fields.spotlight_image.value;
 	let drag;
 	let session;
@@ -44,6 +46,7 @@ document.addEventListener('DOMContentLoaded', () => {
 		form.querySelectorAll('[data-spotlight-source]').forEach(panel => {
 			panel.hidden = panel.dataset.spotlightSource !== fields.source.value;
 		});
+		if (storyPicker) storyPicker.hidden = fields.story_mode.value !== 'manual';
 		heading.textContent = fields.heading.value.trim() || chosenLabel(fields.source.value) || 'Topic Spotlight';
 		intro.textContent = fields.intro.value.trim();
 		cover.style.setProperty('--spot-bg', fields.background.value);
@@ -60,6 +63,8 @@ document.addEventListener('DOMContentLoaded', () => {
 			intro: fields.intro.value.trim(), background: fields.background.value, text: fields.text_color.value,
 			image: Number(ref.attachment_id) || 0, x: fields.crop_x.valueAsNumber, y: fields.crop_y.valueAsNumber,
 			zoom: fields.crop_zoom.valueAsNumber, shape: fields.crop_shape.value,
+			story_mode: fields.story_mode?.value || 'auto',
+			stories: Array.from(form.querySelectorAll('#spotlight-stories input[name="spotlight_stories[]"]'), input => Number(input.value)),
 		};
 	}
 
@@ -130,6 +135,11 @@ document.addEventListener('DOMContentLoaded', () => {
 		for (const field of ['x', 'y', 'zoom', 'shape']) fields[`crop_${field}`].value = settings[field];
 		populateChoice('tag', settings.tag, model.tagLabel);
 		populateChoice('title', settings.title, model.titleLabel);
+		if (storyList) {
+			fields.story_mode.value = settings.story_mode || 'auto';
+			// Rows use the shared editorial picker's server markup or its rendered selection from Apply.
+			storyList.innerHTML = model.storyRows || '';
+		}
 		fields.spotlight_image.value = settings.image
 			? JSON.stringify({site_id: Number(window.mscMediaSite), attachment_id: settings.image}) : '[]';
 		selection = fields.spotlight_image.value;
@@ -214,6 +224,10 @@ document.addEventListener('DOMContentLoaded', () => {
 		checkContrast();
 	});
 	form.addEventListener('msc:editorial-pick', () => setTimeout(refreshPreview, 0));
+	if (storyList) {
+		// The shared picker mutates the list for selection, keyboard moves, drag and removal.
+		new MutationObserver(refreshPreview).observe(storyList, {childList: true});
+	}
 	form.addEventListener('click', event => {
 		if (dialog && event.target.closest('.msc-choose-media, .msc-import-search-image, .msc-import-image-url') && importingImage()) {
 			event.preventDefault();
@@ -247,6 +261,7 @@ document.addEventListener('DOMContentLoaded', () => {
 		session.result = {
 			settings: readSettings(), tagLabel: chosenLabel('tag'), titleLabel: chosenLabel('title'),
 			imageUrl: image.getAttribute('src') || '', imagePreview: mediaPreviews.innerHTML,
+			storyRows: storyList?.innerHTML || '',
 		};
 		dialog.close();
 	});

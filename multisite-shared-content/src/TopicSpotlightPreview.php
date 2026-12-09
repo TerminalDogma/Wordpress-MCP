@@ -52,6 +52,7 @@ final class TopicSpotlightPreview {
 				'contrast' => 'Choose text and background colors with stronger contrast to update the preview.',
 				'image' => 'Choose an available image from this site to update the preview.',
 				'source' => 'Choose an available tag or title to update the preview.',
+				'stories' => 'Choose up to four published stories from this site to update the preview.',
 				default => 'Review the spotlight settings to update the preview.',
 			};
 			wp_send_json_error( array( 'message' => $message ), 400 );
@@ -80,7 +81,9 @@ final class TopicSpotlightPreview {
 		<body class="csd-home" data-identity="<?php echo esc_attr( $identity ); ?>">
 			<main inert data-spotlight-preview-content>
 				<?php if ( '' === $preview ) { ?>
-					<p class="msc-spotlight-empty">The spotlight will appear here when its source has published articles.</p>
+					<p class="msc-spotlight-empty"><?php echo 'manual' === $recipe['story_mode']
+						? 'Select published stories to preview the spotlight.'
+						: 'The spotlight will appear here when its source has published articles.'; ?></p>
 				<?php } else { echo $preview; } ?>
 			</main>
 		</body>

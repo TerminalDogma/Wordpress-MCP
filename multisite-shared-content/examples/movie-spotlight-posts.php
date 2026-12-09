@@ -13,6 +13,10 @@ if ( 1 !== count( $sites ) ) { WP_CLI::error( 'Set up one ComingSoon site before
 switch_to_blog( (int) $sites[0] );
 try {
 	Database::lock( 'movie-spotlight-posts:' . get_current_blog_id(), static function (): void {
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+
 		$groups = json_decode( file_get_contents( __DIR__ . '/movie-spotlight-posts.json' ), true, 24, JSON_THROW_ON_ERROR );
 		$films = array();
 		foreach ( $groups as $key => $group ) {
@@ -51,6 +55,64 @@ try {
 			if ( is_wp_error( $value ) ) { throw new RuntimeException( $value->get_error_message() ); }
 			return $value;
 		};
+		$artwork_key = '_msc_movie_spotlight_art';
+		$install_artwork = static function ( array $article ) use ( $artwork_key, $check ): int {
+			$slug = $article['slug'];
+			$ids = get_posts( array(
+				'post_type' => 'attachment', 'post_status' => 'inherit', 'fields' => 'ids', 'numberposts' => -1,
+				'meta_key' => $artwork_key, 'meta_value' => $slug, 'orderby' => 'ID', 'order' => 'ASC',
+			) );
+			foreach ( $ids as $id ) {
+				$path = get_attached_file( $id );
+				if ( ! $path || ! is_readable( $path ) || ! wp_attachment_is_image( $id ) ) { continue; }
+				if ( ! wp_get_attachment_metadata( $id ) ) {
+					wp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $path ) );
+				}
+				return (int) $id;
+			}
+
+			$file = __DIR__ . '/movie-spotlight-art/' . $slug . '.webp';
+			$size = is_readable( $file ) ? wp_getimagesize( $file ) : false;
+			if ( ! $size || 'image/webp' !== $size['mime'] || $size[0] * 9 !== $size[1] * 16 ) {
+				throw new RuntimeException( 'Missing or invalid widescreen artwork for ' . $slug . '.' );
+			}
+			$temp = wp_tempnam( $file );
+			try {
+				if ( ! $temp || ! copy( $file, $temp ) ) { throw new RuntimeException( 'Could not read the artwork for ' . $slug . '.' ); }
+				$id = $check( media_handle_sideload( array( 'name' => basename( $file ), 'tmp_name' => $temp ), 0, $article['title'] . ' — editorial illustration', array(
+					'meta_input' => array( $artwork_key => $slug ),
+				) ) );
+				if ( ! $id ) { throw new RuntimeException( 'Could not save the artwork for ' . $slug . '.' ); }
+				return (int) $id;
+			} finally {
+				if ( $temp && is_file( $temp ) ) { wp_delete_file( $temp ); }
+			}
+		};
+		$featured_artwork = static function ( int $post_id, array $article, string $film_key, int $legacy_art, bool $unedited ) use ( $install_artwork, $artwork_key ): bool {
+			$current = (int) get_post_thumbnail_id( $post_id );
+			if ( $current && wp_attachment_is_image( $current ) ) {
+				$is_seeded_art = $article['slug'] === get_post_meta( $current, $artwork_key, true );
+				$legacy_demo = match ( $film_key ) {
+					'iron-man' => 'Iron Man editorial preview workshop concept' === get_post_field( 'post_title', $current ) &&
+						(bool) preg_match( '/^iron-man-workshop-concept(?:-[0-9]+)*\.png$/D', wp_basename( (string) get_attached_file( $current ) ) ),
+					'avengers-doomsday' => 'doomsday-wallpaper.webp' === get_post_meta( $current, '_sat_demo_asset', true ),
+					default => false,
+				};
+				// Identify the original shared artwork by its demo metadata. On customized installs,
+				// only use the old catalog-image fallback to identify otherwise untouched samples.
+				$needs_refresh = $is_seeded_art
+					? ! is_readable( get_attached_file( $current ) ?: '' ) || ! wp_get_attachment_metadata( $current )
+					: $legacy_demo || ( $unedited && $current === $legacy_art );
+				if ( ! $needs_refresh ) { return false; }
+			}
+			$id = $install_artwork( $article );
+			wp_cache_delete( $post_id, 'post_meta' );
+			if ( $current !== (int) get_post_thumbnail_id( $post_id ) ) { return false; }
+			if ( ! set_post_thumbnail( $post_id, $id ) && $id !== (int) get_post_thumbnail_id( $post_id ) ) {
+				throw new RuntimeException( 'Could not set the featured image for ' . $article['slug'] . '.' );
+			}
+			return true;
+		};
 		$find = static function ( string $field, string $slug ): int {
 			$posts = get_posts( array( 'post_type' => 'post', 'post_status' => array_keys( get_post_stati() ), 'numberposts' => 1,
 				'fields' => 'ids', 'meta_key' => $field, 'meta_value' => $slug, 'cache_results' => false, 'msc_cs_d_include_samples' => true,
@@ -65,17 +127,21 @@ try {
 		};
 		foreach ( $groups as $key => $group ) {
 			$film = $films[ $key ];
-			$thumbnail = $wide_thumbnail( $film );
-			$demo_art = WP_PLUGIN_DIR . '/site-takeovers/examples/demo-art.php';
-			if ( ! $thumbnail && 'avengers-doomsday' === $key && is_readable( $demo_art ) ) {
-				$install_art = require $demo_art;
-				$thumbnail = $install_art( $group['title'], array( 'cover' => array( 'doomsday-wallpaper.webp', 'Editorial illustration' ) ) )['cover'];
-			}
+			$legacy_art = $wide_thumbnail( $film );
 			$added = 0;
+			$illustrated = 0;
 			foreach ( $group['articles'] as $article ) {
 				$slug = $article['slug'];
-				if ( $find( '_msc_movie_spotlight_example', $slug ) ) { continue; }
 				$content = wpautop( implode( "\n\n", array_map( 'esc_html', $article['paragraphs'] ) ) );
+				$complete = $find( '_msc_movie_spotlight_example', $slug );
+				if ( $complete ) {
+					$existing = get_post( $complete );
+					if ( ! $existing || 'trash' === $existing->post_status ) { continue; }
+					$unedited = ! get_post_meta( $complete, '_edit_last', true ) && $article['title'] === $existing->post_title &&
+						$article['excerpt'] === $existing->post_excerpt && $content === $existing->post_content;
+					if ( $featured_artwork( $complete, $article, $key, $legacy_art, $unedited ) ) { ++$illustrated; }
+					continue;
+				}
 				$post_id = $find( '_msc_movie_spotlight_pending', $slug );
 				if ( $post_id ) {
 					$draft = get_post( $post_id );
@@ -104,14 +170,14 @@ try {
 				// An interrupted run can resume this draft in place before assigning its completed marker.
 				$check( wp_set_object_terms( $post_id, array( $film['uuid'] ), ArticleMentions::TAXONOMY ) );
 				$check( wp_set_post_tags( $post_id, array( $group['title'] ) ) );
-				if ( $thumbnail && ! has_post_thumbnail( $post_id ) ) { set_post_thumbnail( $post_id, $thumbnail ); }
+				if ( $featured_artwork( $post_id, $article, $key, $legacy_art, true ) ) { ++$illustrated; }
 				if ( ! $check( wp_update_post( array( 'ID' => $post_id, 'post_status' => 'publish' ), true ) ) ) {
 					throw new RuntimeException( 'Could not publish ' . $article['title'] . '.' );
 				}
 				$finish( $post_id, $slug );
 				++$added;
 			}
-			WP_CLI::log( sprintf( '%s articles added (%d).', $group['title'], $added ) );
+			WP_CLI::log( sprintf( '%s articles added (%d), featured images set (%d).', $group['title'], $added, $illustrated ) );
 		}
 	} );
 } finally {
