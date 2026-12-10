@@ -106,7 +106,7 @@ With shell access to GameRevolution’s WordPress installation, run `wp eval-fil
 
 ## Structured data in the editor
 
-With Yoast SEO active, Editors and Administrators can open **Structured Data** beneath the WordPress post editor or in the shared record editors. Open **Inspect or edit JSON-LD** to see the graph generated from the saved post. To customize it, use the generated data as a starting point, edit the JSON, and choose **Save schema override**. **Restore automatic schema** removes the override.
+With Yoast SEO active, Editors and Administrators can open **Structured Data** in the block editor’s Post settings, below the Classic Editor, or in the shared record editors. Open **Inspect or edit JSON-LD** to see the graph generated from the saved post. To customize it, use the generated data as a starting point, edit the JSON, and choose **Save schema override**. **Restore automatic schema** removes the override.
 
 Schema changes save separately and apply only to the current site’s copy of the post, including when other shared fields are being edited globally. An override replaces the full graph and should be reviewed when the post changes. Normal news editing remains available to Authors. Custom editorial tools require Editor-level access plus any existing site or network permissions.
 
