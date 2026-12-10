@@ -1,6 +1,8 @@
 <?php
 namespace MSC;
 
+use Yoast\WP\SEO\Memoizers\Meta_Tags_Context_Memoizer;
+
 /** Site-local schema overrides use Yoast's existing JSON-LD presenter. */
 final class StructuredData {
 	private const META = '_evolve_schema_document';
@@ -116,7 +118,13 @@ final class StructuredData {
 			// Exclude only our presentation override so the generated graph remains inspectable.
 			self::$automatic_preview = true;
 			try {
-				$meta = YoastSEO()->meta->for_post( $id );
+				$yoast = YoastSEO();
+				// On local installs, unsaved indexables share Yoast's memoization key.
+				// Start this explicit lookup with a fresh context for the requested post.
+				if ( class_exists( Meta_Tags_Context_Memoizer::class ) ) {
+					$yoast->classes->get( Meta_Tags_Context_Memoizer::class )->clear();
+				}
+				$meta = $yoast->meta->for_post( $id );
 				$schema = $meta ? $meta->schema : null;
 				if ( ! is_array( $schema ) || empty( $schema['@graph'] ) ) { $message = 'Yoast has no generated graph for this saved post.'; }
 			} catch ( \Throwable $error ) {
@@ -205,6 +213,7 @@ final class StructuredData {
 		$indexable = $context->indexable ?? null;
 		if ( 'post' !== ( $indexable->object_type ?? null ) ) { return null; }
 		$id = (int) ( $indexable->object_id ?? 0 );
+		if ( doing_action( 'wpseo_head' ) && (int) get_queried_object_id() !== $id ) { return null; }
 		$post = $id ? get_post( $id ) : null;
 		return self::supported( $post ) ? $post : null;
 	}

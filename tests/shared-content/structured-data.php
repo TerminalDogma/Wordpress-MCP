@@ -1,6 +1,7 @@
 <?php
 /** Exercise the editor endpoint and actual Yoast presenter in a disposable network. */
 use MSC\{BulkPublication, EditorialCoverage, Permissions, Plugin, StructuredData};
+use Yoast\WP\SEO\Memoizers\Meta_Tags_Context_Memoizer;
 
 if ( '1' !== getenv( 'MSC_DISPOSABLE_TESTS' ) || ! function_exists( 'YoastSEO' ) || ! is_super_admin() ) {
 	throw new RuntimeException( 'Requires Yoast SEO and a disposable network with a super administrator.' );
@@ -62,7 +63,12 @@ check_schema( $automatic === $response->get_data()['generated'] && $settings ===
 $meta = YoastSEO()->meta->for_post( $article );
 check_schema( $settings === json_decode( wp_json_encode( $meta->schema ), true ), 'Yoast uses the exact saved graph.' );
 check_schema( str_contains( $meta->get_head()->html, 'Updated headline' ), 'Yoast emits the override in its JSON-LD presenter.' );
-check_schema( ! str_contains( wp_json_encode( YoastSEO()->meta->for_post( $other )->schema ), 'Updated headline' ), 'The override is scoped to this post.' );
+// The explicit preview must use the second post even when Yoast memoized the first.
+$other_graph = schema_request( 'GET', $other )->get_data();
+check_schema( '' === $other_graph['override'] && str_contains( $other_graph['generated'], get_the_title( $other ) ), 'The preview and override are scoped to the requested post.' );
+$memoizer = YoastSEO()->classes->get( Meta_Tags_Context_Memoizer::class );
+$memoizer->clear();
+check_schema( ! str_contains( wp_json_encode( YoastSEO()->meta->for_post( $other )->schema ), 'Updated headline' ), 'Yoast leaves the graph for another post intact.' );
 $other_sites = get_sites( array( 'site__not_in' => array( $site ), 'number' => 1 ) );
 switch_to_blog( (int) $other_sites[0]->blog_id );
 try {
@@ -84,6 +90,7 @@ if ( 'publish' !== $record['mapping']['status'] ) {
 	Plugin::store()->local( $movie['id'], array(), array(), (int) $record['mapping']['local_version'], 'publish' );
 }
 $movie_post = (int) msc_local_post_id( $movie['id'] );
+$memoizer->clear();
 $graph = YoastSEO()->meta->for_post( $movie_post )->schema['@graph'];
 $movie_nodes = array_filter( $graph, static fn( $node ) => in_array( 'Movie', (array) ( $node['@type'] ?? array() ), true ) );
 check_schema( 1 === count( $movie_nodes ), 'Yoast includes the movie data once in its graph.' );
