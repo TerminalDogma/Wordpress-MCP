@@ -17,8 +17,9 @@ final class Permissions {
 	public static function editor_floor( array $caps, string $cap, int $user_id, array $args ): array {
 		if ( in_array( $cap, self::CAPS, true ) ) {
 			$caps[] = self::EDITOR;
-		} elseif ( in_array( $cap, array( 'edit_post', 'delete_post' ), true ) && ! empty( $args[0] ) ) {
-			$type = get_post_type( (int) $args[0] );
+		} elseif ( in_array( $cap, array( 'edit_post', 'delete_post', 'edit_page', 'delete_page' ), true ) && ! empty( $args[0] ) ) {
+			$post_id = (int) $args[0];
+			$type = get_post_type( wp_is_post_revision( $post_id ) ?: $post_id );
 			if ( in_array( $type, array( 'msc_review', EditorialCoverage::TYPE ), true ) || isset( Schema::all()[ $type ] ) ) {
 				$caps[] = self::EDITOR;
 			}

@@ -24,6 +24,7 @@ $author = wp_insert_user( array( 'user_login' => 'schema-author-' . $tag, 'user_
 $editor = wp_insert_user( array( 'user_login' => 'schema-editor-' . $tag, 'user_pass' => wp_generate_password(), 'role' => 'editor' ) );
 $article = wp_insert_post( array( 'post_title' => 'Structured data test ' . $tag, 'post_content' => 'A saved article for the schema test.', 'post_author' => $author, 'post_status' => 'publish' ) );
 $review = wp_insert_post( array( 'post_type' => 'msc_review', 'post_title' => 'Review permission test', 'post_author' => $author, 'post_status' => 'draft' ) );
+$review_revision = _wp_put_post_revision( $review );
 $other = wp_insert_post( array( 'post_title' => 'Another article ' . $tag, 'post_author' => $author, 'post_status' => 'publish' ) );
 $settings = array( '@context' => 'https://schema.org', '@graph' => array(
 	array( '@type' => 'NewsArticle', '@id' => get_permalink( $article ) . '#article', 'headline' => 'Updated headline', 'description' => "A quote \"and\" a literal backslash \\" ),
@@ -33,6 +34,7 @@ $document = wp_json_encode( $settings );
 wp_set_current_user( $author );
 check_schema( current_user_can( 'edit_post', $article ), 'Authors can still edit their own news posts.' );
 check_schema( ! current_user_can( 'edit_post', $review ) && ! current_user_can( get_post_type_object( 'msc_review' )->cap->create_posts ), 'Authors cannot edit or create Reviews.' );
+check_schema( ! current_user_can( 'edit_post', $review_revision ), 'The editorial floor also applies to revisions of custom content.' );
 check_schema( ! current_user_can( get_post_type_object( EditorialCoverage::TYPE )->cap->edit_posts ), 'Authors cannot open Coverage Timelines.' );
 check_schema( 403 === schema_request( 'GET', $article )->get_status() && 403 === schema_request( 'PUT', $article, $document )->get_status(), 'Authors cannot read or update the Structured Data editor.' );
 $denied = false;
