@@ -45,7 +45,7 @@ with sync_playwright() as playwright:
     assert aol_settings.bounding_box()['x'] + aol_settings.bounding_box()['width'] <= 390
     page.set_viewport_size({'width': 1360, 'height': 900})
     expect(aol).to_have_attribute('aria-current', 'location')
-    link = aol_settings.get_by_label('Feed URL')
+    link = aol_settings.get_by_label('Feed URL', exact=True)
     expect(link).to_have_value(base + '/site-a/?evolve_syndication=evolve-aol')
     aol_settings.get_by_role('button', name='Copy URL').click()
     expect(aol_settings.get_by_role('status')).to_contain_text('Feed URL')
