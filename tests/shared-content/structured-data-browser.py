@@ -19,9 +19,17 @@ if urlparse(base).hostname not in ('localhost', '127.0.0.1'):
 log = Path(sys.argv[1]).read_text()
 post = int(re.search(r'^SCHEMA_BROWSER_ARTICLE=(\d+)$', log, re.MULTILINE)[1])
 
+def local_only(route):
+    if urlparse(route.request.url).hostname in ('localhost', '127.0.0.1'):
+        route.continue_()
+    else:
+        route.abort()
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(args=['--no-sandbox'])
     page = browser.new_page(viewport={'width': 1440, 'height': 960})
+    page.route('**/*', local_only)
     page.goto(base + '/wp-login.php')
     page.locator('#user_login').fill(config['WORDPRESS_ADMIN_USER'])
     page.locator('#user_pass').fill(config['WORDPRESS_ADMIN_PASSWORD'])
@@ -50,6 +58,7 @@ with sync_playwright() as playwright:
     expect(panel.get_by_role('status')).to_have_text('Custom schema saved for this site.')
 
     visitor = browser.new_page()
+    visitor.route('**/*', local_only)
     visitor.goto(f'{base}/site-a/?p={post}')
     script = visitor.locator('script.yoast-schema-graph')
     assert json.loads(script.text_content()) == document

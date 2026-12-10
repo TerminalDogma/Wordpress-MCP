@@ -81,11 +81,8 @@ check_schema( 200 === schema_request( 'DELETE', $article )->get_status() && '' =
 check_schema( ! str_contains( wp_json_encode( YoastSEO()->meta->for_post( $article )->schema ), 'Updated headline' ), 'Yoast generates its normal graph again.' );
 wp_set_current_user( $admin );
 $movie = Plugin::store()->create( 'msc_movie', array( 'title' => 'Schema fixture movie ' . $tag ) );
+Plugin::materializer()->sync( (int) $movie['id'], $site );
 $record = Plugin::store()->resolved( $movie['id'] );
-if ( empty( $record['mapping']['post_id'] ) ) {
-	\MSC\Queue::sync( (int) $movie['id'], $site );
-	$record = Plugin::store()->resolved( $movie['id'] );
-}
 if ( 'publish' !== $record['mapping']['status'] ) {
 	Plugin::store()->local( $movie['id'], array(), array(), (int) $record['mapping']['local_version'], 'publish' );
 }
