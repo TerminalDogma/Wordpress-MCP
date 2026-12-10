@@ -22,6 +22,7 @@ final class Plugin {
 	}
 	public static function boot(): void {
 		if ( ! is_multisite() ) { return; }
+		Permissions::boot();
 		Schema::upgrade_defaults();
 		GameFields::boot(); Comics::boot();
 		MediaImport::boot();
@@ -65,6 +66,7 @@ final class Plugin {
 		}
 
 		add_action( 'enqueue_block_editor_assets', static function () {
+			if ( ! current_user_can( Permissions::EDITOR ) ) { return; }
 			$post_id = get_the_ID(); $r = $post_id ? self::store()->by_post( $post_id ) : null;
 			wp_enqueue_script( 'msc-editor', plugins_url( 'assets/editor.js', MSC_FILE ), array( 'wp-api-fetch', 'wp-blocks', 'wp-element', 'wp-components', 'wp-block-editor', 'wp-hooks' ), MSC_VERSION, true );
 			wp_add_inline_script( 'msc-editor', 'window.mscEditor=' . wp_json_encode( array( 'types' => array_keys( Schema::all() ), 'version' => $r ? (int) self::store()->mapping( (int) $r['id'] )['local_version'] : null, 'shared' => isset( Schema::all()[ get_current_screen()->post_type ?? '' ] ) ) ) . ';', 'before' );
@@ -101,7 +103,7 @@ final class Plugin {
 				'has_archive' => (bool) ( $schema['archive'] ?? true ), 'rewrite' => array( 'slug' => $schema['slug'] ),
 				'supports' => array( 'title', 'editor', 'excerpt', 'thumbnail', 'revisions', 'custom-fields' ),
 				'capability_type' => 'post', 'map_meta_cap' => true,
-				'capabilities' => array( 'create_posts' => 'msc_create_global', 'publish_posts' => 'msc_publish_local' ),
+				'capabilities' => array( 'edit_posts' => Permissions::EDITOR, 'create_posts' => 'msc_create_global', 'publish_posts' => 'msc_publish_local' ),
 				'menu_icon' => array( DogBreeds::TYPE => 'dashicons-pets', 'msc_timeline' => 'dashicons-backup', 'msc_franchise' => 'dashicons-screenoptions', 'msc_person' => 'dashicons-admin-users', 'msc_movie' => 'dashicons-video-alt2', 'msc_show' => 'dashicons-desktop', 'msc_episode' => 'dashicons-playlist-video', 'msc_game' => 'dashicons-games', 'msc_comic' => 'dashicons-book', 'msc_comic_issue' => 'dashicons-media-document', 'msc_comic_arc' => 'dashicons-editor-ol' )[ $type ] ?? 'dashicons-networking',
 			) );
 		}

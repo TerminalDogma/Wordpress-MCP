@@ -9,9 +9,9 @@ final class EpisodeGroups {
     }
     public static function menu(): void {
         if ( ! Schema::enabled( 'msc_episode' ) || ! Schema::enabled( 'msc_show' ) ) { return; }
-        if ( get_option( 'msc_episodes_as_children' ) ) { add_submenu_page( 'edit.php?post_type=msc_show', 'Episodes by TV Show', 'Episodes', 'edit_posts', 'msc-episodes', array( self::class, 'page' ) ); return; }
-        add_menu_page( 'Episodes by TV Show', 'Episodes', 'edit_posts', 'msc-episodes', array( self::class, 'page' ), 'dashicons-playlist-video', 22 );
-        add_submenu_page( 'msc-episodes', 'Episodes by TV Show', 'By TV Show', 'edit_posts', 'msc-episodes', array( self::class, 'page' ), 0 );
+        if ( get_option( 'msc_episodes_as_children' ) ) { add_submenu_page( 'edit.php?post_type=msc_show', 'Episodes by TV Show', 'Episodes', Permissions::EDITOR, 'msc-episodes', array( self::class, 'page' ) ); return; }
+        add_menu_page( 'Episodes by TV Show', 'Episodes', Permissions::EDITOR, 'msc-episodes', array( self::class, 'page' ), 'dashicons-playlist-video', 22 );
+        add_submenu_page( 'msc-episodes', 'Episodes by TV Show', 'By TV Show', Permissions::EDITOR, 'msc-episodes', array( self::class, 'page' ), 0 );
     }
     public static function url( string $parent = '' ): string {
         return add_query_arg( array_filter( array( 'page' => 'msc-episodes', 'msc_parent_show' => $parent ), static fn( $v ) => '' !== $v ), admin_url( 'admin.php' ) );
@@ -29,7 +29,7 @@ final class EpisodeGroups {
     }
     private static function season_sql(): string { return "CASE WHEN season.meta_value REGEXP '^(0|[1-9][0-9]{0,9})$' THEN season.meta_value ELSE 'unknown' END"; }
     public static function groups( string $search = '', int $page = 1 ): array {
-        if ( ! current_user_can( 'edit_posts' ) || ! Schema::enabled( 'msc_episode' ) || ! Schema::enabled( 'msc_show' ) ) { return array( 'rows' => array(), 'total' => 0 ); }
+        if ( ! current_user_can( Permissions::EDITOR ) || ! Schema::enabled( 'msc_episode' ) || ! Schema::enabled( 'msc_show' ) ) { return array( 'rows' => array(), 'total' => 0 ); }
         global $wpdb; $records = Database::table( 'records' ); $maps = Database::table( 'maps' );
         $parent = "COALESCE(parent.meta_value,'')";
         $title = "CASE WHEN $parent='' THEN 'No TV Show' WHEN r.id IS NULL THEN 'Unavailable TV Show' ELSE COALESCE(NULLIF(sh.post_title,''),NULLIF(JSON_UNQUOTE(JSON_EXTRACT(r.data,'$.title')),''),'(Untitled TV Show)') END";
@@ -41,13 +41,13 @@ final class EpisodeGroups {
         return array( 'rows' => $rows, 'total' => $total );
     }
     public static function seasons( string $parent ): array {
-        if ( ! current_user_can( 'edit_posts' ) || ! Schema::enabled( 'msc_episode' ) || ! Schema::enabled( 'msc_show' ) ) { return array(); }
+        if ( ! current_user_can( Permissions::EDITOR ) || ! Schema::enabled( 'msc_episode' ) || ! Schema::enabled( 'msc_show' ) ) { return array(); }
         global $wpdb; $selection = 'unassigned' === $parent ? '' : $parent;
         $where = self::visibility() . $wpdb->prepare( " AND COALESCE(parent.meta_value,'')=%s", $selection ); $season = self::season_sql();
         return $wpdb->get_results( 'SELECT ' . $season . ' AS season,COUNT(DISTINCT e.ID) AS episodes FROM ' . self::from() . " WHERE $where GROUP BY $season ORDER BY season='unknown' ASC,CAST(season AS UNSIGNED) ASC", ARRAY_A );
     }
     public static function page(): void {
-        if ( ! current_user_can( 'edit_posts' ) || ! Schema::enabled( 'msc_episode' ) || ! Schema::enabled( 'msc_show' ) ) { wp_die( 'Episode administration is not available for this site.' ); }
+        if ( ! current_user_can( Permissions::EDITOR ) || ! Schema::enabled( 'msc_episode' ) || ! Schema::enabled( 'msc_show' ) ) { wp_die( 'Episode administration is not available for this site.' ); }
         $selection = EpisodeAdmin::selection(); $parent = $selection['parent'];
         echo '<div class="wrap msc msc-episode-groups"><h1>Episodes by TV Show</h1>';
         if ( '' !== $parent ) {

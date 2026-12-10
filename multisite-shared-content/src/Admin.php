@@ -14,6 +14,7 @@ final class Admin {
 		add_filter( 'post_row_actions', static function ( $actions, $post ) { if ( isset( Schema::all()[ $post->post_type ] ) && current_user_can( 'msc_edit_global' ) && current_user_can( 'msc_override_local' ) && Plugin::store()->by_post( $post->ID ) ) { $actions['msc_edit_locally'] = '<a href="' . esc_url( admin_url( 'post.php?post=' . $post->ID . '&action=edit' ) ) . '">Edit locally (WordPress)</a>'; } return $actions; }, 30, 2 );
 		add_action( 'admin_enqueue_scripts', static function ( string $hook ) {
 			wp_enqueue_style( 'msc-admin', plugins_url( 'assets/admin.css', MSC_FILE ), array(), (string) filemtime( dirname( MSC_FILE ) . '/assets/admin.css' ) );
+			if ( ! current_user_can( Permissions::EDITOR ) ) { return; }
 			$shared_editor = in_array( $_GET['page'] ?? '', array( 'msc', 'msc-acf' ), true );
 			$article_editor = in_array( $hook, array( 'post.php', 'post-new.php' ), true ) && 'post' === get_current_screen()?->post_type && ArticleMentions::enabled_types();
 			if ( $shared_editor || $article_editor ) {
@@ -44,7 +45,7 @@ final class Admin {
 			if ( in_array( $mode, array( 'inherit', 'override' ), true ) ) { $q->set( 'meta_query', array( array( 'key' => '_msc_override_count', 'value' => 0, 'compare' => 'inherit' === $mode ? '=' : '>', 'type' => 'NUMERIC' ) ) ); }
 		} );
 	}
-	public static function menu(): void { add_menu_page( 'Shared Content', 'Shared Content', 'edit_posts', 'msc', array( self::class, 'page' ), 'dashicons-networking', 26 ); }
+	public static function menu(): void { add_menu_page( 'Shared Content', 'Shared Content', Permissions::EDITOR, 'msc', array( self::class, 'page' ), 'dashicons-networking', 26 ); }
 	public static function network_menu(): void { add_menu_page( 'Shared Content Network', 'Shared Content', 'msc_manage_schemas', 'msc-network', array( self::class, 'network_page' ), 'dashicons-networking' ); }
 	public static function notice( string $message, string $type = 'success' ): void { set_transient( 'msc_notice_' . get_current_user_id(), array( $message, $type ), 120 ); }
 	public static function notices(): void {

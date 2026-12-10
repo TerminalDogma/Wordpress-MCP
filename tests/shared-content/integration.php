@@ -115,6 +115,8 @@ at_msc( $a, static function () use ( $id ) {
 at_msc( $b, static function () use ( $id ) { reject_msc( static fn() => Plugin::store()->local( $id, array( 'title' => 'Cross-site attack' ), array(), 1 ), 'Site A editor has no automatic override authority on Site B' ); } );
 $publisher = wp_insert_user( array( 'user_login' => 'msc-publisher-' . $tag, 'user_pass' => wp_generate_password() ) );
 add_user_to_blog( $a, $publisher, 'subscriber' ); $publisher_user = new WP_User( $publisher, '', $a ); $publisher_user->add_cap( 'msc_publish_local' ); wp_set_current_user( $publisher );
+at_msc( $a, static function () { check_msc( ! current_user_can( 'msc_publish_local' ), 'Delegated publication still requires editor capability' ); } );
+$publisher_user->add_cap( 'edit_others_posts' ); wp_set_current_user( 0 ); wp_set_current_user( $publisher );
 at_msc( $a, static function () use ( $id ) {
 	$m = Plugin::store()->mapping( $id ); Plugin::store()->local( $id, array(), array(), (int) $m['local_version'], 'draft' );
 	check_msc( 'draft' === get_post_status( msc_local_post_id( $id ) ), 'Publish-only user changes publication without field-edit capability' );

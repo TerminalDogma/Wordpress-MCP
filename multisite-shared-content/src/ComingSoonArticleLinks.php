@@ -23,16 +23,16 @@ final class ComingSoonArticleLinks {
             register_post_meta( $type, self::OVERRIDES, array(
                 'type' => 'string',
                 'single' => true,
-                'show_in_rest' => true,
+                'show_in_rest' => current_user_can( Permissions::EDITOR ),
                 'sanitize_callback' => array( self::class, 'sanitize' ),
-                'auth_callback' => static fn( $allowed, $key, $id ) => current_user_can( 'edit_post', (int) $id ),
+                'auth_callback' => static fn( $allowed, $key, $id ) => Permissions::edit_post( (int) $id ),
             ) );
         }
     }
 
     public static function editor_assets(): void {
         $screen = get_current_screen();
-        if ( ! self::enabled() || ! $screen || ! in_array( $screen->post_type, self::ARTICLE_TYPES, true ) ) { return; }
+        if ( ! self::enabled() || ! current_user_can( Permissions::EDITOR ) || ! $screen || ! in_array( $screen->post_type, self::ARTICLE_TYPES, true ) ) { return; }
         $asset = 'assets/comingsoon-article-links.js';
         wp_enqueue_script( 'comingsoon-article-links', plugins_url( $asset, MSC_FILE ), array( 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-plugins' ), (string) filemtime( dirname( MSC_FILE ) . '/' . $asset ), true );
     }
@@ -114,7 +114,7 @@ final class ComingSoonArticleLinks {
     }
 
     public static function add_box( string $type, \WP_Post $post ): void {
-        if ( ! self::enabled() || ! in_array( $type, self::ARTICLE_TYPES, true ) || use_block_editor_for_post( $post ) || ! current_user_can( 'edit_post', $post->ID ) ) { return; }
+        if ( ! self::enabled() || ! in_array( $type, self::ARTICLE_TYPES, true ) || use_block_editor_for_post( $post ) || ! Permissions::edit_post( $post->ID ) ) { return; }
         add_meta_box( 'comingsoon-catalog-links', 'Automatic Catalog Links', array( self::class, 'box' ), $type, 'normal', 'default' );
     }
 
@@ -133,7 +133,7 @@ final class ComingSoonArticleLinks {
         if ( ! self::enabled() || ! in_array( $post->post_type, self::ARTICLE_TYPES, true )
             || wp_is_post_autosave( $post_id ) || wp_is_post_revision( $post_id )
             || ! is_string( $nonce ) || ! is_string( $titles )
-            || ! current_user_can( 'edit_post', $post_id )
+            || ! Permissions::edit_post( $post_id )
             || ! wp_verify_nonce( wp_unslash( $nonce ), 'comingsoon_catalog_links_' . $post_id ) ) {
             return;
         }

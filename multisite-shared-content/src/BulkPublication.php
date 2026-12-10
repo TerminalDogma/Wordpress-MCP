@@ -6,7 +6,7 @@ final class BulkPublication {
     private static function digest( \WP_Post $p ): string { return hash( 'sha256', wp_json_encode( array( $p->post_author, $p->post_date_gmt, $p->post_status, $p->post_title, $p->post_content, $p->post_excerpt, $p->post_password ) ) ); }
     private static function authorize( \WP_Post $post, string $scope ): ?array {
         $object = get_post_type_object( $post->post_type );
-        if ( ! $object || ! current_user_can( 'edit_post', $post->ID ) || ! current_user_can( $object->cap->publish_posts ) || in_array( $post->post_status, array( 'trash', 'auto-draft', 'inherit' ), true ) ) { throw new \RuntimeException( 'This post cannot be published by this user.' ); }
+        if ( ! $object || ! Permissions::edit_post( $post->ID ) || ! current_user_can( $object->cap->publish_posts ) || in_array( $post->post_status, array( 'trash', 'auto-draft', 'inherit' ), true ) ) { throw new \RuntimeException( 'This post cannot be published by this user.' ); }
         $r = Plugin::store()->by_post( $post->ID );
         if ( isset( Schema::all()[ $post->post_type ] ) ) {
             if ( ! $r ) { throw new \RuntimeException( 'This shared post is not connected to a network record.' ); }
@@ -27,6 +27,7 @@ final class BulkPublication {
         set_site_transient( 'msc_bulk_publish_' . $token, $job, DAY_IN_SECONDS ); return $token;
     }
     public static function job( string $token ): array {
+        if ( ! current_user_can( Permissions::EDITOR ) ) { throw new \RuntimeException( 'Editor permission is required.' ); }
         if ( ! wp_is_uuid( $token ) ) { throw new \InvalidArgumentException( 'Invalid publication job.' ); }
         $job = get_site_transient( 'msc_bulk_publish_' . $token );
         if ( ! is_array( $job ) || $job['owner'] !== array( get_current_network_id(), get_current_blog_id(), get_current_user_id() ) ) { throw new \RuntimeException( 'This publication job expired or belongs to another user or site.' ); }
@@ -61,7 +62,7 @@ final class BulkPublication {
             foreach ( get_post_types( array( 'show_ui' => true ) ) as $type ) {
                 if ( ! in_array( $type, array_merge( array( 'post', 'page', 'msc_review' ), array_keys( Schema::all() ) ), true ) ) { continue; }
                 add_filter( 'bulk_actions-edit-' . $type, static function ( $actions ) use ( $type ) {
-                    $object = get_post_type_object( $type ); if ( ! current_user_can( $object->cap->publish_posts ) ) { return $actions; }
+                    $object = get_post_type_object( $type ); if ( ! current_user_can( Permissions::EDITOR ) || ! current_user_can( $object->cap->publish_posts ) ) { return $actions; }
                     if ( isset( Schema::all()[ $type ] ) ) { if ( ! Schema::enabled( $type ) || ! current_user_can( 'msc_publish_local' ) ) { return $actions; } if ( Publication::global_allowed() ) { $actions['msc_publish_global'] = 'Publish selected globally'; } }
                     $actions['msc_publish_site'] = 'Publish selected on this site'; return $actions;
                 } );
@@ -73,7 +74,7 @@ final class BulkPublication {
                 }, 10, 3 );
             }
         }, 30 );
-        add_action( 'admin_menu', static function () { add_submenu_page( null, 'Bulk Publish', 'Bulk Publish', 'read', 'msc-bulk-publish', array( self::class, 'page' ) ); } );
+        add_action( 'admin_menu', static function () { add_submenu_page( null, 'Bulk Publish', 'Bulk Publish', Permissions::EDITOR, 'msc-bulk-publish', array( self::class, 'page' ) ); } );
         add_action( 'admin_enqueue_scripts', static function () {
             if ( 'msc-bulk-publish' !== ( $_GET['page'] ?? '' ) ) { return; }
             $asset = 'assets/bulk-publication.js';
@@ -82,7 +83,7 @@ final class BulkPublication {
         add_action( 'rest_api_init', static function () {
             register_rest_route( 'msc/v1', '/bulk-publication/(?P<token>[a-f0-9-]{36})', array(
                 'methods' => 'POST',
-                'permission_callback' => 'is_user_logged_in',
+                'permission_callback' => static fn() => current_user_can( Permissions::EDITOR ),
                 'args' => array( 'from' => array( 'type' => 'integer', 'minimum' => 0, 'default' => 0 ) ),
                 'callback' => static function ( $request ) {
                     try {

@@ -10,10 +10,16 @@ final class ArticleMentions {
 
     public static function boot(): void {
         add_action( 'init', static function () {
-            register_taxonomy( self::TAXONOMY, 'post', array( 'public' => false, 'rewrite' => false, 'sort' => true ) );
+            register_taxonomy( self::TAXONOMY, 'post', array(
+                'public' => false, 'rewrite' => false, 'sort' => true, 'show_ui' => false,
+                'capabilities' => array(
+                    'manage_terms' => Permissions::EDITOR, 'edit_terms' => Permissions::EDITOR,
+                    'delete_terms' => Permissions::EDITOR, 'assign_terms' => Permissions::EDITOR,
+                ),
+            ) );
         } );
         add_action( 'add_meta_boxes_post', static function ( \WP_Post $post ) {
-            if ( self::enabled_types() && ! use_block_editor_for_post( $post ) ) {
+            if ( Permissions::edit_post( $post->ID ) && self::enabled_types() && ! use_block_editor_for_post( $post ) ) {
                 add_meta_box( 'msc-article-mentions', 'Media Mentioned', array( self::class, 'box' ), 'post', 'normal', 'default' );
             }
         } );
@@ -23,15 +29,15 @@ final class ArticleMentions {
     }
 
     public static function register_field(): void {
-        if ( ! self::enabled_types() ) { return; }
+        if ( ! self::enabled_types() || ! current_user_can( Permissions::EDITOR ) ) { return; }
         register_rest_field( 'post', self::FIELD, array(
             'get_callback' => static function ( $response ) {
                 $post_id = (int) ( $response['id'] ?? 0 );
                 $post = $post_id ? get_post( $post_id ) : null;
-                return $post && current_user_can( 'edit_post', $post->ID ) ? self::choices( $post ) : array();
+                return $post && Permissions::edit_post( $post->ID ) ? self::choices( $post ) : array();
             },
             'update_callback' => static function ( array $choices, \WP_Post $post ) {
-                if ( ! current_user_can( 'edit_post', $post->ID ) ) {
+                if ( ! Permissions::edit_post( $post->ID ) ) {
                     return new \WP_Error( 'msc_article_titles_forbidden', 'You cannot edit this post.', array( 'status' => 403 ) );
                 }
                 return self::save_titles( $post->ID, array_column( $choices, 'id' ) );
@@ -44,7 +50,7 @@ final class ArticleMentions {
     }
 
     public static function editor_assets(): void {
-        if ( 'post' !== get_current_screen()?->post_type || ! self::enabled_types() ) { return; }
+        if ( 'post' !== get_current_screen()?->post_type || ! self::enabled_types() || ! current_user_can( Permissions::EDITOR ) ) { return; }
         $asset = 'assets/article-mentions.js';
         wp_enqueue_script( 'msc-article-mentions', plugins_url( $asset, MSC_FILE ), array( 'msc-field-picker', 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-plugins' ), (string) filemtime( dirname( MSC_FILE ) . '/' . $asset ), true );
     }
@@ -155,7 +161,7 @@ final class ArticleMentions {
         $nonce = $_POST['msc_article_titles_nonce'] ?? null;
         $raw = $_POST[ self::FIELD ] ?? null;
         if ( ! is_string( $nonce ) || ! is_string( $raw ) || wp_is_post_autosave( $post_id ) || wp_is_post_revision( $post_id )
-            || ! current_user_can( 'edit_post', $post_id ) || ! wp_verify_nonce( wp_unslash( $nonce ), 'msc_article_titles_' . $post_id ) ) { return; }
+            || ! Permissions::edit_post( $post_id ) || ! wp_verify_nonce( wp_unslash( $nonce ), 'msc_article_titles_' . $post_id ) ) { return; }
         $ids = json_decode( wp_unslash( $raw ), true );
         if ( ! is_array( $ids ) || ! array_is_list( $ids ) || count( $ids ) > 200 ) { return; }
 

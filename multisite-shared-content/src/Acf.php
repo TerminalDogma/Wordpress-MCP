@@ -15,7 +15,7 @@ final class Acf {
 		add_filter( 'acf/prepare_field', array( self::class, 'prepare' ) );
 		add_action( 'acf/render_field', array( self::class, 'override_control' ) );
 		add_action( 'admin_post_msc_acf_save', array( self::class, 'handle' ) );
-		add_action( 'admin_menu', static function () { add_submenu_page( null, 'ACF Shared Fields', 'ACF Shared Fields', 'edit_posts', 'msc-acf', array( self::class, 'page' ) ); } );
+		add_action( 'admin_menu', static function () { add_submenu_page( null, 'ACF Shared Fields', 'ACF Shared Fields', Permissions::EDITOR, 'msc-acf', array( self::class, 'page' ) ); } );
 		add_action( 'admin_enqueue_scripts', static function () { if ( 'msc-acf' === ( $_GET['page'] ?? '' ) && function_exists( 'acf_enqueue_scripts' ) ) { acf_enqueue_scripts(); } } );
 	}
 	public static function register(): void {
@@ -215,7 +215,10 @@ final class Acf {
 			if ( Publication::global_allowed() ) { echo ' <button type="submit" class="button button-secondary" name="publication" value="global">Save and publish globally</button>'; }
 			echo '<p class="description">Field changes follow the selected editing mode. Global publication targets enabled sites, preserves local field overrides and excludes local removals and unsupported platforms.</p></div>';
 		}
-		echo '</form>'; if ( self::$global ) { Propagation::render( $r ); } echo '</div>';
+		echo '</form>';
+		StructuredData::shared_panel( (int) $r['mapping']['post_id'] );
+		if ( self::$global ) { Propagation::render( $r ); }
+		echo '</div>';
 		self::$editing = null;
 	}
 }

@@ -35,6 +35,7 @@ final class Seo {
 		return $r ? ( Plugin::store()->resolved( $r['id'] )['data'][ $field ] ?? $value ) : $value;
 	}
 	public static function boot(): void {
+		StructuredData::boot();
 		add_filter( 'wp_robots', array( self::class, 'robots' ), PHP_INT_MAX );
 		add_action( 'send_headers', array( self::class, 'headers' ), PHP_INT_MAX );
 		add_action( 'wp_head', array( self::class, 'metadata' ) );

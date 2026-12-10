@@ -159,10 +159,10 @@ final class MovieEditorial {
         return $orders;
     }
 
-    public static function structured_data( array $record, array $credits, ?array $review ): string {
+    public static function schema( array $record, array $credits, ?array $review ): array {
         $d = $record['data'];
         $url = Presentation::url( $record );
-        $movie = array( '@context' => 'https://schema.org', '@type' => 'Movie', '@id' => $url . '#movie', 'url' => $url, 'name' => $d['title'] );
+        $movie = array( '@type' => 'Movie', '@id' => $url . '#movie', 'url' => $url, 'name' => $d['title'] );
         $description = trim( wp_strip_all_tags( $d['film_logline'] ?? '' ) ) ?: Overview::summary( $record, 55 );
         if ( $description ) { $movie['description'] = $description; }
         if ( $date = ReleaseCalendar::date( $d['release_date'] ?? '' ) ) { $movie['datePublished'] = $date; }
@@ -189,6 +189,11 @@ final class MovieEditorial {
             if ( $author = get_the_author_meta( 'display_name', (int) $post->post_author ) ) { $review_data['author'] = array( '@type' => 'Person', 'name' => $author ); }
             $movie['review'] = $review_data;
         }
+        return $movie;
+    }
+
+    public static function structured_data( array $record, array $credits, ?array $review ): string {
+        $movie = array( '@context' => 'https://schema.org' ) + self::schema( $record, $credits, $review );
         return '<script type="application/ld+json">' . wp_json_encode( $movie, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . '</script>';
     }
 }

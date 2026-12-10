@@ -126,4 +126,4 @@ $hero_scores = $research ? array_filter( $scores, static fn( $row ) => 'editoria
         <?php } ?>
     </div>
 </article>
-<?php if ( empty( $args['design_preview'] ) ) { echo MovieEditorial::structured_data( $record, $credits, $review ); } ?>
+<?php if ( empty( $args['design_preview'] ) && ! function_exists( 'YoastSEO' ) ) { echo MovieEditorial::structured_data( $record, $credits, $review ); } ?>

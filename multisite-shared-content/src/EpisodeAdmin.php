@@ -130,7 +130,7 @@ final class EpisodeAdmin {
         return $clauses;
     }
     public static function row_actions( array $actions, \WP_Post $post ): array {
-        if ( ! in_array( $post->post_type, array( 'msc_show', 'msc_episode' ), true ) || ! current_user_can( 'edit_posts' ) || ! Schema::enabled( 'msc_episode' ) ) { return $actions; }
+        if ( ! in_array( $post->post_type, array( 'msc_show', 'msc_episode' ), true ) || ! current_user_can( Permissions::EDITOR ) || ! Schema::enabled( 'msc_episode' ) ) { return $actions; }
         $r = Plugin::store()->by_post( $post->ID ); if ( ! $r ) { return $actions; }
         if ( 'msc_show' === $post->post_type ) {
             $actions['msc_episodes'] = '<a href="' . esc_url( self::native_url( $r['uuid'] ) ) . '">Episodes</a>';

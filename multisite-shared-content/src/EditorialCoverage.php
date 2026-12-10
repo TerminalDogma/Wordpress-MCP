@@ -35,6 +35,7 @@ final class EditorialCoverage {
 			'public' => true, 'has_archive' => false, 'show_in_rest' => true, 'menu_icon' => 'dashicons-list-view',
 			'rewrite' => array( 'slug' => 'coverage-timeline', 'with_front' => false ),
 			'capability_type' => 'post', 'map_meta_cap' => true,
+			'capabilities' => array( 'edit_posts' => Permissions::EDITOR ),
 			'supports' => array( 'title', 'editor', 'excerpt', 'thumbnail', 'revisions' ),
 		) );
 	}
@@ -271,7 +272,7 @@ final class EditorialCoverage {
 		$mode = $_GET['mode'] ?? '';
 		$spotlight_only = in_array( $mode, array( 'spotlight-title', 'spotlight-story' ), true );
 		$spotlight = ( $spotlight_only || 'tag' === $mode ) && TopicSpotlight::can_edit();
-		if ( ( $spotlight_only ? ! $spotlight : ! self::enabled() && ! $spotlight ) || ! current_user_can( 'edit_posts' ) ) { wp_send_json_error( array(), 403 ); }
+		if ( ( $spotlight_only ? ! $spotlight : ! self::enabled() && ! $spotlight ) || ! current_user_can( Permissions::EDITOR ) ) { wp_send_json_error( array(), 403 ); }
 		check_ajax_referer( 'msc_editorial_lookup' );
 		$raw_search = $_GET['q'] ?? '';
 		$search = is_string( $raw_search ) ? sanitize_text_field( wp_unslash( $raw_search ) ) : '';

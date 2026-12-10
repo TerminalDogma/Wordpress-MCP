@@ -2,6 +2,36 @@
 namespace MSC;
 final class Permissions {
 	public const CAPS = array( 'msc_manage_schemas', 'msc_create_global', 'msc_edit_global', 'msc_override_local', 'msc_publish_local', 'msc_trash_global' );
+	/** Match the built-in Editor capability while honoring stronger feature-specific checks. */
+	public const EDITOR = 'edit_others_posts';
+
+	public static function edit_post( int $post_id ): bool {
+		return $post_id > 0 && current_user_can( self::EDITOR ) && current_user_can( 'edit_post', $post_id );
+	}
+
+	public static function boot(): void {
+		add_filter( 'map_meta_cap', array( self::class, 'editor_floor' ), 10, 4 );
+		add_filter( 'allowed_block_types_all', array( self::class, 'allowed_blocks' ) );
+	}
+
+	public static function editor_floor( array $caps, string $cap, int $user_id, array $args ): array {
+		if ( in_array( $cap, self::CAPS, true ) ) {
+			$caps[] = self::EDITOR;
+		} elseif ( in_array( $cap, array( 'edit_post', 'delete_post' ), true ) && ! empty( $args[0] ) ) {
+			$type = get_post_type( (int) $args[0] );
+			if ( in_array( $type, array( 'msc_review', EditorialCoverage::TYPE ), true ) || isset( Schema::all()[ $type ] ) ) {
+				$caps[] = self::EDITOR;
+			}
+		}
+		return $caps;
+	}
+
+	public static function allowed_blocks( $allowed ) {
+		if ( false === $allowed || current_user_can( self::EDITOR ) ) { return $allowed; }
+		$registered = true === $allowed ? array_keys( \WP_Block_Type_Registry::get_instance()->get_all_registered() ) : $allowed;
+		return array_values( array_diff( $registered, array( 'msc/record', 'msc/coverage-timeline' ) ) );
+	}
+
 	public static function require( string $cap, ?string $type = null ): void {
 		if ( ! current_user_can( $cap ) || ( $type && ! Schema::enabled( $type ) ) ) { throw new AccessDenied( 'Permission denied or type is not enabled on this site.' ); }
 	}
