@@ -65,6 +65,16 @@ with sync_playwright() as playwright:
     page.get_by_role('button', name='Use this product', exact=True).click()
     expect(page.get_by_label('Selected product')).to_have_value('B000HZD168')
 
+    product_url = 'https://www.amazon.com/dp/B000HZD168?tag=fixture-20'
+    page.locator('#title').fill('')
+    page.get_by_label('Product name, ASIN, or Amazon product URL').fill(product_url)
+    expect(page.get_by_role('heading', name='Manufacturer product title')).to_be_visible()
+    expect(page.get_by_text('Travel carrying case', exact=True)).to_be_visible()
+    expect(page.get_by_label('Selected product')).to_have_value('B000HZD168')
+    page.get_by_role('button', name='Use this product', exact=True).click()
+    expect(page.get_by_label('Selected product')).to_have_value(product_url)
+    expect(page.locator('#title')).to_have_value('Amazon product B000HZD168')
+
     page.goto(f"{base}/site-a/wp-admin/post.php?post={fixture['list']}&action=edit")
     welcome = page.get_by_role('dialog', name=re.compile('Welcome'))
     try:

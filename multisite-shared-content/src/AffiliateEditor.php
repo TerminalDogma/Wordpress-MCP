@@ -48,7 +48,7 @@ final class AffiliateEditor {
 					'numberposts' => 20, 'orderby' => 'title', 'order' => 'ASC',
 				) );
 				return array_map( static fn( \WP_Post $item ): array => array(
-					'id' => $item->ID, 'title' => Presentation::text( $item->post_title ?: 'Affiliate item' ),
+					'id' => $item->ID, 'title' => Presentation::text( AffiliateLists::title( $item ) ),
 				), $items );
 			},
 		) );
@@ -58,12 +58,16 @@ final class AffiliateEditor {
 			'permission_callback' => static fn( \WP_REST_Request $request ): bool => self::access( (int) $request['post'], AffiliateLists::ITEM ),
 			'args' => array(
 				'post' => array( 'type' => 'integer', 'required' => true, 'minimum' => 1 ),
-				'query' => array( 'type' => 'string', 'required' => true, 'minLength' => 2, 'maxLength' => 500 ),
-				'source' => array( 'type' => 'string', 'enum' => array( 'catalog', 'google' ), 'default' => 'catalog' ),
+				'query' => array( 'type' => 'string', 'required' => true, 'minLength' => 2, 'maxLength' => 2048 ),
+				'source' => array( 'type' => 'string', 'enum' => array( 'catalog', 'google', 'url' ), 'default' => 'catalog' ),
 			),
 			'callback' => static function ( \WP_REST_Request $request ): array|\WP_Error {
-				$query = trim( sanitize_text_field( $request['query'] ) );
-				return 'google' === $request['source'] ? AmazonCatalog::web_lookup( $query ) : AmazonCatalog::lookup( $query );
+				$query = trim( $request['query'] );
+				return match ( $request['source'] ) {
+					'url' => AmazonCatalog::import_url( $query ),
+					'google' => AmazonCatalog::web_lookup( sanitize_text_field( $query ) ),
+					default => AmazonCatalog::lookup( sanitize_text_field( $query ) ),
+				};
 			},
 		) );
 	}
@@ -83,7 +87,7 @@ final class AffiliateEditor {
 			$id = (int) $row['id'];
 			$item = $id ? get_post( $id ) : null;
 			$row['title'] = AffiliateLists::available_item( $item )
-				? Presentation::text( $item->post_title ?: 'Affiliate item' ) : 'Unavailable item';
+				? Presentation::text( AffiliateLists::title( $item ) ) : 'Unavailable item';
 		}
 		unset( $row );
 		return $entries;
@@ -137,10 +141,11 @@ final class AffiliateEditor {
 		<div class="msc-affiliate-editor" data-msc-amazon-editor>
 			<p>Use the post title and editor for your own product name and recommendation. The featured image can provide your own artwork.</p>
 			<div class="msc-workspace-header msc-amazon-lookup">
-				<h3>Look up an Amazon item</h3>
+				<h3>Import an Amazon product</h3>
+				<p class="description">Paste an Amazon product URL to load its details automatically. Review the preview before using it.</p>
 				<div class="msc-amazon-actions">
 					<label class="screen-reader-text" for="msc-amazon-lookup">Product name, ASIN, or Amazon product URL</label>
-					<input class="regular-text" type="search" id="msc-amazon-lookup" autocomplete="off" maxlength="500" placeholder="Product name, ASIN, or Amazon product URL">
+					<input class="regular-text" type="search" id="msc-amazon-lookup" autocomplete="off" maxlength="2048" placeholder="Paste an Amazon URL or search by product name">
 					<?php if ( $catalog ) : ?><button type="button" class="button" data-msc-amazon-search="catalog">Search Amazon</button><?php endif; ?>
 					<?php if ( $google ) : ?><button type="button" class="button" data-msc-amazon-search="google">Find listings with Google</button><?php endif; ?>
 					<a class="button" href="<?php echo esc_url( AmazonCatalog::storefront_search_url() ); ?>" target="_blank" rel="noopener" data-msc-amazon-storefront>Open Amazon search<span class="screen-reader-text"> (opens in a new tab)</span></a>

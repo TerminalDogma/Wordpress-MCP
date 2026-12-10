@@ -38,12 +38,28 @@ $google_request = array( 'post' => $item, 'query' => 'travel headphones', 'sourc
 $calls = array();
 $google_calls = 0;
 add_filter( 'pre_http_request', static function ( $prior, array $args, string $url ) use ( &$calls, &$google_calls ) {
+	if ( 'https://amzn.to/example' === $url ) {
+		affiliate_check( 'HEAD' === $args['method'] && 0 === $args['redirection'], 'Short-link expansion does not automatically follow redirects.' );
+		return array(
+			'response' => array( 'code' => 302 ),
+			'headers' => array( 'location' => 'https://www.amazon.com/dp/B000HZD168?tag=short-20' ),
+		);
+	}
+	if ( 'https://amzn.to/badexample' === $url ) {
+		return array( 'response' => array( 'code' => 302 ), 'headers' => array( 'location' => 'https://example.org/dp/B000HZD168' ) );
+	}
+	if ( 'https://google.serper.dev/images' === $url ) {
+		return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array( 'images' => array(
+			array( 'imageUrl' => 'https://m.media-amazon.com/images/I/wrong-fixture.jpg', 'link' => 'https://www.amazon.com/dp/B09B2SBHQK' ),
+			array( 'imageUrl' => 'https://m.media-amazon.com/images/I/google-fixture.jpg', 'link' => 'https://www.amazon.com/dp/B000HZD168' ),
+		) ) ) );
+	}
 	if ( 'https://google.serper.dev/search' === $url ) {
 		++$google_calls;
 		$payload = json_decode( $args['body'], true );
-		affiliate_check( 'travel headphones site:amazon.com' === $payload['q'] && ImageSearch::key() === $args['headers']['X-API-KEY'], 'Google product discovery scopes the query to the configured marketplace using the shared key.' );
+		affiliate_check( in_array( $payload['q'], array( 'travel headphones site:amazon.com', 'B000HZD168 site:amazon.com' ), true ) && ImageSearch::key() === $args['headers']['X-API-KEY'], 'Google product discovery scopes the query to the configured marketplace using the shared key.' );
 		return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array( 'organic' => array(
-			array( 'title' => 'Google fixture headphones', 'link' => 'https://www.amazon.com/dp/B000HZD168?tag=external-20' ),
+			array( 'title' => 'Google fixture headphones', 'link' => 'https://www.amazon.com/dp/B000HZD168?tag=external-20', 'snippet' => 'Headphones with a carrying case.' ),
 			array( 'title' => 'Duplicate listing', 'link' => 'https://www.amazon.com/gp/product/B000HZD168' ),
 			array( 'title' => 'Wrong marketplace', 'link' => 'https://www.amazon.co.uk/dp/B09B2SBHQK' ),
 			array( 'title' => 'Lookalike domain', 'link' => 'https://www.amazon.com.example.org/dp/B09B2SBHQK' ),
@@ -92,6 +108,11 @@ $products = $google->get_data();
 affiliate_check( ! AmazonCatalog::enabled() && 200 === $google->get_status() && 1 === count( $products ) && 'B000HZD168' === $products[0]['asin'], 'Google finds one valid Amazon listing without Creators API credentials.' );
 affiliate_check( 'https://www.amazon.com/dp/B000HZD168' === $products[0]['link'], 'Google results drop the source tracking tag.' );
 affiliate_check( 200 === affiliate_rest( 'POST', '/msc/v1/affiliate-items/amazon', $google_request )->get_status() && 1 === $google_calls, 'Repeat Google searches reuse cached results.' );
+$short = affiliate_rest( 'POST', '/msc/v1/affiliate-items/amazon', array( 'post' => $item, 'query' => 'https://amzn.to/example', 'source' => 'url' ) );
+$short_product = $short->get_data()[0] ?? array();
+affiliate_check( 200 === $short->get_status() && 'https://www.amazon.com/dp/B000HZD168?tag=short-20' === ( $short_product['reference'] ?? null ), 'URL import expands a SiteStripe short link and retains its affiliate tag.' );
+affiliate_check( 'Headphones with a carrying case.' === ( $short_product['description'] ?? null ) && 'https://m.media-amazon.com/images/I/google-fixture.jpg' === ( $short_product['image'] ?? null ), 'URL import finds only the matching product preview when Creators API is unavailable.' );
+affiliate_check( is_wp_error( AmazonCatalog::import_url( 'https://amzn.to/badexample' ) ), 'Short links to other hosts are rejected.' );
 update_option( AmazonCatalog::OPTION, $catalog_config, false );
 $search = affiliate_rest( 'POST', '/msc/v1/affiliate-items/amazon', array( 'post' => $item, 'query' => 'travel headphones' ) );
 affiliate_check( 200 === $search->get_status() && 'Manufacturer product title' === $search->get_data()[0]['title'], 'An editor can preview results from a title search.' );
@@ -99,6 +120,8 @@ delete_transient( 'msc_amazon_request_in_flight' );
 $lookup = AmazonCatalog::lookup( $manual['asin'], true );
 affiliate_check( is_array( $lookup ) && $manual['asin'] === $lookup[0]['asin'], 'An ASIN lookup parses the provider response.' );
 affiliate_check( 3 === count( $calls ), 'The token is reused across catalog requests.' );
+$imported = AmazonCatalog::import_url( 'https://www.amazon.com/dp/B000HZD168?tag=fixture-20' );
+affiliate_check( is_array( $imported ) && 'catalog' === $imported[0]['source'] && array( 'Travel carrying case' ) === $imported[0]['features'], 'A pasted URL previews licensed Amazon product details.' );
 affiliate_check( AffiliateLists::save_product( get_post( $item ), $manual ), 'The approved product can be saved.' );
 affiliate_check( AffiliateLists::save_product( get_post( $other ), AmazonCatalog::reference( 'B09B2SBHQK' ) ), 'A manually entered item can be saved.' );
 $selection = array( array( 'id' => $item, 'label' => 'Best for travel' ), array( 'id' => $other, 'label' => 'Best for a desk' ) );

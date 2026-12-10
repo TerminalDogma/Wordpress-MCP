@@ -276,11 +276,103 @@ final class AmazonCatalog {
 				'asin' => $match['asin'],
 				'link' => 'https://www.' . $market . '/dp/' . $match['asin'],
 				'title' => is_string( $title ) && '' !== $title ? sanitize_text_field( $title ) : $match['asin'],
+				'description' => mb_substr( sanitize_text_field( $result['snippet'] ?? '' ), 0, 400 ),
 				'features' => array(),
 			);
 			if ( 6 === count( $products ) ) { break; }
 		}
 		return array_values( $products );
+	}
+
+	/** Resolve full and official short links without allowing arbitrary fetches. */
+	private static function resolve_product_url( string $input ): string {
+		$url = AmazonAffiliate::url( $input );
+		if ( '' === $url || self::reference( $url ) ) { return $url; }
+		$parts = wp_parse_url( $url );
+		$host = strtolower( $parts['host'] ?? '' );
+		$path = $parts['path'] ?? '';
+		if ( ! in_array( $host, array( 'amzn.to', 'a.co', 'amzn.eu' ), true )
+			|| ! preg_match( '#^/(?:d/)?[A-Za-z0-9_-]{3,40}/?$#D', $path ) ) { return ''; }
+
+		$short_url = 'https://' . $host . $path;
+		$key = 'msc_amazon_short_' . md5( $short_url );
+		$cached = get_transient( $key );
+		if ( is_string( $cached ) ) { return $cached; }
+		$response = wp_safe_remote_head( $short_url, array( 'redirection' => 0, 'timeout' => 5 ) );
+		$location = wp_remote_retrieve_header( $response, 'location' );
+		if ( ! is_string( $location ) || ! self::reference( $location ) || ! in_array( wp_remote_retrieve_response_code( $response ), array( 301, 302, 303, 307, 308 ), true ) ) {
+			return '';
+		}
+		set_transient( $key, $location, HOUR_IN_SECONDS );
+		return $location;
+	}
+
+	private static function indexed_image( string $asin, string $market ): string {
+		try {
+			$images = ImageSearch::search( $asin . ' site:' . $market );
+		} catch ( SourceError $error ) {
+			return '';
+		}
+		foreach ( $images['items'] as $image ) {
+			$ref = self::reference( $image['source_url'] );
+			if ( ! $ref || $asin !== $ref['asin'] || $market !== $ref['market'] ) { continue; }
+			$url = self::image( $image['url'] );
+			if ( $url ) { return $url; }
+		}
+		return '';
+	}
+
+	public static function default_title( string $asin ): string {
+		return 'Amazon product ' . $asin;
+	}
+
+	/** Preview the exact product. Only approved references are written to the post. */
+	public static function import_url( string $input ): array|\WP_Error {
+		$url = self::resolve_product_url( $input );
+		$ref = self::reference( $url );
+		if ( ! $ref ) {
+			return new \WP_Error( 'msc_amazon_product_url', 'Paste a full Amazon product URL or an Amazon short link that opens a product.', array( 'status' => 400 ) );
+		}
+
+		$asin = $ref['asin'];
+		$market = $ref['market'];
+		$config = self::config();
+		$canonical = 'https://www.' . $market . '/dp/' . $asin;
+		$link = self::link( $ref );
+		$reference = $ref['tag'] ? $link : $canonical;
+		$record = array();
+		$source = 'link';
+		if ( self::enabled() && $market === $config['market'] && ( ! $ref['tag'] || $config['tag'] === $ref['tag'] ) ) {
+			$results = self::lookup( $asin );
+			if ( is_array( $results ) && $results ) {
+				$record = $results[0];
+				$source = 'catalog';
+			}
+		}
+
+		if ( ! $record && ImageSearch::configured() && $market === $config['market'] ) {
+			$results = self::web_lookup( $asin );
+			if ( is_array( $results ) && $results ) {
+				$record = $results[0];
+				$record['image'] = self::indexed_image( $asin, $market );
+				$source = 'google';
+			}
+		}
+
+		$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+		$name = '';
+		if ( preg_match( '#^/([^/]+)/dp/#', $path, $match ) ) {
+			$name = sanitize_text_field( str_replace( '-', ' ', rawurldecode( $match[1] ) ) );
+		}
+		$draft_title = 'google' === $source ? ( $record['title'] ?? $name ) : $name;
+		return array( array(
+			'asin' => $asin,
+			'link' => $link ?: $canonical,
+			'reference' => $reference,
+			'source' => $source,
+			'draftTitle' => mb_substr( $draft_title ?: self::default_title( $asin ), 0, 180 ),
+			'affiliate' => '' !== $link,
+		) + $record + array( 'title' => $name ?: self::default_title( $asin ), 'features' => array() ) );
 	}
 
 	public static function lookup( string $input, bool $refresh = false ): array|\WP_Error {

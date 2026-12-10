@@ -135,6 +135,14 @@
     list-style: none;
 }
 
+.msc-shopping-card .msc-shopping-features {
+    display: grid;
+    gap: .3rem;
+    margin: 0;
+    padding-inline-start: 1.25rem;
+    list-style: disc;
+}
+
 .msc-amazon-actions {
     display: flex;
     flex-wrap: wrap;

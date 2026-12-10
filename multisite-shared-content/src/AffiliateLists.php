@@ -170,6 +170,16 @@ final class AffiliateLists {
 			. ( $disclose ? self::disclosure() : '' ) . '<ol class="msc-shopping-list">' . $cards . '</ol></section>' : $content;
 	}
 
+	public static function title( \WP_Post $item, ?array $record = null ): string {
+		$title = trim( $item->post_title );
+		$ref = self::product( $item->ID );
+		if ( '' === $title || $title === AmazonCatalog::default_title( $ref['asin'] ?? '' ) ) {
+			$record ??= AmazonCatalog::cached( $ref );
+			return $record['title'] ?? ( $title ?: 'Amazon item' );
+		}
+		return $title;
+	}
+
 	private static function card( \WP_Post $item, string $label = '', int $rank = 0 ): array {
 		$ref = self::product( $item->ID );
 		$link = AmazonCatalog::link( $ref );
@@ -177,7 +187,7 @@ final class AffiliateLists {
 		$link = $cached['link'] ?? $link;
 		if ( $link && ! $cached ) { self::queue_refresh( $item->ID, 15 ); }
 
-		$title = trim( $item->post_title ) ?: ( $cached['title'] ?? 'Amazon item' );
+		$title = self::title( $item, $cached );
 		$brand = $cached['brand'] ?? '';
 		$summary = trim( wp_strip_all_tags( strip_shortcodes( $item->post_excerpt ) ) );
 		if ( '' === $summary ) { $summary = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $item->post_content ) ), 65 ); }
@@ -205,7 +215,15 @@ final class AffiliateLists {
 				<?php endif; ?>
 				<h2 class="msc-shopping-title"><?php echo esc_html( $title ); ?></h2>
 				<?php if ( $brand ) : ?><p class="msc-shopping-brand"><?php echo esc_html( $brand ); ?></p><?php endif; ?>
-				<?php if ( $summary ) : ?><p class="msc-shopping-summary"><?php echo esc_html( $summary ); ?></p><?php endif; ?>
+				<?php if ( $summary ) : ?>
+					<p class="msc-shopping-summary"><?php echo esc_html( $summary ); ?></p>
+				<?php elseif ( ! empty( $cached['features'] ) ) : ?>
+					<ul class="msc-shopping-features">
+						<?php foreach ( array_slice( $cached['features'], 0, 3 ) as $feature ) : ?>
+							<li><?php echo esc_html( $feature ); ?></li>
+						<?php endforeach; ?>
+					</ul>
+				<?php endif; ?>
 				<?php if ( $link ) : ?>
 					<a class="msc-shopping-link"<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'View ' . $title . ' on Amazon' ); ?>">View on Amazon</a>
 				<?php endif; ?>
