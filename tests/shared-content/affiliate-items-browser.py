@@ -56,6 +56,15 @@ with sync_playwright() as playwright:
     page.get_by_role('button', name='Use this product', exact=True).click()
     expect(page.get_by_label('Selected product')).to_have_value('B000HZD168')
 
+    page.get_by_label('Product name, ASIN, or Amazon product URL').fill('travel headphones')
+    expect(page.get_by_role('link', name=re.compile('Open Amazon search'))).to_have_attribute(
+        'href', 'https://www.amazon.com/s?k=travel+headphones')
+    page.get_by_role('button', name='Find listings with Google', exact=True).click()
+    expect(page.get_by_role('heading', name='Google fixture headphones')).to_be_visible()
+    expect(page.get_by_role('link', name='View Amazon listing')).to_have_attribute('href', 'https://www.amazon.com/dp/B000HZD168')
+    page.get_by_role('button', name='Use this product', exact=True).click()
+    expect(page.get_by_label('Selected product')).to_have_value('B000HZD168')
+
     page.goto(f"{base}/site-a/wp-admin/post.php?post={fixture['list']}&action=edit")
     welcome = page.get_by_role('dialog', name=re.compile('Welcome'))
     try:
@@ -83,5 +92,5 @@ with sync_playwright() as playwright:
     assert saved.value.ok, saved.value.text()
     visitor.goto(f"{base}/site-a/?post_type=msc_item_list&p={fixture['list']}")
     expect(visitor.locator('.msc-shopping-list .msc-shopping-card').first).to_contain_text('Our test speakers')
-    print('PASS: Amazon preview, affiliate shortcode, responsive item cards, and saved editorial order.')
+    print('PASS: Amazon and Google previews, storefront search, affiliate shortcode, responsive item cards, and saved editorial order.')
     browser.close()

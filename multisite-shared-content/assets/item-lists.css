@@ -135,6 +135,17 @@
     list-style: none;
 }
 
+.msc-amazon-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.msc-amazon-actions input {
+    max-width: 100%;
+}
+
 .msc-amazon-results:empty {
     margin: 0;
 }

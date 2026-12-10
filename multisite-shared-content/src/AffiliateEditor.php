@@ -59,8 +59,12 @@ final class AffiliateEditor {
 			'args' => array(
 				'post' => array( 'type' => 'integer', 'required' => true, 'minimum' => 1 ),
 				'query' => array( 'type' => 'string', 'required' => true, 'minLength' => 2, 'maxLength' => 500 ),
+				'source' => array( 'type' => 'string', 'enum' => array( 'catalog', 'google' ), 'default' => 'catalog' ),
 			),
-			'callback' => static fn( \WP_REST_Request $request ): array|\WP_Error => AmazonCatalog::lookup( trim( sanitize_text_field( $request['query'] ) ) ),
+			'callback' => static function ( \WP_REST_Request $request ): array|\WP_Error {
+				$query = trim( sanitize_text_field( $request['query'] ) );
+				return 'google' === $request['source'] ? AmazonCatalog::web_lookup( $query ) : AmazonCatalog::lookup( $query );
+			},
 		) );
 	}
 
@@ -127,19 +131,25 @@ final class AffiliateEditor {
 			$value = 'https://www.' . $ref['market'] . '/dp/' . $ref['asin'];
 		}
 		$shortcode = sprintf( '[%s id="%d"]', AffiliateLists::SHORTCODE, $post->ID );
+		$catalog = AmazonCatalog::enabled();
+		$google = ImageSearch::configured();
 		?>
 		<div class="msc-affiliate-editor" data-msc-amazon-editor>
 			<p>Use the post title and editor for your own product name and recommendation. The featured image can provide your own artwork.</p>
 			<div class="msc-workspace-header msc-amazon-lookup">
 				<h3>Look up an Amazon item</h3>
-				<?php if ( AmazonCatalog::enabled() ) : ?>
+				<div class="msc-amazon-actions">
 					<label class="screen-reader-text" for="msc-amazon-lookup">Product name, ASIN, or Amazon product URL</label>
-					<input class="regular-text" type="search" id="msc-amazon-lookup" autocomplete="off" placeholder="Product name, ASIN, or Amazon product URL">
-					<button type="button" class="button" data-msc-amazon-search>Search Amazon</button>
-				<?php else : ?>
-					<p class="description">A site administrator can configure Creators API lookup. You can also enter the Amazon product URL or ASIN below.</p>
-					<?php if ( current_user_can( 'manage_options' ) ) : ?><p><a href="<?php echo esc_url( AmazonCatalog::settings_url() ); ?>">Amazon Items settings</a></p><?php endif; ?>
+					<input class="regular-text" type="search" id="msc-amazon-lookup" autocomplete="off" maxlength="500" placeholder="Product name, ASIN, or Amazon product URL">
+					<?php if ( $catalog ) : ?><button type="button" class="button" data-msc-amazon-search="catalog">Search Amazon</button><?php endif; ?>
+					<?php if ( $google ) : ?><button type="button" class="button" data-msc-amazon-search="google">Find listings with Google</button><?php endif; ?>
+					<a class="button" href="<?php echo esc_url( AmazonCatalog::storefront_search_url() ); ?>" target="_blank" rel="noopener" data-msc-amazon-storefront>Open Amazon search<span class="screen-reader-text"> (opens in a new tab)</span></a>
+				</div>
+				<?php if ( $google ) : ?>
+					<p class="description">Google finds Amazon listings. Open the listing to check the product and add your own description and artwork.</p>
 				<?php endif; ?>
+				<p class="description">You can also paste an ASIN or the full product URL below. To use an existing tracking tag, paste the full SiteStripe link.</p>
+				<?php if ( ! $catalog && current_user_can( 'manage_options' ) ) : ?><p><a href="<?php echo esc_url( AmazonCatalog::settings_url() ); ?>">Amazon Items settings</a></p><?php endif; ?>
 				<p role="status" data-msc-amazon-status></p>
 				<div class="msc-amazon-results" data-msc-amazon-results></div>
 			</div>

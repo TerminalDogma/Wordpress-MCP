@@ -3,7 +3,9 @@
     if (!editor) return;
 
     const search = editor.querySelector('#msc-amazon-lookup');
-    const trigger = editor.querySelector('[data-msc-amazon-search]');
+    const triggers = [...editor.querySelectorAll('[data-msc-amazon-search]')];
+    const storefront = editor.querySelector('[data-msc-amazon-storefront]');
+    const storefrontUrl = new URL(storefront.href);
     const results = editor.querySelector('[data-msc-amazon-results]');
     const status = editor.querySelector('[data-msc-amazon-status]');
     const reference = editor.querySelector('#msc-amazon-reference');
@@ -39,41 +41,63 @@
             status.textContent = item.title + ' selected. Save or publish the item to confirm.';
             reference.focus();
         });
-        content.append(select);
+        const actions = element('div', '', 'msc-amazon-actions');
+        actions.append(select);
+        if (item.link) {
+            const link = element('a', 'View Amazon listing', 'button');
+            link.href = item.link;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            actions.append(link);
+        }
+        content.append(actions);
         card.append(content);
         return card;
     }
 
-    async function lookup() {
+    async function lookup(trigger) {
         const query = search.value.trim();
-        if (query.length < 2 || trigger.disabled) return;
-        trigger.disabled = true;
+        if (trigger.disabled) return;
+        if (query.length < 2) {
+            status.textContent = 'Enter a product name or ASIN.';
+            search.focus();
+            return;
+        }
+        const source = trigger.dataset.mscAmazonSearch;
+        triggers.forEach(button => { button.disabled = true; });
         results.replaceChildren();
         status.textContent = 'Looking up products…';
         try {
             const items = await window.wp.apiFetch({
                 path: '/msc/v1/affiliate-items/amazon',
                 method: 'POST',
-                data: { post: window.mscAffiliateEditor.post, query },
+                data: { post: window.mscAffiliateEditor.post, query, source },
             });
             results.append(...items.map(preview));
-            status.textContent = items.length ? 'Review the results and choose the product to use.' : 'Amazon did not return a matching product.';
+            status.textContent = items.length ? 'Review the results and choose the product to use.' : 'No matching listings. Try another search or open Amazon.';
         } catch (error) {
             status.textContent = error.message || 'Amazon lookup failed.';
         } finally {
-            trigger.disabled = false;
+            triggers.forEach(button => { button.disabled = false; });
         }
     }
 
-    if (search) {
-        trigger.addEventListener('click', lookup);
-        search.addEventListener('keydown', event => {
-            if (event.key === 'Enter') {
-                event.preventDefault();
-                lookup();
-            }
-        });
+    function updateStorefront() {
+        const query = search.value.trim();
+        if (query) storefrontUrl.searchParams.set('k', query);
+        else storefrontUrl.searchParams.delete('k');
+        storefront.href = storefrontUrl.href;
     }
+
+    search.addEventListener('input', updateStorefront);
+    updateStorefront();
+    triggers.forEach(trigger => trigger.addEventListener('click', () => lookup(trigger)));
+    search.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' || event.isComposing) return;
+        event.preventDefault();
+        if (triggers.length) lookup(triggers[0]);
+        else storefront.click();
+    });
     editor.querySelector('[data-msc-copy-shortcode]').addEventListener('click', async () => {
         try {
             await navigator.clipboard.writeText(shortcode.value);

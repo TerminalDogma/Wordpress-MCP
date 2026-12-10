@@ -1,6 +1,6 @@
 <?php
 /** Exercise Amazon request shapes and a real WordPress editorial save without live credentials. */
-use MSC\{AffiliateLists, AmazonCatalog};
+use MSC\{AffiliateLists, AmazonCatalog, ImageSearch};
 
 if ( '1' !== getenv( 'MSC_DISPOSABLE_TESTS' ) || ! is_super_admin() ) {
 	throw new RuntimeException( 'Use a disposable network with a super administrator.' );
@@ -32,8 +32,23 @@ affiliate_check( $manual && 'https://www.amazon.com/dp/B000HZD168?tag=fixture-20
 affiliate_check( null === AmazonCatalog::reference( 'https://example.com/dp/B000HZD168' ), 'Non-Amazon product URLs are rejected.' );
 
 update_option( AmazonCatalog::OPTION, array( 'market' => 'amazon.com', 'tag' => 'fixture-20', 'client' => 'fixture-client', 'secret' => 'fixture-secret', 'version' => '3.1' ), false );
+$catalog_config = AmazonCatalog::config();
+update_site_option( 'msc_image_search_key', 'serper-fixture-key' );
+$google_request = array( 'post' => $item, 'query' => 'travel headphones', 'source' => 'google' );
 $calls = array();
-add_filter( 'pre_http_request', static function ( $prior, array $args, string $url ) use ( &$calls ) {
+$google_calls = 0;
+add_filter( 'pre_http_request', static function ( $prior, array $args, string $url ) use ( &$calls, &$google_calls ) {
+	if ( 'https://google.serper.dev/search' === $url ) {
+		++$google_calls;
+		$payload = json_decode( $args['body'], true );
+		affiliate_check( 'travel headphones site:amazon.com' === $payload['q'] && ImageSearch::key() === $args['headers']['X-API-KEY'], 'Google product discovery scopes the query to the configured marketplace using the shared key.' );
+		return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( array( 'organic' => array(
+			array( 'title' => 'Google fixture headphones', 'link' => 'https://www.amazon.com/dp/B000HZD168?tag=external-20' ),
+			array( 'title' => 'Duplicate listing', 'link' => 'https://www.amazon.com/gp/product/B000HZD168' ),
+			array( 'title' => 'Wrong marketplace', 'link' => 'https://www.amazon.co.uk/dp/B09B2SBHQK' ),
+			array( 'title' => 'Lookalike domain', 'link' => 'https://www.amazon.com.example.org/dp/B09B2SBHQK' ),
+		) ) ) );
+	}
 	if ( ! in_array( $url, array( 'https://api.amazon.com/auth/o2/token', 'https://creatorsapi.amazon/catalog/v1/getItems', 'https://creatorsapi.amazon/catalog/v1/searchItems' ), true ) ) { return $prior; }
 	$payload = json_decode( $args['body'], true );
 	$calls[] = $url;
@@ -69,7 +84,15 @@ wp_set_current_user( $author );
 affiliate_check( ! current_user_can( 'edit_post', $list ), 'Authors cannot edit Item Lists through the native editor.' );
 $denied = affiliate_rest( 'POST', '/msc/v1/affiliate-items/amazon', array( 'post' => $item, 'query' => $manual['asin'] ) );
 affiliate_check( 403 === $denied->get_status(), 'Authors cannot run Amazon lookup.' );
+affiliate_check( 403 === affiliate_rest( 'POST', '/msc/v1/affiliate-items/amazon', $google_request )->get_status(), 'Authors cannot use the Google lookup fallback.' );
 wp_set_current_user( $editor );
+update_option( AmazonCatalog::OPTION, array( 'market' => 'amazon.com', 'tag' => 'fixture-20' ), false );
+$google = affiliate_rest( 'POST', '/msc/v1/affiliate-items/amazon', $google_request );
+$products = $google->get_data();
+affiliate_check( ! AmazonCatalog::enabled() && 200 === $google->get_status() && 1 === count( $products ) && 'B000HZD168' === $products[0]['asin'], 'Google finds one valid Amazon listing without Creators API credentials.' );
+affiliate_check( 'https://www.amazon.com/dp/B000HZD168' === $products[0]['link'], 'Google results drop the source tracking tag.' );
+affiliate_check( 200 === affiliate_rest( 'POST', '/msc/v1/affiliate-items/amazon', $google_request )->get_status() && 1 === $google_calls, 'Repeat Google searches reuse cached results.' );
+update_option( AmazonCatalog::OPTION, $catalog_config, false );
 $search = affiliate_rest( 'POST', '/msc/v1/affiliate-items/amazon', array( 'post' => $item, 'query' => 'travel headphones' ) );
 affiliate_check( 200 === $search->get_status() && 'Manufacturer product title' === $search->get_data()[0]['title'], 'An editor can preview results from a title search.' );
 delete_transient( 'msc_amazon_request_in_flight' );

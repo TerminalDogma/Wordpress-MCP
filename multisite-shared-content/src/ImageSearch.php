@@ -39,22 +39,51 @@ final class ImageSearch {
         if ( ! self::configured() ) { throw new SourceError( 'Configure image search under Network Admin → Shared Content → Image Search.', 503 ); }
         $fingerprint = hash( 'sha256', self::key() ); $cache = ( 'videos' === $kind ? 'msc_trailer_search_' : 'msc_image_search_' ) . hash( 'sha256', $fingerprint . '|' . $query . '|' . $page ); $cached = get_site_transient( $cache );
         if ( is_array( $cached ) ) { return $cached; }
+        $data = self::request( $kind, array(
+            'q' => 'videos' === $kind ? $query . ' site:youtube.com/watch' : $query,
+            'page' => $page, 'num' => self::PAGE_SIZE, 'gl' => 'us', 'hl' => 'en',
+        ), $label, $fingerprint );
+        if ( ! is_array( $data ) || ! isset( $data[ $kind ] ) || ! is_array( $data[ $kind ] ) || ! array_is_list( $data[ $kind ] ) ) { throw new SourceError( $label . ' search returned unreadable results. Please retry.', 502 ); }
+        $result = array( 'query' => $query, 'page' => $page, 'items' => ( 'videos' === $kind ? Trailers::results( $data[ $kind ] ) : self::normalize( $data[ $kind ] ) ), 'next_page' => count( $data[ $kind ] ) >= self::PAGE_SIZE && $page < 10 ? $page + 1 : null );
+        set_site_transient( $cache, $result, 20 * MINUTE_IN_SECONDS ); return $result;
+    }
+    /** The caller checks editing permissions and scopes the web search to its catalog. */
+    public static function web_results( string $query ): array {
+        if ( ! self::configured() ) {
+            throw new SourceError( 'Google lookup needs the network’s Serper key under Shared Content → Image Search.', 503 );
+        }
+        $fingerprint = hash( 'sha256', self::key() );
+        $key = 'msc_product_search_' . hash( 'sha256', $fingerprint . '|' . $query );
+        $cached = get_site_transient( $key );
+        if ( is_array( $cached ) ) { return $cached; }
+
+        $data = self::request( 'search', array( 'q' => $query, 'num' => self::PAGE_SIZE, 'hl' => 'en' ), 'Google', $fingerprint );
+        $results = $data['organic'] ?? array();
+        if ( ! is_array( $data ) || ! is_array( $results ) || ! array_is_list( $results ) ) {
+            throw new SourceError( 'Google returned unreadable results. Please retry.', 502 );
+        }
+        $results = array_slice( $results, 0, self::PAGE_SIZE );
+        set_site_transient( $key, $results, 20 * MINUTE_IN_SECONDS );
+        return $results;
+    }
+
+    /** Search tools share the same Google quota and provider backoff. */
+    private static function request( string $kind, array $payload, string $label, string $fingerprint ): mixed {
         if ( get_site_transient( 'msc_image_search_backoff_' . $fingerprint ) ) { throw new SourceError( $label . ' search is temporarily rate limited. Wait briefly and retry.', 429 ); }
         Database::lock( 'image-search-rate:' . get_current_user_id(), static function () {
             $key = 'msc_image_search_rate_' . get_current_user_id(); $state = (array) get_site_transient( $key ); $minute = (int) floor( time() / 60 ); $count = ( $state['minute'] ?? 0 ) === $minute ? (int) $state['count'] : 0;
-            if ( $count >= 30 ) { throw new SourceError( 'Wait a minute before making more image searches.', 429 ); } set_site_transient( $key, array( 'minute' => $minute, 'count' => $count + 1 ), 65 );
+            if ( $count >= 30 ) { throw new SourceError( 'Wait a minute before making more Google searches.', 429 ); } set_site_transient( $key, array( 'minute' => $minute, 'count' => $count + 1 ), 65 );
         } );
-        $response = wp_safe_remote_post( 'https://google.serper.dev/' . $kind, array( 'timeout' => 20, 'redirection' => 0, 'sslverify' => true, 'limit_response_size' => MB_IN_BYTES, 'headers' => array( 'X-API-KEY' => self::key(), 'Content-Type' => 'application/json', 'Accept' => 'application/json' ), 'body' => wp_json_encode( array( 'q' => 'videos' === $kind ? $query . ' site:youtube.com/watch' : $query, 'page' => $page, 'num' => self::PAGE_SIZE, 'gl' => 'us', 'hl' => 'en' ) ) ) );
+        $response = wp_safe_remote_post( 'https://google.serper.dev/' . $kind, array( 'timeout' => 20, 'redirection' => 0, 'sslverify' => true, 'limit_response_size' => MB_IN_BYTES, 'headers' => array( 'X-API-KEY' => self::key(), 'Content-Type' => 'application/json', 'Accept' => 'application/json' ), 'body' => wp_json_encode( $payload ) ) );
         if ( is_wp_error( $response ) ) { throw new SourceError( $label . ' search could not be reached. Please retry.', 502 ); }
         $status = wp_remote_retrieve_response_code( $response );
         if ( in_array( $status, array( 401, 403 ), true ) ) { throw new SourceError( $label . ' search was not authorized. Check the Serper key and account credits in Image Search settings.', 503 ); }
         if ( 429 === $status ) { $delay = max( 1, min( 300, (int) wp_remote_retrieve_header( $response, 'retry-after' ) ?: 5 ) ); set_site_transient( 'msc_image_search_backoff_' . $fingerprint, true, $delay ); throw new SourceError( $label . ' search is rate limited. Retry after ' . $delay . ' seconds.', 429 ); }
         if ( 200 !== $status ) { throw new SourceError( $label . ' search is unavailable. Please retry.', 502 ); }
         $data = json_decode( wp_remote_retrieve_body( $response ), true );
-        if ( ! is_array( $data ) || ! isset( $data[ $kind ] ) || ! is_array( $data[ $kind ] ) || ! array_is_list( $data[ $kind ] ) ) { throw new SourceError( $label . ' search returned unreadable results. Please retry.', 502 ); }
-        $result = array( 'query' => $query, 'page' => $page, 'items' => ( 'videos' === $kind ? Trailers::results( $data[ $kind ] ) : self::normalize( $data[ $kind ] ) ), 'next_page' => count( $data[ $kind ] ) >= self::PAGE_SIZE && $page < 10 ? $page + 1 : null );
-        set_site_transient( $cache, $result, 20 * MINUTE_IN_SECONDS ); return $result;
+        return $data;
     }
+
     public static function boot(): void {
         ImageSearchAdmin::boot();
         add_action( 'wp_ajax_msc_search_images', static function () {

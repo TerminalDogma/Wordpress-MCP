@@ -241,6 +241,48 @@ final class AmazonCatalog {
 		return is_array( $value ) ? $value : array();
 	}
 
+	public static function storefront_search_url(): string {
+		$market = self::config()['market'];
+		return 'https://www.' . ( isset( self::MARKETS[ $market ] ) ? $market : 'amazon.com' ) . '/s';
+	}
+
+	/** Use Google results for editorial discovery. Save the selected ASIN through the normal editor workflow. */
+	public static function web_lookup( string $input ): array|\WP_Error {
+		$market = self::config()['market'];
+		if ( ! isset( self::MARKETS[ $market ] ) ) {
+			return new \WP_Error( 'msc_amazon_market', 'Choose an Amazon marketplace in Amazon Items settings.', array( 'status' => 409 ) );
+		}
+		$ref = self::reference( $input );
+		if ( str_contains( $input, '://' ) && ( ! $ref || $market !== $ref['market'] ) ) {
+			return new \WP_Error( 'msc_amazon_product_url', 'Enter a product name, ASIN, or product URL from the configured marketplace.', array( 'status' => 400 ) );
+		}
+		$asin = $ref['asin'] ?? '';
+		$query = $asin ?: trim( mb_substr( $input, 0, 160 ) );
+		if ( '' === $query ) {
+			return new \WP_Error( 'msc_amazon_search_query', 'Enter a product name or ASIN.', array( 'status' => 400 ) );
+		}
+		try {
+			$results = ImageSearch::web_results( $query . ' site:' . $market );
+		} catch ( SourceError $error ) {
+			return new \WP_Error( 'msc_amazon_web_search', $error->getMessage(), array( 'status' => $error->status ) );
+		}
+		$products = array();
+		foreach ( $results as $result ) {
+			$link = $result['link'] ?? '';
+			$match = is_string( $link ) ? self::reference( $link ) : null;
+			if ( ! $match || $market !== $match['market'] || ( $asin && $asin !== $match['asin'] ) || isset( $products[ $match['asin'] ] ) ) { continue; }
+			$title = $result['title'] ?? '';
+			$products[ $match['asin'] ] = array(
+				'asin' => $match['asin'],
+				'link' => 'https://www.' . $market . '/dp/' . $match['asin'],
+				'title' => is_string( $title ) && '' !== $title ? sanitize_text_field( $title ) : $match['asin'],
+				'features' => array(),
+			);
+			if ( 6 === count( $products ) ) { break; }
+		}
+		return array_values( $products );
+	}
+
 	public static function lookup( string $input, bool $refresh = false ): array|\WP_Error {
 		$c = self::config();
 		if ( ! self::enabled() ) {
