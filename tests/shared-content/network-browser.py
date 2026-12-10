@@ -129,7 +129,7 @@ async def main():
         await page.get_by_role('button', name='Create shared record', exact=True).click(); await page.wait_for_url('**done=*', timeout=60000)
         href = await page.get_by_role('link', name='All fields and publishing', exact=True).get_attribute('href'); uuid = parse_qs(urlparse(href).query)['record'][0]
         await page.goto(href)
-        assert 'GLOBAL EDITING' in await page.locator('.wrap.msc').inner_text()
+        assert await page.locator('.msc-workspace-scope [data-scope="global"]').inner_text() == 'Global editing'
         assert await page.locator('.msc-game-date-row').count() == 3
         assert await page.locator('.msc-media-previews img').first.evaluate('(el) => el.complete && el.naturalWidth > 0')
         # Edit exact platform dates through the structured editor and verify the public calendar updates.

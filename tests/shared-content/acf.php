@@ -87,7 +87,7 @@ acf_at_msc($b,static function()use($id){
 	$request=static function($path,$data=null)use($base,$host,$port,$cookie){$ch=curl_init($base.$path);curl_setopt_array($ch,array(CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECT_TO=>array($host.':'.$port.':wordpress:80'),CURLOPT_PROXY=>'',CURLOPT_TIMEOUT=>30,CURLOPT_HTTPHEADER=>array('Cookie: '.$cookie)));if(null!==$data){curl_setopt($ch,CURLOPT_POSTFIELDS,http_build_query($data));}$body=curl_exec($ch);$status=curl_getinfo($ch,CURLINFO_RESPONSE_CODE);if(false===$body){throw new RuntimeException(curl_error($ch));}curl_close($ch);return array($status,$body);};
 	try{
 		$r=Plugin::store()->resolved($id);[$status,$body]=$request('/site-b/wp-admin/admin.php?page=msc-acf&record='.$r['uuid'].'&scope=global');
-		acf_check_msc(200===$status&&str_contains($body,'GLOBAL EDITING')&&str_contains($body,'data-type="date_picker"'),'Real ACF global form renders native ACF date controls');
+		acf_check_msc(200===$status&&str_contains($body,'data-scope="global"')&&str_contains($body,'data-type="date_picker"'),'Real ACF global form renders native ACF date controls');
 		preg_match('/name="nonce" value="([^"]+)"/',$body,$matches);if(empty($matches[1])){throw new RuntimeException('ACF form nonce missing.');}
 		$payload=array('action'=>'msc_acf_save','post_id'=>$r['mapping']['post_id'],'scope'=>'global','nonce'=>html_entity_decode($matches[1]),'version'=>$r['version'],'acf'=>array(Acf::key('msc_show','network')=>'HTTP ACF Shared'));
 		[$status]=$request('/site-b/wp-admin/admin-post.php',$payload);acf_check_msc(302===$status&&'HTTP ACF Shared'===msc_get_global($id,'network'),'Authenticated ACF form saves shared values through its real action');
