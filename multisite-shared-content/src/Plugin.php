@@ -29,6 +29,7 @@ final class Plugin {
 		ImageSearch::boot();
 		Trailers::boot();
 		Reviews::boot();
+		AffiliateLists::boot();
 		ComingSoonArticleLinks::boot();
 		ArticleMentions::boot();
 		ScoreImport::boot();

@@ -20,7 +20,7 @@ final class Permissions {
 		} elseif ( in_array( $cap, array( 'edit_post', 'delete_post', 'edit_page', 'delete_page' ), true ) && ! empty( $args[0] ) ) {
 			$post_id = (int) $args[0];
 			$type = get_post_type( wp_is_post_revision( $post_id ) ?: $post_id );
-			if ( in_array( $type, array( 'msc_review', EditorialCoverage::TYPE ), true ) || isset( Schema::all()[ $type ] ) ) {
+			if ( in_array( $type, array( 'msc_review', EditorialCoverage::TYPE, AffiliateLists::TYPE, AffiliateLists::ITEM ), true ) || isset( Schema::all()[ $type ] ) ) {
 				$caps[] = self::EDITOR;
 			}
 		}

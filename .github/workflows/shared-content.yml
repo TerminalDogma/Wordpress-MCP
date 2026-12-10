@@ -128,6 +128,11 @@ jobs:
         run: |
           MSC_DISPOSABLE_TESTS=1 sh bin/shared-content.sh wp --url=http://localhost:8080/site-a/ --user=1 eval-file /msc-tests/editor-ui.php > /tmp/msc-editor-ui.log 2>&1 || { cat /tmp/msc-editor-ui.log; exit 1; }
           MSC_DISPOSABLE_TESTS=1 /tmp/msc-browser-env/bin/python tests/shared-content/editor-ui-browser.py /tmp/msc-editor-ui.log
+      - name: Verify Amazon affiliate items and Item Lists
+        run: |
+          MSC_DISPOSABLE_TESTS=1 sh bin/shared-content.sh wp --url=http://localhost:8080/site-a/ --user=1 eval-file /msc-tests/affiliate-items.php > /tmp/msc-affiliate-items.log 2>&1 || { cat /tmp/msc-affiliate-items.log; exit 1; }
+          cat /tmp/msc-affiliate-items.log
+          MSC_DISPOSABLE_TESTS=1 /tmp/msc-browser-env/bin/python tests/shared-content/affiliate-items-browser.py /tmp/msc-affiliate-items.log
       - name: Stop services
         if: always()
         run: COMPOSE_FILE=compose.yaml:compose.shared-content.yaml docker compose down --volumes

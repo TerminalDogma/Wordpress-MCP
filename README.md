@@ -104,6 +104,14 @@ sh bin/shared-content.sh wp --url=http://localhost:8080/site-c/ --user=1 msc gam
 
 With shell access to GameRevolution’s WordPress installation, run `wp eval-file /path/to/tools/gamerevolution-export.php 1 > gamerevolution-games.json` there. The number selects a catalog page. The export includes screenshot URLs and the total page count. Run the local import for each exported page. Use `--with-screenshots` in place of `--metadata-only` to download the artwork from the URLs in the export.
 
+## Affiliate Item Lists
+
+Use **Item Lists → Add Item List** for a shopping guide. Write the introduction in the main editor. In **Post settings → List items**, add published affiliate items, arrange them, and give individual picks an optional label. Save the post to apply the list. The selected products appear after the introduction.
+
+Create reusable products under **Item Lists → Affiliate Items**. Use the post title and editor for original editorial copy and the featured image for your own artwork. Search Amazon by product name, ASIN, or full product URL. Review the results, choose **Use this product**, and publish the affiliate item. Paste its **Article shortcode**, such as `[affiliate_item id="123"]`, into another post to display its card. Affiliate items are stored per site.
+
+Site administrators configure the marketplace, Associates tag, and Creators API v3 credentials under **Settings → Amazon Items**. A tagged Amazon product URL or an ASIN with a site tag works without API credentials. Product artwork stays on Amazon’s servers and Amazon product data is cached for under 24 hours. Leave WP‑Cron enabled so published items can refresh. Cards include an affiliate disclosure and the Amazon product link.
+
 ## Evolve Syndication
 
 Evolve Syndication is a separate plugin. On an existing local multisite, run

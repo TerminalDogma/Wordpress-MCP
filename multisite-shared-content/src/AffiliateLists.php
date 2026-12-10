@@ -1,0 +1,217 @@
+<?php
+namespace MSC;
+
+/** Site-local shopping guides and reusable product cards. */
+final class AffiliateLists {
+	public const TYPE = 'msc_item_list';
+	public const ITEM = 'msc_affiliate_item';
+	public const FIELD = 'msc_item_list_entries';
+	public const SHORTCODE = 'affiliate_item';
+	public const MAX_ITEMS = 30;
+	private const ENTRIES = '_msc_item_list_entries';
+	private const PRODUCT = '_msc_amazon_item_ref';
+	private const REFRESH = 'msc_refresh_affiliate_item';
+
+	public static function boot(): void {
+		AmazonCatalog::boot();
+		AffiliateEditor::boot();
+		add_action( 'init', array( self::class, 'register' ), 9 );
+		add_action( 'init', array( self::class, 'rewrites' ), 25 );
+		add_action( self::REFRESH, array( self::class, 'refresh' ) );
+		add_action( 'wp_enqueue_scripts', array( self::class, 'assets' ) );
+		add_filter( 'the_content', array( self::class, 'append_list' ), 22 );
+	}
+
+	public static function register(): void {
+		register_post_type( self::TYPE, array(
+			'labels' => array( 'name' => 'Item Lists', 'singular_name' => 'Item List', 'add_new_item' => 'Add Item List', 'edit_item' => 'Edit Item List' ),
+			'public' => true, 'show_in_rest' => true, 'has_archive' => 'item-lists',
+			'rewrite' => array( 'slug' => 'item-lists', 'with_front' => false ), 'menu_icon' => 'dashicons-list-view',
+			'capability_type' => 'post', 'map_meta_cap' => true, 'capabilities' => array( 'edit_posts' => Permissions::EDITOR ),
+			'supports' => array( 'title', 'editor', 'excerpt', 'thumbnail', 'author', 'revisions' ),
+		) );
+		register_post_type( self::ITEM, array(
+			'labels' => array( 'name' => 'Affiliate Items', 'singular_name' => 'Affiliate Item', 'add_new_item' => 'Add Affiliate Item', 'edit_item' => 'Edit Affiliate Item' ),
+			'public' => false, 'show_ui' => true, 'show_in_menu' => 'edit.php?post_type=' . self::TYPE,
+			'has_archive' => false, 'rewrite' => false, 'capability_type' => 'post', 'map_meta_cap' => true,
+			'capabilities' => array( 'edit_posts' => Permissions::EDITOR ),
+			'supports' => array( 'title', 'editor', 'excerpt', 'thumbnail', 'revisions' ),
+		) );
+		add_shortcode( self::SHORTCODE, array( self::class, 'shortcode' ) );
+	}
+
+	public static function rewrites(): void {
+		if ( get_option( 'msc_item_list_routes' ) ) { return; }
+		flush_rewrite_rules( false );
+		update_option( 'msc_item_list_routes', 1, false );
+	}
+
+	public static function entries( int $post_id ): array {
+		$value = get_post_meta( $post_id, self::ENTRIES, true );
+		return is_array( $value ) ? $value : array();
+	}
+
+	public static function product( int $post_id ): array {
+		$value = get_post_meta( $post_id, self::PRODUCT, true );
+		return is_array( $value ) ? $value : array();
+	}
+
+	public static function available_item( ?\WP_Post $item ): bool {
+		return $item && self::ITEM === $item->post_type && 'publish' === $item->post_status && '' === $item->post_password;
+	}
+
+	public static function save_entries( int $list, array $entries ): true|\WP_Error {
+		$stored_ids = array_column( self::entries( $list ), 'id' );
+		$value = array();
+		foreach ( $entries as $entry ) {
+			$id = is_array( $entry ) && is_int( $entry['id'] ?? null ) ? $entry['id'] : 0;
+			if ( $id < 1 ) {
+				return new \WP_Error( 'msc_item_invalid', 'Choose a valid affiliate item.', array( 'status' => 400 ) );
+			}
+			if ( isset( $value[ $id ] ) ) { continue; }
+			// Retain an existing reference if its item was temporarily unpublished.
+			if ( ! in_array( $id, $stored_ids, true ) && ! self::available_item( get_post( $id ) ) ) {
+				return new \WP_Error( 'msc_item_unavailable', 'Choose published affiliate items for this list.', array( 'status' => 400 ) );
+			}
+			$value[ $id ] = array( 'id' => $id, 'label' => mb_substr( sanitize_text_field( $entry['label'] ?? '' ), 0, 80 ) );
+			if ( count( $value ) > self::MAX_ITEMS ) {
+				return new \WP_Error( 'msc_item_list_full', 'An Item List can contain up to 30 items.', array( 'status' => 400 ) );
+			}
+		}
+		$value = array_values( $value );
+		update_post_meta( $list, self::ENTRIES, wp_slash( $value ) );
+		return self::entries( $list ) === $value ? true
+			: new \WP_Error( 'msc_item_list_save', 'The ordered items could not be saved. Try again.', array( 'status' => 500 ) );
+	}
+
+	public static function save_product( \WP_Post $post, array $reference ): bool {
+		$previous = self::product( $post->ID );
+		if ( $reference ) {
+			update_post_meta( $post->ID, self::PRODUCT, $reference );
+		} else {
+			delete_post_meta( $post->ID, self::PRODUCT );
+		}
+		if ( self::product( $post->ID ) !== $reference ) { return false; }
+		if ( $previous !== $reference ) { wp_clear_scheduled_hook( self::REFRESH, array( $post->ID ) ); }
+		if ( self::available_item( $post ) && $reference ) {
+			self::queue_refresh( $post->ID, AmazonCatalog::cached( $reference ) ? 23 * HOUR_IN_SECONDS : 15 );
+		}
+		return true;
+	}
+
+	private static function queue_refresh( int $post_id, int $delay ): void {
+		$args = array( $post_id );
+		if ( AmazonCatalog::enabled() && ! wp_next_scheduled( self::REFRESH, $args ) ) {
+			wp_schedule_single_event( time() + $delay, self::REFRESH, $args );
+		}
+	}
+
+	public static function refresh( int $post_id ): void {
+		if ( ! self::available_item( get_post( $post_id ) ) || ! AmazonCatalog::enabled() ) { return; }
+		$ref = self::product( $post_id );
+		$c = AmazonCatalog::config();
+		if ( ! $ref || $c['market'] !== $ref['market'] || ( $ref['tag'] && $c['tag'] !== $ref['tag'] ) ) { return; }
+
+		$result = AmazonCatalog::lookup( $ref['asin'], true );
+		$delay = is_wp_error( $result ) || ! $result ? HOUR_IN_SECONDS : 23 * HOUR_IN_SECONDS;
+		self::queue_refresh( $post_id, $delay );
+	}
+
+	public static function assets(): void {
+		$post = get_queried_object();
+		if ( is_singular( self::TYPE ) || ( $post instanceof \WP_Post && has_shortcode( $post->post_content, self::SHORTCODE ) ) ) {
+			self::style();
+		}
+	}
+
+	private static function style(): void {
+		$asset = 'assets/item-lists.css';
+		wp_enqueue_style( 'msc-item-lists', plugins_url( $asset, MSC_FILE ), array(), (string) filemtime( dirname( MSC_FILE ) . '/' . $asset ) );
+	}
+
+	private static function disclosure(): string {
+		return '<p class="msc-shopping-disclosure">As an Amazon Associate, we earn from qualifying purchases.</p>';
+	}
+
+	public static function shortcode( $attributes ): string {
+		$attributes = shortcode_atts( array( 'id' => '' ), $attributes, self::SHORTCODE );
+		$id = absint( $attributes['id'] );
+		$item = $id ? get_post( $id ) : null;
+		if ( ! self::available_item( $item ) ) { return ''; }
+		self::style();
+		$card = self::card( $item );
+		return '<div class="msc-shopping-guide msc-shopping-guide--embed">' . ( $card['link'] ? self::disclosure() : '' ) . $card['html'] . '</div>';
+	}
+
+	public static function append_list( string $content ): string {
+		if ( is_admin() || is_feed() || ! is_singular( self::TYPE ) || ! in_the_loop() || ! is_main_query()
+			|| get_the_ID() !== get_queried_object_id() || post_password_required() ) { return $content; }
+		$entries = self::entries( get_the_ID() );
+		if ( ! $entries ) { return $content; }
+
+		$ids = array_column( $entries, 'id' );
+		if ( ! $ids ) { return $content; }
+		$items = get_posts( array(
+			'post_type' => self::ITEM, 'post_status' => 'publish', 'has_password' => false,
+			'post__in' => $ids, 'posts_per_page' => self::MAX_ITEMS, 'orderby' => 'post__in',
+		) );
+		$published = array_column( $items, null, 'ID' );
+		$cards = '';
+		$disclose = false;
+		$rank = 0;
+		foreach ( $entries as $entry ) {
+			$item = $published[ $entry['id'] ] ?? null;
+			if ( ! self::available_item( $item ) ) { continue; }
+			$card = self::card( $item, $entry['label'], ++$rank );
+			$cards .= '<li>' . $card['html'] . '</li>';
+			$disclose = $disclose || $card['link'];
+		}
+		return $cards ? $content . '<section class="msc-shopping-guide" aria-label="Recommended items">'
+			. ( $disclose ? self::disclosure() : '' ) . '<ol class="msc-shopping-list">' . $cards . '</ol></section>' : $content;
+	}
+
+	private static function card( \WP_Post $item, string $label = '', int $rank = 0 ): array {
+		$ref = self::product( $item->ID );
+		$link = AmazonCatalog::link( $ref );
+		$cached = $link ? AmazonCatalog::cached( $ref ) : array();
+		$link = $cached['link'] ?? $link;
+		if ( $link && ! $cached ) { self::queue_refresh( $item->ID, 15 ); }
+
+		$title = trim( $item->post_title ) ?: ( $cached['title'] ?? 'Amazon item' );
+		$brand = $cached['brand'] ?? '';
+		$summary = trim( wp_strip_all_tags( strip_shortcodes( $item->post_excerpt ) ) );
+		if ( '' === $summary ) { $summary = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $item->post_content ) ), 65 ); }
+		$image = get_the_post_thumbnail( $item, 'medium', array( 'loading' => 'lazy' ) );
+		if ( ! $image && ! empty( $cached['image'] ) ) {
+			$image = '<img src="' . esc_url( $cached['image'] ) . '" loading="lazy" decoding="async" alt="' . esc_attr( $title ) . '">';
+		}
+
+		$attrs = ' href="' . esc_url( $link ) . '" rel="sponsored nofollow"';
+		ob_start();
+		?>
+		<article class="msc-shopping-card<?php if ( ! $image ) { echo ' msc-shopping-card--text'; } ?>">
+			<?php if ( $image ) : ?>
+				<div class="msc-shopping-image">
+				<?php if ( $link ) : ?>
+					<a<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'View ' . $title . ' on Amazon' ); ?>"><?php echo $image; ?></a>
+				<?php else : ?>
+					<?php echo $image; ?>
+				<?php endif; ?>
+				</div>
+			<?php endif; ?>
+			<div class="msc-shopping-copy">
+				<?php if ( $rank || '' !== $label ) : ?>
+					<p class="msc-shopping-rank"><?php if ( $rank ) { echo (int) $rank; } ?><?php if ( $rank && $label ) { echo ' · '; } ?><?php echo esc_html( $label ); ?></p>
+				<?php endif; ?>
+				<h2 class="msc-shopping-title"><?php echo esc_html( $title ); ?></h2>
+				<?php if ( $brand ) : ?><p class="msc-shopping-brand"><?php echo esc_html( $brand ); ?></p><?php endif; ?>
+				<?php if ( $summary ) : ?><p class="msc-shopping-summary"><?php echo esc_html( $summary ); ?></p><?php endif; ?>
+				<?php if ( $link ) : ?>
+					<a class="msc-shopping-link"<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'View ' . $title . ' on Amazon' ); ?>">View on Amazon</a>
+				<?php endif; ?>
+			</div>
+		</article>
+		<?php
+		return array( 'html' => (string) ob_get_clean(), 'link' => '' !== $link );
+	}
+}

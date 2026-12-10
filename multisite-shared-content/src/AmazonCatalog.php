@@ -1,0 +1,297 @@
+<?php
+namespace MSC;
+
+/** Site-local Amazon Associates configuration and short-lived Creators API data. */
+final class AmazonCatalog {
+	public const OPTION = 'msc_amazon_catalog';
+	private const ENDPOINT = 'https://creatorsapi.amazon/catalog/v1/';
+	private const TOKEN_URLS = array(
+		'3.1' => 'https://api.amazon.com/auth/o2/token',
+		'3.2' => 'https://api.amazon.co.uk/auth/o2/token',
+		'3.3' => 'https://api.amazon.co.jp/auth/o2/token',
+	);
+	private const MARKETS = array(
+		'amazon.com' => 'United States', 'amazon.ca' => 'Canada', 'amazon.com.mx' => 'Mexico',
+		'amazon.com.br' => 'Brazil', 'amazon.co.uk' => 'United Kingdom', 'amazon.de' => 'Germany',
+		'amazon.fr' => 'France', 'amazon.it' => 'Italy', 'amazon.es' => 'Spain',
+		'amazon.nl' => 'Netherlands', 'amazon.se' => 'Sweden', 'amazon.pl' => 'Poland',
+		'amazon.com.be' => 'Belgium', 'amazon.ie' => 'Ireland', 'amazon.in' => 'India',
+		'amazon.ae' => 'United Arab Emirates', 'amazon.sa' => 'Saudi Arabia', 'amazon.eg' => 'Egypt',
+		'amazon.com.tr' => 'Türkiye', 'amazon.co.jp' => 'Japan', 'amazon.sg' => 'Singapore',
+		'amazon.com.au' => 'Australia',
+	);
+	private const RESOURCES = array( 'itemInfo.title', 'itemInfo.byLineInfo', 'itemInfo.features', 'images.primary.large' );
+
+	public static function boot(): void {
+		add_action( 'admin_menu', static function (): void {
+			add_options_page( 'Amazon Items', 'Amazon Items', 'manage_options', 'msc-amazon-items', array( self::class, 'screen' ) );
+		} );
+		add_action( 'admin_post_msc_amazon_catalog_settings', array( self::class, 'save' ) );
+	}
+
+	public static function config(): array {
+		$saved = get_option( self::OPTION, array() );
+		return wp_parse_args( is_array( $saved ) ? $saved : array(), array(
+			'market' => 'amazon.com',
+			'tag' => '',
+			'client' => '',
+			'secret' => '',
+			'version' => '3.1',
+		) );
+	}
+
+	public static function enabled(): bool {
+		$c = self::config();
+		return '' !== $c['client'] && '' !== $c['secret'] && '' !== $c['tag']
+			&& isset( self::MARKETS[ $c['market'] ], self::TOKEN_URLS[ $c['version'] ] );
+	}
+
+	private static function value( $input ): string {
+		return is_string( $input ) ? trim( wp_unslash( $input ) ) : '';
+	}
+
+	public static function save(): void {
+		if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Site administrator permission is required.', '', array( 'response' => 403 ) ); }
+		check_admin_referer( 'msc_amazon_catalog_settings' );
+		$current = self::config();
+		$market = self::value( $_POST['market'] ?? '' );
+		$tag = self::value( $_POST['tag'] ?? '' );
+		$client = self::value( $_POST['client'] ?? '' );
+		$secret = self::value( $_POST['secret'] ?? '' );
+		$version = self::value( $_POST['version'] ?? '' );
+		$clear = isset( $_POST['clear_credentials'] );
+		$status = 'saved';
+		if ( ! isset( self::MARKETS[ $market ], self::TOKEN_URLS[ $version ] )
+			|| ( '' !== $tag && '' === self::tag( $tag ) )
+			|| strlen( $client ) > 256 || strlen( $secret ) > 512
+			|| preg_match( '/[\x00-\x1f\x7f]/', $client . $secret ) ) {
+			$status = 'invalid';
+		} else {
+			$credentials_changed = $client !== $current['client'] || $version !== $current['version'];
+			if ( $clear || '' === $client ) {
+				$client = $secret = '';
+			} elseif ( '' === $secret && ! $credentials_changed ) {
+				$secret = $current['secret'];
+			}
+			$settings = compact( 'market', 'tag', 'client', 'secret', 'version' );
+			update_option( self::OPTION, $settings, false );
+			if ( self::config() !== $settings ) { $status = 'storage'; }
+		}
+		wp_safe_redirect( add_query_arg( 'amazon_status', $status, self::settings_url() ) );
+		exit;
+	}
+
+	public static function settings_url(): string {
+		return admin_url( 'options-general.php?page=msc-amazon-items' );
+	}
+
+	public static function screen(): void {
+		if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Site administrator permission is required.', '', array( 'response' => 403 ) ); }
+		$c = self::config();
+		$status = sanitize_key( self::value( $_GET['amazon_status'] ?? '' ) );
+		?>
+		<div class="wrap msc">
+			<header class="msc-workspace-header">
+				<h1>Amazon Items</h1>
+				<p>Amazon Associates settings for <?php echo esc_html( get_bloginfo( 'name' ) ); ?>.</p>
+				<strong class="msc-workspace-badge"<?php if ( self::enabled() ) { echo ' data-status="publish"'; } ?>>
+					<?php echo self::enabled() ? 'Product lookup configured' : 'Product lookup needs credentials'; ?>
+				</strong>
+			</header>
+			<?php if ( 'saved' === $status ) : ?>
+				<div class="notice notice-success"><p>Amazon settings saved.</p></div>
+			<?php elseif ( 'invalid' === $status || 'storage' === $status ) : ?>
+				<div class="notice notice-error"><p><?php echo 'storage' === $status ? 'WordPress could not save these settings.' : 'Check the marketplace, Associates tag, and credentials.'; ?></p></div>
+			<?php endif; ?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="msc-workspace-header" autocomplete="off">
+				<input type="hidden" name="action" value="msc_amazon_catalog_settings">
+				<?php wp_nonce_field( 'msc_amazon_catalog_settings' ); ?>
+				<table class="form-table" role="presentation">
+				<tr><th scope="row"><label for="msc-amazon-market">Marketplace</label></th><td>
+					<select id="msc-amazon-market" name="market">
+						<?php foreach ( self::MARKETS as $host => $name ) : ?>
+							<option value="<?php echo esc_attr( $host ); ?>" <?php selected( $c['market'], $host ); ?>><?php echo esc_html( $name . ' · ' . $host ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</td></tr>
+				<tr><th scope="row"><label for="msc-amazon-tag">Associates tag</label></th><td>
+					<input type="text" id="msc-amazon-tag" name="tag" maxlength="64" value="<?php echo esc_attr( $c['tag'] ); ?>" class="regular-text">
+					<p class="description">Used for links you build from an ASIN. A product URL can supply its own tag.</p>
+				</td></tr>
+				<tr><th scope="row"><label for="msc-amazon-client">Creators API credential ID</label></th><td>
+					<input type="text" id="msc-amazon-client" name="client" maxlength="256" value="<?php echo esc_attr( $c['client'] ); ?>" class="regular-text">
+				</td></tr>
+				<tr><th scope="row"><label for="msc-amazon-secret">Creators API credential secret</label></th><td>
+					<input type="password" id="msc-amazon-secret" name="secret" maxlength="512" autocomplete="new-password" class="regular-text">
+					<?php if ( $c['secret'] ) : ?>
+						<p class="description">A secret is saved. Leave blank to keep it when the ID and version stay the same.</p>
+						<label><input type="checkbox" name="clear_credentials" value="1"> Clear the saved credentials</label>
+					<?php endif; ?>
+				</td></tr>
+				<tr><th scope="row"><label for="msc-amazon-version">Credential version</label></th><td>
+					<select id="msc-amazon-version" name="version">
+						<?php foreach ( array( '3.1' => '3.1 · North America', '3.2' => '3.2 · Europe', '3.3' => '3.3 · Far East' ) as $version => $name ) : ?>
+							<option value="<?php echo esc_attr( $version ); ?>" <?php selected( $c['version'], $version ); ?>><?php echo esc_html( $name ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</td></tr>
+				</table>
+				<?php submit_button( 'Save Amazon settings' ); ?>
+			</form>
+		</div>
+		<?php
+	}
+
+	public static function tag( $value ): string {
+		return is_string( $value ) && preg_match( '/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/D', $value ) ? $value : '';
+	}
+
+	public static function asin( $value ): string {
+		$value = is_string( $value ) ? strtoupper( trim( $value ) ) : '';
+		return preg_match( '/^[A-Z0-9]{10}$/D', $value ) ? $value : '';
+	}
+
+	/** Accept a stable ASIN or a full product URL without following user-supplied URLs. */
+	public static function reference( string $value ): ?array {
+		$default = self::config();
+		$asin = self::asin( $value );
+		if ( $asin ) { return array( 'asin' => $asin, 'market' => $default['market'], 'tag' => '' ); }
+		$url = AmazonAffiliate::url( $value );
+		if ( '' === $url ) { return null; }
+		$parts = wp_parse_url( $url );
+		$market = preg_replace( '/^www\./', '', strtolower( $parts['host'] ?? '' ) );
+		if ( ! isset( self::MARKETS[ $market ] )
+			|| ! preg_match( '#/(?:dp|gp/product|gp/aw/d)/([A-Z0-9]{10})(?:/|$)#i', $parts['path'] ?? '', $match ) ) { return null; }
+		parse_str( $parts['query'] ?? '', $query );
+		return array( 'asin' => strtoupper( $match[1] ), 'market' => $market, 'tag' => self::tag( $query['tag'] ?? '' ) );
+	}
+
+	public static function link( array $ref ): string {
+		$asin = self::asin( $ref['asin'] ?? '' );
+		$market = $ref['market'] ?? '';
+		if ( ! $asin || ! isset( self::MARKETS[ $market ] ) ) { return ''; }
+		$c = self::config();
+		$tag = self::tag( $ref['tag'] ?? '' ) ?: ( $market === $c['market'] ? self::tag( $c['tag'] ) : '' );
+		return '' !== $tag ? add_query_arg( 'tag', $tag, 'https://www.' . $market . '/dp/' . $asin ) : '';
+	}
+
+	private static function token_key( array $c ): string {
+		return 'msc_amazon_token_' . hash( 'sha256', $c['version'] . '|' . $c['client'] . '|' . $c['secret'] );
+	}
+
+	private static function product_key( array $c, string $asin ): string {
+		return 'msc_amazon_item_' . hash( 'sha256', $c['market'] . '|' . $c['tag'] . '|' . $asin );
+	}
+
+	private static function token( array $c ): string|\WP_Error {
+		$key = self::token_key( $c );
+		$cached = get_transient( $key );
+		if ( is_string( $cached ) && '' !== $cached ) { return $cached; }
+		$response = self::request( self::TOKEN_URLS[ $c['version'] ], array(
+			'grant_type' => 'client_credentials', 'client_id' => $c['client'], 'client_secret' => $c['secret'], 'scope' => 'creatorsapi::default',
+		) );
+		if ( is_wp_error( $response ) ) { return $response; }
+		$token = $response['access_token'] ?? '';
+		if ( ! is_string( $token ) || '' === $token || preg_match( '/[\x00-\x20\x7f]/', $token ) ) {
+			return new \WP_Error( 'msc_amazon_token', 'Amazon did not return a usable access token.', array( 'status' => 502 ) );
+		}
+		set_transient( $key, $token, max( 1, min( 3500, (int) ( $response['expires_in'] ?? 3600 ) - 30 ) ) );
+		return $token;
+	}
+
+	private static function request( string $url, array $payload, array $headers = array() ): array|\WP_Error {
+		$response = wp_safe_remote_post( $url, array(
+			'headers' => array( 'Content-Type' => 'application/json', 'Accept' => 'application/json' ) + $headers,
+			'body' => wp_json_encode( $payload ),
+			'redirection' => 0,
+			'timeout' => 8,
+			'limit_response_size' => 524288,
+		) );
+		if ( is_wp_error( $response ) ) {
+			return new \WP_Error( 'msc_amazon_connect', 'Amazon could not be reached. Try the lookup again.', array( 'status' => 502 ) );
+		}
+		$status = wp_remote_retrieve_response_code( $response );
+		if ( in_array( $status, array( 400, 401, 403 ), true ) ) {
+			return new \WP_Error( 'msc_amazon_denied', 'Amazon rejected the request. Check the Creators API credentials, marketplace, and Associates tag.', array( 'status' => 502 ) );
+		}
+		if ( 429 === $status ) {
+			return new \WP_Error( 'msc_amazon_throttled', 'Amazon has rate-limited lookups. Try again shortly.', array( 'status' => 429 ) );
+		}
+		$result = json_decode( wp_remote_retrieve_body( $response ), true );
+		if ( 200 !== $status || ! is_array( $result ) ) {
+			return new \WP_Error( 'msc_amazon_response', 'Amazon did not return usable product data.', array( 'status' => 502 ) );
+		}
+		return $result;
+	}
+
+	private static function image( $url ): string {
+		if ( ! is_string( $url ) ) { return ''; }
+		$parts = wp_parse_url( $url );
+		$host = strtolower( $parts['host'] ?? '' );
+		if ( 'https' !== ( $parts['scheme'] ?? '' ) || isset( $parts['user'] ) || isset( $parts['pass'] ) || isset( $parts['port'] )
+			|| ! preg_match( '/^(?:[a-z0-9-]+\.)?(?:media-amazon\.com|ssl-images-amazon\.com|images-amazon\.com)$/D', $host ) ) { return ''; }
+		return esc_url_raw( $url, array( 'https' ) );
+	}
+
+	public static function cached( array $ref ): array {
+		$c = self::config();
+		if ( ( $ref['market'] ?? '' ) !== $c['market'] || ! self::enabled()
+			|| ( ! empty( $ref['tag'] ) && $ref['tag'] !== $c['tag'] ) ) { return array(); }
+		$value = get_transient( self::product_key( $c, $ref['asin'] ) );
+		return is_array( $value ) ? $value : array();
+	}
+
+	public static function lookup( string $input, bool $refresh = false ): array|\WP_Error {
+		$c = self::config();
+		if ( ! self::enabled() ) {
+			return new \WP_Error( 'msc_amazon_unconfigured', 'Set up Amazon Creators API credentials and an Associates tag to look up products.', array( 'status' => 409 ) );
+		}
+
+		$ref = self::reference( $input );
+		if ( $ref && $ref['market'] !== $c['market'] ) {
+			return new \WP_Error( 'msc_amazon_market', 'That URL uses a different marketplace. Search the configured Amazon marketplace or enter the item manually.', array( 'status' => 400 ) );
+		}
+		if ( ! $ref && str_contains( $input, '://' ) ) {
+			return new \WP_Error( 'msc_amazon_product_url', 'Enter a full Amazon product URL, an ASIN, or a product name.', array( 'status' => 400 ) );
+		}
+		if ( $ref && ! $refresh && ( $cached = self::cached( $ref ) ) ) { return array( $cached ); }
+		if ( get_transient( 'msc_amazon_request_in_flight' ) ) {
+			return new \WP_Error( 'msc_amazon_busy', 'Wait a moment before requesting more Amazon product data.', array( 'status' => 429 ) );
+		}
+		set_transient( 'msc_amazon_request_in_flight', 1, 2 );
+		$token = self::token( $c );
+		if ( is_wp_error( $token ) ) { return $token; }
+
+		$market = 'www.' . $c['market'];
+		$request = array( 'marketplace' => $market, 'partnerTag' => $c['tag'], 'resources' => self::RESOURCES );
+		$operation = $ref ? 'getItems' : 'searchItems';
+		$request += $ref ? array( 'itemIds' => array( $ref['asin'] ), 'itemIdType' => 'ASIN' ) : array( 'keywords' => $input, 'itemCount' => 6 );
+		$result = self::request( self::ENDPOINT . $operation, $request, array(
+			'Authorization' => 'Bearer ' . $token, 'x-marketplace' => $market,
+		) );
+		if ( is_wp_error( $result ) ) { return $result; }
+		$items = $ref ? ( $result['itemResults']['items'] ?? array() ) : ( $result['searchResult']['items'] ?? array() );
+		$found = array();
+		foreach ( is_array( $items ) ? $items : array() as $item ) {
+			$asin = self::asin( $item['asin'] ?? '' );
+			$title = sanitize_text_field( $item['itemInfo']['title']['displayValue'] ?? '' );
+			if ( ! $asin || '' === $title || ( $ref && $asin !== $ref['asin'] ) ) { continue; }
+			$details = $item['itemInfo']['features']['displayValues'] ?? array();
+			$detail_url = AmazonAffiliate::url( $item['detailPageURL'] ?? '' );
+			$detail_ref = $detail_url ? self::reference( $detail_url ) : null;
+			$record = array(
+				'asin' => $asin,
+				'link' => $detail_ref && $asin === $detail_ref['asin'] && $c['market'] === $detail_ref['market'] && $c['tag'] === $detail_ref['tag']
+					? $detail_url : self::link( array( 'asin' => $asin, 'market' => $c['market'], 'tag' => $c['tag'] ) ),
+				'title' => $title,
+				'brand' => sanitize_text_field( $item['itemInfo']['byLineInfo']['brand']['displayValue'] ?? '' ),
+				'image' => self::image( $item['images']['primary']['large']['url'] ?? '' ),
+				'features' => array_slice( array_values( array_filter( array_map( 'sanitize_text_field', (array) $details ) ) ), 0, 5 ),
+			);
+			// Amazon product content is temporary. Keep the ASIN on the item, and keep artwork at its source.
+			set_transient( self::product_key( $c, $asin ), $record, DAY_IN_SECONDS - MINUTE_IN_SECONDS );
+			$found[] = $record;
+		}
+		return $found;
+	}
+}

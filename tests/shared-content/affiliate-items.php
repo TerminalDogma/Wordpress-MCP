@@ -1,0 +1,96 @@
+<?php
+/** Exercise Amazon request shapes and a real WordPress editorial save without live credentials. */
+use MSC\{AffiliateLists, AmazonCatalog};
+
+if ( '1' !== getenv( 'MSC_DISPOSABLE_TESTS' ) || ! is_super_admin() ) {
+	throw new RuntimeException( 'Use a disposable network with a super administrator.' );
+}
+
+function affiliate_check( bool $condition, string $message ): void {
+	if ( ! $condition ) { throw new RuntimeException( $message ); }
+	WP_CLI::log( 'PASS: ' . $message );
+}
+
+function affiliate_rest( string $method, string $path, array $fields ): WP_REST_Response {
+	$request = new WP_REST_Request( $method, $path );
+	foreach ( $fields as $key => $value ) { $request->set_param( $key, $value ); }
+	return rest_do_request( $request );
+}
+
+$admin = get_current_user_id();
+$tag = wp_generate_password( 8, false );
+$author = wp_insert_user( array( 'user_login' => 'affiliate-author-' . $tag, 'user_pass' => wp_generate_password(), 'role' => 'author' ) );
+$editor = wp_insert_user( array( 'user_login' => 'affiliate-editor-' . $tag, 'user_pass' => wp_generate_password(), 'role' => 'editor' ) );
+$item = wp_insert_post( array( 'post_type' => AffiliateLists::ITEM, 'post_title' => 'Our test headphones', 'post_content' => 'A travel pick with comfortable ear cushions.', 'post_status' => 'publish' ) );
+$other = wp_insert_post( array( 'post_type' => AffiliateLists::ITEM, 'post_title' => 'Our test speakers', 'post_content' => 'A small speaker for a desk.', 'post_status' => 'publish' ) );
+$draft = wp_insert_post( array( 'post_type' => AffiliateLists::ITEM, 'post_title' => 'Affiliate draft', 'post_status' => 'draft' ) );
+$list = wp_insert_post( array( 'post_type' => AffiliateLists::TYPE, 'post_title' => 'Affiliate guide fixture', 'post_content' => 'This is the guide introduction.', 'post_author' => $author, 'post_status' => 'publish' ) );
+
+affiliate_check( ! AmazonCatalog::enabled(), 'Live lookup is off without site credentials.' );
+$manual = AmazonCatalog::reference( 'https://www.amazon.com/dp/B000HZD168?tag=fixture-20' );
+affiliate_check( $manual && 'https://www.amazon.com/dp/B000HZD168?tag=fixture-20' === AmazonCatalog::link( $manual ), 'A tagged Amazon product URL works without API credentials.' );
+affiliate_check( null === AmazonCatalog::reference( 'https://example.com/dp/B000HZD168' ), 'Non-Amazon product URLs are rejected.' );
+
+update_option( AmazonCatalog::OPTION, array( 'market' => 'amazon.com', 'tag' => 'fixture-20', 'client' => 'fixture-client', 'secret' => 'fixture-secret', 'version' => '3.1' ), false );
+$calls = array();
+add_filter( 'pre_http_request', static function ( $prior, array $args, string $url ) use ( &$calls ) {
+	if ( ! in_array( $url, array( 'https://api.amazon.com/auth/o2/token', 'https://creatorsapi.amazon/catalog/v1/getItems', 'https://creatorsapi.amazon/catalog/v1/searchItems' ), true ) ) { return $prior; }
+	$payload = json_decode( $args['body'], true );
+	$calls[] = $url;
+	if ( 'https://api.amazon.com/auth/o2/token' === $url ) {
+		affiliate_check( 'client_credentials' === $payload['grant_type'] && 'creatorsapi::default' === $payload['scope'], 'Amazon OAuth request matches the Creators API.' );
+		$body = array( 'access_token' => 'fixture-token', 'expires_in' => 3600 );
+	} else {
+		affiliate_check( 'Bearer fixture-token' === $args['headers']['Authorization'] && 'www.amazon.com' === $args['headers']['x-marketplace'], 'Amazon catalog calls use the configured marketplace and access token.' );
+		affiliate_check( 'fixture-20' === $payload['partnerTag'], 'Amazon catalog calls use the site Associates tag.' );
+		$product = array(
+			'asin' => 'B000HZD168', 'detailPageURL' => 'https://www.amazon.com/dp/B000HZD168?tag=fixture-20&linkCode=ogi',
+			'itemInfo' => array(
+				'title' => array( 'displayValue' => 'Manufacturer product title' ),
+				'byLineInfo' => array( 'brand' => array( 'displayValue' => 'Test Manufacturer' ) ),
+				'features' => array( 'displayValues' => array( 'Travel carrying case' ) ),
+			),
+			'images' => array( 'primary' => array( 'large' => array( 'url' => 'https://m.media-amazon.com/images/I/fixture.jpg' ) ) ),
+		);
+		if ( 'https://creatorsapi.amazon/catalog/v1/getItems' === $url ) {
+			affiliate_check( array( 'B000HZD168' ) === $payload['itemIds'] && 'ASIN' === $payload['itemIdType'], 'Product URLs and ASINs go through GetItems.' );
+			$body = array( 'itemResults' => array( 'items' => array( $product ) ) );
+		} elseif ( 'https://creatorsapi.amazon/catalog/v1/searchItems' === $url ) {
+			affiliate_check( 'travel headphones' === $payload['keywords'], 'Product names go through SearchItems.' );
+			$body = array( 'searchResult' => array( 'items' => array( $product ) ) );
+		} else {
+			return new WP_Error( 'unexpected_request', 'Unexpected HTTP request in affiliate fixture.' );
+		}
+	}
+	return array( 'response' => array( 'code' => 200 ), 'body' => wp_json_encode( $body ) );
+}, 10, 3 );
+
+wp_set_current_user( $author );
+affiliate_check( ! current_user_can( 'edit_post', $list ), 'Authors cannot edit Item Lists through the native editor.' );
+$denied = affiliate_rest( 'POST', '/msc/v1/affiliate-items/amazon', array( 'post' => $item, 'query' => $manual['asin'] ) );
+affiliate_check( 403 === $denied->get_status(), 'Authors cannot run Amazon lookup.' );
+wp_set_current_user( $editor );
+$search = affiliate_rest( 'POST', '/msc/v1/affiliate-items/amazon', array( 'post' => $item, 'query' => 'travel headphones' ) );
+affiliate_check( 200 === $search->get_status() && 'Manufacturer product title' === $search->get_data()[0]['title'], 'An editor can preview results from a title search.' );
+delete_transient( 'msc_amazon_request_in_flight' );
+$lookup = AmazonCatalog::lookup( $manual['asin'], true );
+affiliate_check( is_array( $lookup ) && $manual['asin'] === $lookup[0]['asin'], 'An ASIN lookup parses the provider response.' );
+affiliate_check( 3 === count( $calls ), 'The token is reused across catalog requests.' );
+affiliate_check( AffiliateLists::save_product( get_post( $item ), $manual ), 'The approved product can be saved.' );
+affiliate_check( AffiliateLists::save_product( get_post( $other ), AmazonCatalog::reference( 'B09B2SBHQK' ) ), 'A manually entered item can be saved.' );
+$selection = array( array( 'id' => $item, 'label' => 'Best for travel' ), array( 'id' => $other, 'label' => 'Best for a desk' ) );
+$saved = affiliate_rest( 'POST', '/wp/v2/msc_item_list/' . $list, array( AffiliateLists::FIELD => $selection ) );
+affiliate_check( 200 === $saved->get_status() && $selection === AffiliateLists::entries( $list ), 'An editor can save item order and pick labels.' );
+$invalid = affiliate_rest( 'POST', '/wp/v2/msc_item_list/' . $list, array( AffiliateLists::FIELD => array( array( 'id' => $draft ) ) ) );
+affiliate_check( 400 === $invalid->get_status() && $selection === AffiliateLists::entries( $list ), 'A draft item cannot replace the saved list.' );
+
+$shortcode = '[affiliate_item id="' . $item . '"]';
+$html = do_shortcode( $shortcode );
+affiliate_check( str_contains( $html, 'Test Manufacturer' ) && str_contains( $html, 'linkCode=ogi' ), 'The shortcode displays approved Amazon data with the provider affiliate URL.' );
+affiliate_check( str_contains( $html, 'Amazon Associate' ) && str_contains( $html, 'rel="sponsored nofollow"' ), 'The product card includes an affiliate disclosure and a sponsored link.' );
+affiliate_check( '' === do_shortcode( '[affiliate_item id="' . $draft . '"]' ), 'The shortcode hides a draft item.' );
+affiliate_check( 3 === count( $calls ), 'Rendering uses the product cache without a blocking Amazon request.' );
+
+wp_set_current_user( $admin );
+$story = wp_insert_post( array( 'post_title' => 'Affiliate shortcode fixture', 'post_content' => $shortcode, 'post_status' => 'publish' ) );
+WP_CLI::log( 'AFFILIATE_FIXTURE=' . wp_json_encode( array( 'list' => $list, 'story' => $story, 'item' => $item, 'other' => $other ) ) );
