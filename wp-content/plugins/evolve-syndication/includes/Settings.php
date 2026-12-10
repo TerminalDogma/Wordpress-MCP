@@ -22,9 +22,23 @@ final class Settings {
 
 	public static function boot(): void {
 		add_action( 'admin_menu', static function (): void {
-			add_options_page( 'Syndication', 'Syndication', 'manage_options', self::PAGE, array( self::class, 'page' ) );
+			$screen = add_options_page( 'Syndication', 'Syndication', 'manage_options', self::PAGE, array( self::class, 'page' ) );
+			if ( $screen ) {
+				add_action( 'load-' . $screen, array( self::class, 'assets' ) );
+			}
 		} );
 		add_action( 'admin_post_' . self::ACTION, array( self::class, 'save' ) );
+	}
+
+	public static function assets(): void {
+		enqueue_admin_style();
+		$path = 'assets/settings.js';
+		wp_enqueue_script( 'evolve-syndication-settings', plugins_url( $path, EVOLVE_SYNDICATION_FILE ),
+			array(), (string) filemtime( dirname( EVOLVE_SYNDICATION_FILE ) . '/' . $path ), true );
+	}
+
+	private static function partner_key( $value ): string {
+		return is_string( $value ) && isset( self::PARTNERS[ $value ] ) ? $value : 'yahoo';
 	}
 
 	private static function defaults( string $partner ): array {
@@ -232,8 +246,9 @@ final class Settings {
 		$used = array();
 		$types = self::types();
 		$status = 'saved';
+		$active = self::partner_key( $_POST['syndication_partner'] ?? null );
 		try {
-			foreach ( self::PARTNERS as $partner => $label ) {
+			foreach ( array_keys( self::PARTNERS ) as $partner ) {
 				if ( ! is_array( $input[ $partner ] ?? null ) ) {
 					throw new \InvalidArgumentException( 'invalid' );
 				}
@@ -244,13 +259,17 @@ final class Settings {
 				}
 				$used[ $slug ] = true;
 			}
+			$partner = $active;
 			if ( ! update_option( self::OPTION, $clean, false ) && $clean !== get_option( self::OPTION ) ) {
 				throw new \InvalidArgumentException( 'storage' );
 			}
 		} catch ( \InvalidArgumentException $error ) {
 			$status = $error->getMessage();
+			$active = $partner;
 		}
-		wp_safe_redirect( add_query_arg( array( 'page' => self::PAGE, 'syndication_status' => $status ), admin_url( 'options-general.php' ) ) );
+		wp_safe_redirect( add_query_arg( array(
+			'page' => self::PAGE, 'partner' => $active, 'syndication_status' => $status,
+		), admin_url( 'options-general.php' ) ) );
 		exit;
 	}
 
@@ -273,51 +292,96 @@ final class Settings {
 		);
 		$status = isset( $_GET['syndication_status'] ) && is_string( $_GET['syndication_status'] ) ? sanitize_key( wp_unslash( $_GET['syndication_status'] ) ) : '';
 		$types = self::types();
+		$active = self::partner_key( $_GET['partner'] ?? null );
+		$configs = array();
+		foreach ( array_keys( self::PARTNERS ) as $partner ) {
+			$configs[ $partner ] = self::get( $partner );
+		}
 		?>
-		<div class="wrap">
+		<div class="wrap es-settings" data-es-settings>
 			<h1>Syndication</h1>
-			<p>Manage outbound article feeds for <?php echo esc_html( get_bloginfo( 'name' ) ); ?>. Set the publishing rules and delivery details separately for each partner.</p>
+			<p class="es-intro"><?php echo esc_html( get_bloginfo( 'name' ) ); ?> · Publisher feeds and article rules</p>
 			<?php if ( 'saved' === $status ) : ?>
 				<div class="notice notice-success is-dismissible"><p>Syndication settings saved.</p></div>
 			<?php elseif ( isset( $errors[ $status ] ) ) : ?>
-				<div class="notice notice-error"><p><?php echo esc_html( $errors[ $status ] ); ?></p></div>
+				<div class="notice notice-error" role="alert"><p><?php echo esc_html( self::PARTNERS[ $active ] . ' · ' . $errors[ $status ] ); ?></p></div>
 			<?php endif; ?>
+			<nav class="es-partner-nav" aria-label="Syndication partners">
+				<?php foreach ( self::PARTNERS as $partner => $label ) :
+					$config = $configs[ $partner ];
+					?>
+					<a href="<?php echo esc_attr( '#evolve-partner-' . $partner ); ?>" class="es-partner-link" data-es-tab="<?php echo esc_attr( $partner ); ?>" <?php if ( $partner === $active ) { echo 'aria-current="location"'; } ?>>
+						<span class="es-partner-title">
+							<strong><?php echo esc_html( $label ); ?></strong>
+							<?php self::badge( $config['enabled'] ? 'Feed on' : 'Feed off', $config['enabled'] ); ?>
+						</span>
+						<span class="es-partner-default"><?php echo $config['default_include'] ? 'Automatic inclusion' : 'Article opt-in'; ?></span>
+					</a>
+				<?php endforeach; ?>
+			</nav>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" autocomplete="off">
 				<input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION ); ?>">
+				<input type="hidden" name="syndication_partner" value="<?php echo esc_attr( $active ); ?>">
 				<?php
 				wp_nonce_field( self::ACTION );
 				foreach ( self::PARTNERS as $partner => $label ) {
-					self::partner_fields( $partner, $label, self::get( $partner ), $types );
+					self::partner_fields( $partner, $label, $configs[ $partner ], $types, $partner === $active ? $status : '' );
 				}
-				submit_button();
+				submit_button( 'Save syndication settings' );
 				?>
 			</form>
 		</div>
 		<?php
 	}
 
-	private static function partner_fields( string $partner, string $label, array $config, array $types ): void {
+	public static function badge( string $text, bool $positive = false ): void {
+		echo '<span class="es-badge' . ( $positive ? ' es-badge--on' : '' ) . '">' . esc_html( $text ) . '</span>';
+	}
+
+	private static function partner_fields( string $partner, string $label, array $config, array $types, string $status ): void {
+		$delivery_errors = array( 'slug', 'duplicate', 'mode', 'header', 'secret', 'username', 'credential' );
 		?>
-		<details>
-			<summary><strong><?php echo esc_html( $label ); ?></strong> · <?php echo $config['enabled'] ? 'Feed enabled' : 'Feed disabled'; ?></summary>
-			<p><strong>Feed URL</strong> <code><?php echo esc_html( self::feed_url( $partner, $config ) ); ?></code></p>
-			<h3>Publishing</h3>
-			<table class="form-table" role="presentation">
+		<section id="<?php echo esc_attr( 'evolve-partner-' . $partner ); ?>" class="es-provider" data-es-partner="<?php echo esc_attr( $partner ); ?>" aria-labelledby="<?php echo esc_attr( 'evolve-title-' . $partner ); ?>">
+			<div class="es-provider-head">
+				<h2 id="<?php echo esc_attr( 'evolve-title-' . $partner ); ?>"><?php echo esc_html( $label ); ?></h2>
+				<label for="<?php echo esc_attr( $partner . '-feed-url' ); ?>">Feed URL</label>
+				<div class="es-feed-url">
+					<input type="text" id="<?php echo esc_attr( $partner . '-feed-url' ); ?>" readonly value="<?php echo esc_attr( self::feed_url( $partner, $config ) ); ?>">
+					<button type="button" class="button" data-es-copy hidden>Copy URL</button>
+				</div>
+				<span class="es-copy-status" role="status"></span>
+			</div>
+
+			<section class="es-settings-card" aria-labelledby="<?php echo esc_attr( $partner . '-publishing' ); ?>">
+				<h3 id="<?php echo esc_attr( $partner . '-publishing' ); ?>">Publishing rules</h3>
+				<table class="form-table" role="presentation">
 				<?php
-				self::toggle( $partner, 'enabled', 'Feed', 'Enable this destination’s feed', $config['enabled'] );
-				self::toggle( $partner, 'default_include', 'Article default', 'Include eligible published articles by default', $config['default_include'], 'Editors can override this default on individual articles. The feed and post type must also be enabled.' );
+				self::toggle( $partner, 'enabled', 'Feed delivery', 'Enable this feed', $config['enabled'] );
+				self::toggle( $partner, 'default_include', 'Default inclusion', 'Include eligible articles automatically', $config['default_include'], 'Editors can change the choice on individual articles.' );
 				?>
 				<tr>
 					<th scope="row">Post types</th>
 					<td>
-						<fieldset>
+						<fieldset class="es-types">
 							<legend class="screen-reader-text">Post types for <?php echo esc_html( $label ); ?></legend>
 							<?php foreach ( $types as $type => $name ) : ?>
-								<label><input type="checkbox" name="partners[<?php echo esc_attr( $partner ); ?>][post_types][]" value="<?php echo esc_attr( $type ); ?>" <?php checked( in_array( $type, $config['post_types'], true ) ); ?>> <?php echo esc_html( $name ); ?></label><br>
+								<label><input type="checkbox" name="partners[<?php echo esc_attr( $partner ); ?>][post_types][]" value="<?php echo esc_attr( $type ); ?>" <?php checked( in_array( $type, $config['post_types'], true ) ); ?>> <?php echo esc_html( $name ); ?></label>
 							<?php endforeach; ?>
 						</fieldset>
 					</td>
 				</tr>
+				<?php
+				self::toggle( $partner, 'allow_affiliate', 'Affiliate content', 'Allow articles with affiliate links', $config['allow_affiliate'], 'Use this setting if the partner agreement permits affiliate links.' );
+				if ( 'smartnews' === $partner ) {
+					self::field( $partner, 'logo_url', 'Brand logo URL', $config['logo_url'], 'Required for SmartNews. It recommends a 700 × 100 logo.', 'url' );
+				}
+				?>
+				</table>
+			</section>
+
+			<details class="es-settings-card es-settings-detail" <?php if ( in_array( $status, $delivery_errors, true ) ) { echo 'open'; } ?>>
+				<summary>Feed format and access</summary>
+				<table class="form-table" role="presentation">
 				<?php
 				self::field( $partner, 'feed_slug', 'Feed slug', $config['feed_slug'] );
 				if ( in_array( $partner, array( 'yahoo', 'aol' ), true ) ) {
@@ -328,16 +392,9 @@ final class Settings {
 					self::select( $partner, 'json_date_format', 'Yahoo JSON dates', $config['json_date_format'], array( 'rfc822' => 'RFC 822', 'iso8601' => 'ISO 8601' ), 'Applies to JSON feeds. Confirm the date format with Yahoo during onboarding.' );
 				}
 				if ( 'smartnews' === $partner ) {
-					self::field( $partner, 'logo_url', 'Brand logo URL', $config['logo_url'], 'SmartNews recommends a 700 × 100 logo.', 'url' );
 					self::field( $partner, 'ttl', 'Fetch interval in minutes', $config['ttl'], '', 'number', 1, 1440 );
 				}
 				self::field( $partner, 'item_limit', 'Maximum items', $config['item_limit'], '', 'number', 1, 100 );
-				self::toggle( $partner, 'allow_affiliate', 'Affiliate links', 'Allow affiliate links for this destination', $config['allow_affiliate'], 'Enable this only when your partner agreement permits it.' );
-				?>
-			</table>
-			<h3>Feed access</h3>
-			<table class="form-table" role="presentation">
-				<?php
 				self::select( $partner, 'auth_mode', 'Authentication', $config['auth_mode'], array( 'public' => 'Public feed', 'basic' => 'HTTP Basic authentication', 'header' => 'Secret request header' ), 'Protected feeds require HTTPS. Arrange the crawler’s credentials with the partner before enabling delivery.' );
 				self::field( $partner, 'basic_user', 'Basic authentication username', $config['basic_user'], 'Applies to HTTP Basic authentication.' );
 				self::field( $partner, 'header_name', 'Secret header name', $config['header_name'], 'Applies to secret request header authentication. Use the header agreed with the partner.' );
@@ -346,9 +403,12 @@ final class Settings {
 					self::toggle( $partner, 'clear_secret', 'Clear credential', 'Clear the saved credential', false );
 				}
 				?>
-			</table>
-			<h3>Partner account and migration</h3>
-			<table class="form-table" role="presentation">
+				</table>
+			</details>
+
+			<details class="es-settings-card es-settings-detail" <?php if ( 'legacy' === $status ) { echo 'open'; } ?>>
+				<summary>Partner account and migration</summary>
+				<table class="form-table" role="presentation">
 				<?php
 				self::field( $partner, 'profile_id', 'Partner profile ID', $config['profile_id'], 'Use the ID of this brand’s existing account when migrating a feed.' );
 				self::field( $partner, 'current_feed_url', 'Existing feed URL', $config['current_feed_url'], 'Record the previously registered feed address without credentials or access tokens.', 'url' );
@@ -357,8 +417,9 @@ final class Settings {
 				self::field( $partner, 'support_url', 'Partner portal or support URL', $config['support_url'], 'Link for reporting issues and requesting removals.', 'url' );
 				self::field( $partner, 'commerce_terms', 'Commerce agreement notes', $config['commerce_terms'], 'Record affiliate and disclosure requirements for the brand.', 'textarea' );
 				?>
-			</table>
-		</details>
+				</table>
+			</details>
+		</section>
 		<?php
 	}
 

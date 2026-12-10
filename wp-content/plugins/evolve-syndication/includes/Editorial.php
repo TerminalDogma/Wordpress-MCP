@@ -141,32 +141,51 @@ final class Editorial {
 		$partners = array();
 		foreach ( Settings::PARTNERS as $key => $label ) {
 			$config = Settings::get( $key );
-			$help = $config['default_include'] ? 'Site default includes eligible posts.' : 'Site default excludes posts.';
+			$availability = '';
 			if ( ! $config['enabled'] ) {
-				$help .= ' This feed is off.';
+				$availability = 'Feed off';
 			} elseif ( ! in_array( $type, $config['post_types'], true ) ) {
-				$help .= ' This post type is outside the feed’s allowed types.';
+				$availability = 'Post type excluded';
 			}
-			$partners[ $key ] = array( 'label' => $label, 'help' => $help );
+			$partners[ $key ] = array(
+				'label' => $label,
+				'default' => $config['default_include'],
+				'availability' => $availability,
+				'allowAffiliate' => $config['allow_affiliate'],
+			);
 		}
 		return $partners;
+	}
+
+	private static function status( array $partner, string $selection, bool $affiliate ): array {
+		if ( 'exclude' === $selection ) { return array( 'Excluded', false ); }
+		if ( $partner['availability'] ) { return array( $partner['availability'], false ); }
+		if ( $affiliate && ! $partner['allowAffiliate'] ) { return array( 'Affiliate links restricted', false ); }
+		if ( 'include' === $selection ) { return array( 'Opted in', true ); }
+		return $partner['default'] ? array( 'Included by default', true ) : array( 'Opt-in required', false );
 	}
 
 	public static function block_editor(): void {
 		$post = get_post();
 		if ( ! $post || ! self::can_edit( $post ) ) { return; }
-		$path = 'assets/article.js';
-		wp_enqueue_script( 'evolve-syndication-article', plugins_url( $path, EVOLVE_SYNDICATION_FILE ),
-			array( 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-plugins' ),
-			(string) filemtime( dirname( EVOLVE_SYNDICATION_FILE ) . '/' . $path ), true );
+		self::assets( true );
 		wp_add_inline_script( 'evolve-syndication-article', 'window.evolveSyndicationArticle=' . wp_json_encode(
 			array( 'field' => self::FIELD, 'partners' => self::partners( $post->post_type ), 'choices' => self::CHOICES ),
 			JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
 		) . ';', 'before' );
 	}
 
+	private static function assets( bool $block_editor = false ): void {
+		enqueue_admin_style();
+		$path = 'assets/article.js';
+		$dependencies = $block_editor ? array( 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-plugins' ) : array();
+		wp_enqueue_script( 'evolve-syndication-article', plugins_url( $path, EVOLVE_SYNDICATION_FILE ), $dependencies,
+			(string) filemtime( dirname( EVOLVE_SYNDICATION_FILE ) . '/' . $path ), true );
+	}
+
 	public static function add_box( string $type, \WP_Post $post ): void {
 		if ( self::can_edit( $post ) && ! use_block_editor_for_post( $post ) ) {
+			self::assets();
 			add_meta_box( 'evolve-syndication', 'Syndication', array( self::class, 'box' ), $type, 'normal' );
 		}
 	}
@@ -174,22 +193,46 @@ final class Editorial {
 	public static function box( \WP_Post $post ): void {
 		if ( ! self::can_edit( $post ) ) { return; }
 		wp_nonce_field( self::FIELD, self::FIELD . '_nonce' );
-		echo '<p>Choose which partner feeds can include this article. Use the partner portal to remove a copy that is already live.</p>';
-		foreach ( self::partners( $post->post_type ) as $key => $partner ) {
-			$id = 'evolve-syndication-' . $key;
-			echo '<p><label for="' . esc_attr( $id ) . '">' . esc_html( $partner['label'] ) . '</label> ';
-			echo '<select id="' . esc_attr( $id ) . '" name="evolve_syndication_article[partners][' . esc_attr( $key ) . '][selection]" aria-describedby="' . esc_attr( $id . '-help' ) . '">';
-			foreach ( self::CHOICES as $choice => $label ) {
-				echo '<option value="' . esc_attr( $choice ) . '"' . selected( self::selection( $post->ID, $key ), $choice, false ) . '>' . esc_html( $label ) . '</option>';
-			}
-			echo '</select><br><span class="description" id="' . esc_attr( $id . '-help' ) . '">' . esc_html( $partner['help'] ) . '</span></p>';
-		}
-		echo '<p><label><input type="checkbox" name="evolve_syndication_article[affiliate]" value="1"' . checked( self::affiliate( $post->ID ), true, false ) . '> Contains affiliate links</label></p>';
-		echo '<details><summary>Existing article IDs</summary><p>Enter the exact item ID the partner already uses when migrating an existing story.</p>';
-		foreach ( Settings::PARTNERS as $key => $label ) {
-			echo '<p><label>' . esc_html( $label . ' article ID' ) . ' <input type="text" maxlength="512" name="evolve_syndication_article[partners][' . esc_attr( $key ) . '][identifier]" value="' . esc_attr( self::identifier( $post->ID, $key ) ) . '"></label></p>';
-		}
-		echo '</details>';
+		$affiliate = self::affiliate( $post->ID );
+		?>
+		<div class="es-article es-article--classic" data-es-classic>
+			<p class="es-help">Choose destinations for this article. Choices apply when the post is saved and meets the feed rules.</p>
+			<div class="es-article-list">
+				<?php foreach ( self::partners( $post->post_type ) as $key => $partner ) :
+					$id = 'evolve-syndication-' . $key;
+					$selection = self::selection( $post->ID, $key );
+					list( $status, $positive ) = self::status( $partner, $selection, $affiliate );
+					?>
+					<div class="es-article-partner" data-es-default="<?php echo $partner['default'] ? '1' : '0'; ?>" data-es-availability="<?php echo esc_attr( $partner['availability'] ); ?>" data-es-affiliate="<?php echo $partner['allowAffiliate'] ? '1' : '0'; ?>">
+						<div class="es-article-partner-title">
+							<label for="<?php echo esc_attr( $id ); ?>"><strong><?php echo esc_html( $partner['label'] ); ?></strong></label>
+							<?php Settings::badge( $status, $positive ); ?>
+						</div>
+						<select id="<?php echo esc_attr( $id ); ?>" name="evolve_syndication_article[partners][<?php echo esc_attr( $key ); ?>][selection]" aria-describedby="<?php echo esc_attr( $id . '-help' ); ?>">
+							<?php foreach ( self::CHOICES as $choice => $label ) : ?>
+								<option value="<?php echo esc_attr( $choice ); ?>" <?php selected( $selection, $choice ); ?>><?php echo esc_html( $label ); ?></option>
+							<?php endforeach; ?>
+						</select>
+						<p class="description" id="<?php echo esc_attr( $id . '-help' ); ?>"><?php echo $partner['default'] ? 'The site default includes eligible articles.' : 'The site default requires opt-in.'; ?></p>
+					</div>
+				<?php endforeach; ?>
+			</div>
+			<div class="es-article-affiliate">
+				<label><input type="checkbox" name="evolve_syndication_article[affiliate]" value="1" <?php checked( $affiliate ); ?>> Contains affiliate links</label>
+				<p class="description">Feeds that restrict affiliate links will hold this article.</p>
+			</div>
+			<details class="es-article-disclosure">
+				<summary>Existing article IDs</summary>
+				<p class="es-help">Enter a partner’s existing item ID when migrating an article.</p>
+				<?php foreach ( Settings::PARTNERS as $key => $label ) : ?>
+					<p><label><?php echo esc_html( $label . ' article ID' ); ?>
+						<input type="text" maxlength="512" name="evolve_syndication_article[partners][<?php echo esc_attr( $key ); ?>][identifier]" value="<?php echo esc_attr( self::identifier( $post->ID, $key ) ); ?>">
+					</label></p>
+				<?php endforeach; ?>
+			</details>
+			<p class="description">Use the partner portal to remove a copy that is already live.</p>
+		</div>
+		<?php
 	}
 
 	public static function save_classic( int $post_id, \WP_Post $post ): void {

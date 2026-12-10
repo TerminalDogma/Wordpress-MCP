@@ -1,0 +1,241 @@
+.es-settings {
+    --es-border: #dcdcde;
+    --es-muted: #50575e;
+    --es-accent: var(--wp-admin-theme-color, #2271b1);
+    max-width: 1100px;
+}
+
+.es-settings [hidden] {
+    display: none;
+}
+
+.es-intro,
+.es-help {
+    color: #50575e;
+}
+
+.es-intro {
+    margin: 6px 0 20px;
+}
+
+.es-partner-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.es-partner-link {
+    display: block;
+    min-width: 0;
+    padding: 12px 14px;
+    color: #1d2327;
+    background: #fff;
+    border: 1px solid var(--es-border);
+    border-radius: 6px;
+    text-decoration: none;
+}
+
+.es-partner-link:hover {
+    border-color: var(--es-accent);
+    color: var(--es-accent);
+}
+
+.es-partner-link[aria-current] {
+    border-color: var(--es-accent);
+    box-shadow: inset 0 2px var(--es-accent);
+    background: #f5faff;
+}
+
+.es-partner-title,
+.es-article-partner-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+}
+
+.es-partner-default {
+    display: block;
+    margin-top: 5px;
+    color: var(--es-muted);
+    font-size: 12px;
+}
+
+.es-badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 10px;
+    background: #f0f0f1;
+    color: #3c434a;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.es-badge--on {
+    background: #e7f4ec;
+    color: #125b39;
+}
+
+.es-provider-head,
+.es-settings-card {
+    margin: 0 0 12px;
+    padding: 16px 20px;
+    background: #fff;
+    border: 1px solid var(--es-border);
+    border-radius: 6px;
+}
+
+.es-provider-head h2,
+.es-settings-card h3 {
+    margin: 0 0 12px;
+}
+
+.es-provider-head label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.es-feed-url {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.es-feed-url input {
+    flex: 1 1 230px;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+}
+
+.es-copy-status:not(:empty) {
+    display: block;
+    margin-top: 6px;
+    color: var(--es-muted);
+}
+
+.es-settings-card .form-table {
+    margin: 0;
+}
+
+.es-settings-card .form-table th,
+.es-settings-card .form-table td {
+    padding-top: 10px;
+    padding-bottom: 10px;
+}
+
+.es-settings-card input,
+.es-settings-card select,
+.es-settings-card textarea {
+    max-width: 100%;
+}
+
+.es-settings-detail > summary,
+.es-article-disclosure > summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.es-settings-detail[open] > summary {
+    margin-bottom: 10px;
+}
+
+.es-types {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+    gap: 6px;
+}
+
+.es-types label {
+    padding: 6px 10px;
+    background: #f6f7f7;
+    border: 1px solid #dcdcde;
+    border-radius: 4px;
+}
+
+.es-article {
+    display: grid;
+    align-items: start;
+    gap: 10px;
+    width: 100%;
+}
+
+.es-article p {
+    margin: 0;
+}
+
+.es-article-list {
+    display: grid;
+    gap: 8px;
+}
+
+.es-article--classic .es-article-list {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
+}
+
+.es-article-partner {
+    display: grid;
+    align-content: start;
+    min-width: 0;
+    gap: 6px;
+    padding: 9px 10px;
+    border: 1px solid #dcdcde;
+    border-radius: 5px;
+}
+
+.es-article-partner .components-base-control,
+.es-article-affiliate .components-base-control {
+    margin-bottom: 0;
+}
+
+.es-article-partner select,
+.es-article-disclosure input[type="text"] {
+    width: 100%;
+}
+
+.es-article-affiliate,
+.es-article-disclosure {
+    padding-top: 10px;
+    border-top: 1px solid #dcdcde;
+}
+
+.es-article-disclosure[open] > summary {
+    margin-bottom: 8px;
+}
+
+.es-article-disclosure p + p,
+.es-article-disclosure p + .components-base-control {
+    margin-top: 8px;
+}
+
+@media (max-width: 900px) {
+    .es-partner-nav {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 782px) {
+    .es-settings-card .form-table th {
+        padding-bottom: 2px;
+    }
+
+    .es-settings-card .form-table td {
+        padding-top: 2px;
+    }
+}
+
+@media (max-width: 430px) {
+    .es-provider-head,
+    .es-settings-card {
+        padding: 13px;
+    }
+
+    .es-partner-link {
+        padding: 10px;
+    }
+}

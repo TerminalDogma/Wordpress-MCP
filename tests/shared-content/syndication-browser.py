@@ -34,12 +34,36 @@ with sync_playwright() as playwright:
     page.wait_for_url('**/wp-admin/**')
 
     page.goto(base + '/site-a/wp-admin/options-general.php?page=evolve-syndication')
-    page.locator('summary', has_text='AOL').click()
+    navigation = page.get_by_role('navigation', name='Syndication partners')
+    aol = navigation.get_by_role('link', name=re.compile(r'^AOL'))
+    page.set_viewport_size({'width': 390, 'height': 850})
+    expect(aol).to_be_visible()
+    aol.click()
+    aol_settings = page.locator('#evolve-partner-aol')
+    expect(aol_settings).to_be_visible()
+    expect(page.locator('#evolve-partner-yahoo')).to_be_hidden()
+    assert aol_settings.bounding_box()['x'] + aol_settings.bounding_box()['width'] <= 390
+    page.set_viewport_size({'width': 1360, 'height': 900})
+    expect(aol).to_have_attribute('aria-current', 'location')
+    link = aol_settings.get_by_label('Feed URL')
+    expect(link).to_have_value(base + '/site-a/?evolve_syndication=evolve-aol')
+    aol_settings.get_by_role('button', name='Copy URL').click()
+    expect(aol_settings.get_by_role('status')).to_contain_text('Feed URL')
+    expect(aol_settings.get_by_label('Authentication', exact=True)).to_be_hidden()
+    aol_settings.get_by_text('Feed format and access', exact=True).click()
+    auth = aol_settings.get_by_label('Authentication', exact=True)
+    auth.select_option('basic')
+    expect(aol_settings.get_by_label('Basic authentication username')).to_be_visible()
+    expect(aol_settings.get_by_label('Secret header name')).to_be_hidden()
+    auth.select_option('public')
+    expect(aol_settings.get_by_label('Basic authentication username')).to_be_hidden()
+    aol_settings.get_by_text('Feed format and access', exact=True).click()
     page.locator('input[name="partners[aol][post_types][]"][value=page]').uncheck()
     page.locator('input[name="partners[aol][post_types][]"][value=post]').check()
     page.locator('input[name="partners[aol][default_include]"]').uncheck()
     page.locator('#submit').click()
     expect(page.get_by_text('Syndication settings saved.', exact=True)).to_be_visible()
+    expect(aol).to_have_attribute('aria-current', 'location')
     with urlopen(base + '/site-a/?evolve_syndication=evolve-aol', timeout=15) as response:
         titles = [entry['title'] for entry in json.load(response)['items']]
     assert titles == ['Syndication test article'], titles
@@ -62,7 +86,10 @@ with sync_playwright() as playwright:
     if not field.is_visible():
         panel.click()
     expect(field).to_have_value('include')
+    card = page.locator('.es-article-partner').filter(has=field)
+    expect(card.locator('.es-badge')).to_have_text('Opted in')
     field.select_option('exclude')
+    expect(card.locator('.es-badge')).to_have_text('Excluded')
     with page.expect_response(lambda response: response.request.method == 'POST' and
                               f'/wp/v2/posts/{post_id}' in response.url) as saved:
         page.get_by_role('button', name='Save', exact=True).click()
