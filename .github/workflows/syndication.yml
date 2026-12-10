@@ -1,0 +1,53 @@
+name: Evolve Syndication plugin
+on:
+  push:
+    paths:
+      - wp-content/plugins/evolve-syndication/**
+      - tests/shared-content/syndication*
+      - compose.shared-content.yaml
+      - tools/package-msc.py
+      - .github/workflows/syndication.yml
+  pull_request:
+    paths:
+      - wp-content/plugins/evolve-syndication/**
+      - tests/shared-content/syndication*
+      - compose.shared-content.yaml
+      - tools/package-msc.py
+      - .github/workflows/syndication.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  syndication:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_FILE: compose.yaml:compose.shared-content.yaml
+      COMPOSE_PROJECT_NAME: evolve-syndication-ci
+      MSC_DISPOSABLE_TESTS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install WordPress multisite and activate the standalone plugin
+        run: |
+          sh bin/start.sh multisite
+          docker compose run --rm -T cli plugin activate evolve-syndication --network
+      - name: Check PHP syntax and standalone packaging
+        run: |
+          docker compose exec -T wordpress sh -c 'find wp-content/plugins/evolve-syndication -name "*.php" -print0 | xargs -0 -n1 php -l'
+          python3 tools/package-msc.py
+          python3 -m zipfile -t dist/evolve-syndication-1.0.0.zip
+      - name: Verify access, eligibility, and site isolation
+        run: |
+          docker compose run --rm -T cli --url=http://localhost:8080/site-a/ --user=1 eval-file /msc-tests/syndication.php > /tmp/syndication-fixture.log 2>&1 || { cat /tmp/syndication-fixture.log; exit 1; }
+          cat /tmp/syndication-fixture.log
+      - name: Verify live partner feeds
+        run: python3 tests/shared-content/syndication-http.py
+      - name: Verify the CMS controls
+        run: |
+          python3 -m venv /tmp/syndication-browser
+          /tmp/syndication-browser/bin/pip install playwright==1.62.0
+          /tmp/syndication-browser/bin/python -m playwright install --with-deps chromium
+          /tmp/syndication-browser/bin/python tests/shared-content/syndication-browser.py /tmp/syndication-fixture.log
+      - name: Stop services
+        if: always()
+        run: docker compose down --volumes

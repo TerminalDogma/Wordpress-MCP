@@ -104,6 +104,20 @@ sh bin/shared-content.sh wp --url=http://localhost:8080/site-c/ --user=1 msc gam
 
 With shell access to GameRevolution’s WordPress installation, run `wp eval-file /path/to/tools/gamerevolution-export.php 1 > gamerevolution-games.json` there. The number selects a catalog page. The export includes screenshot URLs and the total page count. Run the local import for each exported page. Use `--with-screenshots` in place of `--metadata-only` to download the artwork from the URLs in the export.
 
+## Evolve Syndication
+
+Evolve Syndication is a separate plugin. On an existing local multisite, run
+`sh bin/shared-content.sh syndication` to mount and network-activate it.
+For a WordPress deployment without Docker, run `python3 tools/package-msc.py` and install the standalone plugin archive from `dist/`.
+
+A site administrator configures Yahoo, AOL, NewsBreak, and SmartNews in **Settings → Syndication** on each site. Every destination starts disabled. Choose the post types that can be sent and whether eligible articles of those types are included by default. The enable switch controls whether the feed is served. The inclusion default controls articles that use the site's setting.
+
+Editors can use **Syndication** in a post's settings to inherit the site default, include the article, or exclude it for each partner. Inclusion requires a published, unprotected article of an allowed type and any required partner fields. Mark articles that contain affiliate links so they are held back on destinations without commerce approval. Prototype sample articles are excluded.
+
+Before enabling a production feed, enter the approved brand details, format, feed name, and access settings. Use the displayed HTTPS feed URL for onboarding or have the hosting team route the existing feed URL to it. Keep existing external article IDs when changing providers. The **Legacy ID** field on an article allows a partner-specific ID to be retained. Existing feed and canonical-policy fields record the partner setup for reference.
+
+Excluding or unpublishing an article removes it from the export. Use the publisher portal for withdrawal of a copy that is already live. The plugin serves feeds for partners to fetch and does not receive publication or acceptance receipts.
+
 ## Structured data in the editor
 
 With Yoast SEO active, Editors and Administrators can open **Structured Data** in the block editor’s Post settings, below the Classic Editor, or in the shared record editors. Open **View or edit structured data** to see the values for the saved post. Open a record to see its fields, choose **Edit fields** to make changes, and select **Save changes**. If a post has custom values, **View Yoast defaults** shows the automatic values and **Restore Yoast defaults** switches back to them.

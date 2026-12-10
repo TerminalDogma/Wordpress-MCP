@@ -1,0 +1,317 @@
+<?php
+namespace Evolve\Syndication;
+
+/** Serves the current site's outbound feeds for partner crawlers. */
+final class Feed {
+	private const QUERY = 'evolve_syndication';
+	private const CONTENT = 'http://purl.org/rss/1.0/modules/content/';
+	private const MEDIA = array(
+		'yahoo' => 'http://search.yahoo.com/rss',
+		'aol' => 'https://search.aol.com/rss',
+		'newsbreak' => 'http://search.yahoo.com/mrss/',
+		'smartnews' => 'http://search.yahoo.com/mrss/',
+	);
+
+	public static function boot(): void {
+		add_filter( 'query_vars', static fn( array $vars ): array => array( ...$vars, self::QUERY ) );
+		add_action( 'template_redirect', array( self::class, 'serve' ), 0 );
+	}
+
+	public static function serve(): void {
+		$slug = get_query_var( self::QUERY, null );
+		if ( null === $slug ) { return; }
+
+		nocache_headers();
+		header( 'X-Robots-Tag: noindex' );
+		header( 'X-Content-Type-Options: nosniff' );
+
+		if ( ! is_string( $slug ) || ! preg_match( '/^[a-z0-9][a-z0-9-]{0,79}$/D', $slug ) ) {
+			self::stop( 404 );
+		}
+		foreach ( array_keys( Settings::PARTNERS ) as $partner ) {
+			$config = Settings::get( $partner );
+			if ( $slug === $config['feed_slug'] ) {
+				self::respond( $partner, $config );
+			}
+		}
+		self::stop( 404 );
+	}
+
+	private static function stop( int $status ): never {
+		status_header( $status );
+		exit;
+	}
+
+	private static function respond( string $partner, array $config ): never {
+		if ( ! $config['enabled'] ) { self::stop( 404 ); }
+		$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+		if ( ! in_array( $method, array( 'GET', 'HEAD' ), true ) ) {
+			header( 'Allow: GET, HEAD' );
+			self::stop( 405 );
+		}
+		if ( ! Settings::authorize( $config ) ) {
+			if ( is_ssl() && 'basic' === $config['auth_mode'] ) {
+				header( 'WWW-Authenticate: Basic realm="Evolve Syndication"' );
+			}
+			self::stop( 401 );
+		}
+
+		$logo = self::url( $config['logo_url'] );
+		if ( 'smartnews' === $partner && '' === $logo ) { self::stop( 503 ); }
+
+		$json = 'json' === $config['format'] && in_array( $partner, array( 'yahoo', 'aol' ), true );
+		header( 'Content-Type: ' . ( $json ? 'application/json' : 'application/rss+xml' ) . '; charset=UTF-8' );
+		if ( 'HEAD' === $method ) { self::stop( 200 ); }
+
+		$limit = min( (int) $config['item_limit'], self::number( 'n', 100, 1, 100 ) );
+		$start = $json && 'aol' === $partner ? self::number( 'start', 0, 0, 199 ) : 0;
+		$cursor = $json && 'yahoo' === $partner ? self::number( 'start', 0, 0, time() ) : 0;
+		$rows = self::articles( $partner, $config, $json && 'aol' === $partner ? 200 : $limit, $cursor );
+		status_header( 200 );
+		if ( $json ) {
+			$page = array_slice( $rows, $start, $limit );
+			echo wp_json_encode( self::json( $partner, $config, $page, $start, count( $rows ) ), JSON_UNESCAPED_SLASHES );
+		} else {
+			echo self::rss( $partner, $config, $rows, $logo );
+		}
+		exit;
+	}
+
+	private static function number( string $key, int $default, int $min, int $max ): int {
+		$raw = $_GET[ $key ] ?? '';
+		$value = is_string( $raw ) ? filter_var( $raw, FILTER_VALIDATE_INT ) : false;
+		return false === $value ? $default : max( $min, min( $max, $value ) );
+	}
+
+	private static function articles( string $partner, array $config, int $limit, int $cursor ): array {
+		$types = array_values( array_intersect( $config['post_types'], array_keys( Settings::types() ) ) );
+		if ( ! $types || $limit < 1 ) { return array(); }
+		$args = array(
+			'post_type' => $types, 'post_status' => 'publish', 'has_password' => false,
+			'posts_per_page' => min( 500, max( 30, $limit * 3 ) ),
+			'orderby' => array( ( $cursor ? 'date' : 'modified' ) => 'DESC', 'ID' => 'DESC' ),
+			'ignore_sticky_posts' => true, 'no_found_rows' => true, 'update_post_term_cache' => false,
+		);
+		if ( ! $config['default_include'] ) {
+			$args['meta_key'] = Editorial::selection_key( $partner );
+			$args['meta_value'] = 'include';
+		}
+		if ( $cursor ) {
+			$args['date_query'] = array( array( 'column' => 'post_date_gmt', 'before' => gmdate( 'Y-m-d H:i:s', $cursor ) ) );
+		}
+
+		$rows = array();
+		$seen = array();
+		foreach ( ( new \WP_Query( $args ) )->posts as $post ) {
+			if ( ! Editorial::eligible( $post, $partner, $config ) ) { continue; }
+			$row = self::article( $post, $partner, $config );
+			if ( ! $row || isset( $seen[ $row['guid'] ] ) || isset( $seen[ $row['url'] ] ) ) { continue; }
+			$rows[] = $row;
+			$seen[ $row['guid'] ] = $seen[ $row['url'] ] = true;
+			if ( count( $rows ) >= $limit ) { break; }
+		}
+		return $rows;
+	}
+
+	private static function url( $value ): string {
+		if ( ! is_string( $value ) ) { return ''; }
+		$url = esc_url_raw( $value, array( 'https', 'http' ) );
+		$parts = wp_parse_url( $url );
+		if ( empty( $parts['host'] ) || empty( $parts['scheme'] ) || isset( $parts['user'] ) || isset( $parts['pass'] ) ) { return ''; }
+		$local = in_array( wp_get_environment_type(), array( 'local', 'development' ), true );
+		return 'https' === $parts['scheme'] || $local ? $url : '';
+	}
+
+	private static function affiliate_url( string $url, string $rel ): bool {
+		$host = (string) wp_parse_url( $url, PHP_URL_HOST );
+		$query = (string) wp_parse_url( $url, PHP_URL_QUERY );
+		return preg_match( '/\bsponsored\b/i', $rel ) || preg_match( '/(^|\.)(amzn\.to|linksynergy\.com|awin1\.com)$/i', $host )
+			|| ( preg_match( '/(^|\.)amazon\.[a-z.]+$/i', $host ) && preg_match( '/(?:^|&)tag=/i', $query ) );
+	}
+
+	/** Keep editorial markup, without executing blocks, shortcodes, or theme content filters. */
+	private static function body( \WP_Post $post, string $url ): array {
+		$html = preg_replace( '#<(script|style|iframe|object|form)\b[^>]*>.*?</\1\s*>#is', '', $post->post_content ) ?? '';
+		$html = preg_replace( '/<!--.*?-->/s', '', $html ) ?? '';
+		$allowed = array_fill_keys(
+			array( 'p', 'div', 'span', 'br', 'hr', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'b', 'em', 'i', 's', 'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'blockquote', 'cite', 'figure', 'figcaption', 'table', 'caption', 'thead', 'tbody', 'tr', 'th', 'td' ),
+			array()
+		);
+		$allowed['a'] = array_fill_keys( array( 'href', 'title', 'rel' ), true );
+		$allowed['img'] = array_fill_keys( array( 'src', 'alt', 'width', 'height', 'data-credit' ), true );
+		$html = wp_kses( wpautop( strip_shortcodes( $html ) ), $allowed, array( 'http', 'https' ) );
+
+		$affiliate = Editorial::affiliate( $post->ID );
+		$processor = new \WP_HTML_Tag_Processor( $html );
+		while ( $processor->next_tag() ) {
+			$tag = $processor->get_tag();
+			$attribute = 'A' === $tag ? 'href' : ( 'IMG' === $tag ? 'src' : '' );
+			if ( '' === $attribute ) { continue; }
+			$href = $processor->get_attribute( $attribute );
+			if ( ! is_string( $href ) || '' === $href ) { continue; }
+			$absolute = self::url( \WP_Http::make_absolute_url( $href, $url ) );
+			if ( '' === $absolute ) {
+				$processor->remove_attribute( $attribute );
+				continue;
+			}
+			$processor->set_attribute( $attribute, $absolute );
+			if ( 'A' === $tag && self::affiliate_url( $absolute, (string) $processor->get_attribute( 'rel' ) ) ) {
+				$affiliate = true;
+			}
+		}
+		return array( trim( $processor->get_updated_html() ), $affiliate );
+	}
+
+	private static function article( \WP_Post $post, string $partner, array $config ): ?array {
+		$url = self::url( get_permalink( $post ) );
+		$title = self::plain( $post->post_title );
+		if ( '' === $url || '' === $title ) { return null; }
+		list( $body, $affiliate ) = self::body( $post, $url );
+		$text = self::plain( $body );
+		if ( '' === $text || ( $affiliate && ! $config['allow_affiliate'] ) ) { return null; }
+
+		$summary = self::plain( $post->post_excerpt ) ?: wp_trim_words( $text, 35, '' );
+		$thumbnail = self::thumbnail( $post, $partner );
+		$authors = self::plain( get_the_author_meta( 'display_name', (int) $post->post_author ) );
+		if ( 'yahoo' === $partner && ( self::words( $title ) < 2 || self::words( $summary ) < 4
+			|| self::words( $text ) < 151 || strlen( $body ) >= 1020000 || ! $thumbnail ) ) { return null; }
+		if ( 'aol' === $partner && ( self::words( $summary ) < 3 || self::words( $text ) < 150 ) ) { return null; }
+		if ( 'smartnews' === $partner && ( ! $thumbnail || '' === $authors ) ) { return null; }
+
+		// Lead artwork is provided separately as a thumbnail and in the article HTML.
+		if ( $thumbnail && ( in_array( $partner, array( 'yahoo', 'smartnews' ), true )
+			|| ! str_contains( $body, esc_attr( $thumbnail['url'] ) ) ) ) {
+			$body = '<figure><img src="' . esc_url( $thumbnail['url'] ) . '" alt="' . esc_attr( $thumbnail['alt'] ) . '"'
+				. ( $thumbnail['credit'] ? ' data-credit="' . esc_attr( $thumbnail['credit'] ) . '"' : '' ) . '>'
+				. ( $thumbnail['caption'] ? '<figcaption>' . esc_html( $thumbnail['caption'] ) . '</figcaption>' : '' ) . '</figure>' . $body;
+		}
+		if ( 'yahoo' === $partner && strlen( $body ) >= 1048576 ) { return null; }
+
+		$guid = Editorial::identifier( $post->ID, $partner );
+		if ( '' === $guid && '' !== $config['legacy_id_meta'] ) {
+			$legacy = get_post_meta( $post->ID, $config['legacy_id_meta'], true );
+			if ( is_scalar( $legacy ) && strlen( (string) $legacy ) <= 512 && ! preg_match( '/[\x00-\x1f\x7f]/', (string) $legacy ) ) { $guid = (string) $legacy; }
+		}
+		if ( '' === $guid ) { $guid = $post->guid ?: $url; }
+
+		$category = $config['category'];
+		if ( '' === $category ) {
+			$terms = get_the_category( $post->ID );
+			$category = $terms[0]->name ?? ( 'yahoo' === $partner ? 'News' : '' );
+		}
+		return array(
+			'guid' => $guid, 'url' => $url, 'title' => $title, 'summary' => $summary, 'body' => $body,
+			'author' => $authors, 'thumbnail' => $thumbnail, 'category' => self::plain( $category ),
+			'published' => (int) get_post_time( 'U', true, $post ),
+			'updated' => (int) get_post_modified_time( 'U', true, $post ),
+		);
+	}
+
+	private static function thumbnail( \WP_Post $post, string $partner ): ?array {
+		$id = get_post_thumbnail_id( $post );
+		$art = $id ? wp_get_attachment_image_src( $id, 'full' ) : false;
+		$url = $art ? self::url( $art[0] ) : '';
+		if ( '' === $url ) { return null; }
+		if ( 'yahoo' === $partner && ( $art[1] < 1280 || $art[2] < 720 || ! in_array(
+			get_post_mime_type( $id ), array( 'image/jpeg', 'image/png', 'image/gif' ), true
+		) ) ) { return null; }
+		if ( 'newsbreak' === $partner && ( $art[1] < 201 || $art[2] < 201 ) ) { return null; }
+		return array(
+			'url' => $url, 'width' => (int) $art[1], 'height' => (int) $art[2],
+			'alt' => self::plain( get_post_meta( $id, '_wp_attachment_image_alt', true ) ),
+			'caption' => self::plain( wp_get_attachment_caption( $id ) ),
+			'credit' => self::plain( get_post_meta( $id, 'image_credit', true ) ),
+		);
+	}
+
+	private static function plain( $value ): string {
+		return is_string( $value ) ? trim( html_entity_decode( wp_strip_all_tags( $value ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) : '';
+	}
+
+	private static function words( string $value ): int {
+		return (int) preg_match_all( '/[\p{L}\p{N}]+/u', $value );
+	}
+
+	private static function valid_xml( string $value ): string {
+		return preg_replace( '/[^\x09\x0a\x0d\x20-\x{d7ff}\x{e000}-\x{fffd}\x{10000}-\x{10ffff}]/u', '', $value ) ?? '';
+	}
+
+	private static function xml( string $value ): string {
+		return htmlspecialchars( self::valid_xml( $value ), ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
+	}
+
+	private static function tag( string $key, string $value ): string {
+		return '<' . $key . '>' . self::xml( $value ) . '</' . $key . '>';
+	}
+
+	private static function rss( string $partner, array $config, array $rows, string $logo ): string {
+		$smart = 'smartnews' === $partner;
+		$feed = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
+			. '<rss version="2.0" xmlns:content="' . self::CONTENT . '" xmlns:dc="http://purl.org/dc/elements/1.1/"'
+			. ' xmlns:media="' . self::MEDIA[ $partner ] . '"'
+			. ( $smart ? ' xmlns:snf="http://www.smartnews.be/snf"' : '' ) . '><channel>';
+		$feed .= self::tag( 'title', self::plain( get_bloginfo( 'name' ) ) ) . self::tag( 'link', home_url( '/' ) );
+		$description = self::plain( get_bloginfo( 'description' ) ) ?: self::plain( get_bloginfo( 'name' ) );
+		$feed .= self::tag( 'description', $smart ? wp_html_excerpt( $description, 30 ) : $description );
+		$feed .= self::tag( 'language', get_bloginfo( 'language' ) );
+		$feed .= self::tag( 'pubDate', gmdate( DATE_RSS, $rows[0]['updated'] ?? time() ) );
+		if ( $smart ) {
+			$feed .= self::tag( 'ttl', (string) $config['ttl'] ) . '<snf:logo>' . self::tag( 'url', $logo ) . '</snf:logo>';
+		}
+		foreach ( $rows as $row ) {
+			$item = self::rss_item( $partner, $row );
+			if ( $smart && strlen( $feed ) + strlen( $item ) + 16 > 1000000 ) { continue; }
+			$feed .= "\n" . $item;
+		}
+		return $feed . "\n</channel></rss>";
+	}
+
+	private static function rss_item( string $partner, array $row ): string {
+		$item = '<item>' . self::tag( 'title', $row['title'] ) . self::tag( 'link', $row['url'] )
+			. '<guid isPermaLink="false">' . self::xml( $row['guid'] ) . '</guid>'
+			. self::tag( 'description', $row['summary'] )
+			. self::tag( 'pubDate', gmdate( DATE_RSS, 'smartnews' === $partner ? max( $row['updated'], $row['published'] ) : $row['published'] ) );
+		if ( in_array( $partner, array( 'yahoo', 'aol' ), true ) && $row['updated'] > $row['published'] ) {
+			$item .= self::tag( 'updated', gmdate( DATE_RSS, $row['updated'] ) );
+		}
+		if ( '' !== $row['author'] ) { $item .= self::tag( 'dc:creator', $row['author'] ); }
+		if ( '' !== $row['category'] ) { $item .= self::tag( 'category', $row['category'] ); }
+		if ( $row['thumbnail'] ) {
+			$image = $row['thumbnail'];
+			$item .= '<media:thumbnail url="' . self::xml( $image['url'] ) . '" width="' . $image['width'] . '" height="' . $image['height'] . '" />';
+		}
+		return $item . '<content:encoded><![CDATA[' . str_replace( ']]>', ']]]]><![CDATA[>', self::valid_xml( $row['body'] ) )
+			. ']]></content:encoded></item>';
+	}
+
+	private static function json( string $partner, array $config, array $rows, int $start, int $total ): array {
+		$yahoo = 'yahoo' === $partner;
+		$date = $yahoo && 'rfc822' === $config['json_date_format'] ? DATE_RSS : DATE_ATOM;
+		$items = array();
+		foreach ( $rows as $row ) {
+			$item = array(
+				'guid' => $row['guid'], 'link' => $row['url'], 'title' => $row['title'],
+				'summary' => $row['summary'], 'content' => $row['body'],
+				'author' => $yahoo ? array( 'name' => $row['author'] ) : $row['author'],
+				'published' => gmdate( $date, $row['published'] ), 'updated' => gmdate( $date, $row['updated'] ),
+				'categories' => '' === $row['category'] ? array() : array( $row['category'] ),
+			);
+			if ( $yahoo && $row['thumbnail'] ) {
+				$image = $row['thumbnail'];
+				$item['media'] = array( array(
+					'type' => 'image', 'url' => $image['url'], 'description' => $image['caption'],
+					'credit' => $image['credit'], 'width' => $image['width'], 'height' => $image['height'],
+				) );
+			}
+			$items[] = $item;
+		}
+		if ( $yahoo ) {
+			return array(
+				'schema_version' => '1.0', 'title' => self::plain( get_bloginfo( 'name' ) ),
+				'description' => self::plain( get_bloginfo( 'description' ) ), 'url' => Settings::feed_url( $partner, $config ),
+				'items' => $items,
+			);
+		}
+		return array( 'items' => $items, 'pagination' => array( 'start' => $start, 'n' => count( $items ), 'total' => $total ) );
+	}
+}
