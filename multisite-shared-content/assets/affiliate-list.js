@@ -3,6 +3,34 @@
     const { createElement: el, useEffect, useState } = window.wp.element;
     const { Button, ComboboxControl, TextControl } = window.wp.components;
 
+    function ProductPreview({ item, position }) {
+        const profile = item.profile || 'general';
+        return el('article', {
+            className: 'msc-shopping-card msc-inline-item-preview' + (item.image ? '' : ' msc-shopping-card--text'),
+            'data-profile': profile,
+        },
+        item.image && el('div', { className: 'msc-shopping-image' },
+            el('span', { className: 'msc-shopping-position', 'aria-hidden': true }, position),
+            el('img', { src: item.image, alt: '', loading: 'lazy' }),
+        ),
+        el('div', { className: 'msc-shopping-copy' },
+            el('div', { className: 'msc-shopping-meta' },
+                item.label && el('span', { className: 'msc-shopping-pick' }, item.label),
+                profile !== 'general' && el('span', { className: 'msc-shopping-category' }, item.category),
+                item.brand && el('span', { className: 'msc-shopping-brand' }, item.brand),
+            ),
+            el('h3', { className: 'msc-shopping-title' }, item.title),
+            item.specs?.length ? el('dl', { className: 'msc-shopping-specs' }, ...item.specs.map(spec =>
+                el('div', { key: spec.label }, el('dt', {}, spec.label), el('dd', {}, spec.value))
+            )) : null,
+            item.description && el('p', { className: 'msc-shopping-summary' }, item.description),
+            item.features?.length ? el('ul', { className: 'msc-shopping-features' },
+                ...item.features.map((feature, index) => el('li', { key: index }, feature))
+            ) : null,
+            item.affiliate && el('span', { className: 'msc-shopping-link' }, 'Check on Amazon ↗'),
+        ));
+    }
+
     function Items({ selected, update }) {
         const [query, setQuery] = useState('');
         const [results, setResults] = useState([]);
@@ -60,15 +88,7 @@
             el('p', { role: 'status' }, status || (selected.length === config.max ? 'This list has 30 items.' : '')),
             selected.length ? el('ol', { className: 'msc-affiliate-selections', 'aria-label': 'Selected list items' },
                 ...selected.map((item, index) => el('li', { key: item.id },
-                    el('article', { className: 'msc-shopping-card msc-inline-item-preview' + (item.image ? '' : ' msc-shopping-card--text') },
-                        item.image && el('div', { className: 'msc-shopping-image' }, el('img', { src: item.image, alt: '', loading: 'lazy' })),
-                        el('div', { className: 'msc-shopping-copy' },
-                            el('p', { className: 'msc-shopping-rank' }, String(index + 1) + (item.label ? ' · ' + item.label : '')),
-                            el('h3', { className: 'msc-shopping-title' }, item.title),
-                            item.brand && el('p', { className: 'msc-shopping-brand' }, item.brand),
-                            item.description && el('p', { className: 'msc-shopping-summary' }, item.description),
-                        ),
-                    ),
+                    el(ProductPreview, { item, position: index + 1 }),
                     el(TextControl, {
                         label: 'Pick label for ' + item.title,
                         placeholder: 'Best overall',

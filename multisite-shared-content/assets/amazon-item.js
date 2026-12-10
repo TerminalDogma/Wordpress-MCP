@@ -13,11 +13,21 @@
     const noImage = editor.querySelector('[data-msc-image-empty]');
     const link = editor.querySelector('[data-msc-product-link]');
     const fields = [...editor.querySelectorAll('[data-msc-product-field]')];
+    const type = editor.querySelector('#msc-product-card-type');
+    const specRows = [...editor.querySelectorAll('[data-msc-spec-row]')];
+    const profiles = window.mscAffiliateEditor.profiles;
     let timer;
     let request;
 
     function managed(field) {
         return editor.querySelector('[data-msc-managed="' + field.dataset.mscProductField + '"]');
+    }
+
+    function showSpecs(detected = type.dataset.mscDetected) {
+        type.dataset.mscDetected = detected;
+        type.options[0].textContent = 'Automatic · ' + profiles[detected][0];
+        const keys = profiles[type.value || detected][1];
+        specRows.forEach(row => { row.hidden = !keys.includes(row.dataset.mscSpecRow); });
     }
 
     function setDetails(item) {
@@ -40,6 +50,13 @@
             field.value = Array.isArray(value) ? value.join('\n') : (value || '');
             mode.value = '1';
         });
+        specRows.forEach(row => {
+            const mode = row.querySelector('input[type="hidden"]');
+            if (mode.value === '0' && !newProduct) return;
+            row.querySelector('[data-msc-spec-field]').value = item.facts?.[row.dataset.mscSpecRow] || '';
+            mode.value = '1';
+        });
+        showSpecs(item.profile || 'general');
         if (item.image) image.src = item.image;
         else image.removeAttribute('src');
         image.hidden = !item.image;
@@ -125,6 +142,11 @@
     });
     button.addEventListener('click', lookup);
     fields.forEach(field => field.addEventListener('input', () => { managed(field).value = '0'; }));
+    type.addEventListener('change', () => showSpecs());
+    specRows.forEach(row => row.querySelector('[data-msc-spec-field]').addEventListener('input', () => {
+        row.querySelector('input[type="hidden"]').value = '0';
+    }));
+    showSpecs();
 
     editor.querySelector('[data-msc-copy-shortcode]').addEventListener('click', async () => {
         const shortcode = editor.querySelector('#msc-item-shortcode');

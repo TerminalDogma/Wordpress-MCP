@@ -98,7 +98,10 @@ final class AffiliateLists {
 			delete_post_meta( $post->ID, self::PRODUCT );
 		}
 		if ( self::product( $post->ID ) !== $reference ) { return false; }
-		if ( $previous !== $reference ) { wp_clear_scheduled_hook( self::REFRESH, array( $post->ID ) ); }
+		$editorial = array( 'details' => true, 'specs' => true, 'card_type' => true );
+		if ( array_diff_key( $previous, $editorial ) !== array_diff_key( $reference, $editorial ) ) {
+			wp_clear_scheduled_hook( self::REFRESH, array( $post->ID ) );
+		}
 		if ( self::available_item( $post ) && $reference ) {
 			self::queue_refresh( $post->ID, AmazonCatalog::product_data( $reference ) ? 23 * HOUR_IN_SECONDS : 15 );
 		}
@@ -196,13 +199,20 @@ final class AffiliateLists {
 	public static function editor_card( \WP_Post $item ): array {
 		$ref = self::product( $item->ID );
 		$data = array_replace( AmazonCatalog::product_data( $ref ), $ref['details'] ?? array() );
+		$data['title'] = $data['title'] ?? self::title( $item, $data );
 		return array(
 			'id' => $item->ID,
 			'title' => Presentation::text( self::title( $item, $data ) ),
 			'image' => get_the_post_thumbnail_url( $item, 'medium' ) ?: ( $data['image'] ?? '' ),
 			'brand' => $data['brand'] ?? '',
 			'description' => self::summary( $item, $data ),
-		);
+			'affiliate' => '' !== AmazonCatalog::link( $ref ),
+			'features' => self::highlights( $data ),
+		) + AffiliateCardProfiles::view( $data, $ref );
+	}
+
+	private static function highlights( array $data ): array {
+		return array_map( static fn( string $feature ): string => wp_trim_words( $feature, 26 ), array_slice( $data['features'] ?? array(), 0, 2 ) );
 	}
 
 	private static function summary( \WP_Post $item, array $data ): string {
@@ -220,6 +230,7 @@ final class AffiliateLists {
 		$cached = array_replace( $cached, $ref['details'] ?? array() );
 
 		$title = self::title( $item, $cached );
+		$profile = AffiliateCardProfiles::view( $cached + array( 'title' => $title ), $ref );
 		$brand = $cached['brand'] ?? '';
 		$summary = self::summary( $item, $cached );
 		$image = get_the_post_thumbnail( $item, 'medium', array( 'loading' => 'lazy' ) );
@@ -230,9 +241,10 @@ final class AffiliateLists {
 		$attrs = ' href="' . esc_url( $link ) . '" rel="sponsored nofollow"';
 		ob_start();
 		?>
-		<article class="msc-shopping-card<?php if ( ! $image ) { echo ' msc-shopping-card--text'; } ?>">
+		<article class="msc-shopping-card<?php if ( ! $image ) { echo ' msc-shopping-card--text'; } ?>" data-profile="<?php echo esc_attr( $profile['profile'] ); ?>">
 			<?php if ( $image ) : ?>
 				<div class="msc-shopping-image">
+					<?php if ( $rank ) : ?><span class="msc-shopping-position" aria-hidden="true"><?php echo esc_html( (string) $rank ); ?></span><?php endif; ?>
 				<?php if ( $link ) : ?>
 					<a<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'View ' . $title . ' on Amazon' ); ?>"><?php echo $image; ?></a>
 				<?php else : ?>
@@ -241,23 +253,31 @@ final class AffiliateLists {
 				</div>
 			<?php endif; ?>
 			<div class="msc-shopping-copy">
-				<?php if ( $rank || '' !== $label ) : ?>
-					<p class="msc-shopping-rank"><?php if ( $rank ) { echo (int) $rank; } ?><?php if ( $rank && $label ) { echo ' · '; } ?><?php echo esc_html( $label ); ?></p>
-				<?php endif; ?>
+				<div class="msc-shopping-meta">
+					<?php if ( '' !== $label ) : ?><span class="msc-shopping-pick"><?php echo esc_html( $label ); ?></span><?php endif; ?>
+					<?php if ( 'general' !== $profile['profile'] ) : ?><span class="msc-shopping-category"><?php echo esc_html( $profile['category'] ); ?></span><?php endif; ?>
+					<?php if ( $brand ) : ?><span class="msc-shopping-brand"><?php echo esc_html( $brand ); ?></span><?php endif; ?>
+				</div>
 				<h2 class="msc-shopping-title"><?php echo esc_html( $title ); ?></h2>
-				<?php if ( $brand ) : ?><p class="msc-shopping-brand"><?php echo esc_html( $brand ); ?></p><?php endif; ?>
+				<?php if ( $profile['specs'] ) : ?>
+					<dl class="msc-shopping-specs">
+						<?php foreach ( $profile['specs'] as $spec ) : ?>
+							<div><dt><?php echo esc_html( $spec['label'] ); ?></dt><dd><?php echo esc_html( $spec['value'] ); ?></dd></div>
+						<?php endforeach; ?>
+					</dl>
+				<?php endif; ?>
 				<?php if ( $summary ) : ?>
 					<p class="msc-shopping-summary"><?php echo esc_html( $summary ); ?></p>
 				<?php endif; ?>
 				<?php if ( ! empty( $cached['features'] ) ) : ?>
 					<ul class="msc-shopping-features">
-						<?php foreach ( array_slice( $cached['features'], 0, 3 ) as $feature ) : ?>
+						<?php foreach ( self::highlights( $cached ) as $feature ) : ?>
 							<li><?php echo esc_html( $feature ); ?></li>
 						<?php endforeach; ?>
 					</ul>
 				<?php endif; ?>
 				<?php if ( $link ) : ?>
-					<a class="msc-shopping-link"<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'View ' . $title . ' on Amazon' ); ?>">View on Amazon</a>
+					<a class="msc-shopping-link"<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'View ' . $title . ' on Amazon' ); ?>">Check on Amazon <span aria-hidden="true">↗</span></a>
 				<?php endif; ?>
 			</div>
 		</article>

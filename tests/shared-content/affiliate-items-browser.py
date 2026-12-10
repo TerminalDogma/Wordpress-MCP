@@ -34,6 +34,9 @@ with sync_playwright() as playwright:
     cards = visitor.locator('.msc-shopping-list .msc-shopping-card')
     expect(cards).to_have_count(2)
     expect(cards.first.get_by_text('Best for travel')).to_be_visible()
+    expect(cards.first).to_have_attribute('data-profile', 'headphones')
+    expect(cards.first.locator('.msc-shopping-specs')).to_contain_text('Up to 30 hours')
+    expect(cards.first.get_by_role('link', name='View Our test headphones on Amazon').last).to_be_visible()
     card_box = cards.first.bounding_box()
     assert card_box['x'] + card_box['width'] <= 390
     expect(cards.first.get_by_role('link', name='View Our test headphones on Amazon').last).to_have_attribute(
@@ -54,7 +57,14 @@ with sync_playwright() as playwright:
     product_url = 'https://www.amazon.com/dp/B000HZD168?tag=fixture-20'
     page.get_by_label('Amazon product URL, name, or ASIN').fill(product_url)
     expect(page.get_by_label('Brand')).to_have_value('Test Manufacturer')
-    expect(page.get_by_label('Key features')).to_have_value('Travel carrying case')
+    expect(page.get_by_label('Key features')).to_have_value(re.compile('Travel carrying case'))
+    expect(page.locator('[data-msc-amazon-status]')).to_contain_text('Review the product details')
+    expect(page.get_by_label('Battery life')).to_have_value('Up to 30 hours')
+    page.get_by_label('Card type').select_option('display')
+    expect(page.get_by_label('Screen size')).to_be_visible()
+    expect(page.get_by_label('Battery life')).to_be_hidden()
+    page.get_by_label('Card type').select_option('')
+    expect(page.get_by_label('Battery life')).to_be_visible()
     expect(page.get_by_alt_text('Product preview')).to_have_attribute('src', re.compile('fixture.jpg'))
     expect(page.locator('#msc-amazon-reference')).to_have_value(product_url)
 
@@ -70,6 +80,7 @@ with sync_playwright() as playwright:
     article = page.frame_locator('iframe[name="editor-canvas"]') if canvas.count() else page
     items = article.get_by_role('list', name='Selected list items')
     expect(items.get_by_role('heading', name='Our test headphones')).to_be_visible()
+    expect(items.locator('.msc-shopping-specs').first).to_contain_text('Up to 30 hours')
     expect(items.locator('.msc-shopping-image img').first).to_have_attribute('src', re.compile('fixture.jpg'))
     items.get_by_role('button', name='Remove Our test speakers', exact=True).click()
     article.get_by_role('combobox', name='Find published affiliate items').fill('speakers')
@@ -83,5 +94,5 @@ with sync_playwright() as playwright:
     visitor.goto(f"{base}/site-a/?post_type=msc_item_list&p={fixture['list']}")
     expect(visitor.locator('.msc-shopping-list .msc-shopping-card')).to_have_count(2)
     expect(visitor.locator('.msc-shopping-list .msc-shopping-card').first).to_contain_text('Our test speakers')
-    print('PASS: Amazon and Google previews, storefront search, affiliate shortcode, responsive item cards, and saved editorial order.')
+    print('PASS: Category specs appear in the affiliate editor, inline previews, and responsive published cards.')
     browser.close()

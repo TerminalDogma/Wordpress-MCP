@@ -1,6 +1,6 @@
 <?php
 /** Exercise Amazon request shapes and a real WordPress editorial save without live credentials. */
-use MSC\{AffiliateLists, AmazonCatalog, ImageSearch};
+use MSC\{AffiliateCardProfiles, AffiliateLists, AmazonCatalog, ImageSearch};
 
 if ( '1' !== getenv( 'MSC_DISPOSABLE_TESTS' ) || ! is_super_admin() ) {
 	throw new RuntimeException( 'Use a disposable network with a super administrator.' );
@@ -26,6 +26,30 @@ $other = wp_insert_post( array( 'post_type' => AffiliateLists::ITEM, 'post_title
 $draft = wp_insert_post( array( 'post_type' => AffiliateLists::ITEM, 'post_title' => 'Affiliate draft', 'post_status' => 'draft' ) );
 $list = wp_insert_post( array( 'post_type' => AffiliateLists::TYPE, 'post_title' => 'Affiliate guide fixture', 'post_content' => 'This is the guide introduction.', 'post_author' => $author, 'post_status' => 'publish' ) );
 
+$variants = array(
+	'headphones' => array( 'Over-ear headphones with Bluetooth 5.3', 'Up to 30 hours of listening time. Active noise cancellation.', 'Battery life', 'Up to 30 hours' ),
+	'display' => array( '27-inch 4K UHD desktop monitor', '144 Hz refresh rate with HDMI 2.1.', 'Refresh rate', '144 Hz' ),
+	'game' => array( 'Adventure Deluxe Edition for PlayStation 5', 'Supports 1–4 players.', 'Platform', 'PlayStation 5' ),
+	'gaming' => array( 'Gaming console with 1 TB SSD', 'Bluetooth 5.0 connectivity.', 'Storage', '1 TB' ),
+	'video' => array( 'Adventure 4K Ultra HD Blu-ray SteelBook', 'Runtime: 124 minutes.', 'Runtime', '124 minutes' ),
+	'book' => array( 'Adventure Paperback', 'Includes maps across 320 pages.', 'Pages', '320' ),
+	'collectible' => array( 'Collectible action figure', 'Designed in 1:12 scale.', 'Scale', '1:12' ),
+	'tech' => array( 'USB-C SSD', 'Transfers at up to 900 MB/s.', 'Transfer speed', 'up to 900 MB/s' ),
+	'home' => array( 'Stainless Steel Blender', 'The jug holds 2 liters.', 'Capacity', '2 liters' ),
+	'pet' => array( 'Adjustable dog harness', 'Weather-resistant nylon.', 'Material', 'nylon' ),
+	'general' => array( 'Everyday item', 'Made for daily use.', 'Model', 'X10' ),
+);
+foreach ( $variants as $type => list( $name, $copy, $label, $value ) ) {
+	$card = AffiliateCardProfiles::view( array( 'title' => $name, 'features' => array( $copy ), 'facts' => array( 'model' => 'X10' ) ), array() );
+	affiliate_check( $type === $card['profile'] && in_array( array( 'label' => $label, 'value' => $value ), $card['specs'], true ), "$type shows its relevant product data." );
+}
+$book = AffiliateCardProfiles::catalog( array(
+	'classifications' => array( 'binding' => array( 'displayValue' => 'Hardcover' ) ),
+	'byLineInfo' => array( 'contributors' => array( array( 'name' => 'Example Writer', 'roleType' => 'author' ) ) ),
+	'contentInfo' => array( 'pagesCount' => array( 'displayValue' => 320 ), 'publicationDate' => array( 'displayValue' => '2026-09-15T00:00:00Z' ) ),
+) );
+affiliate_check( array( 'author' => 'Example Writer', 'format' => 'Hardcover', 'pages' => '320', 'released' => '2026-09-15' ) === $book['facts'], 'Structured media fields retain contributors, format, pages, and release date.' );
+affiliate_check( array() === AffiliateCardProfiles::view( array( 'title' => 'Product with unlisted specs' ), array( 'card_type' => 'display' ) )['specs'], 'Cards omit unknown specifications.' );
 affiliate_check( ! AmazonCatalog::enabled(), 'Live lookup is off without site credentials.' );
 $manual = AmazonCatalog::reference( 'https://www.amazon.com/dp/B000HZD168?tag=fixture-20' );
 affiliate_check( $manual && 'https://www.amazon.com/dp/B000HZD168?tag=fixture-20' === AmazonCatalog::link( $manual ), 'A tagged Amazon product URL works without API credentials.' );
@@ -74,12 +98,14 @@ add_filter( 'pre_http_request', static function ( $prior, array $args, string $u
 	} else {
 		affiliate_check( 'Bearer fixture-token' === $args['headers']['Authorization'] && 'www.amazon.com' === $args['headers']['x-marketplace'], 'Amazon catalog calls use the configured marketplace and access token.' );
 		affiliate_check( 'fixture-20' === $payload['partnerTag'], 'Amazon catalog calls use the site Associates tag.' );
+		affiliate_check( ! array_diff( array( 'itemInfo.classifications', 'itemInfo.productInfo', 'itemInfo.contentInfo', 'itemInfo.technicalInfo' ), $payload['resources'] ), 'Catalog requests include documented identification and spec resources.' );
 		$product = array(
 			'asin' => 'B000HZD168', 'detailPageURL' => 'https://www.amazon.com/dp/B000HZD168?tag=fixture-20&linkCode=ogi',
 			'itemInfo' => array(
 				'title' => array( 'displayValue' => 'Manufacturer product title' ),
 				'byLineInfo' => array( 'brand' => array( 'displayValue' => 'Test Manufacturer' ) ),
-				'features' => array( 'displayValues' => array( 'Travel carrying case' ) ),
+				'classifications' => array( 'productGroup' => array( 'displayValue' => 'Headphones' ) ),
+				'features' => array( 'displayValues' => array( 'Travel carrying case', 'Up to 30 hours of listening time with Bluetooth 5.3.' ) ),
 			),
 			'images' => array( 'primary' => array( 'large' => array( 'url' => 'https://m.media-amazon.com/images/I/fixture.jpg' ) ) ),
 		);
@@ -127,7 +153,7 @@ $lookup = AmazonCatalog::lookup( $manual['asin'], true );
 affiliate_check( is_array( $lookup ) && $manual['asin'] === $lookup[0]['asin'], 'An ASIN lookup parses the provider response.' );
 affiliate_check( 3 === count( $calls ), 'The token is reused across catalog requests.' );
 $imported = AmazonCatalog::import_url( 'https://www.amazon.com/dp/B000HZD168?tag=fixture-20' );
-affiliate_check( is_array( $imported ) && 'catalog' === $imported[0]['source'] && array( 'Travel carrying case' ) === $imported[0]['features'], 'A pasted URL previews licensed Amazon product details.' );
+affiliate_check( is_array( $imported ) && 'catalog' === $imported[0]['source'] && 'headphones' === $imported[0]['profile'] && 'Up to 30 hours' === $imported[0]['facts']['battery'], 'A pasted URL previews licensed Amazon product details.' );
 affiliate_check( AffiliateLists::save_product( get_post( $item ), $manual ), 'The approved product can be saved.' );
 affiliate_check( AffiliateLists::save_product( get_post( $other ), AmazonCatalog::reference( 'B09B2SBHQK' ) ), 'A manually entered item can be saved.' );
 $selection = array( array( 'id' => $item, 'label' => 'Best for travel' ), array( 'id' => $other, 'label' => 'Best for a desk' ) );
@@ -139,6 +165,7 @@ affiliate_check( 400 === $invalid->get_status() && $selection === AffiliateLists
 $shortcode = '[affiliate_item id="' . $item . '"]';
 $html = do_shortcode( $shortcode );
 affiliate_check( str_contains( $html, 'Test Manufacturer' ) && str_contains( $html, 'linkCode=ogi' ), 'The shortcode displays approved Amazon data with the provider affiliate URL.' );
+affiliate_check( str_contains( $html, 'data-profile="headphones"' ) && str_contains( $html, 'Battery life' ) && str_contains( $html, 'Up to 30 hours' ), 'The shortcode uses the same enriched headphone card.' );
 affiliate_check( str_contains( $html, 'Amazon Associate' ) && str_contains( $html, 'rel="sponsored nofollow"' ), 'The product card includes an affiliate disclosure and a sponsored link.' );
 affiliate_check( '' === do_shortcode( '[affiliate_item id="' . $draft . '"]' ), 'The shortcode hides a draft item.' );
 affiliate_check( 3 === count( $calls ), 'Rendering uses the product cache without a blocking Amazon request.' );

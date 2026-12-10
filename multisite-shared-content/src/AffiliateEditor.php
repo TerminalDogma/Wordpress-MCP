@@ -24,6 +24,13 @@ final class AffiliateEditor {
 				'image' => array( 'type' => 'string' ),
 				'brand' => array( 'type' => 'string' ),
 				'description' => array( 'type' => 'string' ),
+				'profile' => array( 'type' => 'string' ),
+				'category' => array( 'type' => 'string' ),
+				'affiliate' => array( 'type' => 'boolean' ),
+				'features' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ) ),
+				'specs' => array( 'type' => 'array', 'items' => array(
+					'type' => 'object', 'properties' => array( 'label' => array( 'type' => 'string' ), 'value' => array( 'type' => 'string' ) ),
+				) ),
 			) ),
 		);
 		register_rest_field( AffiliateLists::TYPE, AffiliateLists::FIELD, array(
@@ -126,7 +133,9 @@ final class AffiliateEditor {
 		if ( ! Permissions::edit_post( $post->ID ) ) { return; }
 		if ( AffiliateLists::ITEM === $type ) {
 			add_meta_box( 'msc-amazon-item', 'Amazon product', array( self::class, 'item_box' ), $type, 'normal', 'high' );
-			self::script( 'assets/amazon-item.js', array( 'wp-api-fetch' ), array( 'post' => $post->ID ) );
+			self::script( 'assets/amazon-item.js', array( 'wp-api-fetch' ), array(
+				'post' => $post->ID, 'profiles' => AffiliateCardProfiles::TYPES,
+			) );
 		} elseif ( AffiliateLists::TYPE === $type && ! use_block_editor_for_post( $post ) ) {
 			add_meta_box( 'msc-item-list', 'List items', array( self::class, 'list_box' ), $type, 'normal' );
 			self::script( 'assets/affiliate-list.js', array( 'wp-api-fetch', 'wp-components', 'wp-element' ), array(
@@ -148,6 +157,10 @@ final class AffiliateEditor {
 		$value = ! empty( $ref['tag'] ) && $link ? $link : $canonical;
 		$data = array_replace( AmazonCatalog::product_data( $ref ), $ref['details'] ?? array() );
 		$image = get_the_post_thumbnail_url( $post, 'medium' ) ?: ( $data['image'] ?? '' );
+		$profile = $ref['card_type'] ?? '';
+		$detected = AffiliateCardProfiles::detect( $data + array( 'title' => $post->post_title ) );
+		$active = isset( AffiliateCardProfiles::TYPES[ $profile ] ) ? $profile : $detected;
+		$facts = array_replace( AffiliateCardProfiles::facts( $data ), $ref['specs'] ?? array() );
 		$shortcode = sprintf( '[%s id="%d"]', AffiliateLists::SHORTCODE, $post->ID );
 		?>
 		<div class="msc-affiliate-editor" data-msc-amazon-editor>
@@ -190,6 +203,26 @@ final class AffiliateEditor {
 							<input type="hidden" name="msc_amazon_managed[<?php echo esc_attr( $field ); ?>]" data-msc-managed="<?php echo esc_attr( $field ); ?>" value="<?php echo array_key_exists( $field, $ref['details'] ?? array() ) ? '0' : '1'; ?>">
 						<?php endforeach; ?>
 						<p class="description">Put each feature on its own line. Use the post editor for your recommendation.</p>
+						<label for="msc-product-card-type">Card type</label>
+						<select id="msc-product-card-type" name="msc_amazon_card_type" data-msc-detected="<?php echo esc_attr( $detected ); ?>">
+							<option value="">Automatic · <?php echo esc_html( AffiliateCardProfiles::TYPES[ $detected ][0] ); ?></option>
+							<?php foreach ( AffiliateCardProfiles::TYPES as $type => $definition ) : ?>
+								<option value="<?php echo esc_attr( $type ); ?>" <?php selected( $profile, $type ); ?>><?php echo esc_html( $definition[0] ); ?></option>
+							<?php endforeach; ?>
+						</select>
+						<fieldset class="msc-product-spec-fields">
+							<legend>Specifications</legend>
+							<p class="description">Imported values appear here. You can correct any value or add a missing one.</p>
+							<div class="msc-product-spec-grid">
+								<?php foreach ( AffiliateCardProfiles::LABELS as $key => $label ) : ?>
+									<div data-msc-spec-row="<?php echo esc_attr( $key ); ?>" <?php if ( ! in_array( $key, AffiliateCardProfiles::TYPES[ $active ][1], true ) ) { echo 'hidden'; } ?>>
+										<label for="msc-product-spec-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></label>
+										<input type="text" id="msc-product-spec-<?php echo esc_attr( $key ); ?>" maxlength="120" name="msc_amazon_specs[<?php echo esc_attr( $key ); ?>]" value="<?php echo esc_attr( $facts[ $key ] ?? '' ); ?>" data-msc-spec-field>
+										<input type="hidden" name="msc_amazon_spec_managed[<?php echo esc_attr( $key ); ?>]" value="<?php echo array_key_exists( $key, $ref['specs'] ?? array() ) ? '0' : '1'; ?>">
+									</div>
+								<?php endforeach; ?>
+							</div>
+						</fieldset>
 					</div>
 				</div>
 			</section>
@@ -224,6 +257,15 @@ final class AffiliateEditor {
 		$ref = '' === $input ? array() : AmazonCatalog::reference( $input );
 		if ( null === $ref ) { self::save_error(); return; }
 		if ( $ref ) {
+			$profile = $_POST['msc_amazon_card_type'] ?? '';
+			if ( is_string( $profile ) && isset( AffiliateCardProfiles::TYPES[ $profile ] ) ) { $ref['card_type'] = $profile; }
+			$specs = is_array( $_POST['msc_amazon_specs'] ?? null ) ? wp_unslash( $_POST['msc_amazon_specs'] ) : array();
+			$spec_modes = is_array( $_POST['msc_amazon_spec_managed'] ?? null ) ? $_POST['msc_amazon_spec_managed'] : array();
+			foreach ( array_keys( AffiliateCardProfiles::LABELS ) as $key ) {
+				if ( '0' === ( $spec_modes[ $key ] ?? '' ) && is_string( $specs[ $key ] ?? null ) ) {
+					$ref['specs'][ $key ] = mb_substr( sanitize_text_field( $specs[ $key ] ), 0, 120 );
+				}
+			}
 			if ( 'google' === ( $_POST['msc_amazon_source'] ?? '' ) ) { $ref['source'] = 'google'; }
 			$values = is_array( $_POST['msc_amazon_details'] ?? null ) ? wp_unslash( $_POST['msc_amazon_details'] ) : array();
 			$managed = is_array( $_POST['msc_amazon_managed'] ?? null ) ? $_POST['msc_amazon_managed'] : array();

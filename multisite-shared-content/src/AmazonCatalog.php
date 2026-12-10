@@ -20,7 +20,11 @@ final class AmazonCatalog {
 		'amazon.com.tr' => 'Türkiye', 'amazon.co.jp' => 'Japan', 'amazon.sg' => 'Singapore',
 		'amazon.com.au' => 'Australia',
 	);
-	private const RESOURCES = array( 'itemInfo.title', 'itemInfo.byLineInfo', 'itemInfo.features', 'images.primary.large' );
+	private const RESOURCES = array(
+		'itemInfo.title', 'itemInfo.byLineInfo', 'itemInfo.features', 'itemInfo.classifications',
+		'itemInfo.contentInfo', 'itemInfo.contentRating', 'itemInfo.manufactureInfo',
+		'itemInfo.productInfo', 'itemInfo.technicalInfo', 'images.primary.large',
+	);
 
 	public static function boot(): void {
 		add_action( 'admin_menu', static function (): void {
@@ -415,6 +419,9 @@ final class AmazonCatalog {
 			$notes[] = 'Product details need Creators API or the network’s Serper key.';
 		}
 		$draft_title = 'google' === $source ? ( $record['title'] ?? $name ) : $name;
+		$record += array( 'title' => $name ?: self::default_title( $asin ), 'features' => array() );
+		$record['facts'] = AffiliateCardProfiles::facts( $record );
+		$record['profile'] = AffiliateCardProfiles::detect( $record );
 		return array( array(
 			'asin' => $asin,
 			'link' => $link ?: $canonical,
@@ -424,7 +431,7 @@ final class AmazonCatalog {
 			'notice' => implode( ' ', $notes ),
 			'draftTitle' => mb_substr( $draft_title ?: self::default_title( $asin ), 0, 180 ),
 			'affiliate' => '' !== $link,
-		) + $record + array( 'title' => $name ?: self::default_title( $asin ), 'features' => array() ) );
+		) + $record );
 	}
 
 	public static function lookup( string $input, bool $refresh = false ): array|\WP_Error {
@@ -473,7 +480,7 @@ final class AmazonCatalog {
 				'brand' => sanitize_text_field( $item['itemInfo']['byLineInfo']['brand']['displayValue'] ?? '' ),
 				'image' => self::image( $item['images']['primary']['large']['url'] ?? '' ),
 				'features' => array_slice( array_values( array_filter( array_map( 'sanitize_text_field', (array) $details ) ) ), 0, 5 ),
-			);
+			) + AffiliateCardProfiles::catalog( (array) ( $item['itemInfo'] ?? array() ) );
 			// Amazon product content is temporary. Keep the ASIN on the item, and keep artwork at its source.
 			set_transient( self::product_key( $c, $asin ), $record, DAY_IN_SECONDS - MINUTE_IN_SECONDS );
 			$found[] = $record;
