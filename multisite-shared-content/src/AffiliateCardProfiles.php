@@ -9,7 +9,7 @@ final class AffiliateCardProfiles {
 		'display' => array( 'TVs & monitors', array( 'screen', 'resolution', 'panel', 'refresh', 'ports', 'model' ) ),
 		'game' => array( 'Video games', array( 'platform', 'edition', 'format', 'rating', 'players', 'released' ) ),
 		'gaming' => array( 'Consoles & gaming gear', array( 'platform', 'storage', 'connection', 'compatibility', 'model', 'warranty' ) ),
-		'video' => array( 'Movies & TV on disc', array( 'format', 'edition', 'rating', 'runtime', 'director', 'languages' ) ),
+		'video' => array( 'Movie & TV editions', array( 'format', 'edition', 'rating', 'runtime', 'director', 'languages' ) ),
 		'book' => array( 'Books & comics', array( 'author', 'format', 'edition', 'pages', 'released', 'languages' ) ),
 		'collectible' => array( 'Collectibles', array( 'series', 'scale', 'size', 'material', 'quantity' ) ),
 		'tech' => array( 'Computing & accessories', array( 'storage', 'speed', 'connection', 'compatibility', 'model', 'warranty' ) ),
@@ -94,18 +94,19 @@ final class AffiliateCardProfiles {
 			'headphones' => '/\b(?:headphones?|earbuds?|headsets?|airpods)\b/i',
 			'collectible' => '/\b(?:action figure|collectible|funko pop|scale figure|statue)\b/i',
 			'display' => '/\b(?:monitors?|television|smart tv|oled tv|qled tv)\b/i',
-			'gaming' => '/\b(?:gaming console|game console|video game console|handheld console|gaming controller|wireless controller|dualSense|joy-con|gaming mouse|gaming keyboard)\b/i',
+			'gaming' => '/\b(?:gaming console|game console|video game console|handheld console|(?:ps5|playstation [45]|xbox|nintendo switch(?: 2)?) console|gaming controller|wireless controller|dualSense|joy-con|gaming mouse|gaming keyboard)\b/i',
 			'video' => '/\b(?:blu[ -]?ray|dvd|video on demand|uhd disc)\b/i',
 			'book' => '/\b(?:books?|comic books?|graphic novels?|paperback|hardcover|kindle edition)\b/i',
+			'tech' => '/\b(?:pc accessories|computer|laptop|ssd|hard drive|docking station|usb hub|power bank|charger|memory card)\b/i',
 			'game' => '/\b(?:video games?|digital game|game download|playstation [45]|ps[45]|xbox|nintendo switch)\b/i',
-			'tech' => '/\b(?:pc accessories|computer|laptop|ssd|hard drive|docking station|usb hub|power bank|charger|memory card|electronics)\b/i',
 			'pet' => '/\b(?:pet supplies|dog food|dog harness|dog leash|dog bed|cat litter|cat food|pet carriers?)\b/i',
 			'home' => '/\b(?:home & kitchen|kitchen|cookware|air fryer|blender|coffee maker|vacuum cleaner|toaster)\b/i',
 		);
 		foreach ( $patterns as $type => $pattern ) {
 			if ( preg_match( $pattern, $name ) ) { return $type; }
 		}
-		return empty( $data['facts']['pages'] ) ? 'general' : 'book';
+		if ( ! empty( $data['facts']['pages'] ) ) { return 'book'; }
+		return preg_match( '/\belectronics\b/i', $name ) ? 'tech' : 'general';
 	}
 
 	/** Only extract explicit values. Measurements stay with their units and qualifiers. */

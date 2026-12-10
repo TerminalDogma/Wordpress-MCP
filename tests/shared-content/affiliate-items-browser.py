@@ -36,7 +36,7 @@ with sync_playwright() as playwright:
     expect(cards.first.get_by_text('Best for travel')).to_be_visible()
     expect(cards.first).to_have_attribute('data-profile', 'headphones')
     expect(cards.first.locator('.msc-shopping-specs')).to_contain_text('Up to 30 hours')
-    expect(cards.first.get_by_role('link', name='View Our test headphones on Amazon').last).to_be_visible()
+    expect(cards.first.get_by_role('link', name='Check on Amazon · Our test headphones')).to_be_visible()
     card_box = cards.first.bounding_box()
     assert card_box['x'] + card_box['width'] <= 390
     expect(cards.first.get_by_role('link', name='View Our test headphones on Amazon').last).to_have_attribute(

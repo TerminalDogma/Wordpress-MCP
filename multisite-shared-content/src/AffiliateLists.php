@@ -277,7 +277,7 @@ final class AffiliateLists {
 					</ul>
 				<?php endif; ?>
 				<?php if ( $link ) : ?>
-					<a class="msc-shopping-link"<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'View ' . $title . ' on Amazon' ); ?>">Check on Amazon <span aria-hidden="true">↗</span></a>
+					<a class="msc-shopping-link"<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'Check on Amazon · ' . $title ); ?>">Check on Amazon <span aria-hidden="true">↗</span></a>
 				<?php endif; ?>
 			</div>
 		</article>
