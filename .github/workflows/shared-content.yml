@@ -98,7 +98,8 @@ jobs:
       - name: Verify Yoast structured data and editor permissions
         run: |
           sh bin/shared-content.sh wp plugin install wordpress-seo --activate-network
-          COMPOSE_FILE=compose.yaml:compose.shared-content.yaml docker compose run --rm -T -e MSC_DISPOSABLE_TESTS=1 cli --url=http://localhost:8080/site-a/ --user=1 eval-file /msc-tests/structured-data.php
+          COMPOSE_FILE=compose.yaml:compose.shared-content.yaml docker compose run --rm -T -e MSC_DISPOSABLE_TESTS=1 cli --url=http://localhost:8080/site-a/ --user=1 eval-file /msc-tests/structured-data.php | tee /tmp/msc-schema-fixtures.log
+          MSC_DISPOSABLE_TESTS=1 /tmp/msc-browser-env/bin/python tests/shared-content/structured-data-browser.py /tmp/msc-schema-fixtures.log
       - name: Upload plugin and source packages
         uses: actions/upload-artifact@v4
         with:

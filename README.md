@@ -104,6 +104,12 @@ sh bin/shared-content.sh wp --url=http://localhost:8080/site-c/ --user=1 msc gam
 
 With shell access to GameRevolution’s WordPress installation, run `wp eval-file /path/to/tools/gamerevolution-export.php 1 > gamerevolution-games.json` there. The number selects a catalog page. The export includes screenshot URLs and the total page count. Run the local import for each exported page. Use `--with-screenshots` in place of `--metadata-only` to download the artwork from the URLs in the export.
 
+## Structured data in the editor
+
+With Yoast SEO active, Editors and Administrators can open **Structured Data** beneath the WordPress post editor or in the shared record editors. Open **Inspect or edit JSON-LD** to see the graph generated from the saved post. To customize it, use the generated data as a starting point, edit the JSON, and choose **Save schema override**. **Restore automatic schema** removes the override.
+
+Schema changes save separately and apply only to the current site’s copy of the post, including when other shared fields are being edited globally. An override replaces the full graph and should be reviewed when the post changes. Normal news editing remains available to Authors. Custom editorial tools require Editor-level access plus any existing site or network permissions.
+
 ## Editorial coverage timelines
 
 On ComingSoon, SuperHeroHype, and Reality Tea, open **Coverage Timelines** in WordPress. Select and order published stories and optionally link a person, movie, or TV show. Publish the timeline to give the story its own page. In an article, insert the **Coverage Timeline** block and choose the published timeline. The widget shows up to six recent updates along a horizontally scrollable timeline and links to the full story list.

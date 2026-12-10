@@ -176,6 +176,7 @@ final class Admin {
 			echo '</select></label><p class="description">Removed deletes only the local post. Choosing another status recreates it with its overrides preserved.</p>';
 		}
 		submit_button( $global ? 'Save global record' : 'Save local overrides' ); echo '</form>';
+		if ( ! empty( $r['mapping']['post_id'] ) ) { StructuredData::shared_panel( (int) $r['mapping']['post_id'] ); }
 		if ( $r && $global ) { Propagation::render( $r ); }
 		if ( $r && $global && 'msc_show' === $r['type'] ) { self::episodes( $r ); }
 		if ( $r && current_user_can( 'msc_edit_global' ) ) {

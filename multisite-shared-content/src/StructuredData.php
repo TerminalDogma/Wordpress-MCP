@@ -44,7 +44,7 @@ final class StructuredData {
 	public static function panel( \WP_Post $post ): void {
 		if ( ! self::supported( $post ) || ! Permissions::edit_post( $post->ID ) ) { return; }
 		if ( 'auto-draft' === $post->post_status ) {
-			echo '<p>Save this post as a draft before inspecting its structured data.</p>';
+			echo '<p>Save this post as a draft and reopen it to inspect its structured data.</p>';
 			return;
 		}
 		?>
@@ -196,7 +196,7 @@ final class StructuredData {
 		$id = self::post_id( $request );
 		delete_post_meta( $id, self::META );
 		if ( '' !== self::stored( $id ) ) {
-			return new \WP_Error( 'msc_schema_reset_failed', 'The override could not be cleared. Try again.', array( 'status' => 500 ) );
+			return new \WP_Error( 'msc_schema_reset_failed', 'The schema override could not be cleared. Try again.', array( 'status' => 500 ) );
 		}
 		return array( 'override' => '' );
 	}

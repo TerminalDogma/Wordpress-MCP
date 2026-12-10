@@ -84,3 +84,4 @@ $movie_post = (int) msc_local_post_id( $movie['id'] );
 $graph = YoastSEO()->meta->for_post( $movie_post )->schema['@graph'];
 $movie_nodes = array_filter( $graph, static fn( $node ) => in_array( 'Movie', (array) ( $node['@type'] ?? array() ), true ) );
 check_schema( 1 === count( $movie_nodes ), 'Yoast includes the movie data once in its graph.' );
+WP_CLI::log( 'SCHEMA_BROWSER_ARTICLE=' . $article );
