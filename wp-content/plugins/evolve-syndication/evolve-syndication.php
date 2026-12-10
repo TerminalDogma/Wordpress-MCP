@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Evolve Syndication
  * Description: Site-specific publisher feeds and editorial delivery controls.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Requires at least: 6.9
  * Requires PHP: 8.2
  * License: GPL-2.0-or-later

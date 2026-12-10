@@ -73,6 +73,95 @@
         });
     });
 
+    screen.querySelectorAll('[data-es-taxonomy]').forEach(picker => {
+        const input = picker.querySelector('input[type="search"]');
+        const value = picker.querySelector('input[type="hidden"]');
+        const selected = picker.querySelector('.es-term-selected');
+        const matches = picker.querySelector('.es-term-matches');
+        const status = picker.querySelector('[role="status"]');
+        const ids = new Set(value.value.split(',').filter(Boolean));
+        let pending;
+        let searchVersion = 0;
+
+        function syncSelection() {
+            value.value = Array.from(ids).join(',');
+            selected.hidden = !selected.children.length;
+        }
+
+        function addRemoveButton(term) {
+            const label = term.querySelector('span').textContent;
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'es-term-remove';
+            remove.textContent = '×';
+            remove.setAttribute('aria-label', 'Remove ' + label);
+            remove.addEventListener('click', () => {
+                ids.delete(term.dataset.esTerm);
+                term.remove();
+                syncSelection();
+                input.focus();
+                search();
+            });
+            term.append(remove);
+        }
+
+        function selectTerm(id, label) {
+            ids.add(id);
+            const term = document.createElement('li');
+            term.dataset.esTerm = id;
+            const name = document.createElement('span');
+            name.textContent = label;
+            term.append(name);
+            addRemoveButton(term);
+            selected.append(term);
+            syncSelection();
+            input.value = '';
+            input.focus();
+            search();
+        }
+
+        function search() {
+            window.clearTimeout(pending);
+            const version = ++searchVersion;
+            const query = input.value.trim();
+            matches.replaceChildren();
+            status.textContent = '';
+            if (query.length < 2) return;
+
+            pending = window.setTimeout(async () => {
+                const params = new URLSearchParams({ taxonomy: picker.dataset.esTaxonomy, q: query });
+                try {
+                    const terms = await window.wp.apiFetch({ path: '/evolve-syndication/v1/terms?' + params });
+                    if (version !== searchVersion) return;
+                    const available = terms.filter(term => !ids.has(String(term.id)));
+                    status.textContent = available.length
+                        ? (available.length === 1 ? '1 match' : available.length + ' matches')
+                        : 'No additional matches.';
+                    available.forEach(term => {
+                        const row = document.createElement('li');
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        button.className = 'button';
+                        button.textContent = term.label;
+                        button.addEventListener('click', () => selectTerm(String(term.id), term.label));
+                        row.append(button);
+                        matches.append(row);
+                    });
+                } catch {
+                    if (version === searchVersion) status.textContent = 'Search unavailable. Try again.';
+                }
+            }, 250);
+        }
+
+        for (const term of selected.children) addRemoveButton(term);
+        syncSelection();
+        input.disabled = false;
+        input.addEventListener('input', search);
+        input.addEventListener('keydown', event => {
+            if (event.key === 'Enter') event.preventDefault();
+        });
+    });
+
     selectPartner(window.location.hash.startsWith('#evolve-partner-')
         ? window.location.hash.slice('#evolve-partner-'.length) : active.value);
 })();

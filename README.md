@@ -120,6 +120,8 @@ For a WordPress deployment without Docker, run `python3 tools/package-msc.py` an
 
 A site administrator configures Yahoo, AOL, NewsBreak, and SmartNews in **Settings → Syndication** on each site. Select a partner to open its settings. Every destination starts disabled. Choose the post types that can be sent and whether eligible articles of those types are included by default. The enable switch controls whether the feed is served. The inclusion default controls articles that use the site's setting.
 
+Under **Publishing rules**, search for and select **Excluded categories** and **Excluded tags** for each destination. A post assigned any selected term is held from that feed even if an editor opts it in. Subcategories can be selected individually. The article’s Syndication panel shows the reason.
+
 Editors can use **Syndication** in a post's settings to see each destination's status, inherit the site default, include the article, or exclude it for each partner. Inclusion requires a published, unprotected article of an allowed type and any required partner fields. Mark articles that contain affiliate links so they are held back on destinations without commerce approval. Prototype sample articles are excluded.
 
 Before enabling a production feed, enter the approved brand details, format, feed name, and access settings. Use the displayed HTTPS feed URL for onboarding or have the hosting team route the existing feed URL to it. Keep existing external article IDs when changing providers. The **Legacy ID** field on an article allows a partner-specific ID to be retained. Existing feed and canonical-policy fields record the partner setup for reference.

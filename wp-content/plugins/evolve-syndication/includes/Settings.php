@@ -10,6 +10,8 @@ final class Settings {
 		'smartnews' => 'SmartNews',
 	);
 
+	private const TAXONOMIES = array( 'category' => 'Excluded categories', 'post_tag' => 'Excluded tags' );
+
 	private const PAGE = 'evolve-syndication';
 	private const ACTION = 'evolve_syndication_settings';
 	private const MODES = array( 'public', 'basic', 'header' );
@@ -27,6 +29,7 @@ final class Settings {
 				add_action( 'load-' . $screen, array( self::class, 'assets' ) );
 			}
 		} );
+		add_action( 'rest_api_init', array( self::class, 'register_term_search' ) );
 		add_action( 'admin_post_' . self::ACTION, array( self::class, 'save' ) );
 	}
 
@@ -34,7 +37,7 @@ final class Settings {
 		enqueue_admin_style();
 		$path = 'assets/settings.js';
 		wp_enqueue_script( 'evolve-syndication-settings', plugins_url( $path, EVOLVE_SYNDICATION_FILE ),
-			array(), (string) filemtime( dirname( EVOLVE_SYNDICATION_FILE ) . '/' . $path ), true );
+			array( 'wp-api-fetch' ), (string) filemtime( dirname( EVOLVE_SYNDICATION_FILE ) . '/' . $path ), true );
 	}
 
 	private static function partner_key( $value ): string {
@@ -46,6 +49,7 @@ final class Settings {
 			'enabled' => false,
 			'default_include' => false,
 			'post_types' => array( 'post' ),
+			'excluded_terms' => array( 'category' => array(), 'post_tag' => array() ),
 			'feed_slug' => 'evolve-' . $partner,
 			'format' => 'rss',
 			'json_date_format' => 'rfc822',
@@ -73,7 +77,43 @@ final class Settings {
 		$defaults = self::defaults( $partner );
 		$config = array_replace( $defaults, array_intersect_key( $saved, $defaults ) );
 		$config['post_types'] = is_array( $config['post_types'] ) ? $config['post_types'] : $defaults['post_types'];
+		$terms = $config['excluded_terms'];
+		$config['excluded_terms'] = array();
+		foreach ( array_keys( self::TAXONOMIES ) as $taxonomy ) {
+			$config['excluded_terms'][ $taxonomy ] = is_array( $terms[ $taxonomy ] ?? null )
+				? array_values( array_filter( wp_parse_id_list( $terms[ $taxonomy ] ) ) ) : array();
+		}
 		return $config;
+	}
+
+	public static function register_term_search(): void {
+		register_rest_route( 'evolve-syndication/v1', '/terms', array(
+			'methods' => 'GET',
+			'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
+			'args' => array(
+				'taxonomy' => array( 'type' => 'string', 'enum' => array_keys( self::TAXONOMIES ), 'required' => true ),
+				'q' => array( 'type' => 'string', 'minLength' => 2, 'maxLength' => 100, 'required' => true, 'sanitize_callback' => 'sanitize_text_field' ),
+			),
+			'callback' => static function ( \WP_REST_Request $request ): array|\WP_Error {
+				$terms = get_terms( array(
+					'taxonomy' => $request['taxonomy'],
+					'search' => $request['q'],
+					'hide_empty' => false,
+					'number' => 20,
+				) );
+				if ( is_wp_error( $terms ) ) { return $terms; }
+				return array_map( static fn( \WP_Term $term ): array => array(
+					'id' => $term->term_id,
+					'label' => self::term_label( $term ),
+				), $terms );
+			},
+		) );
+	}
+
+	private static function term_label( \WP_Term $term ): string {
+		// Include a slug for subcategories so repeated names can be distinguished.
+		$name = wp_specialchars_decode( $term->name, ENT_QUOTES );
+		return 'category' === $term->taxonomy && $term->parent ? $name . ' (' . $term->slug . ')' : $name;
 	}
 
 	/** Only public-facing content types belong in an article feed. */
@@ -173,6 +213,16 @@ final class Settings {
 		}
 		$selected = is_array( $input['post_types'] ?? null ) ? $input['post_types'] : array();
 		$clean['post_types'] = array_values( array_intersect( array_keys( $types ), array_filter( $selected, 'is_string' ) ) );
+		$exclusions = is_array( $input['excluded_terms'] ?? null ) ? $input['excluded_terms'] : array();
+		foreach ( array_keys( self::TAXONOMIES ) as $taxonomy ) {
+			$ids = array_filter( wp_parse_id_list( self::input( $exclusions, $taxonomy ) ) );
+			if ( ! $ids ) { continue; }
+			$terms = get_terms( array( 'taxonomy' => $taxonomy, 'include' => $ids, 'hide_empty' => false, 'fields' => 'ids' ) );
+			if ( is_wp_error( $terms ) ) {
+				throw new \InvalidArgumentException( 'terms' );
+			}
+			$clean['excluded_terms'][ $taxonomy ] = $terms;
+		}
 		$clean['feed_slug'] = strtolower( trim( self::input( $input, 'feed_slug' ) ) );
 		if ( ! preg_match( '/^[a-z0-9][a-z0-9-]{0,79}$/D', $clean['feed_slug'] ) ) {
 			throw new \InvalidArgumentException( 'slug' );
@@ -287,6 +337,7 @@ final class Settings {
 			'secret' => 'Enter a credential without surrounding whitespace or control characters.',
 			'username' => 'Enter a Basic authentication username without a colon.',
 			'credential' => 'Enter a credential before enabling a protected feed.',
+			'terms' => 'WordPress could not validate the selected categories or tags. Reload the settings and try again.',
 			'invalid' => 'The settings form was incomplete. Reload the page and try again.',
 			'storage' => 'WordPress could not save the settings. Try again.',
 		);
@@ -371,6 +422,9 @@ final class Settings {
 					</td>
 				</tr>
 				<?php
+				foreach ( self::TAXONOMIES as $taxonomy => $term_label ) {
+					self::term_picker( $partner, $taxonomy, $term_label, $config['excluded_terms'][ $taxonomy ] );
+				}
 				self::toggle( $partner, 'allow_affiliate', 'Affiliate content', 'Allow articles with affiliate links', $config['allow_affiliate'], 'Use this setting if the partner agreement permits affiliate links.' );
 				if ( 'smartnews' === $partner ) {
 					self::field( $partner, 'logo_url', 'Brand logo URL', $config['logo_url'], 'Required for SmartNews. It recommends a 700 × 100 logo.', 'url' );
@@ -420,6 +474,30 @@ final class Settings {
 				</table>
 			</details>
 		</section>
+		<?php
+	}
+
+	private static function term_picker( string $partner, string $taxonomy, string $label, array $ids ): void {
+		$id = $partner . '-excluded-' . $taxonomy;
+		$terms = $ids ? get_terms( array( 'taxonomy' => $taxonomy, 'include' => $ids, 'hide_empty' => false ) ) : array();
+		?>
+		<tr>
+			<th scope="row"><label for="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $label ); ?></label></th>
+			<td>
+				<div class="es-term-picker" data-es-taxonomy="<?php echo esc_attr( $taxonomy ); ?>">
+					<input type="hidden" name="partners[<?php echo esc_attr( $partner ); ?>][excluded_terms][<?php echo esc_attr( $taxonomy ); ?>]" value="<?php echo esc_attr( implode( ',', $ids ) ); ?>">
+					<ul class="es-term-selected" aria-label="<?php echo esc_attr( $label ); ?>">
+						<?php foreach ( is_array( $terms ) ? $terms : array() as $term ) : ?>
+							<li data-es-term="<?php echo esc_attr( $term->term_id ); ?>"><span><?php echo esc_html( self::term_label( $term ) ); ?></span></li>
+						<?php endforeach; ?>
+					</ul>
+					<input type="search" id="<?php echo esc_attr( $id ); ?>" class="regular-text" placeholder="<?php echo esc_attr( 'category' === $taxonomy ? 'Search categories' : 'Search tags' ); ?>" maxlength="100" aria-describedby="<?php echo esc_attr( $id . '-help' ); ?>" disabled>
+					<p class="description" role="status"></p>
+					<ul class="es-term-matches"></ul>
+				</div>
+				<?php self::help( $id, 'Matching posts are held from this feed, including posts that opt in individually.' ); ?>
+			</td>
+		</tr>
 		<?php
 	}
 

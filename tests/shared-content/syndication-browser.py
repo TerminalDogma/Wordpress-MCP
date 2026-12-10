@@ -17,6 +17,8 @@ if urlparse(base).hostname not in ('localhost', '127.0.0.1'):
 fixture = Path(sys.argv[1]).read_text()
 post_id = int(re.search(r'^SYNDICATION_BROWSER_POST=(\d+)$', fixture, re.MULTILINE)[1])
 
+tag_id = int(re.search(r'^SYNDICATION_BROWSER_TAG=(\d+)$', fixture, re.MULTILINE)[1])
+
 def local_only(route):
     if urlparse(route.request.url).hostname in ('localhost', '127.0.0.1'):
         route.continue_()
@@ -48,7 +50,7 @@ with sync_playwright() as playwright:
     link = aol_settings.get_by_label('Feed URL', exact=True)
     expect(link).to_have_value(base + '/site-a/?evolve_syndication=evolve-aol')
     aol_settings.get_by_role('button', name='Copy URL').click()
-    expect(aol_settings.get_by_role('status')).to_contain_text('Feed URL')
+    expect(aol_settings.locator('.es-copy-status')).to_contain_text('Feed URL')
     expect(aol_settings.get_by_label('Authentication', exact=True)).to_be_hidden()
     aol_settings.get_by_text('Feed format and access', exact=True).click()
     auth = aol_settings.get_by_label('Authentication', exact=True)
@@ -61,9 +63,19 @@ with sync_playwright() as playwright:
     page.locator('input[name="partners[aol][post_types][]"][value=page]').uncheck()
     page.locator('input[name="partners[aol][post_types][]"][value=post]').check()
     page.locator('input[name="partners[aol][default_include]"]').uncheck()
+    excluded_categories = aol_settings.get_by_label('Excluded categories', exact=True)
+    excluded_categories.fill('Internal Coverage')
+    aol_settings.get_by_role('button', name='Internal Coverage', exact=True).click()
+    aol_settings.get_by_role('button', name='Remove Internal Coverage', exact=True).click()
+
+    excluded_tags = aol_settings.get_by_label('Excluded tags', exact=True)
+    excluded_tags.fill('Syndication Hold')
+    aol_settings.get_by_role('button', name='Syndication Hold', exact=True).click()
     page.locator('#submit').click()
     expect(page.get_by_text('Syndication settings saved.', exact=True)).to_be_visible()
     expect(aol).to_have_attribute('aria-current', 'location')
+    expect(aol_settings.get_by_role('button', name='Remove Syndication Hold', exact=True)).to_be_visible()
+    expect(aol_settings.get_by_role('button', name='Remove Internal Coverage', exact=True)).to_have_count(0)
     with urlopen(base + '/site-a/?evolve_syndication=evolve-aol', timeout=15) as response:
         titles = [entry['title'] for entry in json.load(response)['items']]
     assert titles == ['Syndication test article'], titles
@@ -88,13 +100,15 @@ with sync_playwright() as playwright:
     expect(field).to_have_value('include')
     card = page.locator('.es-article-partner').filter(has=field)
     expect(card.locator('.es-badge')).to_have_text('Opted in')
-    field.select_option('exclude')
-    expect(card.locator('.es-badge')).to_have_text('Excluded')
+    page.evaluate("(id) => window.wp.data.dispatch('core/editor').editPost({ tags: [id] })", tag_id)
+    expect(card.locator('.es-badge')).to_have_text('Tag excluded')
     with page.expect_response(lambda response: response.request.method == 'POST' and
                               f'/wp/v2/posts/{post_id}' in response.url) as saved:
         page.get_by_role('button', name='Save', exact=True).click()
     assert saved.value.ok, saved.value.text()
     with urlopen(base + '/site-a/?evolve_syndication=evolve-aol', timeout=15) as response:
         assert json.load(response)['items'] == []
-    print('PASS: Site defaults, post-type permissions, and per-article rules save through WordPress.')
+    field.select_option('exclude')
+    expect(card.locator('.es-badge')).to_have_text('Excluded')
+    print('PASS: Term selections save, and the editor and live feed enforce the saved rules.')
     browser.close()

@@ -27,7 +27,7 @@
     }
 
     if (!window.evolveSyndicationArticle) return;
-    const { field, partners, choices } = window.evolveSyndicationArticle;
+    const { field, partners, choices, savedTerms } = window.evolveSyndicationArticle;
     const { createElement: el } = window.wp.element;
     const { SelectControl, CheckboxControl, TextControl } = window.wp.components;
     const { useSelect, useDispatch } = window.wp.data;
@@ -35,7 +35,14 @@
     const options = Object.entries(choices).map(([value, label]) => ({ value, label }));
 
     function SyndicationPanel() {
-        const data = useSelect(select => select('core/editor').getEditedPostAttribute(field) || {}, []);
+        const { data, categories, tags } = useSelect(select => {
+            const editor = select('core/editor');
+            return {
+                data: editor.getEditedPostAttribute(field) || {},
+                categories: editor.getEditedPostAttribute('categories') || savedTerms.category,
+                tags: editor.getEditedPostAttribute('tags') || savedTerms.post_tag,
+            };
+        }, []);
         const { editPost } = useDispatch('core/editor');
         const destinations = data.partners || {};
 
@@ -50,7 +57,14 @@
 
         const rules = Object.entries(partners).map(([key, partner]) => {
             const selection = destinations[key]?.selection || 'inherit';
-            const [text, positive] = status(partner, selection, data.affiliate);
+            let availability = partner.availability;
+            if (!availability && categories.some(id => partner.excludedTerms.category.includes(id))) {
+                availability = 'Category excluded';
+            }
+            if (!availability && tags.some(id => partner.excludedTerms.post_tag.includes(id))) {
+                availability = 'Tag excluded';
+            }
+            const [text, positive] = status({ ...partner, availability }, selection, data.affiliate);
             return el('div', { key, className: 'es-article-partner' },
                 el('div', { className: 'es-article-partner-title' },
                     el('strong', {}, partner.label),

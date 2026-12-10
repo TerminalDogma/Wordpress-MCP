@@ -25,7 +25,7 @@ assert article.findtext("guid") == "existing-yahoo-guid"
 assert article.findtext("{http://purl.org/rss/1.0/modules/content/}encoded")
 assert article.find("{http://search.yahoo.com/rss}thumbnail") is not None
 assert {item.findtext("title") for item in items} <= {"Syndication test article"}
-print("PASS: Yahoo XML, eligible content, media namespace, and legacy ID.")
+print("PASS: Yahoo XML, category and tag exclusions, media namespace, and legacy ID.")
 
 document = json.loads(fetch("site-a", "aol"))
 assert "Syndication test page" in json.dumps(document)
@@ -35,11 +35,13 @@ print("PASS: AOL JSON honors its destination post-type list.")
 _, items = rss("newsbreak")
 assert [item.findtext("title") for item in items] == ["Syndication test article"]
 assert items[0].findtext("guid") == "existing-newsbreak-guid"
-print("PASS: NewsBreak exports the explicitly opted-in story.")
+print("PASS: NewsBreak exports the explicitly opted-in story and excludes the blocked tag.")
 
 tree, items = rss("smartnews")
 assert tree.find("./channel/{http://www.smartnews.be/snf}logo") is not None
 article = by_title(items, "Syndication test article")
+assert by_title(items, "Category excluded test article") is not None
+assert by_title(items, "Tag excluded test article") is not None
 assert article.findtext("pubDate")
 assert article.find("{http://search.yahoo.com/mrss/}thumbnail") is not None
 print("PASS: SmartNews emits the logo, thumbnail, and item timestamp.")

@@ -92,6 +92,14 @@ final class Feed {
 			'orderby' => array( ( $cursor ? 'date' : 'modified' ) => 'DESC', 'ID' => 'DESC' ),
 			'ignore_sticky_posts' => true, 'no_found_rows' => true, 'update_post_term_cache' => false,
 		);
+		foreach ( $config['excluded_terms'] as $taxonomy => $terms ) {
+			if ( ! $terms ) { continue; }
+			// Filter before the candidate limit, so excluded posts never displace eligible stories.
+			$args['tax_query'][] = array(
+				'taxonomy' => $taxonomy, 'terms' => $terms, 'operator' => 'NOT IN', 'include_children' => false,
+			);
+			$args['update_post_term_cache'] = true;
+		}
 		if ( ! $config['default_include'] ) {
 			$args['meta_key'] = Editorial::selection_key( $partner );
 			$args['meta_value'] = 'include';

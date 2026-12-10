@@ -36,7 +36,7 @@ jobs:
         run: |
           docker compose exec -T wordpress sh -c 'find wp-content/plugins/evolve-syndication -name "*.php" -print0 | xargs -0 -n1 php -l'
           python3 tools/package-msc.py
-          python3 -m zipfile -t dist/evolve-syndication-1.0.0.zip
+          python3 -m zipfile -t dist/evolve-syndication-1.1.0.zip
       - name: Verify access, eligibility, and site isolation
         run: |
           docker compose run --rm -T cli --url=http://localhost:8080/site-a/ --user=1 eval-file /msc-tests/syndication.php > /tmp/syndication-fixture.log 2>&1 || { cat /tmp/syndication-fixture.log; exit 1; }

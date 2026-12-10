@@ -36,6 +36,16 @@ $protected_id = wp_insert_post( $article_fields + array( 'post_title' => 'Passwo
 $sample_id = wp_insert_post( $article_fields + array( 'post_title' => 'Prototype sample test article' ), true );
 $affiliate_id = wp_insert_post( $article_fields + array( 'post_title' => 'Affiliate test article' ), true );
 $excluded_id = wp_insert_post( $article_fields + array( 'post_title' => 'Explicitly excluded test article' ), true );
+$category = wp_insert_term( 'Internal Coverage', 'category' );
+$tag_term = wp_insert_term( 'Syndication Hold', 'post_tag' );
+if ( is_wp_error( $category ) || is_wp_error( $tag_term ) ) {
+	throw new RuntimeException( 'Could not create the exclusion terms.' );
+}
+$category_id = (int) $category['term_id'];
+$tag_id = (int) $tag_term['term_id'];
+$category_post = wp_insert_post( $article_fields + array( 'post_title' => 'Category excluded test article', 'post_category' => array( $category_id ) ), true );
+$tag_post = wp_insert_post( $article_fields + array( 'post_title' => 'Tag excluded test article' ), true );
+wp_set_post_terms( $tag_post, array( $tag_id ), 'post_tag' );
 add_post_meta( $sample_id, '_msc_network_demo_slug', 'syndication-test-sample' );
 
 $image = imagecreatetruecolor( 1600, 900 );
@@ -48,15 +58,17 @@ $attachment = wp_insert_attachment( array(
 	'post_mime_type' => 'image/jpeg', 'guid' => $bits['url'],
 ), $bits['file'] );
 update_post_meta( $attachment, '_wp_attachment_metadata', array( 'width' => 1600, 'height' => 900 ) );
-foreach ( array( $article_id, $protected_id, $sample_id, $affiliate_id, $excluded_id ) as $id ) {
+foreach ( array( $article_id, $protected_id, $sample_id, $affiliate_id, $excluded_id, $category_post, $tag_post ) as $id ) {
 	set_post_thumbnail( $id, $attachment );
 }
 update_post_meta( $article_id, 'legacy_article_id', 'existing-yahoo-guid' );
 
 update_option( Settings::OPTION, array(
-	'yahoo' => array( 'enabled' => true, 'default_include' => true, 'legacy_id_meta' => 'legacy_article_id' ),
+	'yahoo' => array( 'enabled' => true, 'default_include' => true, 'legacy_id_meta' => 'legacy_article_id',
+		'excluded_terms' => array( 'category' => array( $category_id ), 'post_tag' => array( $tag_id ) ),
+	),
 	'aol' => array( 'enabled' => true, 'default_include' => true, 'post_types' => array( 'page' ), 'format' => 'json' ),
-	'newsbreak' => array( 'enabled' => true, 'default_include' => false ),
+	'newsbreak' => array( 'enabled' => true, 'default_include' => false, 'excluded_terms' => array( 'post_tag' => array( $tag_id ) ) ),
 	'smartnews' => array( 'enabled' => true, 'default_include' => true, 'logo_url' => $bits['url'] ),
 ) );
 
@@ -83,6 +95,12 @@ $commerce = $control;
 $commerce['affiliate'] = true;
 syndication_check( 200 === syndication_request( $affiliate_id, $commerce )->get_status(), 'An Editor can flag an affiliate article.' );
 
+$tag_settings = array( 'partners' => array( 'newsbreak' => array( 'selection' => 'include' ) ) );
+syndication_check( 200 === syndication_request( $tag_post, $tag_settings )->get_status(), 'An editor can save an opt-in on a post with an excluded tag.' );
+syndication_check( ! Editorial::eligible( get_post( $category_post ), 'yahoo', Settings::get( 'yahoo' ) ), 'An assigned excluded category blocks automatic inclusion.' );
+syndication_check( ! Editorial::eligible( get_post( $tag_post ), 'newsbreak', Settings::get( 'newsbreak' ) ), 'An excluded tag takes precedence over a per-article opt-in.' );
+syndication_check( Editorial::eligible( get_post( $tag_post ), 'smartnews', Settings::get( 'smartnews' ) ), 'A blocked tag leaves other destinations unaffected.' );
+
 $article = get_post( $article_id );
 syndication_check( Editorial::eligible( $article, 'yahoo', Settings::get( 'yahoo' ) ), 'The default rule includes eligible articles.' );
 syndication_check( ! Editorial::eligible( $article, 'aol', Settings::get( 'aol' ) ), 'A post override cannot bypass the destination post-type allowlist.' );
@@ -104,3 +122,4 @@ try {
 }
 
 WP_CLI::log( 'SYNDICATION_BROWSER_POST=' . $article_id );
+WP_CLI::log( 'SYNDICATION_BROWSER_TAG=' . $tag_id );

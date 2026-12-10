@@ -56,10 +56,30 @@ final class Editorial {
 		$selection = self::selection( $post->ID, $partner );
 		if ( 'exclude' === $selection || ( 'inherit' === $selection && ! $config['default_include'] )
 			|| ( ! $config['allow_affiliate'] && self::affiliate( $post->ID ) ) ) { return false; }
+		$exclusions = array_filter( $config['excluded_terms'] );
+		if ( $exclusions && self::term_exclusion( self::post_terms( $post->ID, array_keys( $exclusions ) ), $exclusions ) ) { return false; }
 		foreach ( self::DEMO_MARKERS as $marker ) {
 			if ( get_post_meta( $post->ID, $marker, true ) ) { return false; }
 		}
 		return true;
+	}
+
+	private static function post_terms( int $post_id, array $taxonomies = array( 'category', 'post_tag' ) ): array {
+		$assigned = array();
+		foreach ( $taxonomies as $taxonomy ) {
+			$terms = get_the_terms( $post_id, $taxonomy );
+			$assigned[ $taxonomy ] = is_array( $terms ) ? wp_list_pluck( $terms, 'term_id' ) : array();
+		}
+		return $assigned;
+	}
+
+	private static function term_exclusion( array $assigned, array $exclusions ): string {
+		foreach ( array( 'category' => 'Category excluded', 'post_tag' => 'Tag excluded' ) as $taxonomy => $reason ) {
+			if ( array_intersect( $assigned[ $taxonomy ] ?? array(), $exclusions[ $taxonomy ] ?? array() ) ) {
+				return $reason;
+			}
+		}
+		return '';
 	}
 
 	/** Save the authoritative choices before refreshing the opt-in query index. */
@@ -152,6 +172,7 @@ final class Editorial {
 				'default' => $config['default_include'],
 				'availability' => $availability,
 				'allowAffiliate' => $config['allow_affiliate'],
+				'excludedTerms' => $config['excluded_terms'],
 			);
 		}
 		return $partners;
@@ -170,7 +191,10 @@ final class Editorial {
 		if ( ! $post || ! self::can_edit( $post ) ) { return; }
 		self::assets( true );
 		wp_add_inline_script( 'evolve-syndication-article', 'window.evolveSyndicationArticle=' . wp_json_encode(
-			array( 'field' => self::FIELD, 'partners' => self::partners( $post->post_type ), 'choices' => self::CHOICES ),
+			array(
+				'field' => self::FIELD, 'partners' => self::partners( $post->post_type ),
+				'choices' => self::CHOICES, 'savedTerms' => self::post_terms( $post->ID ),
+			),
 			JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
 		) . ';', 'before' );
 	}
@@ -194,11 +218,13 @@ final class Editorial {
 		if ( ! self::can_edit( $post ) ) { return; }
 		wp_nonce_field( self::FIELD, self::FIELD . '_nonce' );
 		$affiliate = self::affiliate( $post->ID );
+		$terms = self::post_terms( $post->ID );
 		?>
 		<div class="es-article es-article--classic" data-es-classic>
 			<p class="es-help">Choose destinations for this article. Choices apply when the post is saved and meets the feed rules.</p>
 			<div class="es-article-list">
 				<?php foreach ( self::partners( $post->post_type ) as $key => $partner ) :
+					$partner['availability'] = $partner['availability'] ?: self::term_exclusion( $terms, $partner['excludedTerms'] );
 					$id = 'evolve-syndication-' . $key;
 					$selection = self::selection( $post->ID, $key );
 					list( $status, $positive ) = self::status( $partner, $selection, $affiliate );
