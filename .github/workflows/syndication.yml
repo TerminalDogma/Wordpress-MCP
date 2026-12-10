@@ -29,6 +29,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install WordPress multisite and activate the standalone plugin
         run: |
+          mkdir -p dist
           sh bin/start.sh multisite
           docker compose run --rm -T cli plugin activate evolve-syndication --network
       - name: Check PHP syntax and standalone packaging

@@ -45,6 +45,7 @@ case "${1:-setup}" in
     wp --url="$site_a_url" --user=1 eval-file "/var/www/html/wp-content/plugins/site-takeovers/examples/$example.php"
     ;;
   syndication)
+    mkdir -p dist
     docker compose up -d --wait db wordpress
     wp plugin activate evolve-syndication --network
     ;;
