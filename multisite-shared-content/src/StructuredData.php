@@ -11,6 +11,7 @@ final class StructuredData {
 
 	public static function boot(): void {
 		add_action( 'add_meta_boxes', array( self::class, 'add_box' ), 10, 2 );
+		add_action( 'enqueue_block_editor_assets', array( self::class, 'block_editor' ) );
 		add_action( 'rest_api_init', array( self::class, 'routes' ) );
 		add_filter( 'wpseo_schema_graph', array( self::class, 'movie_schema' ), 20, 2 );
 		add_filter( 'wpseo_frontend_presentation', array( self::class, 'override_presentation' ), PHP_INT_MAX, 2 );
@@ -23,14 +24,29 @@ final class StructuredData {
 	}
 
 	public static function add_box( string $type, \WP_Post $post ): void {
-		if ( ! self::supported( $post ) || ! Permissions::edit_post( $post->ID ) ) { return; }
+		if ( use_block_editor_for_post( $post ) || ! self::supported( $post ) || ! Permissions::edit_post( $post->ID ) ) { return; }
 		self::assets();
 		add_meta_box( 'msc-structured-data', 'Structured Data', array( self::class, 'panel' ), $type, 'normal' );
 	}
 
-	private static function assets(): void {
+	public static function block_editor(): void {
+		$post = get_post();
+		if ( ! self::supported( $post ) || ! Permissions::edit_post( $post->ID ) ) { return; }
+		self::assets( true );
+		add_action( 'admin_footer', static function () use ( $post ) {
+			echo '<template id="msc-structured-data-template">';
+			self::render_panel( $post, true );
+			echo '</template>';
+		} );
+	}
+
+	private static function assets( bool $block_editor = false ): void {
 		$asset = 'assets/structured-data.js';
-		wp_enqueue_script( 'msc-structured-data', plugins_url( $asset, MSC_FILE ), array( 'wp-api-fetch' ), (string) filemtime( dirname( MSC_FILE ) . '/' . $asset ), true );
+		$dependencies = array( 'wp-api-fetch' );
+		if ( $block_editor ) {
+			$dependencies = array_merge( $dependencies, array( 'wp-components', 'wp-editor', 'wp-element', 'wp-plugins' ) );
+		}
+		wp_enqueue_script( 'msc-structured-data', plugins_url( $asset, MSC_FILE ), $dependencies, (string) filemtime( dirname( MSC_FILE ) . '/' . $asset ), true );
 	}
 
 	/** The shared editor is a separate screen and its other fields may save globally. */
@@ -45,13 +61,21 @@ final class StructuredData {
 
 	public static function panel( \WP_Post $post ): void {
 		if ( ! self::supported( $post ) || ! Permissions::edit_post( $post->ID ) ) { return; }
+		self::render_panel( $post, false );
+	}
+
+	private static function render_panel( \WP_Post $post, bool $expanded ): void {
 		if ( 'auto-draft' === $post->post_status ) {
 			echo '<p>Save this post as a draft and reopen it to inspect its structured data.</p>';
 			return;
 		}
+		$path = '/msc/v1/structured-data/' . $post->ID;
+		if ( $expanded ) {
+			echo '<div data-msc-schema-path="' . esc_attr( $path ) . '" data-max-bytes="' . (int) self::MAX_BYTES . '">';
+		} else {
+			echo '<details data-msc-schema-path="' . esc_attr( $path ) . '" data-max-bytes="' . (int) self::MAX_BYTES . '"><summary>Inspect or edit JSON-LD</summary>';
+		}
 		?>
-		<details data-msc-schema-path="<?php echo esc_attr( '/msc/v1/structured-data/' . $post->ID ); ?>" data-max-bytes="<?php echo (int) self::MAX_BYTES; ?>">
-			<summary>Inspect or edit JSON-LD</summary>
 			<p>Yoast generates this graph from the last saved version of this post. Saving a schema override takes effect separately from the post editor and applies only to this post on this site.</p>
 			<p data-schema-status role="status"></p>
 			<p data-schema-retry hidden><button type="button" class="button">Retry loading</button></p>
@@ -67,8 +91,8 @@ final class StructuredData {
 					<button type="button" class="button" data-schema-reset>Restore automatic schema</button>
 				</p>
 			</div>
-		</details>
 		<?php
+		echo $expanded ? '</div>' : '</details>';
 	}
 
 	public static function routes(): void {

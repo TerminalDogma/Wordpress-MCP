@@ -78,11 +78,15 @@
             }
         }
 
-        panel.addEventListener('toggle', () => {
-            if (panel.open) {
-                load();
-            }
-        });
+        if (panel.tagName === 'DETAILS') {
+            panel.addEventListener('toggle', () => {
+                if (panel.open) {
+                    load();
+                }
+            });
+        } else {
+            load();
+        }
         retry.querySelector('button').addEventListener('click', load);
         copy.addEventListener('click', () => {
             override.value = generated.value;
@@ -94,8 +98,42 @@
         reset.addEventListener('click', () => persist('DELETE'));
     }
 
+    function registerBlockPanel(template) {
+        const { createElement: el, useCallback, useState } = window.wp.element;
+        const { Button, Modal } = window.wp.components;
+        const { PluginDocumentSettingPanel } = window.wp.editor;
+
+        function StructuredDataPanel() {
+            const [open, setOpen] = useState(false);
+            const attachEditor = useCallback(container => {
+                if (!container) {
+                    return;
+                }
+                container.replaceChildren(template.content.cloneNode(true));
+                container.querySelectorAll('[data-msc-schema-path]').forEach(bind);
+            }, []);
+
+            return el(
+                PluginDocumentSettingPanel,
+                { name: 'schema', title: 'Structured Data' },
+                el(Button, { variant: 'secondary', onClick: () => setOpen(true) }, 'Inspect or edit JSON-LD'),
+                open && el(
+                    Modal,
+                    { title: 'Structured Data', size: 'large', onRequestClose: () => setOpen(false) },
+                    el('div', { ref: attachEditor })
+                )
+            );
+        }
+
+        window.wp.plugins.registerPlugin('msc-structured-data', { render: StructuredDataPanel });
+    }
+
     function start() {
         document.querySelectorAll('[data-msc-schema-path]').forEach(bind);
+        const template = document.getElementById('msc-structured-data-template');
+        if (template) {
+            registerBlockPanel(template);
+        }
     }
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', start);
