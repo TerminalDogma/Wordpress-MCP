@@ -23,8 +23,9 @@ $admin = get_current_user_id();
 $author = wp_insert_user( array( 'user_login' => 'schema-author-' . $tag, 'user_pass' => wp_generate_password(), 'role' => 'author' ) );
 $editor = wp_insert_user( array( 'user_login' => 'schema-editor-' . $tag, 'user_pass' => wp_generate_password(), 'role' => 'editor' ) );
 $article = wp_insert_post( array( 'post_title' => 'Structured data test ' . $tag, 'post_content' => 'A saved article for the schema test.', 'post_author' => $author, 'post_status' => 'publish' ) );
-$review = wp_insert_post( array( 'post_type' => 'msc_review', 'post_title' => 'Review permission test', 'post_author' => $author, 'post_status' => 'draft' ) );
+$review = wp_insert_post( array( 'post_type' => 'msc_review', 'post_title' => 'Review permission test', 'post_author' => $author, 'post_status' => 'publish' ) );
 $review_revision = _wp_put_post_revision( $review );
+check_schema( is_int( $review_revision ) && $review_revision > 0, 'The published Review has a revision to check.' );
 $other = wp_insert_post( array( 'post_title' => 'Another article ' . $tag, 'post_author' => $author, 'post_status' => 'publish' ) );
 $settings = array( '@context' => 'https://schema.org', '@graph' => array(
 	array( '@type' => 'NewsArticle', '@id' => get_permalink( $article ) . '#article', 'headline' => 'Updated headline', 'description' => "A quote \"and\" a literal backslash \\" ),

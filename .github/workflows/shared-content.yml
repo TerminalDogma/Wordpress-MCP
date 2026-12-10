@@ -95,16 +95,35 @@ jobs:
         run: |
           MSC_DISPOSABLE_TESTS=1 sh bin/shared-content.sh wp --url=http://localhost:8080/site-a/ eval-file /msc-tests/training-franchises.php > /tmp/msc-franchise-fixtures.log
           MSC_DISPOSABLE_TESTS=1 /tmp/msc-browser-env/bin/python tests/shared-content/franchises-browser.py /tmp/msc-franchise-fixtures.log
-      - name: Verify Yoast structured data and editor permissions
-        run: |
-          sh bin/shared-content.sh wp plugin install wordpress-seo --activate-network
-          COMPOSE_FILE=compose.yaml:compose.shared-content.yaml docker compose run --rm -T -e MSC_DISPOSABLE_TESTS=1 cli --url=http://localhost:8080/site-a/ --user=1 eval-file /msc-tests/structured-data.php | tee /tmp/msc-schema-fixtures.log
-          MSC_DISPOSABLE_TESTS=1 /tmp/msc-browser-env/bin/python tests/shared-content/structured-data-browser.py /tmp/msc-schema-fixtures.log
       - name: Upload plugin and source packages
         uses: actions/upload-artifact@v4
         with:
           name: multisite-shared-content-2.12.0
           path: dist/
+      - name: Stop services
+        if: always()
+        run: COMPOSE_FILE=compose.yaml:compose.shared-content.yaml docker compose down --volumes
+  structured-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_PROJECT_NAME: msc-seo-ci
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the test network and Yoast
+        run: |
+          sh bin/shared-content.sh setup
+          sh bin/shared-content.sh wp plugin install wordpress-seo --activate-network
+      - name: Verify the Yoast graph and editor permissions
+        run: |
+          COMPOSE_FILE=compose.yaml:compose.shared-content.yaml docker compose run --rm -T -e MSC_DISPOSABLE_TESTS=1 cli --url=http://localhost:8080/site-a/ --user=1 eval-file /msc-tests/structured-data.php > /tmp/msc-schema-fixtures.log 2>&1 || { cat /tmp/msc-schema-fixtures.log; exit 1; }
+          cat /tmp/msc-schema-fixtures.log
+      - name: Browser structured data editor
+        run: |
+          python3 -m venv /tmp/msc-browser-env
+          /tmp/msc-browser-env/bin/pip install playwright==1.62.0
+          /tmp/msc-browser-env/bin/python -m playwright install --with-deps chromium
+          MSC_DISPOSABLE_TESTS=1 /tmp/msc-browser-env/bin/python tests/shared-content/structured-data-browser.py /tmp/msc-schema-fixtures.log
       - name: Stop services
         if: always()
         run: COMPOSE_FILE=compose.yaml:compose.shared-content.yaml docker compose down --volumes
