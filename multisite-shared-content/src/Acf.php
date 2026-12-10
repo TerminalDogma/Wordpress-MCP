@@ -182,12 +182,26 @@ final class Acf {
 		self::$global = Admin::global_scope( $_GET['scope'] ?? '' );
 		try { Permissions::require( self::$global ? 'msc_edit_global' : 'msc_override_local', $r['type'] ); } catch ( \Throwable $e ) { wp_die( esc_html( $e->getMessage() ) ); }
 		self::$editing = $r;
-		echo '<div class="wrap msc msc-record-editor"><h1>' . esc_html( Schema::get( $r['type'] )['label'] ) . ' — ACF Shared Fields</h1><h2>' . esc_html( $r['data']['title'] ?? '' ) . '</h2><p><strong>' . ( self::$global ? 'GLOBAL EDITING — Changes affect every inheriting site.' : 'LOCAL EDITING — Check Override to customize a field; uncheck to reset it.' ) . '</strong></p>';
-		echo '<p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=msc-acf&record=' . $r['uuid'] . '&scope=' . ( self::$global ? 'local' : 'global' ) ) ) . '">Switch to ' . ( self::$global ? 'local overrides' : 'global editing' ) . '</a> <a class="button" href="' . esc_url( admin_url( 'admin.php?page=msc&record=' . $r['uuid'] . '&mode=' . ( self::$global ? 'global' : 'local' ) ) ) . '">All fields and publishing</a></p>';
-		EpisodeAdmin::context( $r, self::$global ); ComicAdmin::context( $r, self::$global );
+		$post_id = (int) $r['mapping']['post_id'];
+		$post_status = get_post_status( $post_id );
+		$status = $post_status ? get_post_status_object( $post_status ) : null;
+		$scope = self::$global ? 'global' : 'local';
+		$other_scope = self::$global ? 'local' : 'global';
+		$type_label = Schema::get( $r['type'] )['label'];
+		echo '<div class="wrap msc msc-record-editor"><header class="msc-workspace-header">';
+		echo '<p class="msc-workspace-context">' . esc_html( $type_label ) . ' · ACF Shared Fields</p><h1>' . esc_html( $r['data']['title'] ?? '(Untitled)' ) . '</h1>';
+		echo '<div class="msc-workspace-scope"><strong class="msc-workspace-badge" data-scope="' . esc_attr( $scope ) . '">' . ( self::$global ? 'Global editing' : 'Local editing' ) . '</strong>';
+		echo '<span>' . ( self::$global ? 'Changes affect every inheriting site.' : 'Use Override to customize each field for this site.' ) . '</span></div>';
+		echo '<div class="msc-workspace-actions"><a class="button" href="' . esc_url( admin_url( 'admin.php?page=msc-acf&record=' . $r['uuid'] . '&scope=' . $other_scope ) ) . '">Switch to ' . ( self::$global ? 'local overrides' : 'global editing' ) . '</a>';
+		echo '<a class="button" href="' . esc_url( admin_url( 'admin.php?page=msc&record=' . $r['uuid'] . '&mode=' . $scope ) ) . '">All fields and publishing</a></div>';
+		echo '<p class="msc-acf-publication-status"><span>Publication on this site</span><strong class="msc-workspace-badge" data-status="' . esc_attr( $post_status ?: 'unavailable' ) . '">' . esc_html( $status->label ?? 'Unavailable' ) . '</strong>';
+		if ( 'publish' === $post_status ) {
+			echo '<a href="' . esc_url( get_permalink( $post_id ) ) . '" target="_blank" rel="noopener">View post</a>';
+		}
+		echo '</p></header>';
+		EpisodeAdmin::context( $r, self::$global );
+		ComicAdmin::context( $r, self::$global );
 		PersonReview::notice( $r );
-		$status = get_post_status_object( get_post_status( (int) $r['mapping']['post_id'] ) );
-		echo '<p class="msc-acf-publication-status"><strong>Publication on this site: ' . esc_html( $status->label ?? 'Unavailable' ) . '</strong>' . ( 'publish' === get_post_status( (int) $r['mapping']['post_id'] ) ? ' · <a href="' . esc_url( get_permalink( (int) $r['mapping']['post_id'] ) ) . '" target="_blank" rel="noopener">View post</a>' : '' ) . '</p>';
 		if ( isset( $_GET['updated'] ) ) { echo '<div class="notice notice-success inline"><p>Shared fields saved. See Site synchronization below for global delivery and local overrides.</p></div>'; }
 		echo '<form action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" method="post">';
 		foreach ( array( 'action' => 'msc_acf_save', 'post_id' => $r['mapping']['post_id'], 'nonce' => wp_create_nonce( 'msc_acf_' . $r['mapping']['post_id'] ), 'scope' => self::$global ? 'global' : 'local', 'version' => $r['version'], 'local_version' => $r['mapping']['local_version'] ) as $name => $value ) { echo '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '">'; }

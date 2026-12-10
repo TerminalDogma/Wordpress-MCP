@@ -28,15 +28,27 @@
 
         function render() {
             list.replaceChildren();
-            for (const {id, label} of selected.values()) {
+            for (const item of selected.values()) {
+                const {id, label} = item;
                 const row = document.createElement('li');
                 const text = document.createElement('span');
-                text.textContent = label;
+                text.className = 'msc-selection-copy';
+                const name = document.createElement('strong');
+                name.className = 'msc-selection-title';
+                name.textContent = item.title || label;
+                text.append(name);
+                const meta = [item.type, item.year].filter(Boolean).join(' · ');
+                if (meta) {
+                    const detail = document.createElement('span');
+                    detail.className = 'msc-selection-meta';
+                    detail.textContent = meta;
+                    text.append(detail);
+                }
                 const remove = document.createElement('button');
                 remove.type = 'button';
                 remove.className = 'msc-chip-remove';
                 remove.textContent = '×';
-                remove.setAttribute('aria-label', `Remove ${label}`);
+                remove.setAttribute('aria-label', `Remove ${name.textContent}`);
                 remove.addEventListener('click', () => {
                     selected.delete(id);
                     changed();

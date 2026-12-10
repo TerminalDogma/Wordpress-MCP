@@ -22,7 +22,7 @@
 .msc-show-groups th:first-child,.msc-season-groups th:first-child{width:45%}.msc-show-groups td,.msc-season-groups td{vertical-align:middle;padding:14px 10px}.msc-show-groups td:first-child,.msc-season-groups td:first-child{font-size:15px}
 .msc-game-date-row{border:1px solid #c3c4c7;padding:12px;display:flex;gap:12px;flex-wrap:wrap;margin:0 0 16px}.msc-game-date-row label{display:flex;flex-direction:column;gap:4px;font-size:12px;max-width:180px}.msc-game-date-row input,.msc-game-date-row select{max-width:100%}.msc-game-date-row button{align-self:end}.msc-site-matrix th,.msc-site-matrix td{vertical-align:middle}.msc-site-matrix input[type=checkbox]{width:20px;height:20px}
 .msc-web-image{max-width:760px;border:1px solid #c3c4c7;padding:12px;margin:12px 0;background:#fff}.msc-web-image>summary{cursor:pointer;font-weight:600}.msc-web-image label{display:block;font-weight:500;margin-top:12px}.msc-web-image input{display:block;font-weight:400;margin-top:5px}.msc-web-image-search{display:flex;gap:12px;align-items:end;flex-wrap:wrap}.msc-web-image-search label{flex:1;min-width:180px}.msc-web-image-search input{width:100%}.msc-web-image .msc-image-source{margin:14px 0}.msc-image-import-status{font-weight:500;line-height:1.5}.msc-import-image-url{margin-top:12px!important}
-.msc-acf-publish-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0 24px}.msc-acf-publish-actions .description{flex-basis:100%;margin:0}.msc-acf-publication-status{padding:12px;background:#fff;border-left:4px solid #2271b1}
+.msc-acf-publish-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0 24px}.msc-acf-publish-actions .description{flex-basis:100%;margin:0}
 .msc-image-search-results[hidden],.msc-image-search-more[hidden]{display:none}.msc-image-result-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-height:610px;overflow-y:auto;padding:4px;margin:10px 0}.msc-image-result{display:flex;flex-direction:column;gap:7px;border:1px solid #c3c4c7;padding:10px;min-width:0;background:#fff}.msc-image-result-preview{height:145px;background:#f0f0f1;display:grid;place-items:center;font-size:12px;color:#646970}.msc-image-result-preview img{max-width:100%;max-height:145px;object-fit:contain}.msc-image-result>strong{font-size:12px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.msc-image-result>small{font-size:11px;color:#646970;overflow-wrap:anywhere}.msc-image-result>a{font-size:11px}.msc-image-result>button{margin-top:auto}.msc-image-result-grid[aria-busy=true]{opacity:.6}.msc-image-url-options{margin-top:16px}.msc-image-url-options>summary{cursor:pointer;font-size:12px}.msc-image-search-status{font-size:13px}@media(max-width:700px){.msc-image-result-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:430px){.msc-image-result-grid{grid-template-columns:1fr}}
 .msc-site-matrix-wrap{max-width:100%;overflow:auto;border:1px solid #c3c4c7}.msc-site-matrix{min-width:1400px}.msc-site-matrix th:first-child{position:sticky;left:0;z-index:1;background:#fff;min-width:180px}
 
@@ -45,15 +45,77 @@
 .msc-timeline-entry-actions { display: flex; align-items: end; flex-wrap: wrap; gap: 5px; }
 .msc-timeline-entry-actions .msc-timeline-field { width: 68px; margin-bottom: 4px; }
 
-.msc-field-picker .description:empty, .msc-field-picker-selected:empty { margin: 0; }
-.msc-field-picker-selected li { display: flex; align-items: baseline; gap: .75em; }
-.msc-field-picker-menu.ui-autocomplete { max-height: 18rem; overflow-y: auto; z-index: 1000; }
+.msc-field-picker input[type="search"] { width: min(100%, 28rem); }
+.msc-field-picker .description:empty, .msc-picker-status:empty, .msc-field-picker-selected:empty { margin: 0; }
+.msc-field-picker-menu.ui-autocomplete {
+    max-height: 18rem;
+    overflow-y: auto;
+    z-index: 1000;
+    border: 1px solid #c3c4c7;
+    border-radius: 0 0 6px 6px;
+    box-shadow: 0 3px 9px #1d23271c;
+}
+.msc-field-picker-selected {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: 7px;
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.msc-field-picker-selected > li {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 4px 5px 4px 10px;
+    color: #1d2327;
+    background: #f6f8fb;
+    border: 1px solid #cdd7e1;
+    border-radius: 6px;
+}
+.msc-selection-copy { min-width: 0; flex: 1; display: grid; gap: 3px; }
+.msc-selection-title { overflow-wrap: anywhere; line-height: 1.35; }
+.msc-selection-meta { color: #50575e; font-size: 12px; line-height: 1.4; }
+.msc-selection-empty { padding: 9px 11px; border: 1px dashed #c3c4c7; border-radius: 6px; color: #50575e; }
+.msc-article-mentions .msc-field-picker-selected { display: grid; }
+.msc-article-mentions .msc-field-picker-selected > li {
+    min-height: 52px;
+    padding: 7px 8px 7px 11px;
+    border-inline-start: 3px solid var(--wp-admin-theme-color, #2271b1);
+}
+.msc-article-mentions .msc-selection-title { font-size: 13px; }
+.msc-chip-remove {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: #3c434a;
+    cursor: pointer;
+    font-size: 19px;
+    line-height: 1;
+}
+.msc-article-mentions .msc-chip-remove { width: 34px; height: 34px; }
+.msc-chip-remove:hover, .msc-chip-remove:focus-visible {
+    background: #fff;
+    border-color: #c3c4c7;
+    color: #b32d2e;
+}
 
 .msc-record-editor { --msc-line: #dcdcde; --msc-soft: #f6f7f7; --msc-accent: var(--wp-admin-theme-color, #2271b1); }
 .msc-record-editor .msc-editor-section, .msc-credit-editor {
     box-sizing: border-box;
     margin: 18px 0;
-    padding: 18px 22px;
+    padding: clamp(12px, 2vw, 22px);
     background: #fff;
     border: 1px solid var(--msc-line, #dcdcde);
     border-radius: 8px;
@@ -65,18 +127,13 @@
 .msc-editor-section .msc-fields tr + tr { border-top: 1px solid #f0f0f1; }
 .msc-record-editor .acf-fields.-border { border-radius: 8px; }
 .msc-record-editor .wp-editor-wrap { max-width: 820px; }
-.msc-record-editor .msc-field-picker-selected { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 0; }
-.msc-record-editor .msc-field-picker-selected:empty { margin: 0; }
-.msc-record-editor .msc-field-picker-selected li,
 .msc-record-editor .select2-container .select2-selection--multiple .select2-selection__choice {
-    background: #edf4fa;
-    border: 1px solid #c6d9ea;
+    background: #f6f8fb;
+    border: 1px solid #cdd7e1;
     border-radius: 5px;
-    color: #1b354c;
+    color: #1d2327;
 }
-.msc-record-editor .msc-field-picker-selected li { align-items: center; padding: 3px 4px 3px 9px; margin: 0; gap: 6px; }
-.msc-chip-remove { border: 0; border-radius: 3px; background: transparent; color: #254967; cursor: pointer; font-size: 17px; line-height: 1; width: 24px; height: 24px; }
-.msc-chip-remove:hover, .msc-chip-remove:focus-visible { background: #d2e5f3; }
+
 .msc-credit-search { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; margin: 14px 0; }
 .msc-credit-search label, .msc-credit-character { display: flex; flex-direction: column; font-weight: 600; gap: 4px; }
 .msc-credit-editor input[type="search"], .msc-credit-character input { width: min(100%, 320px); }
@@ -193,3 +250,85 @@ dialog.msc-home-spotlight-dialog {
 [data-spotlight-preview-frame] { position: absolute; top: 0; display: block; border: 0; transform-origin: top left; pointer-events: none; }
 @media (max-width: 880px) { .msc-spotlight-editor { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 420px) { .msc-spotlight-adjustments label { grid-template-columns: minmax(0, 1fr); } }
+
+.msc-workspace-header {
+    margin: 12px 0 18px;
+    padding: clamp(14px, 2vw, 22px);
+    background: #fff;
+    border: 1px solid #dcdcde;
+    border-radius: 8px;
+}
+.msc-workspace-header > h1,
+.msc-workspace-header > h2 { margin: 0 0 12px; }
+.msc-workspace-context { margin: 0 0 4px; color: #50575e; font-size: 12px; }
+.msc-workspace-actions,
+.msc-workspace-scope,
+.msc-acf-publication-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px 10px;
+}
+.msc-workspace-actions { margin: 12px 0; }
+.msc-workspace-scope, .msc-acf-publication-status { margin: 10px 0 0; }
+.msc-acf-publication-status {
+    padding-top: 12px;
+    border-top: 1px solid #dcdcde;
+    color: #50575e;
+}
+.msc-workspace-badge {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    background: #f0f0f1;
+    color: #3c434a;
+}
+.msc-workspace-badge[data-scope="global"] { background: #fff3ce; color: #624607; }
+.msc-workspace-badge[data-scope="local"] { background: #eaf2fa; color: #164a72; }
+.msc-workspace-badge[data-status="publish"] { background: #e5f2e9; color: #145737; }
+.msc-type-navigation.nav-tab-wrapper {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 14px 0;
+    padding: 0;
+    border: 0;
+}
+.msc-type-navigation .nav-tab {
+    margin: 0;
+    padding: 5px 10px;
+    border: 1px solid #c3c4c7;
+    border-radius: 5px;
+    background: #fff;
+}
+.msc-type-navigation .nav-tab[aria-current] {
+    border-color: var(--wp-admin-theme-color, #2271b1);
+    background: #edf4fa;
+    color: #164a72;
+}
+.msc-admin-table {
+    max-width: 100%;
+    overflow: auto;
+    border: 1px solid #dcdcde;
+    border-radius: 6px;
+    margin-top: 12px;
+}
+.msc-admin-table table { border: 0; }
+.msc-admin-table th { font-weight: 600; }
+.msc-admin-table td { overflow-wrap: anywhere; }
+.msc-queue-status { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+.msc-queue-status > div {
+    min-width: 105px;
+    padding: 10px 14px;
+    border: 1px solid #dcdcde;
+    border-radius: 6px;
+    background: #f6f8fb;
+}
+.msc-queue-status dt { color: #50575e; }
+.msc-queue-status dd { margin: 2px 0 0; color: #1d2327; font-size: 22px; font-weight: 600; }
+.msc-site-matrix-wrap { border-radius: 6px; }
+.msc-site-matrix th:first-child { box-shadow: 2px 0 #dcdcde; }
+.msc-site-matrix thead th { padding: 10px; font-weight: 600; }
+.msc-site-matrix tbody td { padding: 8px 10px; }
+.msc-site-matrix .msc-site-address { display: block; color: #50575e; font-weight: 400; }

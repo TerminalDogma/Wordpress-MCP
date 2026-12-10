@@ -44,7 +44,7 @@ final class ArticleMentions {
             },
             'schema' => array( 'type' => 'array', 'context' => array( 'edit' ), 'maxItems' => 200, 'items' => array(
                 'type' => 'object', 'required' => array( 'id' ),
-                'properties' => array( 'id' => array( 'type' => 'string' ), 'label' => array( 'type' => 'string' ) ),
+                'properties' => array_fill_keys( array( 'id', 'label', 'title', 'type', 'year' ), array( 'type' => 'string' ) ),
             ) ),
         ) );
     }
@@ -115,8 +115,15 @@ final class ArticleMentions {
     private static function choice( array $record ): array {
         $data = $record['data'];
         $year = substr( $data['release_date'] ?? $data['premiere_date'] ?? '', 0, 4 );
-        $label = Presentation::text( $data['title'] ) . ' · ' . self::TYPES[ $record['type'] ];
-        return array( 'id' => $record['uuid'], 'label' => $label . ( $year ? ' · ' . $year : '' ) );
+        $title = Presentation::text( $data['title'] );
+        $type = self::TYPES[ $record['type'] ];
+        return array(
+            'id' => $record['uuid'],
+            'label' => $title . ' · ' . $type . ( $year ? ' · ' . $year : '' ),
+            'title' => $title,
+            'type' => $type,
+            'year' => $year,
+        );
     }
 
     public static function search( string $query ): array {
@@ -151,8 +158,8 @@ final class ArticleMentions {
 
     public static function box( \WP_Post $post ): void {
         wp_nonce_field( 'msc_article_titles_' . $post->ID, 'msc_article_titles_nonce' );
-        echo '<div class="msc-record-editor"><label for="msc-article-title-search"><strong>Find movies or TV shows</strong></label>';
-        echo '<p class="description">Choose published catalog titles to display below the headline. You can add several titles.</p>';
+        echo '<div class="msc-record-editor msc-article-mentions"><label for="msc-article-title-search"><strong>Find movies or TV shows</strong></label>';
+        echo '<p class="description">Published catalog titles appear below the article headline.</p>';
         FieldPicker::control( self::FIELD, 'msc-article-title-search', array( 'type' => 'relationship_list', 'target' => self::PICKER ), array(), self::choices( $post ) );
         echo '</div>';
     }

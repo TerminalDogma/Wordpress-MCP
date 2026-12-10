@@ -18,7 +18,7 @@ final class Admin {
 			$shared_editor = in_array( $_GET['page'] ?? '', array( 'msc', 'msc-acf' ), true );
 			$article_editor = in_array( $hook, array( 'post.php', 'post-new.php' ), true ) && 'post' === get_current_screen()?->post_type && ArticleMentions::enabled_types();
 			if ( $shared_editor || $article_editor ) {
-				wp_enqueue_script( 'msc-field-picker', plugins_url( 'assets/field-picker.js', MSC_FILE ), array( 'jquery-ui-autocomplete' ), MSC_VERSION, true );
+				wp_enqueue_script( 'msc-field-picker', plugins_url( 'assets/field-picker.js', MSC_FILE ), array( 'jquery-ui-autocomplete' ), (string) filemtime( dirname( MSC_FILE ) . '/assets/field-picker.js' ), true );
 				wp_localize_script( 'msc-field-picker', 'mscFieldPicker', array( 'nonce' => wp_create_nonce( 'msc_field_picker_' . get_current_blog_id() ) ) );
 			}
 			if ( $shared_editor ) {
@@ -98,17 +98,34 @@ final class Admin {
 		if ( $id && ! $r ) { echo '<p>Record not found.</p></div>'; return; }
 		if ( $r ) { $type = $r['type']; $schema = Schema::get( $type ); }
 		if ( ! Schema::enabled( $type ) ) { echo '<p>A network administrator must enable this type for this site.</p></div>'; return; }
-		if ( OpenImport::allowed() && isset( OpenImport::TYPES[ $type ] ) ) { echo '<p><a class="button" href="' . esc_url( add_query_arg( 'kind', $type, OpenAdmin::link( $r['uuid'] ?? '' ) ) ) . '">Search and import content</a></p>'; }
-		echo '<nav class="nav-tab-wrapper">';
-		foreach ( Schema::all() as $key => $s ) { if ( Schema::enabled( $key ) ) { echo '<a class="nav-tab" href="' . esc_url( admin_url( 'admin.php?page=msc&type=' . $key ) ) . '">' . esc_html( $s['label'] ) . '</a>'; } }
+		echo '<nav class="nav-tab-wrapper msc-type-navigation" aria-label="Shared content types">';
+		foreach ( $available as $key ) {
+			$current = $key === $type;
+			echo '<a class="nav-tab' . ( $current ? ' nav-tab-active' : '' ) . '"' . ( $current ? ' aria-current="page"' : '' );
+			echo ' href="' . esc_url( admin_url( 'admin.php?page=msc&type=' . $key ) ) . '">' . esc_html( Schema::get( $key )['label'] ) . '</a>';
+		}
 		echo '</nav>';
-		if ( ! $r && empty( $_GET['new'] ) ) {
+		$list = ! $r && empty( $_GET['new'] );
+		$import = OpenImport::allowed() && isset( OpenImport::TYPES[ $type ] );
+		if ( $import || ( $list && 'msc_episode' !== $type ) ) {
+			echo '<div class="msc-workspace-actions">';
+			if ( $list && 'msc_episode' !== $type && current_user_can( 'msc_create_global' ) ) {
+				echo '<a class="button button-primary" href="' . esc_url( admin_url( 'admin.php?page=msc&type=' . $type . '&new=1' ) ) . '">Create global record</a>';
+			}
+			if ( $import ) {
+				echo '<a class="button" href="' . esc_url( add_query_arg( 'kind', $type, OpenAdmin::link( $r['uuid'] ?? '' ) ) ) . '">Search and import content</a>';
+			}
+			if ( $list && 'msc_episode' !== $type ) {
+				echo '<a class="button" href="' . esc_url( add_query_arg( 'post_type', $type, admin_url( 'edit.php' ) ) ) . '">Open post list for bulk publishing</a>';
+			}
+			echo '</div>';
+		}
+		if ( $list ) {
 			if ( 'msc_episode' === $type ) { EpisodeAdmin::shared_list(); echo '</div>'; return; }
-			if ( current_user_can( 'msc_create_global' ) ) { echo '<p><a class="button button-primary" href="' . esc_url( admin_url( 'admin.php?page=msc&type=' . $type . '&new=1' ) ) . '">Create global record</a></p>'; }
-			echo '<p><a class="button" href="' . esc_url( add_query_arg( 'post_type', $type, admin_url( 'edit.php' ) ) ) . '">Open post list for bulk publishing</a></p><p>Use the regular post list for local publishing, search, bulk changes, and Gutenberg editing.</p><table class="widefat striped"><thead><tr><th>Title</th><th>Global identifier</th><th>Actions</th></tr></thead><tbody>';
+			echo '<div class="msc-admin-table" role="region" aria-label="Shared records" tabindex="0"><table class="widefat striped"><thead><tr><th>Title</th><th>Global identifier</th><th>Actions</th></tr></thead><tbody>';
 			$after = absint( $_GET['after'] ?? 0 ); $ids = Plugin::store()->query( $type, array(), 0, 50, $after );
 			foreach ( $ids as $record ) { $row = Plugin::store()->get( $record ); echo '<tr><td>' . esc_html( $row['data']['title'] ?? '(Untitled)' ) . '</td><td><code>' . esc_html( $row['uuid'] ) . '</code></td><td><a href="' . esc_url( admin_url( 'admin.php?page=msc&record=' . $row['uuid'] ) ) . '">Manage fields</a></td></tr>'; }
-			echo '</tbody></table>';
+			echo '</tbody></table></div>';
 			if ( count( $ids ) === 50 ) { echo '<p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=msc&type=' . $type . '&after=' . end( $ids ) ) ) . '">Next page</a></p>'; }
 			echo '</div>'; return;
 		}
@@ -122,7 +139,8 @@ final class Admin {
 			echo '<p><code>' . esc_html( $r['uuid'] ) . '</code> · Global revision ' . esc_html( $r['version'] ) . '</p><p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=msc&record=' . $r['uuid'] . '&mode=' . ( $global ? 'local' : 'global' ) ) ) . '">' . ( $global ? 'Switch to local overrides' : 'Switch to global editing' ) . '</a></p>';
 			if ( ! $r['mapping'] ) { Queue::sync( (int) $r['id'], get_current_blog_id() ); echo '<p>Local post is queued. Refresh after synchronization.</p></div>'; return; }
 		}
-		echo '<div class="notice notice-' . ( $global ? 'warning' : 'info' ) . ' inline"><p><strong>' . ( $global ? 'GLOBAL EDITING — Saving changes shared information for every participating website.' : 'LOCAL EDITING — Only this website changes. Uncheck Override to reset a field to the latest global value.' ) . '</strong></p></div>';
+		echo '<div class="msc-workspace-scope"><strong class="msc-workspace-badge" data-scope="' . ( $global ? 'global' : 'local' ) . '">' . ( $global ? 'Global editing' : 'Local editing' ) . '</strong>';
+		echo '<span>' . ( $global ? 'Saving updates every site that inherits these fields.' : 'Use Override to customize a field for this site.' ) . '</span></div>';
 		self::form_start( $global ? 'global' : 'local' ); self::hidden( 'type', $type ); self::hidden( 'record', $r['uuid'] ?? '' ); self::hidden( 'version', $r['version'] ?? 0 ); self::hidden( 'local_version', $r['mapping']['local_version'] ?? 0 );
 		$managed = array_merge( CreditEditor::keys( $schema ), CreditEditor::legacy( $schema ) );
 		$entities = EntityEditor::fields( $schema, $global );
@@ -212,18 +230,40 @@ final class Admin {
 	}
 	public static function global_scope( $scope ): bool { return 'global' === $scope || '' === $scope && current_user_can( 'msc_edit_global' ); }
 	public static function network_page(): void {
-		echo '<div class="wrap msc"><h1>Shared Content Network</h1><p><a class="button button-primary" href="' . esc_url( network_admin_url( 'admin.php?page=msc-sites' ) ) . '">Sites and Content Types</a> <a class="button" href="' . esc_url( network_admin_url( 'admin.php?page=msc-igdb-settings' ) ) . '">IGDB API settings</a></p><h2>Synchronization</h2><p>' . esc_html( wp_json_encode( Queue::status() ) ) . '</p><p>Run a real system cron every minute for reliable propagation: <code>wp msc queue --limit=100</code>. Pending does not mean propagated.</p>';
-		global $wpdb; $jobs = $wpdb->get_results( 'SELECT job_key,attempts,state,last_error FROM ' . Database::table( 'jobs' ) . " WHERE last_error<>'' ORDER BY id LIMIT 50", ARRAY_A );
-		if ( $jobs ) { echo '<pre>' . esc_html( wp_json_encode( $jobs, JSON_PRETTY_PRINT ) ) . '</pre>'; }
-		self::form_start( 'retry' ); submit_button( 'Retry failed jobs', 'secondary' ); echo '</form><h2>Site participation</h2><p>Enable types per site. Disabling a type unpublishes its local posts in batches; global records and overrides remain.</p>';
+		$queue = Queue::status();
+		echo '<div class="wrap msc"><header class="msc-workspace-header"><h1>Shared Content Network</h1><div class="msc-workspace-actions">';
+		echo '<a class="button button-primary" href="' . esc_url( network_admin_url( 'admin.php?page=msc-sites' ) ) . '">Sites and Content Types</a>';
+		echo '<a class="button" href="' . esc_url( network_admin_url( 'admin.php?page=msc-igdb-settings' ) ) . '">IGDB API settings</a>';
+		echo '<a class="button" href="#categories">Categories</a></div></header>';
+		echo '<section class="msc-workspace-header"><h2>Synchronization</h2><dl class="msc-queue-status">';
+		foreach ( array( 'pending' => 'Pending jobs', 'failed' => 'Failed jobs' ) as $key => $label ) {
+			echo '<div><dt>' . esc_html( $label ) . '</dt><dd>' . esc_html( number_format_i18n( $queue[ $key ] ) ) . '</dd></div>';
+		}
+		echo '</dl>';
+		global $wpdb;
+		$jobs = $wpdb->get_results( 'SELECT job_key,attempts,state,last_error FROM ' . Database::table( 'jobs' ) . " WHERE last_error<>'' ORDER BY id LIMIT 50", ARRAY_A );
+		if ( $jobs ) {
+			echo '<details><summary>Job errors</summary><div class="msc-admin-table" role="region" aria-label="Job errors" tabindex="0"><table class="widefat striped">';
+			echo '<thead><tr><th>Job</th><th>State</th><th>Attempts</th><th>Last error</th></tr></thead><tbody>';
+			foreach ( $jobs as $job ) {
+				echo '<tr><td><code>' . esc_html( $job['job_key'] ) . '</code></td><td>' . esc_html( ucfirst( $job['state'] ) ) . '</td>';
+				echo '<td>' . esc_html( $job['attempts'] ) . '</td><td>' . esc_html( $job['last_error'] ) . '</td></tr>';
+			}
+			echo '</tbody></table></div></details>';
+		}
+		self::form_start( 'retry' );
+		submit_button( 'Retry failed jobs', 'secondary' );
+		echo '</form><p class="description">Run the queue every minute with <code>wp msc queue --limit=100</code>.</p></section>';
+		echo '<details class="msc-workspace-header"><summary>Set content types by site ID</summary><p>Choose all catalog types that should be active on the site.</p>';
 		self::form_start( 'participate' ); echo '<label>Site ID <input type="number" name="site" min="1" required></label>';
 		foreach ( Schema::all() as $type => $s ) { echo '<p><label><input type="checkbox" name="types[]" value="' . esc_attr( $type ) . '">' . esc_html( $s['label'] ) . '</label></p>'; }
-		echo '<p>Submit the complete type selection for the site. None disables all shared types.</p>'; submit_button( 'Set site participation' ); echo '</form><h2>Sites</h2><ul>';
+		echo '<p>Submit the complete type selection for the site. None disables all shared types.</p>'; submit_button( 'Set site participation' ); echo '</form></details><h2>Sites</h2><ul>';
 		foreach ( get_sites( array( 'network_id' => get_current_network_id(), 'number' => 100, 'offset' => absint( $_GET['offset'] ?? 0 ) ) ) as $site ) { echo '<li>' . esc_html( $site->blog_id . ': ' . $site->domain . $site->path . ' — ' . implode( ', ', get_blog_option( (int) $site->blog_id, 'msc_types', array() ) ) ) . '</li>'; }
-		echo '</ul><p><a href="' . esc_url( network_admin_url( 'admin.php?page=msc-network&offset=' . ( absint( $_GET['offset'] ?? 0 ) + 100 ) ) ) . '">Next 100 sites</a></p><h2>Type and field schemas</h2><p>Advanced network configuration. Edit labels, slug, archive, noindex, default_status, and fields. Fields support type, label, min/max, options, target, indexed, and override:false. Back up first; changes to field types require a data migration. Existing records are not automatically converted.</p>';
+		echo '</ul><p><a href="' . esc_url( network_admin_url( 'admin.php?page=msc-network&offset=' . ( absint( $_GET['offset'] ?? 0 ) + 100 ) ) ) . '">Next 100 sites</a></p>';
 		echo '<h2 id="categories">Categories</h2><p>Add reusable choices for every site. Existing values are preserved; choosing a category also assigns the native WordPress taxonomy on each site.</p>';
 		self::form_start( 'category' ); echo '<label>Category <select name="taxonomy">'; foreach ( Taxonomies::definitions() as $key => $definition ) { echo '<option value="' . esc_attr( $key ) . '">' . esc_html( $definition[0] ) . '</option>'; } echo '</select></label> <label>Name <input name="category_name" maxlength="180" required></label>'; submit_button( 'Add category choice', 'secondary' ); echo '</form>';
-		self::form_start( 'schemas' ); echo '<textarea class="large-text code" rows="24" name="schemas">' . esc_textarea( wp_json_encode( Schema::all(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ) . '</textarea>'; submit_button( 'Save network schemas' ); echo '</form></div>';
+		echo '<details class="msc-workspace-header"><summary>Advanced type and field schemas</summary><p>Changes to field types require a data migration. Back up the current schema before editing.</p>';
+		self::form_start( 'schemas' ); echo '<textarea class="large-text code" rows="24" name="schemas">' . esc_textarea( wp_json_encode( Schema::all(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ) . '</textarea>'; submit_button( 'Save network schemas' ); echo '</form></details></div>';
 	}
 	public static function save(): void {
 		check_admin_referer( 'msc_save' );

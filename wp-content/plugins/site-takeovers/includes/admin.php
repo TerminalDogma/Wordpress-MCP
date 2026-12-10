@@ -13,7 +13,7 @@ final class Admin {
             if ( Plugin::TYPE !== ( $screen->post_type ?? '' ) || 'post' !== $screen->base ) { return; }
             wp_enqueue_media();
             $plugin = dirname( __DIR__ ) . '/site-takeovers.php';
-            wp_enqueue_style( 'site-takeovers-admin', plugins_url( 'assets/admin.css', $plugin ), array(), Plugin::VERSION );
+            wp_enqueue_style( 'site-takeovers-admin', plugins_url( 'assets/admin.css', $plugin ), array(), (string) filemtime( dirname( $plugin ) . '/assets/admin.css' ) );
             wp_enqueue_script( 'site-takeovers-admin', plugins_url( 'assets/admin.js', $plugin ), array( 'media-editor', 'jquery-ui-autocomplete' ), Plugin::VERSION, true );
             wp_localize_script( 'site-takeovers-admin', 'satAdmin', array( 'nonce' => wp_create_nonce( 'sat_lookup_' . get_current_blog_id() ) ) );
         } );
