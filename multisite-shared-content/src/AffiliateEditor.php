@@ -7,6 +7,7 @@ final class AffiliateEditor {
 	public static function boot(): void {
 		add_action( 'rest_api_init', array( self::class, 'routes' ) );
 		add_action( 'add_meta_boxes', array( self::class, 'boxes' ), 10, 2 );
+		add_action( 'enqueue_block_assets', array( self::class, 'block_styles' ) );
 		add_action( 'enqueue_block_editor_assets', array( self::class, 'list_assets' ) );
 		add_action( 'save_post_' . AffiliateLists::ITEM, array( self::class, 'save_item' ), 10, 2 );
 		add_action( 'save_post_' . AffiliateLists::TYPE, array( self::class, 'save_list' ), 10, 2 );
@@ -20,6 +21,9 @@ final class AffiliateEditor {
 				'id' => array( 'type' => 'integer', 'minimum' => 1 ),
 				'label' => array( 'type' => 'string', 'maxLength' => 80 ),
 				'title' => array( 'type' => 'string' ),
+				'image' => array( 'type' => 'string' ),
+				'brand' => array( 'type' => 'string' ),
+				'description' => array( 'type' => 'string' ),
 			) ),
 		);
 		register_rest_field( AffiliateLists::TYPE, AffiliateLists::FIELD, array(
@@ -47,9 +51,7 @@ final class AffiliateEditor {
 					's' => sanitize_text_field( $request['q'] ), 'search_columns' => array( 'post_title' ),
 					'numberposts' => 20, 'orderby' => 'title', 'order' => 'ASC',
 				) );
-				return array_map( static fn( \WP_Post $item ): array => array(
-					'id' => $item->ID, 'title' => Presentation::text( AffiliateLists::title( $item ) ),
-				), $items );
+				return array_map( array( AffiliateLists::class, 'editor_card' ), $items );
 			},
 		) );
 
@@ -86,16 +88,24 @@ final class AffiliateEditor {
 		foreach ( $entries as &$row ) {
 			$id = (int) $row['id'];
 			$item = $id ? get_post( $id ) : null;
-			$row['title'] = AffiliateLists::available_item( $item )
-				? Presentation::text( AffiliateLists::title( $item ) ) : 'Unavailable item';
+			$row += AffiliateLists::available_item( $item )
+				? AffiliateLists::editor_card( $item ) : array( 'title' => 'Unavailable item' );
 		}
 		unset( $row );
 		return $entries;
 	}
 
-	private static function script( string $asset, array $deps, array $configuration ): void {
+	private static function styles(): void {
 		$css = 'assets/item-lists.css';
 		wp_enqueue_style( 'msc-item-lists-editor', plugins_url( $css, MSC_FILE ), array(), (string) filemtime( dirname( MSC_FILE ) . '/' . $css ) );
+	}
+
+	public static function block_styles(): void {
+		if ( is_admin() && AffiliateLists::TYPE === get_current_screen()?->post_type ) { self::styles(); }
+	}
+
+	private static function script( string $asset, array $deps, array $configuration ): void {
+		self::styles();
 		$handle = 'msc-' . basename( $asset, '.js' );
 		wp_enqueue_script( $handle, plugins_url( $asset, MSC_FILE ), $deps, (string) filemtime( dirname( MSC_FILE ) . '/' . $asset ), true );
 		wp_add_inline_script( $handle, 'window.mscAffiliateEditor=' . wp_json_encode(
@@ -106,8 +116,8 @@ final class AffiliateEditor {
 	public static function list_assets(): void {
 		$post = get_post();
 		if ( ! $post || ! self::access( $post->ID, AffiliateLists::TYPE ) ) { return; }
-		self::script( 'assets/affiliate-list.js', array( 'wp-api-fetch', 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-plugins' ), array(
-			'post' => $post->ID, 'max' => AffiliateLists::MAX_ITEMS, 'field' => AffiliateLists::FIELD,
+		self::script( 'assets/affiliate-list.js', array( 'wp-api-fetch', 'wp-blocks', 'wp-block-editor', 'wp-components', 'wp-data', 'wp-element', 'wp-plugins' ), array(
+			'post' => $post->ID, 'max' => AffiliateLists::MAX_ITEMS, 'field' => AffiliateLists::FIELD, 'block' => AffiliateLists::BLOCK,
 			'itemsUrl' => admin_url( 'edit.php?post_type=' . AffiliateLists::ITEM ),
 		) );
 	}
@@ -126,44 +136,63 @@ final class AffiliateEditor {
 		}
 	}
 
+	private const PRODUCT_FIELDS = array( 'brand' => 'Brand', 'description' => 'Product description', 'features' => 'Key features' );
+
 	public static function item_box( \WP_Post $post ): void {
 		wp_nonce_field( self::NONCE . '_' . $post->ID, 'msc_affiliate_nonce' );
 		$ref = AffiliateLists::product( $post->ID );
-		$link = $ref ? AmazonCatalog::link( $ref ) : '';
-		$value = ( $ref['tag'] ?? '' ) && $link ? $link : ( $ref['asin'] ?? '' );
-		if ( $ref && '' === ( $ref['tag'] ?? '' ) && $ref['market'] !== AmazonCatalog::config()['market'] ) {
-			$value = 'https://www.' . $ref['market'] . '/dp/' . $ref['asin'];
-		}
-		$shortcode = sprintf( '[%s id="%d"]', AffiliateLists::SHORTCODE, $post->ID );
 		$catalog = AmazonCatalog::enabled();
 		$google = ImageSearch::configured();
+		$link = AmazonCatalog::link( $ref );
+		$canonical = $ref ? 'https://www.' . $ref['market'] . '/dp/' . $ref['asin'] : '';
+		$value = ! empty( $ref['tag'] ) && $link ? $link : $canonical;
+		$data = array_replace( AmazonCatalog::product_data( $ref ), $ref['details'] ?? array() );
+		$image = get_the_post_thumbnail_url( $post, 'medium' ) ?: ( $data['image'] ?? '' );
+		$shortcode = sprintf( '[%s id="%d"]', AffiliateLists::SHORTCODE, $post->ID );
 		?>
 		<div class="msc-affiliate-editor" data-msc-amazon-editor>
-			<p>Use the post title and editor for your own product name and recommendation. The featured image can provide your own artwork.</p>
 			<div class="msc-workspace-header msc-amazon-lookup">
 				<h3>Import an Amazon product</h3>
-				<p class="description">Paste an Amazon product URL to load its details automatically. Review the preview before using it.</p>
+				<label for="msc-amazon-lookup">Amazon product URL, name, or ASIN</label>
 				<div class="msc-amazon-actions">
-					<label class="screen-reader-text" for="msc-amazon-lookup">Product name, ASIN, or Amazon product URL</label>
-					<input class="regular-text" type="search" id="msc-amazon-lookup" autocomplete="off" maxlength="2048" placeholder="Paste an Amazon URL or search by product name">
-					<?php if ( $catalog ) : ?><button type="button" class="button" data-msc-amazon-search="catalog">Search Amazon</button><?php endif; ?>
-					<?php if ( $google ) : ?><button type="button" class="button" data-msc-amazon-search="google">Find listings with Google</button><?php endif; ?>
-					<a class="button" href="<?php echo esc_url( AmazonCatalog::storefront_search_url() ); ?>" target="_blank" rel="noopener" data-msc-amazon-storefront>Open Amazon search<span class="screen-reader-text"> (opens in a new tab)</span></a>
+					<input type="search" id="msc-amazon-lookup" value="<?php echo esc_attr( $value ); ?>" autocomplete="off" maxlength="2048" placeholder="Paste an Amazon product link">
+					<button type="button" class="button button-primary" data-msc-amazon-search="<?php echo $catalog ? 'catalog' : ( $google ? 'google' : 'url' ); ?>">Import product</button>
 				</div>
-				<?php if ( $google ) : ?>
-					<p class="description">Google finds Amazon listings. Open the listing to check the product and add your own description and artwork.</p>
+				<?php if ( ! $catalog && ! $google ) : ?>
+					<p class="description">Product details and photos need Creators API or the network’s Serper key. A product link still supplies the ASIN and tracking tag.</p>
 				<?php endif; ?>
-				<p class="description">You can also paste an ASIN or the full product URL below. To use an existing tracking tag, paste the full SiteStripe link.</p>
-				<?php if ( ! $catalog && current_user_can( 'manage_options' ) ) : ?><p><a href="<?php echo esc_url( AmazonCatalog::settings_url() ); ?>">Amazon Items settings</a></p><?php endif; ?>
 				<p role="status" data-msc-amazon-status></p>
 				<div class="msc-amazon-results" data-msc-amazon-results></div>
 			</div>
-			<p>
-				<label for="msc-amazon-reference"><strong>Selected product</strong></label><br>
-				<input class="regular-text" type="text" id="msc-amazon-reference" name="msc_amazon_reference" maxlength="500" value="<?php echo esc_attr( $value ); ?>" placeholder="Amazon product URL or ASIN">
-			</p>
-			<p class="description">Review the product, then save or publish this item to use it in lists and shortcodes.</p>
-			<?php if ( $link ) : ?><p><a href="<?php echo esc_url( $link ); ?>" target="_blank" rel="noopener">Open saved Amazon link</a></p><?php endif; ?>
+			<input type="hidden" id="msc-amazon-reference" name="msc_amazon_reference" value="<?php echo esc_attr( $value ); ?>">
+			<input type="hidden" name="msc_amazon_source" value="<?php echo esc_attr( $ref['source'] ?? '' ); ?>" data-msc-amazon-source>
+			<section class="msc-product-details" aria-labelledby="msc-product-details-title">
+				<h3 id="msc-product-details-title">Product details</h3>
+				<div class="msc-product-fields">
+					<div class="msc-product-art">
+						<strong>Product image</strong>
+						<img data-msc-product-image alt="Product preview" <?php if ( $image ) { echo 'src="' . esc_url( $image ) . '"'; } else { echo 'hidden'; } ?>>
+						<p class="description" data-msc-image-empty <?php if ( $image ) { echo 'hidden'; } ?>>No photo found for this listing.</p>
+					</div>
+					<div class="msc-product-data">
+						<dl>
+							<dt>Product name</dt><dd><a href="#title" data-msc-detail-display="title"><?php echo esc_html( $ref ? AffiliateLists::title( $post, $data ) : '—' ); ?></a></dd>
+							<dt>ASIN</dt><dd data-msc-detail-display="asin"><?php echo esc_html( $ref['asin'] ?? '—' ); ?></dd>
+							<dt>Marketplace</dt><dd data-msc-detail-display="market"><?php echo esc_html( $ref['market'] ?? '—' ); ?></dd>
+							<dt>Amazon link</dt><dd><a data-msc-product-link href="<?php echo esc_url( $link ?: $canonical ); ?>" target="_blank" rel="noopener" <?php if ( ! $canonical ) { echo 'hidden'; } ?>><?php echo $link ? 'Open affiliate link' : 'Open product listing'; ?></a></dd>
+						</dl>
+						<?php foreach ( self::PRODUCT_FIELDS as $field => $label ) :
+							$text = $data[ $field ] ?? '';
+							$text = is_array( $text ) ? implode( "\n", $text ) : $text;
+							?>
+							<label for="msc-item-<?php echo esc_attr( $field ); ?>"><?php echo esc_html( $label ); ?></label>
+							<textarea id="msc-item-<?php echo esc_attr( $field ); ?>" rows="<?php echo 'brand' === $field ? '1' : '3'; ?>" name="msc_amazon_details[<?php echo esc_attr( $field ); ?>]" data-msc-product-field="<?php echo esc_attr( $field ); ?>" placeholder="No <?php echo esc_attr( strtolower( $label ) ); ?> found"><?php echo esc_textarea( $text ); ?></textarea>
+							<input type="hidden" name="msc_amazon_managed[<?php echo esc_attr( $field ); ?>]" data-msc-managed="<?php echo esc_attr( $field ); ?>" value="<?php echo array_key_exists( $field, $ref['details'] ?? array() ) ? '0' : '1'; ?>">
+						<?php endforeach; ?>
+						<p class="description">Put each feature on its own line. Use the post editor for your recommendation.</p>
+					</div>
+				</div>
+			</section>
 			<p><label for="msc-item-shortcode"><strong>Article shortcode</strong></label><br>
 			<input id="msc-item-shortcode" class="regular-text code" type="text" readonly value="<?php echo esc_attr( $shortcode ); ?>">
 			<button type="button" class="button" data-msc-copy-shortcode>Copy shortcode</button></p>
@@ -193,7 +222,20 @@ final class AffiliateEditor {
 		if ( ! self::valid_save( $post ) || ! is_string( $raw ) ) { return; }
 		$input = trim( wp_unslash( $raw ) );
 		$ref = '' === $input ? array() : AmazonCatalog::reference( $input );
-		if ( null === $ref || ! AffiliateLists::save_product( $post, $ref ) ) { self::save_error(); }
+		if ( null === $ref ) { self::save_error(); return; }
+		if ( $ref ) {
+			if ( 'google' === ( $_POST['msc_amazon_source'] ?? '' ) ) { $ref['source'] = 'google'; }
+			$values = is_array( $_POST['msc_amazon_details'] ?? null ) ? wp_unslash( $_POST['msc_amazon_details'] ) : array();
+			$managed = is_array( $_POST['msc_amazon_managed'] ?? null ) ? $_POST['msc_amazon_managed'] : array();
+			foreach ( array_keys( self::PRODUCT_FIELDS ) as $field ) {
+				if ( '0' !== ( $managed[ $field ] ?? '' ) || ! is_string( $values[ $field ] ?? null ) ) { continue; }
+				$text = mb_substr( sanitize_textarea_field( $values[ $field ] ), 0, 2000 );
+				$ref['details'][ $field ] = 'features' === $field
+					? array_slice( array_values( array_filter( array_map( 'trim', explode( "\n", $text ) ) ) ), 0, 5 )
+					: ( 'brand' === $field ? mb_substr( sanitize_text_field( $text ), 0, 150 ) : $text );
+			}
+		}
+		if ( ! AffiliateLists::save_product( $post, $ref ) ) { self::save_error(); }
 	}
 
 	public static function save_list( int $post_id, \WP_Post $post ): void {

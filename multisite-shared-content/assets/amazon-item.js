@@ -2,136 +2,133 @@
     const editor = document.querySelector('[data-msc-amazon-editor]');
     if (!editor) return;
 
-    const search = editor.querySelector('#msc-amazon-lookup');
-    const triggers = [...editor.querySelectorAll('[data-msc-amazon-search]')];
-    const storefront = editor.querySelector('[data-msc-amazon-storefront]');
-    const storefrontUrl = new URL(storefront.href);
+    const input = editor.querySelector('#msc-amazon-lookup');
+    const button = editor.querySelector('[data-msc-amazon-search]');
+    const reference = editor.querySelector('#msc-amazon-reference');
+    const source = editor.querySelector('[data-msc-amazon-source]');
+    const title = document.getElementById('title');
     const results = editor.querySelector('[data-msc-amazon-results]');
     const status = editor.querySelector('[data-msc-amazon-status]');
-    const reference = editor.querySelector('#msc-amazon-reference');
-    const postTitle = document.getElementById('title');
-    let importTimer;
-    let requestVersion = 0;
-    const shortcode = editor.querySelector('#msc-item-shortcode');
-    const copyStatus = editor.querySelector('[data-msc-copy-status]');
+    const image = editor.querySelector('[data-msc-product-image]');
+    const noImage = editor.querySelector('[data-msc-image-empty]');
+    const link = editor.querySelector('[data-msc-product-link]');
+    const fields = [...editor.querySelectorAll('[data-msc-product-field]')];
+    let timer;
+    let request;
 
-    function element(tag, value, className) {
-        const node = document.createElement(tag);
-        if (value) node.textContent = value;
-        if (className) node.className = className;
-        return node;
+    function managed(field) {
+        return editor.querySelector('[data-msc-managed="' + field.dataset.mscProductField + '"]');
     }
 
-    function preview(item) {
-        const card = element('article', '', 'msc-amazon-preview');
-        if (item.image) {
-            const image = element('img');
-            image.src = item.image;
-            image.alt = '';
-            card.append(image);
+    function setDetails(item) {
+        const previousAsin = editor.querySelector('[data-msc-detail-display="asin"]').textContent;
+        const newProduct = previousAsin !== item.asin;
+        reference.value = item.reference || item.asin;
+        source.value = item.source || '';
+        const importedTitle = item.title || 'Amazon product ' + item.asin;
+        if (title && (!title.value.trim() || title.value === 'Amazon product ' + previousAsin)) {
+            title.value = item.draftTitle || importedTitle;
+            title.dispatchEvent(new Event('input', { bubbles: true }));
         }
-        const content = element('div');
-        content.append(element('h4', item.title), element('p', [item.brand, item.asin].filter(Boolean).join(' · '), 'description'));
-        if (item.description) content.append(element('p', item.description));
-        if (item.features.length) {
-            const list = element('ul');
-            item.features.forEach(feature => list.append(element('li', feature)));
-            content.append(list);
-        }
-        const select = element('button', 'Use this product', 'button');
-        select.type = 'button';
-        select.addEventListener('click', () => {
-            reference.value = item.reference || item.asin;
-            if (postTitle && !postTitle.value.trim() && item.draftTitle) {
-                postTitle.value = item.draftTitle;
-                postTitle.dispatchEvent(new Event('input', { bubbles: true }));
-            }
-            status.textContent = item.title + ' selected. Save or publish the item to confirm.';
-            reference.focus();
+        Object.entries({ title: importedTitle, asin: item.asin, market: item.market }).forEach(([key, value]) => {
+            editor.querySelector('[data-msc-detail-display="' + key + '"]').textContent = value || '—';
         });
-        const actions = element('div', '', 'msc-amazon-actions');
-        actions.append(select);
-        if (item.link) {
-            const link = element('a', 'View Amazon listing', 'button');
-            link.href = item.link;
-            link.target = '_blank';
-            link.rel = 'noopener';
-            actions.append(link);
-        }
-        if (item.source === 'google') {
-            content.append(element('p', 'Google listing preview. Add your own featured image for the published card.', 'description'));
-        }
-        if (item.affiliate === false) {
-            content.append(element('p', 'Add a site Associates tag or use a full SiteStripe link for the affiliate button.', 'description'));
-        }
-        content.append(actions);
-        card.append(content);
-        return card;
+        fields.forEach(field => {
+            const mode = managed(field);
+            if (mode.value === '0' && !newProduct) return;
+            const value = item[field.dataset.mscProductField];
+            field.value = Array.isArray(value) ? value.join('\n') : (value || '');
+            mode.value = '1';
+        });
+        if (item.image) image.src = item.image;
+        else image.removeAttribute('src');
+        image.hidden = !item.image;
+        noImage.hidden = Boolean(item.image);
+        if (item.link) link.href = item.link;
+        link.hidden = !item.link;
+        link.textContent = item.affiliate ? 'Open affiliate link' : 'Open product listing';
+        const message = [item.notice];
+        if (!item.image) message.push('No photo found for this listing.');
+        if (item.affiliate === false) message.push('Set an Associates tag or paste a SiteStripe link to enable the affiliate button.');
+        message.push('Review the product details, then save or publish.');
+        status.textContent = message.filter(Boolean).join(' ');
+        results.replaceChildren();
+    }
+
+    function showResults(items) {
+        const list = document.createElement('ul');
+        items.forEach(item => {
+            const row = document.createElement('li');
+            const select = document.createElement('button');
+            select.type = 'button';
+            select.className = 'button';
+            select.textContent = item.title + ' · ' + item.asin;
+            select.addEventListener('click', () => {
+                input.value = item.link;
+                lookup();
+            });
+            row.append(select);
+            list.append(row);
+        });
+        results.replaceChildren(list);
+        status.textContent = items.length ? 'Choose a product to fill its details.' : 'No matching listings. Try pasting the product page URL.';
     }
 
     function isUrl(value) {
         return /^https?:\/\//i.test(value);
     }
 
-    async function lookup(source) {
-        window.clearTimeout(importTimer);
-        const query = search.value.trim();
+    async function lookup() {
+        window.clearTimeout(timer);
+        const query = input.value.trim();
         if (query.length < 2) {
-            status.textContent = 'Enter an Amazon URL, product name, or ASIN.';
-            search.focus();
+            status.textContent = 'Paste an Amazon product link or enter a product name.';
+            input.focus();
             return;
         }
-        if (isUrl(query)) source = 'url';
-        const version = ++requestVersion;
-        triggers.forEach(button => { button.disabled = true; });
+        request?.abort();
+        const pending = new AbortController();
+        request = pending;
+        const kind = isUrl(query) ? 'url' : button.dataset.mscAmazonSearch;
+        button.disabled = true;
         results.replaceChildren();
-        status.textContent = source === 'url' ? 'Loading the product…' : 'Looking up products…';
+        status.textContent = 'Looking up the product…';
         try {
             const items = await window.wp.apiFetch({
                 path: '/msc/v1/affiliate-items/amazon',
                 method: 'POST',
-                data: { post: window.mscAffiliateEditor.post, query, source },
+                signal: pending.signal,
+                data: { post: window.mscAffiliateEditor.post, query, source: kind },
             });
-            if (version !== requestVersion) return;
-            results.append(...items.map(preview));
-            if (items[0]?.source === 'link') {
-                status.textContent = 'Product link found. Enable Creators API or Google lookup to load more details.';
-            } else {
-                status.textContent = items.length ? 'Review the results and choose the product to use.' : 'No matching listings. Try another search or open Amazon.';
-            }
+            if (pending.signal.aborted) return;
+            if (kind === 'url' && items.length === 1) setDetails(items[0]);
+            else showResults(items);
         } catch (error) {
-            if (version === requestVersion) status.textContent = error.message || 'Amazon lookup failed.';
+            if (!pending.signal.aborted) status.textContent = error.message || 'Product lookup failed.';
         } finally {
-            if (version === requestVersion) triggers.forEach(button => { button.disabled = false; });
+            if (request === pending) button.disabled = false;
         }
     }
 
-    function updateStorefront() {
-        const query = search.value.trim();
-        if (query) storefrontUrl.searchParams.set('k', query);
-        else storefrontUrl.searchParams.delete('k');
-        storefront.href = storefrontUrl.href;
-    }
-
-    search.addEventListener('input', () => {
-        updateStorefront();
-        window.clearTimeout(importTimer);
-        requestVersion++;
+    input.addEventListener('input', () => {
+        request?.abort();
+        window.clearTimeout(timer);
         results.replaceChildren();
+        button.disabled = false;
         status.textContent = '';
-        triggers.forEach(button => { button.disabled = false; });
-        if (isUrl(search.value.trim())) importTimer = window.setTimeout(() => lookup('url'), 350);
+        if (isUrl(input.value.trim())) timer = window.setTimeout(lookup, 350);
     });
-    updateStorefront();
-    triggers.forEach(trigger => trigger.addEventListener('click', () => lookup(trigger.dataset.mscAmazonSearch)));
-    search.addEventListener('keydown', event => {
+    input.addEventListener('keydown', event => {
         if (event.key !== 'Enter' || event.isComposing) return;
         event.preventDefault();
-        if (isUrl(search.value.trim())) lookup('url');
-        else if (triggers.length && !triggers[0].disabled) lookup(triggers[0].dataset.mscAmazonSearch);
-        else if (!triggers.length) storefront.click();
+        lookup();
     });
+    button.addEventListener('click', lookup);
+    fields.forEach(field => field.addEventListener('input', () => { managed(field).value = '0'; }));
+
     editor.querySelector('[data-msc-copy-shortcode]').addEventListener('click', async () => {
+        const shortcode = editor.querySelector('#msc-item-shortcode');
+        const copyStatus = editor.querySelector('[data-msc-copy-status]');
         try {
             await navigator.clipboard.writeText(shortcode.value);
             copyStatus.textContent = 'Shortcode copied.';

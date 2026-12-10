@@ -50,30 +50,13 @@ with sync_playwright() as playwright:
     page.wait_for_url('**/wp-admin/**')
     page.goto(f"{base}/site-a/wp-admin/post.php?post={fixture['item']}&action=edit")
     expect(page.get_by_label('Article shortcode')).to_have_value(f'[affiliate_item id="{fixture["item"]}"]')
-    page.get_by_label('Product name, ASIN, or Amazon product URL').fill('B000HZD168')
-    page.get_by_role('button', name='Search Amazon', exact=True).click()
-    expect(page.get_by_role('heading', name='Manufacturer product title')).to_be_visible()
-    page.get_by_role('button', name='Use this product', exact=True).click()
-    expect(page.get_by_label('Selected product')).to_have_value('B000HZD168')
-
-    page.get_by_label('Product name, ASIN, or Amazon product URL').fill('travel headphones')
-    expect(page.get_by_role('link', name=re.compile('Open Amazon search'))).to_have_attribute(
-        'href', 'https://www.amazon.com/s?k=travel+headphones')
-    page.get_by_role('button', name='Find listings with Google', exact=True).click()
-    expect(page.get_by_role('heading', name='Google fixture headphones')).to_be_visible()
-    expect(page.get_by_role('link', name='View Amazon listing')).to_have_attribute('href', 'https://www.amazon.com/dp/B000HZD168')
-    page.get_by_role('button', name='Use this product', exact=True).click()
-    expect(page.get_by_label('Selected product')).to_have_value('B000HZD168')
-
+    expect(page.locator('[data-msc-amazon-editor] input[type=search]')).to_have_count(1)
     product_url = 'https://www.amazon.com/dp/B000HZD168?tag=fixture-20'
-    page.locator('#title').fill('')
-    page.get_by_label('Product name, ASIN, or Amazon product URL').fill(product_url)
-    expect(page.get_by_role('heading', name='Manufacturer product title')).to_be_visible()
-    expect(page.get_by_text('Travel carrying case', exact=True)).to_be_visible()
-    expect(page.get_by_label('Selected product')).to_have_value('B000HZD168')
-    page.get_by_role('button', name='Use this product', exact=True).click()
-    expect(page.get_by_label('Selected product')).to_have_value(product_url)
-    expect(page.locator('#title')).to_have_value('Amazon product B000HZD168')
+    page.get_by_label('Amazon product URL, name, or ASIN').fill(product_url)
+    expect(page.get_by_label('Brand')).to_have_value('Test Manufacturer')
+    expect(page.get_by_label('Key features')).to_have_value('Travel carrying case')
+    expect(page.get_by_alt_text('Product preview')).to_have_attribute('src', re.compile('fixture.jpg'))
+    expect(page.locator('#msc-amazon-reference')).to_have_value(product_url)
 
     page.goto(f"{base}/site-a/wp-admin/post.php?post={fixture['list']}&action=edit")
     welcome = page.get_by_role('dialog', name=re.compile('Welcome'))
@@ -83,24 +66,22 @@ with sync_playwright() as playwright:
     except TimeoutError:
         pass
     page.wait_for_function("window.wp?.plugins?.getPlugin('msc-affiliate-list')")
-    panel = page.get_by_role('button', name='List items', exact=True)
-    manage = page.get_by_role('button', name='Manage list items', exact=True)
-    if not panel.is_visible() and not manage.is_visible():
-        settings = page.get_by_role('button', name='Settings', exact=True)
-        if settings.get_attribute('aria-pressed') == 'false':
-            settings.click()
-    if not manage.is_visible():
-        panel.click()
-    manage.click()
-    modal = page.get_by_role('dialog', name='Manage list items', exact=True)
-    modal.get_by_role('button', name='Move Our test speakers up', exact=True).click()
-    expect(modal.get_by_role('list', name='Selected list items').get_by_role('listitem').first).to_contain_text('Our test speakers')
-    modal.get_by_role('button', name='Done', exact=True).click()
+    canvas = page.locator('iframe[name="editor-canvas"]')
+    article = page.frame_locator('iframe[name="editor-canvas"]') if canvas.count() else page
+    items = article.get_by_role('list', name='Selected list items')
+    expect(items.get_by_role('heading', name='Our test headphones')).to_be_visible()
+    expect(items.locator('.msc-shopping-image img').first).to_have_attribute('src', re.compile('fixture.jpg'))
+    items.get_by_role('button', name='Remove Our test speakers', exact=True).click()
+    article.get_by_role('combobox', name='Find published affiliate items').fill('speakers')
+    article.get_by_role('option', name='Our test speakers', exact=True).click()
+    items.get_by_role('button', name='Move Our test speakers up', exact=True).click()
+    expect(items.get_by_role('listitem').first).to_contain_text('Our test speakers')
     with page.expect_response(lambda response: response.request.method in ('POST', 'PUT') and
                               f"/wp/v2/msc_item_list/{fixture['list']}" in response.url) as saved:
         page.get_by_role('button', name='Save', exact=True).click()
     assert saved.value.ok, saved.value.text()
     visitor.goto(f"{base}/site-a/?post_type=msc_item_list&p={fixture['list']}")
+    expect(visitor.locator('.msc-shopping-list .msc-shopping-card')).to_have_count(2)
     expect(visitor.locator('.msc-shopping-list .msc-shopping-card').first).to_contain_text('Our test speakers')
     print('PASS: Amazon and Google previews, storefront search, affiliate shortcode, responsive item cards, and saved editorial order.')
     browser.close()

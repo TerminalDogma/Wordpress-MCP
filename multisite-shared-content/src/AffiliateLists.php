@@ -6,6 +6,7 @@ final class AffiliateLists {
 	public const TYPE = 'msc_item_list';
 	public const ITEM = 'msc_affiliate_item';
 	public const FIELD = 'msc_item_list_entries';
+	public const BLOCK = 'msc/affiliate-items';
 	public const SHORTCODE = 'affiliate_item';
 	public const MAX_ITEMS = 30;
 	private const ENTRIES = '_msc_item_list_entries';
@@ -29,6 +30,7 @@ final class AffiliateLists {
 			'rewrite' => array( 'slug' => 'item-lists', 'with_front' => false ), 'menu_icon' => 'dashicons-list-view',
 			'capability_type' => 'post', 'map_meta_cap' => true, 'capabilities' => array( 'edit_posts' => Permissions::EDITOR ),
 			'supports' => array( 'title', 'editor', 'excerpt', 'thumbnail', 'author', 'revisions' ),
+			'template' => array( array( 'core/paragraph', array( 'placeholder' => 'Write the introduction…' ) ), array( self::BLOCK ) ),
 		) );
 		register_post_type( self::ITEM, array(
 			'labels' => array( 'name' => 'Affiliate Items', 'singular_name' => 'Affiliate Item', 'add_new_item' => 'Add Affiliate Item', 'edit_item' => 'Edit Affiliate Item' ),
@@ -36,6 +38,10 @@ final class AffiliateLists {
 			'has_archive' => false, 'rewrite' => false, 'capability_type' => 'post', 'map_meta_cap' => true,
 			'capabilities' => array( 'edit_posts' => Permissions::EDITOR ),
 			'supports' => array( 'title', 'editor', 'excerpt', 'thumbnail', 'revisions' ),
+		) );
+		register_block_type( self::BLOCK, array(
+			'api_version' => 3, 'uses_context' => array( 'postId' ),
+			'render_callback' => array( self::class, 'render_block' ),
 		) );
 		add_shortcode( self::SHORTCODE, array( self::class, 'shortcode' ) );
 	}
@@ -87,33 +93,29 @@ final class AffiliateLists {
 	public static function save_product( \WP_Post $post, array $reference ): bool {
 		$previous = self::product( $post->ID );
 		if ( $reference ) {
-			update_post_meta( $post->ID, self::PRODUCT, $reference );
+			update_post_meta( $post->ID, self::PRODUCT, wp_slash( $reference ) );
 		} else {
 			delete_post_meta( $post->ID, self::PRODUCT );
 		}
 		if ( self::product( $post->ID ) !== $reference ) { return false; }
 		if ( $previous !== $reference ) { wp_clear_scheduled_hook( self::REFRESH, array( $post->ID ) ); }
 		if ( self::available_item( $post ) && $reference ) {
-			self::queue_refresh( $post->ID, AmazonCatalog::cached( $reference ) ? 23 * HOUR_IN_SECONDS : 15 );
+			self::queue_refresh( $post->ID, AmazonCatalog::product_data( $reference ) ? 23 * HOUR_IN_SECONDS : 15 );
 		}
 		return true;
 	}
 
 	private static function queue_refresh( int $post_id, int $delay ): void {
 		$args = array( $post_id );
-		if ( AmazonCatalog::enabled() && ! wp_next_scheduled( self::REFRESH, $args ) ) {
+		if ( AmazonCatalog::can_refresh( self::product( $post_id ) ) && ! wp_next_scheduled( self::REFRESH, $args ) ) {
 			wp_schedule_single_event( time() + $delay, self::REFRESH, $args );
 		}
 	}
 
 	public static function refresh( int $post_id ): void {
-		if ( ! self::available_item( get_post( $post_id ) ) || ! AmazonCatalog::enabled() ) { return; }
 		$ref = self::product( $post_id );
-		$c = AmazonCatalog::config();
-		if ( ! $ref || $c['market'] !== $ref['market'] || ( $ref['tag'] && $c['tag'] !== $ref['tag'] ) ) { return; }
-
-		$result = AmazonCatalog::lookup( $ref['asin'], true );
-		$delay = is_wp_error( $result ) || ! $result ? HOUR_IN_SECONDS : 23 * HOUR_IN_SECONDS;
+		if ( ! self::available_item( get_post( $post_id ) ) || ! AmazonCatalog::can_refresh( $ref ) ) { return; }
+		$delay = AmazonCatalog::refresh_product( $ref ) ? 23 * HOUR_IN_SECONDS : HOUR_IN_SECONDS;
 		self::queue_refresh( $post_id, $delay );
 	}
 
@@ -146,11 +148,22 @@ final class AffiliateLists {
 	public static function append_list( string $content ): string {
 		if ( is_admin() || is_feed() || ! is_singular( self::TYPE ) || ! in_the_loop() || ! is_main_query()
 			|| get_the_ID() !== get_queried_object_id() || post_password_required() ) { return $content; }
-		$entries = self::entries( get_the_ID() );
-		if ( ! $entries ) { return $content; }
+		if ( has_block( self::BLOCK, get_post() ) ) { return $content; }
+		return $content . self::render_list( get_the_ID() );
+	}
+
+	public static function render_block( array $attributes, string $content, \WP_Block $block ): string {
+		$id = (int) ( $block->context['postId'] ?? get_the_ID() );
+		if ( is_feed() || self::TYPE !== get_post_type( $id ) || post_password_required( $id ) ) { return ''; }
+		return self::render_list( $id );
+	}
+
+	private static function render_list( int $post_id ): string {
+		$entries = self::entries( $post_id );
+		if ( ! $entries ) { return ''; }
 
 		$ids = array_column( $entries, 'id' );
-		if ( ! $ids ) { return $content; }
+		if ( ! $ids ) { return ''; }
 		$items = get_posts( array(
 			'post_type' => self::ITEM, 'post_status' => 'publish', 'has_password' => false,
 			'post__in' => $ids, 'posts_per_page' => self::MAX_ITEMS, 'orderby' => 'post__in',
@@ -166,31 +179,49 @@ final class AffiliateLists {
 			$cards .= '<li>' . $card['html'] . '</li>';
 			$disclose = $disclose || $card['link'];
 		}
-		return $cards ? $content . '<section class="msc-shopping-guide" aria-label="Recommended items">'
-			. ( $disclose ? self::disclosure() : '' ) . '<ol class="msc-shopping-list">' . $cards . '</ol></section>' : $content;
+		return $cards ? '<section class="msc-shopping-guide" aria-label="Recommended items">'
+			. ( $disclose ? self::disclosure() : '' ) . '<ol class="msc-shopping-list">' . $cards . '</ol></section>' : '';
 	}
 
 	public static function title( \WP_Post $item, ?array $record = null ): string {
 		$title = trim( $item->post_title );
 		$ref = self::product( $item->ID );
 		if ( '' === $title || $title === AmazonCatalog::default_title( $ref['asin'] ?? '' ) ) {
-			$record ??= AmazonCatalog::cached( $ref );
+			$record ??= AmazonCatalog::product_data( $ref );
 			return $record['title'] ?? ( $title ?: 'Amazon item' );
 		}
 		return $title;
 	}
 
+	public static function editor_card( \WP_Post $item ): array {
+		$ref = self::product( $item->ID );
+		$data = array_replace( AmazonCatalog::product_data( $ref ), $ref['details'] ?? array() );
+		return array(
+			'id' => $item->ID,
+			'title' => Presentation::text( self::title( $item, $data ) ),
+			'image' => get_the_post_thumbnail_url( $item, 'medium' ) ?: ( $data['image'] ?? '' ),
+			'brand' => $data['brand'] ?? '',
+			'description' => self::summary( $item, $data ),
+		);
+	}
+
+	private static function summary( \WP_Post $item, array $data ): string {
+		$summary = trim( wp_strip_all_tags( strip_shortcodes( $item->post_excerpt ) ) );
+		if ( '' === $summary ) { $summary = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $item->post_content ) ), 65 ); }
+		return $summary ?: ( $data['description'] ?? '' );
+	}
+
 	private static function card( \WP_Post $item, string $label = '', int $rank = 0 ): array {
 		$ref = self::product( $item->ID );
 		$link = AmazonCatalog::link( $ref );
-		$cached = $link ? AmazonCatalog::cached( $ref ) : array();
+		$cached = AmazonCatalog::product_data( $ref );
 		$link = $cached['link'] ?? $link;
-		if ( $link && ! $cached ) { self::queue_refresh( $item->ID, 15 ); }
+		if ( ! $cached ) { self::queue_refresh( $item->ID, 15 ); }
+		$cached = array_replace( $cached, $ref['details'] ?? array() );
 
 		$title = self::title( $item, $cached );
 		$brand = $cached['brand'] ?? '';
-		$summary = trim( wp_strip_all_tags( strip_shortcodes( $item->post_excerpt ) ) );
-		if ( '' === $summary ) { $summary = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $item->post_content ) ), 65 ); }
+		$summary = self::summary( $item, $cached );
 		$image = get_the_post_thumbnail( $item, 'medium', array( 'loading' => 'lazy' ) );
 		if ( ! $image && ! empty( $cached['image'] ) ) {
 			$image = '<img src="' . esc_url( $cached['image'] ) . '" loading="lazy" decoding="async" alt="' . esc_attr( $title ) . '">';
@@ -217,7 +248,8 @@ final class AffiliateLists {
 				<?php if ( $brand ) : ?><p class="msc-shopping-brand"><?php echo esc_html( $brand ); ?></p><?php endif; ?>
 				<?php if ( $summary ) : ?>
 					<p class="msc-shopping-summary"><?php echo esc_html( $summary ); ?></p>
-				<?php elseif ( ! empty( $cached['features'] ) ) : ?>
+				<?php endif; ?>
+				<?php if ( ! empty( $cached['features'] ) ) : ?>
 					<ul class="msc-shopping-features">
 						<?php foreach ( array_slice( $cached['features'], 0, 3 ) as $feature ) : ?>
 							<li><?php echo esc_html( $feature ); ?></li>

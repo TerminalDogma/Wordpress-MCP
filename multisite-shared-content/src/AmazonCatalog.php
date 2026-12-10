@@ -247,8 +247,8 @@ final class AmazonCatalog {
 	}
 
 	/** Use Google results for editorial discovery. Save the selected ASIN through the normal editor workflow. */
-	public static function web_lookup( string $input ): array|\WP_Error {
-		$market = self::config()['market'];
+	public static function web_lookup( string $input, ?string $market = null, string $name = '' ): array|\WP_Error {
+		$market ??= self::config()['market'];
 		if ( ! isset( self::MARKETS[ $market ] ) ) {
 			return new \WP_Error( 'msc_amazon_market', 'Choose an Amazon marketplace in Amazon Items settings.', array( 'status' => 409 ) );
 		}
@@ -257,7 +257,7 @@ final class AmazonCatalog {
 			return new \WP_Error( 'msc_amazon_product_url', 'Enter a product name, ASIN, or product URL from the configured marketplace.', array( 'status' => 400 ) );
 		}
 		$asin = $ref['asin'] ?? '';
-		$query = $asin ?: trim( mb_substr( $input, 0, 160 ) );
+		$query = $name ?: ( $asin ?: trim( mb_substr( $input, 0, 160 ) ) );
 		if ( '' === $query ) {
 			return new \WP_Error( 'msc_amazon_search_query', 'Enter a product name or ASIN.', array( 'status' => 400 ) );
 		}
@@ -277,6 +277,7 @@ final class AmazonCatalog {
 				'link' => 'https://www.' . $market . '/dp/' . $match['asin'],
 				'title' => is_string( $title ) && '' !== $title ? sanitize_text_field( $title ) : $match['asin'],
 				'description' => mb_substr( sanitize_text_field( $result['snippet'] ?? '' ), 0, 400 ),
+				'image' => self::image( $result['imageUrl'] ?? $result['thumbnailUrl'] ?? '' ),
 				'features' => array(),
 			);
 			if ( 6 === count( $products ) ) { break; }
@@ -309,11 +310,11 @@ final class AmazonCatalog {
 
 	private static function indexed_image( string $asin, string $market ): string {
 		try {
-			$images = ImageSearch::search( $asin . ' site:' . $market );
+			$images = ImageSearch::normalize( ImageSearch::web_results( $asin . ' site:' . $market, true ) );
 		} catch ( SourceError $error ) {
 			return '';
 		}
-		foreach ( $images['items'] as $image ) {
+		foreach ( $images as $image ) {
 			$ref = self::reference( $image['source_url'] );
 			if ( ! $ref || $asin !== $ref['asin'] || $market !== $ref['market'] ) { continue; }
 			$url = self::image( $image['url'] );
@@ -322,13 +323,57 @@ final class AmazonCatalog {
 		return '';
 	}
 
+	private static function indexed_key( array $ref ): string {
+		return 'msc_amazon_indexed_' . md5( $ref['market'] . '|' . $ref['asin'] );
+	}
+
+	public static function indexed_product( array $ref, string $name = '' ): array|\WP_Error {
+		$asin = $ref['asin'];
+		$market = $ref['market'];
+		$result = self::web_lookup( $asin, $market );
+		if ( array() === $result && $name ) {
+			$result = self::web_lookup( $asin, $market, mb_substr( $name, 0, 140 ) );
+		}
+		if ( is_wp_error( $result ) ) { return $result; }
+		$record = $result[0] ?? array();
+		$image = ( $record['image'] ?? '' ) ?: self::indexed_image( $asin, $market );
+		if ( $image ) { $record['image'] = $image; }
+		if ( $record ) { set_transient( self::indexed_key( $ref ), $record, DAY_IN_SECONDS ); }
+		return $record;
+	}
+
+	public static function product_data( array $ref ): array {
+		$catalog = self::cached( $ref );
+		if ( $catalog || empty( $ref['asin'] ) || empty( $ref['market'] ) || ! ImageSearch::configured() ) { return $catalog; }
+		$indexed = get_transient( self::indexed_key( $ref ) );
+		// Feed cards use the item's affiliate link, not the link from the search index.
+		return is_array( $indexed ) ? array_diff_key( $indexed, array( 'link' => true ) ) : array();
+	}
+
+	public static function can_refresh( array $ref ): bool {
+		$config = self::config();
+		if ( empty( $ref['asin'] ) || empty( $ref['market'] ) ) { return false; }
+		if ( self::enabled() && $config['market'] === $ref['market'] && ( ! $ref['tag'] || $config['tag'] === $ref['tag'] ) ) { return true; }
+		return 'google' === ( $ref['source'] ?? '' ) && ImageSearch::configured();
+	}
+
+	public static function refresh_product( array $ref ): bool {
+		if ( 'google' === ( $ref['source'] ?? '' ) && ImageSearch::configured() ) {
+			$result = self::indexed_product( $ref );
+		} else {
+			$result = self::lookup( $ref['asin'], true );
+		}
+		return is_array( $result ) && ! empty( $result );
+	}
+
 	public static function default_title( string $asin ): string {
 		return 'Amazon product ' . $asin;
 	}
 
 	/** Preview the exact product. Only approved references are written to the post. */
 	public static function import_url( string $input ): array|\WP_Error {
-		$url = self::resolve_product_url( $input );
+		$asin_only = self::asin( $input );
+		$url = $asin_only ? 'https://www.' . self::config()['market'] . '/dp/' . $asin_only : self::resolve_product_url( $input );
 		$ref = self::reference( $url );
 		if ( ! $ref ) {
 			return new \WP_Error( 'msc_amazon_product_url', 'Paste a full Amazon product URL or an Amazon short link that opens a product.', array( 'status' => 400 ) );
@@ -342,27 +387,32 @@ final class AmazonCatalog {
 		$reference = $ref['tag'] ? $link : $canonical;
 		$record = array();
 		$source = 'link';
+		$notes = array();
+		$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+		$name = '';
+		if ( preg_match( '#/([^/]+)/dp/#', $path, $match ) ) {
+			$name = sanitize_text_field( str_replace( '-', ' ', rawurldecode( $match[1] ) ) );
+		}
 		if ( self::enabled() && $market === $config['market'] && ( ! $ref['tag'] || $config['tag'] === $ref['tag'] ) ) {
 			$results = self::lookup( $asin );
 			if ( is_array( $results ) && $results ) {
 				$record = $results[0];
 				$source = 'catalog';
+			} elseif ( is_wp_error( $results ) ) {
+				$notes[] = $results->get_error_message();
 			}
 		}
 
-		if ( ! $record && ImageSearch::configured() && $market === $config['market'] ) {
-			$results = self::web_lookup( $asin );
-			if ( is_array( $results ) && $results ) {
-				$record = $results[0];
-				$record['image'] = self::indexed_image( $asin, $market );
+		if ( ! $record && ImageSearch::configured() ) {
+			$result = self::indexed_product( $ref, $name );
+			if ( is_array( $result ) && $result ) {
+				$record = $result;
 				$source = 'google';
+			} else {
+				$notes[] = is_wp_error( $result ) ? $result->get_error_message() : 'Google has no indexed product details for this listing.';
 			}
-		}
-
-		$path = (string) wp_parse_url( $url, PHP_URL_PATH );
-		$name = '';
-		if ( preg_match( '#^/([^/]+)/dp/#', $path, $match ) ) {
-			$name = sanitize_text_field( str_replace( '-', ' ', rawurldecode( $match[1] ) ) );
+		} elseif ( ! $record ) {
+			$notes[] = 'Product details need Creators API or the network’s Serper key.';
 		}
 		$draft_title = 'google' === $source ? ( $record['title'] ?? $name ) : $name;
 		return array( array(
@@ -370,6 +420,8 @@ final class AmazonCatalog {
 			'link' => $link ?: $canonical,
 			'reference' => $reference,
 			'source' => $source,
+			'market' => $market,
+			'notice' => implode( ' ', $notes ),
 			'draftTitle' => mb_substr( $draft_title ?: self::default_title( $asin ), 0, 180 ),
 			'affiliate' => '' !== $link,
 		) + $record + array( 'title' => $name ?: self::default_title( $asin ), 'features' => array() ) );

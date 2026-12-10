@@ -48,17 +48,17 @@ final class ImageSearch {
         set_site_transient( $cache, $result, 20 * MINUTE_IN_SECONDS ); return $result;
     }
     /** The caller checks editing permissions and scopes the web search to its catalog. */
-    public static function web_results( string $query ): array {
+    public static function web_results( string $query, bool $images = false ): array {
         if ( ! self::configured() ) {
             throw new SourceError( 'Google lookup needs the network’s Serper key under Shared Content → Image Search.', 503 );
         }
         $fingerprint = hash( 'sha256', self::key() );
-        $key = 'msc_product_search_' . hash( 'sha256', $fingerprint . '|' . $query );
+        $key = 'msc_product_search_' . hash( 'sha256', $fingerprint . '|' . $query . '|' . (int) $images );
         $cached = get_site_transient( $key );
         if ( is_array( $cached ) ) { return $cached; }
 
-        $data = self::request( 'search', array( 'q' => $query, 'num' => self::PAGE_SIZE, 'hl' => 'en' ), 'Google', $fingerprint );
-        $results = $data['organic'] ?? array();
+        $data = self::request( $images ? 'images' : 'search', array( 'q' => $query, 'num' => self::PAGE_SIZE, 'hl' => 'en' ), 'Google', $fingerprint );
+        $results = $data[ $images ? 'images' : 'organic' ] ?? array();
         if ( ! is_array( $data ) || ! is_array( $results ) || ! array_is_list( $results ) ) {
             throw new SourceError( 'Google returned unreadable results. Please retry.', 502 );
         }

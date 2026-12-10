@@ -1,7 +1,7 @@
 (() => {
     const config = window.mscAffiliateEditor;
     const { createElement: el, useEffect, useState } = window.wp.element;
-    const { Button, ComboboxControl, Modal, TextControl } = window.wp.components;
+    const { Button, ComboboxControl, TextControl } = window.wp.components;
 
     function Items({ selected, update }) {
         const [query, setQuery] = useState('');
@@ -44,7 +44,7 @@
         }
 
         return el('div', { className: 'msc-affiliate-editor' },
-            el('p', {}, 'Use the main editor for the introduction. Add published affiliate items and put them in the order you want.'),
+            el('h2', {}, 'Recommended items'),
             el(ComboboxControl, {
                 label: 'Find published affiliate items',
                 help: el('a', { href: config.itemsUrl, target: '_blank', rel: 'noopener' }, 'Open the affiliate item library'),
@@ -60,9 +60,14 @@
             el('p', { role: 'status' }, status || (selected.length === config.max ? 'This list has 30 items.' : '')),
             selected.length ? el('ol', { className: 'msc-affiliate-selections', 'aria-label': 'Selected list items' },
                 ...selected.map((item, index) => el('li', { key: item.id },
-                    el('div', { className: 'msc-affiliate-selection-title' },
-                        el('span', { className: 'msc-workspace-badge' }, String(index + 1)),
-                        el('strong', {}, item.title),
+                    el('article', { className: 'msc-shopping-card msc-inline-item-preview' + (item.image ? '' : ' msc-shopping-card--text') },
+                        item.image && el('div', { className: 'msc-shopping-image' }, el('img', { src: item.image, alt: '', loading: 'lazy' })),
+                        el('div', { className: 'msc-shopping-copy' },
+                            el('p', { className: 'msc-shopping-rank' }, String(index + 1) + (item.label ? ' · ' + item.label : '')),
+                            el('h3', { className: 'msc-shopping-title' }, item.title),
+                            item.brand && el('p', { className: 'msc-shopping-brand' }, item.brand),
+                            item.description && el('p', { className: 'msc-shopping-summary' }, item.description),
+                        ),
                     ),
                     el(TextControl, {
                         label: 'Pick label for ' + item.title,
@@ -95,24 +100,42 @@
         return;
     }
 
-    const { PluginDocumentSettingPanel } = window.wp.editor;
     const { useSelect, useDispatch } = window.wp.data;
+    const { useBlockProps } = window.wp.blockEditor;
+    const { createBlock, registerBlockType } = window.wp.blocks;
 
-    function ListPanel() {
-        const [open, setOpen] = useState(false);
+    function InlineList() {
         const selected = useSelect(select => select('core/editor').getEditedPostAttribute(config.field) || [], []);
         const { editPost } = useDispatch('core/editor');
-        const count = selected.length;
-
-        return el(PluginDocumentSettingPanel, { name: 'item-list', title: 'List items' },
-            el('p', {}, count === 1 ? '1 item selected.' : count + ' items selected.'),
-            el(Button, { variant: 'secondary', onClick: () => setOpen(true) }, 'Manage list items'),
-            open && el(Modal, { title: 'Manage list items', size: 'large', onRequestClose: () => setOpen(false) },
-                el(Items, { selected, update: entries => editPost({ [config.field]: entries }) }),
-                el(Button, { variant: 'primary', onClick: () => setOpen(false) }, 'Done'),
-            ),
+        return el('div', useBlockProps({ className: 'msc-inline-affiliate-list' }),
+            el(Items, { selected, update: entries => editPost({ [config.field]: entries }) }),
         );
     }
 
-    window.wp.plugins.registerPlugin('msc-affiliate-list', { render: ListPanel });
+    registerBlockType(config.block, {
+        apiVersion: 3,
+        title: 'Affiliate items',
+        category: 'widgets',
+        icon: 'list-view',
+        supports: { html: false, multiple: false },
+        edit: InlineList,
+        save: () => null,
+    });
+
+    function PlaceExistingList() {
+        const { useRef } = window.wp.element;
+        const checked = useRef(false);
+        const ready = useSelect(select => Number(select('core/editor').getCurrentPostId()) === config.post, []);
+        const blocks = useSelect(select => select('core/block-editor').getBlocks(), []);
+        const { insertBlocks } = useDispatch('core/block-editor');
+        useEffect(() => {
+            if (!ready || checked.current) return;
+            checked.current = true;
+            const containsList = entries => entries.some(block => block.name === config.block || containsList(block.innerBlocks || []));
+            if (!containsList(blocks)) insertBlocks([createBlock(config.block)], blocks.length, undefined, false);
+        }, [ready, blocks]);
+        return null;
+    }
+
+    window.wp.plugins.registerPlugin('msc-affiliate-list', { render: PlaceExistingList });
 })();
