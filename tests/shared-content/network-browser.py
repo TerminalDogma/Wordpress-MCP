@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 from urllib.parse import urlparse, parse_qs
-from playwright.async_api import async_playwright
+from playwright.async_api import async_playwright, expect
 
 root = Path(__file__).resolve().parents[2]
 if os.environ.get('MSC_DISPOSABLE_TESTS') != '1':
@@ -52,7 +52,7 @@ async def main():
             links = await page.locator('.catalog-navigation a').all_text_contents()
             assert links[:-1] == types + ['Upcoming Releases'], (key, links)
             await page.locator('.primary-nav a').nth(1).click()
-            assert await page.locator('.archive-heading h1').count() == 1
+            await expect(page.locator('.archive-heading h1')).to_be_visible()
             await page.goto(base + '/site-' + key + '/release-calendar/')
             assert await page.locator('.calendar-event').count() > 0
             assert not await page.locator('.calendar-event.type-msc_person').count()
@@ -65,7 +65,7 @@ async def main():
                 assert 'Episodes' in await page.locator('select[name=release_type]').inner_text()
             if key in ('c', 'd'):
                 await page.locator('.calendar-event').first.click()
-                assert await page.locator('.kind-msc_game h1').count() == 1
+                await expect(page.locator('.kind-msc_game h1')).to_be_visible()
                 assert await page.locator('.release-table tbody tr').count() >= 1
                 if key == 'd': assert 'PC (Microsoft Windows)' not in await page.locator('.story-section').inner_text()
                 await page.goto(base + '/site-' + key + '/release-calendar/')
