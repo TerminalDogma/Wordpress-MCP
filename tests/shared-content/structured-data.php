@@ -91,4 +91,15 @@ $memoizer->clear();
 $graph = YoastSEO()->meta->for_post( $movie_post )->schema['@graph'];
 $movie_nodes = array_filter( $graph, static fn( $node ) => in_array( 'Movie', (array) ( $node['@type'] ?? array() ), true ) );
 check_schema( 1 === count( $movie_nodes ), 'Yoast includes the movie data once in its graph.' );
+// Simulate an override saved before the visual editor was installed.
+$legacy = json_decode( schema_request( 'GET', $article )->get_data()['generated'] );
+$legacy->{'@graph'}[] = (object) array(
+	'@type' => 'Thing',
+	'name' => 'Related editorial record',
+	'additionalProperty' => array(
+		(object) array( 'name' => 'Exact identifier', 'value' => 9007199254740993 ),
+		(object) array( 'name' => 'Enabled', 'value' => true ),
+	),
+);
+check_schema( 200 === schema_request( 'PUT', $article, wp_json_encode( $legacy ) )->get_status(), 'A legacy override is available for the visual editor browser test.' );
 WP_CLI::log( 'SCHEMA_BROWSER_ARTICLE=' . $article );

@@ -1,0 +1,79 @@
+.msc-schema-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 12px 0;
+}
+
+.msc-schema-actions [hidden] {
+    display: none;
+}
+
+.msc-schema-record {
+    margin: 10px 0;
+    border: 1px solid #c3c4c7;
+    border-radius: 4px;
+}
+
+.msc-schema-group > summary,
+.msc-schema-add-field > summary,
+.msc-schema-technical > summary {
+    cursor: pointer;
+    padding: 8px 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.msc-schema-record > summary,
+.msc-schema-record > .msc-schema-fields,
+.msc-schema-record > button {
+    margin: 0 12px;
+}
+
+.msc-schema-record > button {
+    margin-bottom: 12px;
+}
+
+.msc-schema-field {
+    display: grid;
+    grid-template-columns: minmax(110px, 1fr) minmax(0, 3fr) auto;
+    align-items: start;
+    gap: 8px 14px;
+    padding: 8px 0;
+    border-top: 1px solid #dcdcde;
+    overflow-wrap: anywhere;
+}
+
+.msc-schema-field > label {
+    font-weight: 600;
+}
+
+.msc-schema-field > span {
+    white-space: pre-wrap;
+}
+
+.msc-schema-field > textarea,
+.msc-schema-field > input:not([type="checkbox"]) {
+    width: 100%;
+}
+
+.msc-schema-nested {
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.msc-schema-technical {
+    color: #50575e;
+}
+
+@media (max-width: 600px) {
+    .msc-schema-field {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .msc-schema-field > span,
+    .msc-schema-field > input:not([type="checkbox"]),
+    .msc-schema-field > textarea {
+        grid-column: 1 / -1;
+    }
+}
