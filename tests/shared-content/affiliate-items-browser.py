@@ -46,6 +46,20 @@ with sync_playwright() as playwright:
     expect(cards.first.locator('.msc-shopping-tradeoffs')).to_have_count(0)
     expect(cards.first).to_have_attribute('data-profile', 'headphones')
     expect(cards.first.locator('.msc-shopping-specs')).to_contain_text('Up to 30 hours')
+    review_link = cards.first.get_by_role('link', name=re.compile('Read our review'))
+    expect(review_link).to_have_attribute('href', fixture['review_url'])
+    expect(review_link).to_contain_text('8.5/10')
+    graphs = [json.loads(script) for script in visitor.locator('script[type="application/ld+json"]').all_text_contents()]
+    products = [node for graph in graphs for node in graph.get('@graph', []) if node.get('@type') == 'Product']
+    assert len(products) == 2
+    assert any(product.get('review', {}).get('@id') == fixture['review_url'] + '#product-review' for product in products)
+    review_response = visitor.goto(fixture['review_url'])
+    assert review_response.ok
+    expect(visitor.get_by_role('heading', name='Travel Headphones Hardware Review')).to_be_visible()
+    graphs = [json.loads(script) for script in visitor.locator('script[type="application/ld+json"]').all_text_contents()]
+    reviews = [node for graph in graphs for node in graph.get('@graph', []) if node.get('@type') == 'Review']
+    assert len(reviews) == 1 and reviews[0]['reviewRating']['ratingValue'] == 8.5
+    visitor.goto(f"{base}/site-a/?post_type=msc_item_list&p={fixture['list']}")
     expect(cards.first.get_by_role('link', name='Check on Amazon · Our test headphones')).to_be_visible()
     card_box = cards.first.bounding_box()
     assert card_box['x'] + card_box['width'] <= 390
@@ -63,7 +77,11 @@ with sync_playwright() as playwright:
     page.wait_for_url('**/wp-admin/**')
     page.goto(f"{base}/site-a/wp-admin/post.php?post={fixture['item']}&action=edit")
     expect(page.get_by_label('Article shortcode')).to_have_value(f'[affiliate_item id="{fixture["item"]}"]')
-    expect(page.locator('[data-msc-amazon-editor] input[type=search]')).to_have_count(1)
+    expect(page.locator('.msc-amazon-lookup input[type=search]')).to_have_count(1)
+    review_search = page.get_by_role('searchbox', name='Find a published review')
+    review_search.fill('Travel Headphones')
+    page.get_by_role('button', name='Travel Headphones Hardware Review', exact=True).click()
+    expect(page.locator('input[name="msc_affiliate_review"]')).to_have_value(str(fixture['review']))
     product_url = 'https://www.amazon.com/dp/B000HZD168?tag=fixture-20'
     page.get_by_label('Amazon product URL, name, or ASIN').fill(product_url)
     expect(page.get_by_label('Brand')).to_have_value('Test Manufacturer')
@@ -111,6 +129,7 @@ with sync_playwright() as playwright:
     items = article.get_by_role('list', name='Selected list items')
     expect(items.get_by_role('heading', name='Our test headphones')).to_be_visible()
     check_editorial(items.locator('.msc-shopping-card').first)
+    expect(items.locator('.msc-shopping-review').first).to_contain_text('8.5/10')
     expect(items.locator('.msc-shopping-specs').first).to_contain_text('Up to 30 hours')
     expect(items.locator('.msc-shopping-image img').first).to_have_attribute('src', re.compile('fixture.jpg'))
     items.get_by_role('button', name='Remove Our test speakers', exact=True).click()

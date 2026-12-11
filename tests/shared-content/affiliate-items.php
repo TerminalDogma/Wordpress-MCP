@@ -1,6 +1,6 @@
 <?php
 /** Exercise Amazon request shapes and a real WordPress editorial save without live credentials. */
-use MSC\{AffiliateCardProfiles, AffiliateLists, AmazonCatalog, ImageSearch};
+use MSC\{AffiliateCardProfiles, AffiliateLists, AffiliateSchema, AmazonCatalog, ImageSearch, Reviews};
 
 if ( '1' !== getenv( 'MSC_DISPOSABLE_TESTS' ) || ! is_super_admin() ) {
 	throw new RuntimeException( 'Use a disposable network with a super administrator.' );
@@ -190,6 +190,32 @@ for ( $attempt = 0; $attempt < 2; ++$attempt ) {
 	affiliate_check( 1 === substr_count( $body, 'aria-label="Recommended items"' ), 'Each content render shows the product list once, even with a nested duplicate block.' );
 }
 $GLOBALS['post'] = $previous_post;
+$hardware_review = wp_insert_post( array(
+	'post_type' => 'msc_review', 'post_title' => 'Travel Headphones Hardware Review', 'post_status' => 'publish',
+	'post_author' => $admin, 'post_content' => 'An editorial test of fit, playback and travel use.',
+	'meta_input' => array( '_msc_review_score' => '8.5', '_msc_review_verdict' => 'Comfortable on long trips.',
+		'_msc_review_pros' => "Good battery life\nFolds flat", '_msc_review_cons' => 'Bulky case' ),
+) );
+update_field( 'field_msc_review_item', $item, $hardware_review );
+affiliate_check( 'affiliate:' . $item === get_post_meta( $hardware_review, '_msc_review_item', true )
+	&& $item === (int) get_field( 'field_msc_review_item', $hardware_review ), 'ACF saves and reloads a hardware product as the review subject.' );
+affiliate_check( Reviews::affiliate_review( $item )?->ID === $hardware_review, 'Cards find the published hardware review automatically.' );
+affiliate_check( ! Reviews::set_selected_review( $item, $story ), 'An ordinary post cannot be selected as a Review.' );
+affiliate_check( Reviews::set_selected_review( $other, $hardware_review ), 'A related published review can be selected manually.' );
+$related = AffiliateLists::editor_card( get_post( $other ) )['review'];
+affiliate_check( $related['url'] === get_permalink( $hardware_review ) && '' === $related['score'], 'A related review links without assigning a score to another product.' );
+affiliate_check( Reviews::set_selected_review( $other, 0 ), 'The manual review can be cleared.' );
+$hardware_schema = array_column( AffiliateSchema::nodes( get_post( $hardware_review ) ), null, '@type' );
+affiliate_check( 'B000HZD168' === $hardware_schema['Product']['asin'] && 8.5 === $hardware_schema['Review']['reviewRating']['ratingValue']
+	&& 2 === count( $hardware_schema['Review']['positiveNotes']['itemListElement'] )
+	&& $hardware_schema['Product']['@id'] === $hardware_schema['Review']['itemReviewed']['@id'], 'Hardware review schema describes the product, review score, and pros.' );
+$list_nodes = AffiliateSchema::nodes( get_post( $duplicate_list ) );
+$of_type = static fn( array $nodes, string $type ): array => array_values( array_filter( $nodes, static fn( $node ) => $type === $node['@type'] ) );
+$list_node = $of_type( $list_nodes, 'ItemList' )[0];
+affiliate_check( 2 === $list_node['numberOfItems'] && array( 1, 2 ) === array_column( $list_node['itemListElement'], 'position' )
+	&& 2 === count( $of_type( $list_nodes, 'Product' ) ), 'The structured list contains each displayed product once in order.' );
+affiliate_check( 1 === count( $of_type( AffiliateSchema::nodes( get_post( $story ) ), 'Product' ) ), 'An affiliate shortcode supplies Product data on an ordinary article.' );
+
 WP_CLI::log( 'AFFILIATE_FIXTURE=' . wp_json_encode( array(
-	'list' => $list, 'story' => $story, 'item' => $item, 'other' => $other, 'duplicate_list' => $duplicate_list,
+	'list' => $list, 'story' => $story, 'item' => $item, 'other' => $other, 'duplicate_list' => $duplicate_list, 'review' => $hardware_review, 'review_url' => get_permalink( $hardware_review ),
 ) ) );
