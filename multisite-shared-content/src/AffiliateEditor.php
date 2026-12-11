@@ -127,6 +127,7 @@ final class AffiliateEditor {
 		if ( ! $post || ! self::access( $post->ID, AffiliateLists::TYPE ) ) { return; }
 		self::script( 'assets/affiliate-list.js', array( 'wp-api-fetch', 'wp-blocks', 'wp-block-editor', 'wp-components', 'wp-data', 'wp-element', 'wp-plugins' ), array(
 			'post' => $post->ID, 'max' => AffiliateLists::MAX_ITEMS, 'field' => AffiliateLists::FIELD, 'block' => AffiliateLists::BLOCK,
+			'insertIntoExisting' => '' !== trim( $post->post_content ) && ! has_block( AffiliateLists::BLOCK, $post ),
 			'itemsUrl' => admin_url( 'edit.php?post_type=' . AffiliateLists::ITEM ),
 		) );
 	}

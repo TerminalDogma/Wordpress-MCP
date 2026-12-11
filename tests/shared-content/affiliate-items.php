@@ -172,4 +172,24 @@ affiliate_check( 3 === count( $calls ), 'Rendering uses the product cache withou
 
 wp_set_current_user( $admin );
 $story = wp_insert_post( array( 'post_title' => 'Affiliate shortcode fixture', 'post_content' => $shortcode, 'post_status' => 'publish' ) );
-WP_CLI::log( 'AFFILIATE_FIXTURE=' . wp_json_encode( array( 'list' => $list, 'story' => $story, 'item' => $item, 'other' => $other ) ) );
+$items_block = '<!-- wp:' . AffiliateLists::BLOCK . ' /-->';
+$duplicate_body = '<!-- wp:paragraph --><p>Intro stays above the list.</p><!-- /wp:paragraph -->'
+	. $items_block
+	. '<!-- wp:group --><div class="wp-block-group">' . $items_block . '</div><!-- /wp:group -->'
+	. '<!-- wp:paragraph --><p>The closing paragraph stays below the list.</p><!-- /wp:paragraph -->';
+$duplicate_list = wp_insert_post( array(
+	'post_type' => AffiliateLists::TYPE, 'post_title' => 'Repeated Item List blocks',
+	'post_content' => $duplicate_body, 'post_status' => 'publish',
+) );
+add_post_meta( $duplicate_list, '_msc_item_list_entries', array( ...$selection, array( 'id' => $item, 'label' => 'Later duplicate' ) ) );
+affiliate_check( $selection === AffiliateLists::entries( $duplicate_list ), 'Older repeated item IDs preserve the first label and position.' );
+$previous_post = $GLOBALS['post'] ?? null;
+$GLOBALS['post'] = get_post( $duplicate_list );
+for ( $attempt = 0; $attempt < 2; ++$attempt ) {
+	$body = apply_filters( 'the_content', $duplicate_body );
+	affiliate_check( 1 === substr_count( $body, 'aria-label="Recommended items"' ), 'Each content render shows the product list once, even with a nested duplicate block.' );
+}
+$GLOBALS['post'] = $previous_post;
+WP_CLI::log( 'AFFILIATE_FIXTURE=' . wp_json_encode( array(
+	'list' => $list, 'story' => $story, 'item' => $item, 'other' => $other, 'duplicate_list' => $duplicate_list,
+) ) );

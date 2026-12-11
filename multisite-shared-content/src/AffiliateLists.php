@@ -14,6 +14,9 @@ final class AffiliateLists {
 	private const EDITORIAL = '_msc_affiliate_editorial';
 	private const REFRESH = 'msc_refresh_affiliate_item';
 
+	/** One entry per active the_content filter, including nested renders. */
+	private static array $content_renders = array();
+
 	public static function boot(): void {
 		AmazonCatalog::boot();
 		AffiliateEditor::boot();
@@ -21,6 +24,7 @@ final class AffiliateLists {
 		add_action( 'init', array( self::class, 'rewrites' ), 25 );
 		add_action( self::REFRESH, array( self::class, 'refresh' ) );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'assets' ) );
+		add_filter( 'the_content', array( self::class, 'start_content_render' ), 8 );
 		add_filter( 'the_content', array( self::class, 'append_list' ), 22 );
 	}
 
@@ -55,7 +59,15 @@ final class AffiliateLists {
 
 	public static function entries( int $post_id ): array {
 		$value = get_post_meta( $post_id, self::ENTRIES, true );
-		return is_array( $value ) ? $value : array();
+		if ( ! is_array( $value ) ) { return array(); }
+		$entries = array();
+		foreach ( $value as $entry ) {
+			$id = $entry['id'] ?? null;
+			if ( is_int( $id ) && $id > 0 && ! isset( $entries[ $id ] ) ) {
+				$entries[ $id ] = array( 'id' => $id, 'label' => is_string( $entry['label'] ?? null ) ? $entry['label'] : '' );
+			}
+		}
+		return array_values( $entries );
 	}
 
 	public static function product( int $post_id ): array {
@@ -149,16 +161,27 @@ final class AffiliateLists {
 		return '<div class="msc-shopping-guide msc-shopping-guide--embed">' . ( $card['link'] ? self::disclosure() : '' ) . $card['html'] . '</div>';
 	}
 
+	public static function start_content_render( string $content ): string {
+		self::$content_renders[] = array();
+		return $content;
+	}
+
 	public static function append_list( string $content ): string {
+		$rendered = array_pop( self::$content_renders ) ?? array();
 		if ( is_admin() || is_feed() || ! is_singular( self::TYPE ) || ! in_the_loop() || ! is_main_query()
 			|| get_the_ID() !== get_queried_object_id() || post_password_required() ) { return $content; }
-		if ( has_block( self::BLOCK, get_post() ) ) { return $content; }
-		return $content . self::render_list( get_the_ID() );
+		$id = get_the_ID();
+		return isset( $rendered[ $id ] ) ? $content : $content . self::render_list( $id );
 	}
 
 	public static function render_block( array $attributes, string $content, \WP_Block $block ): string {
 		$id = (int) ( $block->context['postId'] ?? get_the_ID() );
 		if ( is_feed() || self::TYPE !== get_post_type( $id ) || post_password_required( $id ) ) { return ''; }
+		$render = array_key_last( self::$content_renders );
+		if ( null !== $render ) {
+			if ( isset( self::$content_renders[ $render ][ $id ] ) ) { return ''; }
+			self::$content_renders[ $render ][ $id ] = true;
+		}
 		return self::render_list( $id );
 	}
 

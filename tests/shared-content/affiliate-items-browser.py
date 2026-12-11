@@ -28,6 +28,15 @@ with sync_playwright() as playwright:
     browser = playwright.chromium.launch(args=['--no-sandbox'])
     visitor = browser.new_page(viewport={'width': 390, 'height': 850})
     visitor.route('**/*', local_only)
+    visitor.goto(f"{base}/site-a/?post_type=msc_item_list&p={fixture['duplicate_list']}")
+    for _ in range(2):
+        expect(visitor.locator('.msc-shopping-list')).to_have_count(1)
+        repeated_cards = visitor.locator('.msc-shopping-list .msc-shopping-card')
+        expect(repeated_cards).to_have_count(2)
+        expect(repeated_cards.first.get_by_text('Best for travel')).to_be_visible()
+        expect(visitor.get_by_text('The closing paragraph stays below the list.')).to_be_visible()
+        visitor.reload()
+
     visitor.goto(f"{base}/site-a/?post_type=msc_item_list&p={fixture['list']}")
     intro = visitor.get_by_text('This is the guide introduction.', exact=True)
     expect(intro).to_be_visible()
@@ -117,5 +126,18 @@ with sync_playwright() as playwright:
     expect(visitor.locator('.msc-shopping-list .msc-shopping-card')).to_have_count(2)
     expect(visitor.locator('.msc-shopping-list .msc-shopping-card').first).to_contain_text('Our test speakers')
     check_editorial(visitor.locator('.msc-shopping-list .msc-shopping-card').last)
-    print('PASS: Category specs and editorial notes appear in inline previews, published cards, and shortcodes.')
+    visitor.reload()
+    expect(visitor.locator('.msc-shopping-list .msc-shopping-card')).to_have_count(2)
+
+    page.goto(f"{base}/site-a/wp-admin/post.php?post={fixture['duplicate_list']}&action=edit")
+    page.wait_for_function("""() => {
+        const editor = window.wp?.data?.select('core/block-editor');
+        const countLists = blocks => blocks.reduce((total, block) =>
+            total + (block.name === 'msc/affiliate-items') + countLists(block.innerBlocks || []), 0);
+        return editor && countLists(editor.getBlocks()) === 1;
+    }""")
+    canvas = page.locator('iframe[name="editor-canvas"]')
+    article = page.frame_locator('iframe[name="editor-canvas"]') if canvas.count() else page
+    expect(article.get_by_role('list', name='Selected list items').get_by_role('listitem')).to_have_count(2)
+    print('PASS: Existing duplicate blocks and saved item IDs produce one ordered list after reload.')
     browser.close()

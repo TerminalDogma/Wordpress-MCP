@@ -149,18 +149,28 @@
         save: () => null,
     });
 
+    function findLists(blocks) {
+        return blocks.flatMap(block => block.name === config.block
+            ? [block.clientId] : findLists(block.innerBlocks || []));
+    }
+
     function PlaceExistingList() {
         const { useRef } = window.wp.element;
         const checked = useRef(false);
         const ready = useSelect(select => Number(select('core/editor').getCurrentPostId()) === config.post, []);
         const blocks = useSelect(select => select('core/block-editor').getBlocks(), []);
-        const { insertBlocks } = useDispatch('core/block-editor');
+        const { insertBlocks, removeBlocks } = useDispatch('core/block-editor');
         useEffect(() => {
-            if (!ready || checked.current) return;
+            if (!ready || checked.current || !blocks.length) return;
             checked.current = true;
-            const containsList = entries => entries.some(block => block.name === config.block || containsList(block.innerBlocks || []));
-            if (!containsList(blocks)) insertBlocks([createBlock(config.block)], blocks.length, undefined, false);
-        }, [ready, blocks]);
+            const lists = findLists(blocks);
+            if (lists.length > 1) {
+                removeBlocks(lists.slice(1), false);
+            } else if (!lists.length && config.insertIntoExisting) {
+                // WordPress supplies the template on empty posts. Only place a block after a legacy body is loaded.
+                insertBlocks([createBlock(config.block)], blocks.length, undefined, false);
+            }
+        }, [ready, blocks, insertBlocks, removeBlocks]);
         return null;
     }
 
