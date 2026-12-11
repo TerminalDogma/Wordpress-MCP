@@ -6,7 +6,7 @@ while ( have_posts() ) :
 	<article class="news-article">
 		<nav class="breadcrumbs" aria-label="Breadcrumb">
 			<a href="<?php echo esc_url( home_url( '/' ) ); ?>">Home</a><span>/</span>
-			<a href="<?php echo esc_url( get_post_type_archive_link( \MSC\AffiliateLists::TYPE ) ); ?>">Item Lists</a>
+			<a href="<?php echo esc_url( get_post_type_archive_link( \MSC\AffiliateLists::TYPE ) ); ?>">Affiliate Posts</a>
 		</nav>
 		<h1><?php the_title(); ?></h1>
 		<p class="article-byline"><?php echo esc_html( get_the_date() ); ?> · <?php the_author(); ?></p>

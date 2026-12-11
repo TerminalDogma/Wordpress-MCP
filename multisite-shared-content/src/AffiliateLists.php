@@ -9,6 +9,9 @@ final class AffiliateLists {
 	public const BLOCK = 'msc/affiliate-items';
 	public const SHORTCODE = 'affiliate_item';
 	public const MAX_ITEMS = 30;
+	private const SLUG = 'affiliate-posts';
+	private const LEGACY_SLUG = 'item-lists';
+	private const ROUTE_VERSION = 2;
 	private const ENTRIES = '_msc_item_list_entries';
 	private const PRODUCT = '_msc_amazon_item_ref';
 	private const EDITORIAL = '_msc_affiliate_editorial';
@@ -22,6 +25,8 @@ final class AffiliateLists {
 		AffiliateEditor::boot();
 		add_action( 'init', array( self::class, 'register' ), 9 );
 		add_action( 'init', array( self::class, 'rewrites' ), 25 );
+		add_filter( 'rewrite_rules_array', array( self::class, 'legacy_routes' ) );
+		add_action( 'template_redirect', array( self::class, 'redirect_legacy' ), 1 );
 		add_action( self::REFRESH, array( self::class, 'refresh' ) );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'assets' ) );
 		add_filter( 'the_content', array( self::class, 'start_content_render' ), 8 );
@@ -30,9 +35,9 @@ final class AffiliateLists {
 
 	public static function register(): void {
 		register_post_type( self::TYPE, array(
-			'labels' => array( 'name' => 'Item Lists', 'singular_name' => 'Item List', 'add_new_item' => 'Add Item List', 'edit_item' => 'Edit Item List' ),
-			'public' => true, 'show_in_rest' => true, 'has_archive' => 'item-lists',
-			'rewrite' => array( 'slug' => 'item-lists', 'with_front' => false ), 'menu_icon' => 'dashicons-list-view',
+			'labels' => array( 'name' => 'Affiliate Posts', 'singular_name' => 'Affiliate Post', 'add_new_item' => 'Add Affiliate Post', 'edit_item' => 'Edit Affiliate Post' ),
+			'public' => true, 'show_in_rest' => true, 'has_archive' => self::SLUG,
+			'rewrite' => array( 'slug' => self::SLUG, 'with_front' => false ), 'menu_icon' => 'dashicons-list-view',
 			'capability_type' => 'post', 'map_meta_cap' => true, 'capabilities' => array( 'edit_posts' => Permissions::EDITOR ),
 			'supports' => array( 'title', 'editor', 'excerpt', 'thumbnail', 'author', 'revisions' ),
 			'template' => array( array( 'core/paragraph', array( 'placeholder' => 'Write the introduction…' ) ), array( self::BLOCK ) ),
@@ -52,9 +57,32 @@ final class AffiliateLists {
 	}
 
 	public static function rewrites(): void {
-		if ( get_option( 'msc_item_list_routes' ) ) { return; }
+		if ( self::ROUTE_VERSION === (int) get_option( 'msc_item_list_routes' ) ) { return; }
 		flush_rewrite_rules( false );
-		update_option( 'msc_item_list_routes', 1, false );
+		update_option( 'msc_item_list_routes', self::ROUTE_VERSION, false );
+	}
+
+	/** Mirror WordPress's own routes for the old slug, including pagination and feeds. */
+	public static function legacy_routes( array $rules ): array {
+		$aliases = array();
+		foreach ( $rules as $pattern => $query ) {
+			if ( str_starts_with( $pattern, self::SLUG . '/' ) ) {
+				$aliases[ self::LEGACY_SLUG . substr( $pattern, strlen( self::SLUG ) ) ] = $query;
+			}
+		}
+		return $aliases + $rules;
+	}
+
+	public static function redirect_legacy(): void {
+		global $wp;
+		if ( ! str_starts_with( $wp->matched_rule ?? '', self::LEGACY_SLUG . '/' )
+			|| ( ! is_singular( self::TYPE ) && ! is_post_type_archive( self::TYPE ) && ! is_feed() ) ) { return; }
+
+		$path = '/' . self::SLUG . substr( $wp->request, strlen( self::LEGACY_SLUG ) );
+		$url = home_url( user_trailingslashit( $path ) );
+		$query = wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_QUERY );
+		if ( is_string( $query ) && '' !== $query ) { $url .= '?' . $query; }
+		if ( wp_safe_redirect( $url, 301 ) ) { exit; }
 	}
 
 	public static function entries( int $post_id ): array {
@@ -94,7 +122,7 @@ final class AffiliateLists {
 			}
 			$value[ $id ] = array( 'id' => $id, 'label' => mb_substr( sanitize_text_field( $entry['label'] ?? '' ), 0, 80 ) );
 			if ( count( $value ) > self::MAX_ITEMS ) {
-				return new \WP_Error( 'msc_item_list_full', 'An Item List can contain up to 30 items.', array( 'status' => 400 ) );
+				return new \WP_Error( 'msc_item_list_full', 'An Affiliate Post can contain up to 30 items.', array( 'status' => 400 ) );
 			}
 		}
 		$value = array_values( $value );

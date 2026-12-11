@@ -123,7 +123,7 @@ add_filter( 'pre_http_request', static function ( $prior, array $args, string $u
 }, 10, 3 );
 
 wp_set_current_user( $author );
-affiliate_check( ! current_user_can( 'edit_post', $list ), 'Authors cannot edit Item Lists through the native editor.' );
+affiliate_check( ! current_user_can( 'edit_post', $list ), 'Authors cannot edit Affiliate Posts through the native editor.' );
 $denied = affiliate_rest( 'POST', '/msc/v1/affiliate-items/amazon', array( 'post' => $item, 'query' => $manual['asin'] ) );
 affiliate_check( 403 === $denied->get_status(), 'Authors cannot run Amazon lookup.' );
 affiliate_check( 403 === affiliate_rest( 'POST', '/msc/v1/affiliate-items/amazon', $google_request )->get_status(), 'Authors cannot use the Google lookup fallback.' );
@@ -178,7 +178,7 @@ $duplicate_body = '<!-- wp:paragraph --><p>Intro stays above the list.</p><!-- /
 	. '<!-- wp:group --><div class="wp-block-group">' . $items_block . '</div><!-- /wp:group -->'
 	. '<!-- wp:paragraph --><p>The closing paragraph stays below the list.</p><!-- /wp:paragraph -->';
 $duplicate_list = wp_insert_post( array(
-	'post_type' => AffiliateLists::TYPE, 'post_title' => 'Repeated Item List blocks',
+	'post_type' => AffiliateLists::TYPE, 'post_title' => 'Repeated affiliate post blocks',
 	'post_content' => $duplicate_body, 'post_status' => 'publish',
 ) );
 add_post_meta( $duplicate_list, '_msc_item_list_entries', array( ...$selection, array( 'id' => $item, 'label' => 'Later duplicate' ) ) );
@@ -217,5 +217,5 @@ affiliate_check( 2 === $list_node['numberOfItems'] && array( 1, 2 ) === array_co
 affiliate_check( 1 === count( $of_type( AffiliateSchema::nodes( get_post( $story ) ), 'Product' ) ), 'An affiliate shortcode supplies Product data on an ordinary article.' );
 
 WP_CLI::log( 'AFFILIATE_FIXTURE=' . wp_json_encode( array(
-	'list' => $list, 'story' => $story, 'item' => $item, 'other' => $other, 'duplicate_list' => $duplicate_list, 'review' => $hardware_review, 'review_url' => get_permalink( $hardware_review ),
+	'list' => $list, 'list_url' => get_permalink( $list ), 'story' => $story, 'item' => $item, 'other' => $other, 'duplicate_list' => $duplicate_list, 'review' => $hardware_review, 'review_url' => get_permalink( $hardware_review ),
 ) ) );
