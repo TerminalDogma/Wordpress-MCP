@@ -258,6 +258,10 @@
     white-space: pre-line;
 }
 
+.msc-shopping-card .msc-shopping-specs + .msc-shopping-summary {
+    margin-block-start: 1.2rem;
+}
+
 .msc-shopping-tradeoffs,
 .msc-editorial-points {
     display: grid;
