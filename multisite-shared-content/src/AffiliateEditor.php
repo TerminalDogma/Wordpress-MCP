@@ -24,6 +24,8 @@ final class AffiliateEditor {
 				'image' => array( 'type' => 'string' ),
 				'brand' => array( 'type' => 'string' ),
 				'description' => array( 'type' => 'string' ),
+				'pros' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ) ),
+				'cons' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ) ),
 				'profile' => array( 'type' => 'string' ),
 				'category' => array( 'type' => 'string' ),
 				'affiliate' => array( 'type' => 'boolean' ),
@@ -162,6 +164,7 @@ final class AffiliateEditor {
 		$active = isset( AffiliateCardProfiles::TYPES[ $profile ] ) ? $profile : $detected;
 		$facts = array_replace( AffiliateCardProfiles::facts( $data ), $ref['specs'] ?? array() );
 		$shortcode = sprintf( '[%s id="%d"]', AffiliateLists::SHORTCODE, $post->ID );
+		$notes = AffiliateLists::editorial( $post->ID );
 		?>
 		<div class="msc-affiliate-editor" data-msc-amazon-editor>
 			<div class="msc-workspace-header msc-amazon-lookup">
@@ -202,7 +205,7 @@ final class AffiliateEditor {
 							<textarea id="msc-item-<?php echo esc_attr( $field ); ?>" rows="<?php echo 'brand' === $field ? '1' : '3'; ?>" name="msc_amazon_details[<?php echo esc_attr( $field ); ?>]" data-msc-product-field="<?php echo esc_attr( $field ); ?>" placeholder="No <?php echo esc_attr( strtolower( $label ) ); ?> found"><?php echo esc_textarea( $text ); ?></textarea>
 							<input type="hidden" name="msc_amazon_managed[<?php echo esc_attr( $field ); ?>]" data-msc-managed="<?php echo esc_attr( $field ); ?>" value="<?php echo array_key_exists( $field, $ref['details'] ?? array() ) ? '0' : '1'; ?>">
 						<?php endforeach; ?>
-						<p class="description">Put each feature on its own line. Use the post editor for your recommendation.</p>
+						<p class="description">Put each feature on its own line.</p>
 						<label for="msc-product-card-type">Card type</label>
 						<select id="msc-product-card-type" name="msc_amazon_card_type" data-msc-detected="<?php echo esc_attr( $detected ); ?>">
 							<option value="">Automatic · <?php echo esc_html( AffiliateCardProfiles::TYPES[ $detected ][0] ); ?></option>
@@ -224,6 +227,20 @@ final class AffiliateEditor {
 							</div>
 						</fieldset>
 					</div>
+				</div>
+			</section>
+			<section class="msc-product-details msc-product-editorial" aria-labelledby="msc-product-editorial-title">
+				<h3 id="msc-product-editorial-title">Card editorial</h3>
+				<label for="msc-editorial-blurb">Blurb</label>
+				<textarea id="msc-editorial-blurb" name="msc_affiliate_editorial[blurb]" rows="3" class="large-text" placeholder="Summarize who this product is for and why you’d pick it."><?php echo esc_textarea( $notes['blurb'] ?? '' ); ?></textarea>
+				<p class="description" id="msc-editorial-points-help">Enter one point per line.</p>
+				<div class="msc-editorial-points">
+					<?php foreach ( array( 'pros' => 'Pros', 'cons' => 'Cons' ) as $key => $label ) : ?>
+						<div>
+							<label for="msc-editorial-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></label>
+							<textarea id="msc-editorial-<?php echo esc_attr( $key ); ?>" name="msc_affiliate_editorial[<?php echo esc_attr( $key ); ?>]" rows="4" class="large-text" aria-describedby="msc-editorial-points-help"><?php echo esc_textarea( implode( "\n", $notes[ $key ] ?? array() ) ); ?></textarea>
+						</div>
+					<?php endforeach; ?>
 				</div>
 			</section>
 			<p><label for="msc-item-shortcode"><strong>Article shortcode</strong></label><br>
@@ -277,7 +294,11 @@ final class AffiliateEditor {
 					: ( 'brand' === $field ? mb_substr( sanitize_text_field( $text ), 0, 150 ) : $text );
 			}
 		}
-		if ( ! AffiliateLists::save_product( $post, $ref ) ) { self::save_error(); }
+		if ( ! AffiliateLists::save_product( $post, $ref ) ) { self::save_error(); return; }
+		$notes = $_POST['msc_affiliate_editorial'] ?? null;
+		if ( is_array( $notes ) && ! AffiliateLists::save_editorial( $post_id, wp_unslash( $notes ) ) ) {
+			self::save_error();
+		}
 	}
 
 	public static function save_list( int $post_id, \WP_Post $post ): void {

@@ -11,6 +11,7 @@ final class AffiliateLists {
 	public const MAX_ITEMS = 30;
 	private const ENTRIES = '_msc_item_list_entries';
 	private const PRODUCT = '_msc_amazon_item_ref';
+	private const EDITORIAL = '_msc_affiliate_editorial';
 	private const REFRESH = 'msc_refresh_affiliate_item';
 
 	public static function boot(): void {
@@ -196,16 +197,43 @@ final class AffiliateLists {
 		return $title;
 	}
 
+	public static function editorial( int $post_id ): array {
+		$value = get_post_meta( $post_id, self::EDITORIAL, true );
+		return is_array( $value ) ? $value : array();
+	}
+
+	public static function save_editorial( int $post_id, array $input ): bool {
+		$notes = array();
+		if ( is_string( $input['blurb'] ?? null ) ) {
+			$notes['blurb'] = trim( sanitize_textarea_field( $input['blurb'] ) );
+		}
+		foreach ( array( 'pros', 'cons' ) as $field ) {
+			if ( ! is_string( $input[ $field ] ?? null ) ) { continue; }
+			$lines = preg_split( '/\R/u', sanitize_textarea_field( $input[ $field ] ) ) ?: array();
+			$notes[ $field ] = array_values( array_filter( array_map( 'trim', $lines ), 'strlen' ) );
+		}
+		$notes = array_filter( $notes );
+		if ( $notes ) {
+			update_post_meta( $post_id, self::EDITORIAL, wp_slash( $notes ) );
+		} else {
+			delete_post_meta( $post_id, self::EDITORIAL );
+		}
+		return self::editorial( $post_id ) === $notes;
+	}
+
 	public static function editor_card( \WP_Post $item ): array {
 		$ref = self::product( $item->ID );
 		$data = array_replace( AmazonCatalog::product_data( $ref ), $ref['details'] ?? array() );
 		$data['title'] = $data['title'] ?? self::title( $item, $data );
+		$notes = self::editorial( $item->ID );
 		return array(
 			'id' => $item->ID,
 			'title' => Presentation::text( self::title( $item, $data ) ),
 			'image' => get_the_post_thumbnail_url( $item, 'medium' ) ?: ( $data['image'] ?? '' ),
 			'brand' => $data['brand'] ?? '',
-			'description' => self::summary( $item, $data ),
+			'description' => self::summary( $item, $data, $notes ),
+			'pros' => $notes['pros'] ?? array(),
+			'cons' => $notes['cons'] ?? array(),
 			'affiliate' => '' !== AmazonCatalog::link( $ref ),
 			'features' => self::highlights( $data ),
 		) + AffiliateCardProfiles::view( $data, $ref );
@@ -215,7 +243,8 @@ final class AffiliateLists {
 		return array_map( static fn( string $feature ): string => wp_trim_words( $feature, 26 ), array_slice( $data['features'] ?? array(), 0, 2 ) );
 	}
 
-	private static function summary( \WP_Post $item, array $data ): string {
+	private static function summary( \WP_Post $item, array $data, array $notes ): string {
+		if ( ! empty( $notes['blurb'] ) ) { return $notes['blurb']; }
 		$summary = trim( wp_strip_all_tags( strip_shortcodes( $item->post_excerpt ) ) );
 		if ( '' === $summary ) { $summary = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $item->post_content ) ), 65 ); }
 		return $summary ?: ( $data['description'] ?? '' );
@@ -232,7 +261,9 @@ final class AffiliateLists {
 		$title = self::title( $item, $cached );
 		$profile = AffiliateCardProfiles::view( $cached + array( 'title' => $title ), $ref );
 		$brand = $cached['brand'] ?? '';
-		$summary = self::summary( $item, $cached );
+		$notes = self::editorial( $item->ID );
+		$summary = self::summary( $item, $cached, $notes );
+		$tradeoffs = array_intersect_key( $notes, array( 'pros' => true, 'cons' => true ) );
 		$image = get_the_post_thumbnail( $item, 'medium', array( 'loading' => 'lazy' ) );
 		if ( ! $image && ! empty( $cached['image'] ) ) {
 			$image = '<img src="' . esc_url( $cached['image'] ) . '" loading="lazy" decoding="async" alt="' . esc_attr( $title ) . '">';
@@ -275,6 +306,20 @@ final class AffiliateLists {
 							<li><?php echo esc_html( $feature ); ?></li>
 						<?php endforeach; ?>
 					</ul>
+				<?php endif; ?>
+				<?php if ( $tradeoffs ) : ?>
+					<div class="msc-shopping-tradeoffs">
+						<?php foreach ( $tradeoffs as $kind => $points ) : ?>
+							<section data-kind="<?php echo esc_attr( $kind ); ?>">
+								<h3><?php echo esc_html( ucfirst( $kind ) ); ?></h3>
+								<ul>
+									<?php foreach ( $points as $point ) : ?>
+										<li><?php echo esc_html( $point ); ?></li>
+									<?php endforeach; ?>
+								</ul>
+							</section>
+						<?php endforeach; ?>
+					</div>
 				<?php endif; ?>
 				<?php if ( $link ) : ?>
 					<a class="msc-shopping-link"<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'Check on Amazon · ' . $title ); ?>">Check on Amazon <span aria-hidden="true">↗</span></a>

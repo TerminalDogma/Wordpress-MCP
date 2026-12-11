@@ -34,6 +34,7 @@ with sync_playwright() as playwright:
     cards = visitor.locator('.msc-shopping-list .msc-shopping-card')
     expect(cards).to_have_count(2)
     expect(cards.first.get_by_text('Best for travel')).to_be_visible()
+    expect(cards.first.locator('.msc-shopping-tradeoffs')).to_have_count(0)
     expect(cards.first).to_have_attribute('data-profile', 'headphones')
     expect(cards.first.locator('.msc-shopping-specs')).to_contain_text('Up to 30 hours')
     expect(cards.first.get_by_role('link', name='Check on Amazon · Our test headphones')).to_be_visible()
@@ -68,6 +69,26 @@ with sync_playwright() as playwright:
     expect(page.get_by_alt_text('Product preview')).to_have_attribute('src', re.compile('fixture.jpg'))
     expect(page.locator('#msc-amazon-reference')).to_have_value(product_url)
 
+    blurb = 'A compact pick for travelers who want a comfortable fit.'
+    pros = ['Folds flat for packing', 'Cushions are easy to replace']
+    cons = ['Carrying case takes up space']
+    page.get_by_label('Blurb', exact=True).fill(blurb)
+    page.get_by_label('Pros', exact=True).fill('\n\n'.join(pros))
+    page.get_by_label('Cons', exact=True).fill('\n'.join(cons))
+    with page.expect_navigation(wait_until='domcontentloaded'):
+        page.locator('#publish').click()
+    expect(page.get_by_label('Blurb', exact=True)).to_have_value(blurb)
+    expect(page.get_by_label('Pros', exact=True)).to_have_value('\n'.join(pros))
+    expect(page.get_by_label('Cons', exact=True)).to_have_value('\n'.join(cons))
+
+    def check_editorial(card):
+        expect(card.locator('.msc-shopping-summary')).to_have_text(blurb)
+        expect(card.locator('[data-kind="pros"] li')).to_have_text(pros)
+        expect(card.locator('[data-kind="cons"] li')).to_have_text(cons)
+
+    visitor.goto(f"{base}/site-a/?p={fixture['story']}")
+    check_editorial(visitor.locator('.msc-shopping-guide--embed .msc-shopping-card'))
+
     page.goto(f"{base}/site-a/wp-admin/post.php?post={fixture['list']}&action=edit")
     welcome = page.get_by_role('dialog', name=re.compile('Welcome'))
     try:
@@ -80,6 +101,7 @@ with sync_playwright() as playwright:
     article = page.frame_locator('iframe[name="editor-canvas"]') if canvas.count() else page
     items = article.get_by_role('list', name='Selected list items')
     expect(items.get_by_role('heading', name='Our test headphones')).to_be_visible()
+    check_editorial(items.locator('.msc-shopping-card').first)
     expect(items.locator('.msc-shopping-specs').first).to_contain_text('Up to 30 hours')
     expect(items.locator('.msc-shopping-image img').first).to_have_attribute('src', re.compile('fixture.jpg'))
     items.get_by_role('button', name='Remove Our test speakers', exact=True).click()
@@ -94,5 +116,6 @@ with sync_playwright() as playwright:
     visitor.goto(f"{base}/site-a/?post_type=msc_item_list&p={fixture['list']}")
     expect(visitor.locator('.msc-shopping-list .msc-shopping-card')).to_have_count(2)
     expect(visitor.locator('.msc-shopping-list .msc-shopping-card').first).to_contain_text('Our test speakers')
-    print('PASS: Category specs appear in the affiliate editor, inline previews, and responsive published cards.')
+    check_editorial(visitor.locator('.msc-shopping-list .msc-shopping-card').last)
+    print('PASS: Category specs and editorial notes appear in inline previews, published cards, and shortcodes.')
     browser.close()

@@ -254,6 +254,56 @@
     line-height: 1.55;
 }
 
+.msc-shopping-card .msc-shopping-summary {
+    white-space: pre-line;
+}
+
+.msc-shopping-tradeoffs,
+.msc-editorial-points {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: .6rem;
+    margin-top: .8rem;
+}
+
+.msc-shopping-tradeoffs > section {
+    padding: .65rem .75rem;
+    border-inline-start: 2px solid #648375;
+    border-radius: 4px;
+    background: #eef5f1;
+    color: #243e32;
+}
+
+.msc-shopping-tradeoffs > [data-kind="cons"] {
+    border-inline-start-color: #aa835b;
+    background: #faf1e8;
+    color: #50402f;
+}
+
+.msc-shopping-tradeoffs :is(h3, h4) {
+    margin: 0 0 .32rem;
+    color: inherit;
+    font: 750 .85rem/1.35 system-ui, sans-serif;
+}
+
+.msc-shopping-tradeoffs ul {
+    margin: 0;
+    padding-inline-start: 1.1rem;
+    list-style: disc;
+    font-size: .85rem;
+    line-height: 1.5;
+}
+
+.msc-shopping-tradeoffs li + li {
+    margin-top: .25rem;
+}
+
+.msc-product-editorial label {
+    display: block;
+    margin: 0 0 .3rem;
+    font-weight: 650;
+}
+
 .msc-shopping-card .msc-shopping-features {
     padding-inline-start: 1.12rem;
 }

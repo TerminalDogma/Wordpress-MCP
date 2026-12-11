@@ -5,6 +5,7 @@
 
     function ProductPreview({ item, position }) {
         const profile = item.profile || 'general';
+        const tradeoffs = [['pros', 'Pros'], ['cons', 'Cons']].filter(([key]) => item[key]?.length);
         return el('article', {
             className: 'msc-shopping-card msc-inline-item-preview' + (item.image ? '' : ' msc-shopping-card--text'),
             'data-profile': profile,
@@ -27,6 +28,12 @@
             item.features?.length ? el('ul', { className: 'msc-shopping-features' },
                 ...item.features.map((feature, index) => el('li', { key: index }, feature))
             ) : null,
+            tradeoffs.length ? el('div', { className: 'msc-shopping-tradeoffs' }, ...tradeoffs.map(([key, label]) =>
+                el('section', { key, 'data-kind': key },
+                    el('h4', {}, label),
+                    el('ul', {}, ...item[key].map((point, index) => el('li', { key: index }, point))),
+                )
+            )) : null,
             item.affiliate && el('span', { className: 'msc-shopping-link' }, 'Check on Amazon ↗'),
         ));
     }
