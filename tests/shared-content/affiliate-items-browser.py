@@ -28,15 +28,17 @@ with sync_playwright() as playwright:
     browser = playwright.chromium.launch(args=['--no-sandbox'])
     visitor = browser.new_page(viewport={'width': 390, 'height': 850})
     visitor.route('**/*', local_only)
-    assert '/affiliate-posts/' in fixture['list_url']
-    legacy_url = fixture['list_url'].replace('/affiliate-posts/', '/item-lists/')
-    response = visitor.goto(legacy_url + '?utm_source=legacy')
-    assert response.ok and response.request.redirected_from.response().status == 301
-    assert visitor.url == fixture['list_url'] + '?utm_source=legacy'
-    expect(visitor.get_by_role('link', name='Affiliate Posts', exact=True)).to_have_attribute('href', base + '/site-a/affiliate-posts/')
-    response = visitor.goto(base + '/site-a/item-lists/')
-    assert response.ok and response.request.redirected_from.response().status == 301
-    assert visitor.url == base + '/site-a/affiliate-posts/'
+    assert '/post/' in fixture['list_url']
+    archive_url = base + '/site-a/post/'
+    for slug in ('affiliate-posts', 'item-lists'):
+        legacy_url = fixture['list_url'].replace('/post/', f'/{slug}/')
+        response = visitor.goto(legacy_url + '?utm_source=legacy')
+        assert response.ok and response.request.redirected_from.response().status == 301
+        assert visitor.url == fixture['list_url'] + '?utm_source=legacy'
+        expect(visitor.get_by_role('link', name='Affiliate Posts', exact=True)).to_have_attribute('href', archive_url)
+        response = visitor.goto(f'{base}/site-a/{slug}/')
+        assert response.ok and response.request.redirected_from.response().status == 301
+        assert visitor.url == archive_url
     visitor.goto(f"{base}/site-a/?post_type=msc_item_list&p={fixture['duplicate_list']}")
     for _ in range(2):
         expect(visitor.locator('.msc-shopping-list')).to_have_count(1)

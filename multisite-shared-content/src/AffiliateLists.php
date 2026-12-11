@@ -9,9 +9,9 @@ final class AffiliateLists {
 	public const BLOCK = 'msc/affiliate-items';
 	public const SHORTCODE = 'affiliate_item';
 	public const MAX_ITEMS = 30;
-	private const SLUG = 'affiliate-posts';
-	private const LEGACY_SLUG = 'item-lists';
-	private const ROUTE_VERSION = 2;
+	private const SLUG = 'post';
+	private const LEGACY_SLUGS = array( 'affiliate-posts', 'item-lists' );
+	private const ROUTE_VERSION = 3;
 	private const ENTRIES = '_msc_item_list_entries';
 	private const PRODUCT = '_msc_amazon_item_ref';
 	private const EDITORIAL = '_msc_affiliate_editorial';
@@ -66,8 +66,10 @@ final class AffiliateLists {
 	public static function legacy_routes( array $rules ): array {
 		$aliases = array();
 		foreach ( $rules as $pattern => $query ) {
-			if ( str_starts_with( $pattern, self::SLUG . '/' ) ) {
-				$aliases[ self::LEGACY_SLUG . substr( $pattern, strlen( self::SLUG ) ) ] = $query;
+			if ( ! str_starts_with( $pattern, self::SLUG . '/' )
+				|| ! preg_match( '/[?&](?:post_type=' . self::TYPE . '(?:&|$)|' . self::TYPE . '=)/', $query ) ) { continue; }
+			foreach ( self::LEGACY_SLUGS as $slug ) {
+				$aliases[ $slug . substr( $pattern, strlen( self::SLUG ) ) ] = $query;
 			}
 		}
 		return $aliases + $rules;
@@ -75,10 +77,12 @@ final class AffiliateLists {
 
 	public static function redirect_legacy(): void {
 		global $wp;
-		if ( ! str_starts_with( $wp->matched_rule ?? '', self::LEGACY_SLUG . '/' )
+		$slug = explode( '/', $wp->request ?? '', 2 )[0];
+		if ( ! in_array( $slug, self::LEGACY_SLUGS, true )
+			|| ! str_starts_with( $wp->matched_rule ?? '', $slug . '/' )
 			|| ( ! is_singular( self::TYPE ) && ! is_post_type_archive( self::TYPE ) && ! is_feed() ) ) { return; }
 
-		$path = '/' . self::SLUG . substr( $wp->request, strlen( self::LEGACY_SLUG ) );
+		$path = '/' . self::SLUG . substr( $wp->request, strlen( $slug ) );
 		$url = home_url( user_trailingslashit( $path ) );
 		$query = wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_QUERY );
 		if ( is_string( $query ) && '' !== $query ) { $url .= '?' . $query; }
