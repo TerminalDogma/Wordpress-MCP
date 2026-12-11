@@ -244,6 +244,22 @@ final class AffiliateLists {
 		return self::editorial( $post_id ) === $notes;
 	}
 
+	public static function image_url( \WP_Post $item, string $size = 'medium' ): string {
+		$image = get_the_post_thumbnail_url( $item, $size );
+		return $image ?: ( AmazonCatalog::product_data( self::product( $item->ID ) )['image'] ?? '' );
+	}
+
+	private static function review_card( int $product ): ?array {
+		$review = Reviews::affiliate_review( $product );
+		if ( ! $review ) { return null; }
+		$score = ( Reviews::product( $review->ID )->ID ?? 0 ) === $product
+			? Reviews::score( get_post_meta( $review->ID, '_msc_review_score', true ) ) : null;
+		return array(
+			'url' => get_permalink( $review ), 'title' => Presentation::text( get_the_title( $review ) ),
+			'score' => null === $score ? '' : Reviews::number( $score ) . '/10',
+		);
+	}
+
 	public static function editor_card( \WP_Post $item ): array {
 		$ref = self::product( $item->ID );
 		$data = array_replace( AmazonCatalog::product_data( $ref ), $ref['details'] ?? array() );
@@ -258,6 +274,7 @@ final class AffiliateLists {
 			'pros' => $notes['pros'] ?? array(),
 			'cons' => $notes['cons'] ?? array(),
 			'affiliate' => '' !== AmazonCatalog::link( $ref ),
+			'review' => self::review_card( $item->ID ),
 			'features' => self::highlights( $data ),
 		) + AffiliateCardProfiles::view( $data, $ref );
 	}
@@ -286,6 +303,7 @@ final class AffiliateLists {
 		$brand = $cached['brand'] ?? '';
 		$notes = self::editorial( $item->ID );
 		$summary = self::summary( $item, $cached, $notes );
+		$review = self::review_card( $item->ID );
 		$tradeoffs = array_intersect_key( $notes, array( 'pros' => true, 'cons' => true ) );
 		$image = get_the_post_thumbnail( $item, 'medium', array( 'loading' => 'lazy' ) );
 		if ( ! $image && ! empty( $cached['image'] ) ) {
@@ -344,8 +362,15 @@ final class AffiliateLists {
 						<?php endforeach; ?>
 					</div>
 				<?php endif; ?>
-				<?php if ( $link ) : ?>
-					<a class="msc-shopping-link"<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'Check on Amazon · ' . $title ); ?>">Check on Amazon <span aria-hidden="true">↗</span></a>
+				<?php if ( $link || $review ) : ?>
+					<div class="msc-shopping-actions">
+						<?php if ( $link ) : ?>
+							<a class="msc-shopping-link"<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'Check on Amazon · ' . $title ); ?>">Check on Amazon <span aria-hidden="true">↗</span></a>
+						<?php endif; ?>
+						<?php if ( $review ) : ?>
+							<a class="msc-shopping-link msc-shopping-review" href="<?php echo esc_url( $review['url'] ); ?>" aria-label="<?php echo esc_attr( 'Read our review · ' . $review['title'] . ( $review['score'] ? ' · ' . $review['score'] : '' ) ); ?>">Read our review<?php if ( $review['score'] ) : ?><span><?php echo esc_html( $review['score'] ); ?></span><?php endif; ?></a>
+						<?php endif; ?>
+					</div>
 				<?php endif; ?>
 			</div>
 		</article>
