@@ -138,6 +138,6 @@ with sync_playwright() as playwright:
     }""")
     canvas = page.locator('iframe[name="editor-canvas"]')
     article = page.frame_locator('iframe[name="editor-canvas"]') if canvas.count() else page
-    expect(article.get_by_role('list', name='Selected list items').get_by_role('listitem')).to_have_count(2)
+    expect(article.get_by_role('list', name='Selected list items').locator(':scope > li')).to_have_count(2)
     print('PASS: Existing duplicate blocks and saved item IDs produce one ordered list after reload.')
     browser.close()
