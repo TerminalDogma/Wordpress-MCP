@@ -14,6 +14,8 @@ final class StructuredData {
 		add_action( 'enqueue_block_editor_assets', array( self::class, 'block_editor' ) );
 		add_action( 'rest_api_init', array( self::class, 'routes' ) );
 		add_filter( 'wpseo_schema_graph', array( self::class, 'movie_schema' ), 20, 2 );
+		add_filter( 'wpseo_schema_graph', array( self::class, 'product_schema' ), 21, 2 );
+		add_action( 'wp_head', array( AffiliateSchema::class, 'fallback' ) );
 		add_filter( 'wpseo_frontend_presentation', array( self::class, 'override_presentation' ), PHP_INT_MAX, 2 );
 	}
 
@@ -272,6 +274,20 @@ final class StructuredData {
 		$presentation = clone $presentation;
 		$presentation->schema = $document;
 		return $presentation;
+	}
+
+	public static function product_schema( array $graph, $context ): array {
+		$post = self::context_post( $context );
+		if ( ! $post ) { return $graph; }
+		$nodes = array_column( AffiliateSchema::nodes( $post ), null, '@id' );
+		foreach ( $graph as $index => $node ) {
+			$id = $node['@id'] ?? '';
+			if ( isset( $nodes[ $id ] ) ) {
+				$graph[ $index ] = $node + $nodes[ $id ];
+				unset( $nodes[ $id ] );
+			}
+		}
+		return array_merge( $graph, array_values( $nodes ) );
 	}
 
 	public static function movie_schema( array $graph, $context ): array {
