@@ -34,7 +34,12 @@
                     el('ul', {}, ...item[key].map((point, index) => el('li', { key: index }, point))),
                 )
             )) : null,
-            item.affiliate && el('span', { className: 'msc-shopping-link' }, 'Check on Amazon ↗'),
+            (item.affiliate || item.review) && el('div', { className: 'msc-shopping-actions' },
+                item.affiliate && el('span', { className: 'msc-shopping-link' }, 'Check on Amazon ↗'),
+                item.review && el('span', { className: 'msc-shopping-link msc-shopping-review' },
+                    'Read our review', item.review.score && el('span', {}, item.review.score),
+                ),
+            ),
         ));
     }
 

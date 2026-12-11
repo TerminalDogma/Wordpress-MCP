@@ -327,7 +327,34 @@
     text-decoration: none;
 }
 
-.msc-shopping-card a.msc-shopping-link:hover {
+.msc-shopping-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: 1rem;
+}
+
+.msc-shopping-actions .msc-shopping-link {
+    margin-top: 0;
+}
+
+.msc-shopping-card .msc-shopping-review {
+    border: 1px solid var(--card-edge);
+    background: var(--card-wash);
+    color: var(--card-tone);
+}
+
+.msc-shopping-review span {
+    padding-inline-start: .5rem;
+    border-inline-start: 1px solid var(--card-edge);
+}
+
+.msc-shopping-card a.msc-shopping-review:hover {
+    color: var(--card-tone);
+    text-decoration: underline;
+}
+
+.msc-shopping-card a.msc-shopping-link:not(.msc-shopping-review):hover {
     color: #fff;
     text-decoration: underline;
 }

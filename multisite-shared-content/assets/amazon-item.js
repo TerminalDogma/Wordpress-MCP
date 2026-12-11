@@ -148,6 +148,66 @@
     }));
     showSpecs();
 
+    const reviewPicker = editor.querySelector('[data-msc-affiliate-review]');
+    if (reviewPicker) {
+        const query = reviewPicker.querySelector('input[type="search"]');
+        const value = reviewPicker.querySelector('input[type="hidden"]');
+        const selection = reviewPicker.querySelector('[data-msc-review-selection]');
+        const reset = reviewPicker.querySelector('[data-msc-review-reset]');
+        const matches = reviewPicker.querySelector('[data-msc-review-results]');
+        const message = reviewPicker.querySelector('[data-msc-review-status]');
+        let pending;
+        let reviewRequest;
+
+        function chooseReview(id, title) {
+            value.value = id;
+            selection.textContent = title;
+            reset.hidden = id === '0';
+            query.value = '';
+            matches.replaceChildren();
+            query.focus();
+        }
+
+        query.addEventListener('keydown', event => {
+            if (event.key === 'Enter' && !event.isComposing) event.preventDefault();
+        });
+        query.addEventListener('input', () => {
+            window.clearTimeout(pending);
+            reviewRequest?.abort();
+            matches.replaceChildren();
+            message.textContent = '';
+            const name = query.value.trim();
+            if (name.length < 2) return;
+            const request = new AbortController();
+            reviewRequest = request;
+            pending = window.setTimeout(async () => {
+                try {
+                    const params = new URLSearchParams({ post: window.mscAffiliateEditor.post, q: name });
+                    const reviews = await window.wp.apiFetch({
+                        path: '/msc/v1/affiliate-items/reviews?' + params.toString(),
+                        signal: request.signal,
+                    });
+                    if (request.signal.aborted) return;
+                    message.textContent = reviews.length ? '' : 'No matching published reviews.';
+                    for (const review of reviews) {
+                        const row = document.createElement('li');
+                        const choose = document.createElement('button');
+                        choose.type = 'button';
+                        choose.className = 'button';
+                        choose.textContent = review.title;
+                        choose.addEventListener('click', () => chooseReview(String(review.id), review.title));
+                        row.append(choose);
+                        matches.append(row);
+                    }
+                } catch (error) {
+                    if (!request.signal.aborted) message.textContent = error.message || 'Review search failed.';
+                }
+            }, 250);
+        });
+
+        reset.addEventListener('click', () => chooseReview('0', 'Automatic'));
+    }
+
     editor.querySelector('[data-msc-copy-shortcode]').addEventListener('click', async () => {
         const shortcode = editor.querySelector('#msc-item-shortcode');
         const copyStatus = editor.querySelector('[data-msc-copy-status]');

@@ -29,6 +29,9 @@ final class AffiliateEditor {
 				'profile' => array( 'type' => 'string' ),
 				'category' => array( 'type' => 'string' ),
 				'affiliate' => array( 'type' => 'boolean' ),
+				'review' => array( 'type' => array( 'object', 'null' ), 'properties' => array(
+					'url' => array( 'type' => 'string' ), 'title' => array( 'type' => 'string' ), 'score' => array( 'type' => 'string' ),
+				) ),
 				'features' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ) ),
 				'specs' => array( 'type' => 'array', 'items' => array(
 					'type' => 'object', 'properties' => array( 'label' => array( 'type' => 'string' ), 'value' => array( 'type' => 'string' ) ),
@@ -64,6 +67,25 @@ final class AffiliateEditor {
 			},
 		) );
 
+		register_rest_route( 'msc/v1', '/affiliate-items/reviews', array(
+			'methods' => 'GET',
+			'permission_callback' => static fn( \WP_REST_Request $request ): bool => Reviews::enabled() && self::access( (int) $request['post'], AffiliateLists::ITEM ),
+			'args' => array(
+				'post' => array( 'type' => 'integer', 'required' => true, 'minimum' => 1 ),
+				'q' => array( 'type' => 'string', 'required' => true, 'minLength' => 2, 'maxLength' => 120 ),
+			),
+			'callback' => static function ( \WP_REST_Request $request ): array {
+				$matches = get_posts( array(
+					'post_type' => 'msc_review', 'post_status' => 'publish', 'has_password' => false,
+					's' => sanitize_text_field( $request['q'] ), 'search_columns' => array( 'post_title' ),
+					'numberposts' => 20, 'update_post_term_cache' => false,
+				) );
+				$matches = array_filter( $matches, array( Reviews::class, 'public_review' ) );
+				return array_values( array_map( static fn( \WP_Post $review ): array => array(
+					'id' => $review->ID, 'title' => Presentation::text( get_the_title( $review ) ),
+				), $matches ) );
+			},
+		) );
 		register_rest_route( 'msc/v1', '/affiliate-items/amazon', array(
 			'methods' => 'POST',
 			'permission_callback' => static fn( \WP_REST_Request $request ): bool => self::access( (int) $request['post'], AffiliateLists::ITEM ),
@@ -244,6 +266,25 @@ final class AffiliateEditor {
 					<?php endforeach; ?>
 				</div>
 			</section>
+			<?php if ( Reviews::enabled() ) : ?>
+				<?php
+				$review = Reviews::affiliate_review( $post->ID );
+				$manual = $review && Reviews::selected_review( $post->ID ) === $review->ID;
+				?>
+				<section class="msc-product-details msc-product-editorial" data-msc-affiliate-review>
+					<h3>Related review</h3>
+					<p class="description">The latest published review of this item links automatically. Choose a review to override that link.</p>
+					<label for="msc-affiliate-review-search">Find a published review</label>
+					<input id="msc-affiliate-review-search" type="search" class="regular-text" autocomplete="off" maxlength="120">
+					<input type="hidden" name="msc_affiliate_review" value="<?php echo $manual ? (int) $review->ID : 0; ?>">
+					<p data-msc-review-status role="status"></p>
+					<ul class="msc-amazon-results" data-msc-review-results></ul>
+					<div class="msc-amazon-actions">
+						<span data-msc-review-selection><?php echo esc_html( $review ? get_the_title( $review ) : 'Automatic' ); ?></span>
+						<button type="button" class="button" data-msc-review-reset <?php if ( ! $manual ) { echo 'hidden'; } ?>>Use automatic link</button>
+					</div>
+				</section>
+			<?php endif; ?>
 			<p><label for="msc-item-shortcode"><strong>Article shortcode</strong></label><br>
 			<input id="msc-item-shortcode" class="regular-text code" type="text" readonly value="<?php echo esc_attr( $shortcode ); ?>">
 			<button type="button" class="button" data-msc-copy-shortcode>Copy shortcode</button></p>
@@ -296,6 +337,10 @@ final class AffiliateEditor {
 			}
 		}
 		if ( ! AffiliateLists::save_product( $post, $ref ) ) { self::save_error(); return; }
+		$review = $_POST['msc_affiliate_review'] ?? null;
+		if ( is_string( $review ) && ctype_digit( $review ) && ! Reviews::set_selected_review( $post_id, (int) $review ) ) {
+			self::save_error();
+		}
 		$notes = $_POST['msc_affiliate_editorial'] ?? null;
 		if ( is_array( $notes ) && ! AffiliateLists::save_editorial( $post_id, wp_unslash( $notes ) ) ) {
 			self::save_error();
@@ -313,7 +358,7 @@ final class AffiliateEditor {
 
 	public static function notice(): void {
 		if ( isset( $_GET['msc_affiliate_error'] ) && current_user_can( Permissions::EDITOR ) ) {
-			wp_admin_notice( 'The affiliate item settings could not be saved. Check the Amazon reference or selected list items.', array( 'type' => 'error' ) );
+			wp_admin_notice( 'The affiliate item settings could not be saved. Check the Amazon reference, related review, or selected list items.', array( 'type' => 'error' ) );
 		}
 	}
 }
