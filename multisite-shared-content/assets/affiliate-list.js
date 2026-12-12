@@ -15,12 +15,12 @@
             el('img', { src: item.image, alt: '', loading: 'lazy' }),
         ),
         el('div', { className: 'msc-shopping-copy' },
-            el('div', { className: 'msc-shopping-meta' },
-                item.label && el('span', { className: 'msc-shopping-pick' }, item.label),
+            (profile !== 'general' || item.label) && el('div', { className: 'msc-shopping-meta' },
                 profile !== 'general' && el('span', { className: 'msc-shopping-category' }, item.category),
-                item.brand && el('span', { className: 'msc-shopping-brand' }, item.brand),
+                item.label && el('span', { className: 'msc-shopping-pick' }, item.label),
             ),
             el('h3', { className: 'msc-shopping-title' }, item.title),
+            item.brand && el('p', { className: 'msc-shopping-brand' }, item.brand),
             item.specs?.length ? el('dl', { className: 'msc-shopping-specs' }, ...item.specs.map(spec =>
                 el('div', { key: spec.label }, el('dt', {}, spec.label), el('dd', {}, spec.value))
             )) : null,

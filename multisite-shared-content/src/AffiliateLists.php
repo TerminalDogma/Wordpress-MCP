@@ -357,12 +357,14 @@ final class AffiliateLists {
 				</div>
 			<?php endif; ?>
 			<div class="msc-shopping-copy">
-				<div class="msc-shopping-meta">
-					<?php if ( '' !== $label ) : ?><span class="msc-shopping-pick"><?php echo esc_html( $label ); ?></span><?php endif; ?>
-					<?php if ( 'general' !== $profile['profile'] ) : ?><span class="msc-shopping-category"><?php echo esc_html( $profile['category'] ); ?></span><?php endif; ?>
-					<?php if ( $brand ) : ?><span class="msc-shopping-brand"><?php echo esc_html( $brand ); ?></span><?php endif; ?>
-				</div>
+				<?php if ( 'general' !== $profile['profile'] || '' !== $label ) : ?>
+					<div class="msc-shopping-meta">
+						<?php if ( 'general' !== $profile['profile'] ) : ?><span class="msc-shopping-category"><?php echo esc_html( $profile['category'] ); ?></span><?php endif; ?>
+						<?php if ( '' !== $label ) : ?><span class="msc-shopping-pick"><?php echo esc_html( $label ); ?></span><?php endif; ?>
+					</div>
+				<?php endif; ?>
 				<h2 class="msc-shopping-title"><?php echo esc_html( $title ); ?></h2>
+				<?php if ( $brand ) : ?><p class="msc-shopping-brand"><?php echo esc_html( $brand ); ?></p><?php endif; ?>
 				<?php if ( $profile['specs'] ) : ?>
 					<dl class="msc-shopping-specs">
 						<?php foreach ( $profile['specs'] as $spec ) : ?>
