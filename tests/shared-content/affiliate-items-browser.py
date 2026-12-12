@@ -24,15 +24,26 @@ def local_only(route):
     else:
         route.abort()
 
-def check_category_heading(card):
-    category = card.locator('.msc-shopping-header > .msc-shopping-category')
-    expect(category).to_have_text('Headphones & earbuds')
-    assert category.evaluate("label => parseFloat(getComputedStyle(label).fontSize)") >= 24
-    label_box = category.bounding_box()
+def check_pick_heading(card):
+    pick = card.locator('.msc-shopping-header > .msc-shopping-pick')
+    expect(pick).to_have_text('Best for travel')
+    expect(card.get_by_text('Headphones & earbuds', exact=True)).to_have_count(0)
+    assert pick.evaluate("label => parseFloat(getComputedStyle(label).fontSize)") >= 24
+    label_box = pick.bounding_box()
     card_box = card.bounding_box()
     title_box = card.locator('.msc-shopping-title').bounding_box()
     assert 0 < label_box['x'] - card_box['x'] < 40
     assert label_box['y'] + label_box['height'] <= title_box['y']
+
+
+def check_review_below_photo(card):
+    review = card.locator('.msc-shopping-media > .msc-shopping-review')
+    expect(review).to_have_attribute('data-award', 'bronze')
+    expect(review.locator('.msc-shopping-medal')).to_have_text(re.compile('bronze', re.I))
+    photo_box = card.locator('.msc-shopping-image').bounding_box()
+    review_box = review.bounding_box()
+    assert review_box['y'] >= photo_box['y'] + photo_box['height']
+    assert abs(photo_box['x'] - review_box['x']) < 1
 
 
 with sync_playwright() as playwright:
@@ -67,9 +78,11 @@ with sync_playwright() as playwright:
     expect(cards.first.get_by_text('Best for travel')).to_be_visible()
     expect(cards.first.locator('.msc-shopping-tradeoffs')).to_have_count(0)
     expect(cards.first).to_have_attribute('data-profile', 'headphones')
-    check_category_heading(cards.first)
+    check_pick_heading(cards.first)
+    check_review_below_photo(cards.first)
     visitor.set_viewport_size({'width': 1280, 'height': 900})
-    check_category_heading(cards.first)
+    check_pick_heading(cards.first)
+    check_review_below_photo(cards.first)
     visitor.set_viewport_size({'width': 390, 'height': 850})
     expect(cards.first.locator('.msc-shopping-specs')).to_contain_text('Up to 30 hours')
     review_link = cards.first.get_by_role('link', name=re.compile('Read our review'))
@@ -155,7 +168,8 @@ with sync_playwright() as playwright:
     items = article.get_by_role('list', name='Selected list items')
     expect(items.get_by_role('heading', name='Our test headphones')).to_be_visible()
     check_editorial(items.locator('.msc-shopping-card').first)
-    check_category_heading(items.locator('.msc-shopping-card').first)
+    check_pick_heading(items.locator('.msc-shopping-card').first)
+    check_review_below_photo(items.locator('.msc-shopping-card').first)
     expect(items.locator('.msc-shopping-review').first).to_contain_text('8.5/10')
     expect(items.locator('.msc-shopping-specs').first).to_contain_text('Up to 30 hours')
     expect(items.locator('.msc-shopping-image img').first).to_have_attribute('src', re.compile('fixture.jpg'))

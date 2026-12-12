@@ -180,11 +180,6 @@
 }
 
 .msc-shopping-header {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: .6rem 1rem;
     padding: clamp(.85rem, 2.6cqw, 1.25rem) var(--card-pad);
     border-block-end: 1px solid var(--card-edge);
     border-radius: 11px 11px 0 0;
@@ -193,19 +188,9 @@
     overflow-wrap: anywhere;
 }
 
-.msc-shopping-category {
-    min-width: 0;
+.msc-shopping-pick {
     font: 750 clamp(1.55rem, 4.6cqw, 2.45rem)/1.1 system-ui, sans-serif;
     letter-spacing: -.035em;
-}
-
-.msc-shopping-pick {
-    padding: .35rem .62rem;
-    border: 1px solid var(--card-edge);
-    border-radius: 5px;
-    background: #fff;
-    color: var(--card-tone);
-    font: 700 .83rem/1.35 system-ui, sans-serif;
 }
 
 .msc-shopping-card .msc-shopping-brand {
@@ -350,24 +335,93 @@
     background: #f8fafc;
 }
 
+.msc-shopping-media {
+    display: grid;
+    gap: .7rem;
+    min-width: 0;
+}
+
+.msc-shopping-card--text .msc-shopping-media {
+    grid-row: 2;
+}
+
 .msc-shopping-card .msc-shopping-review {
-    margin-inline-end: auto;
-    border: 1px solid var(--card-edge);
-    background: #fff;
-    color: var(--card-tone);
+    --review-ink: var(--card-tone);
+    --review-line: var(--card-edge);
+    --review-surface: var(--card-wash);
+    --review-medal: var(--card-wash);
+    display: grid;
+    padding: .65rem .8rem;
+    border: 1px solid var(--review-line);
+    border-radius: 7px;
+    background: var(--review-surface);
+    color: var(--review-ink);
+    font: 700 .87rem/1.35 system-ui, sans-serif;
+    text-decoration: none;
+    overflow-wrap: anywhere;
 }
 
-.msc-shopping-review span {
-    padding-inline-start: .5rem;
-    border-inline-start: 1px solid var(--card-edge);
+.msc-shopping-card .msc-shopping-review[data-award="gold"] {
+    --review-ink: #644300;
+    --review-line: #d2ad58;
+    --review-surface: #fff8e5;
+    --review-medal: #f3d882;
 }
 
-.msc-shopping-card a.msc-shopping-review:hover {
-    color: var(--card-tone);
+.msc-shopping-card .msc-shopping-review[data-award="silver"] {
+    --review-ink: #34455b;
+    --review-line: #a7b3c3;
+    --review-surface: #f1f5fb;
+    --review-medal: #dae3ee;
+}
+
+.msc-shopping-card .msc-shopping-review[data-award="bronze"] {
+    --review-ink: #64371e;
+    --review-line: #c29478;
+    --review-surface: #fcf1e9;
+    --review-medal: #edd0b9;
+}
+
+.msc-shopping-review-rating {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .35rem .6rem;
+    padding-block-end: .55rem;
+    margin-block-end: .55rem;
+    border-block-end: 1px solid var(--review-line);
+}
+
+.msc-shopping-review-rating strong {
+    font-size: clamp(1.2rem, 3.2cqw, 1.55rem);
+    line-height: 1.1;
+    letter-spacing: -.025em;
+    font-variant-numeric: tabular-nums;
+}
+
+.msc-shopping-medal {
+    padding: .15rem .4rem;
+    border-radius: 4px;
+    background: var(--review-medal);
+    font-size: .75rem;
+    text-transform: capitalize;
+}
+
+.msc-shopping-review-cta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    min-height: 30px;
+}
+
+.msc-shopping-card a.msc-shopping-review:hover .msc-shopping-review-cta {
     text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
-.msc-shopping-card a.msc-shopping-link:not(.msc-shopping-review):hover {
+.msc-shopping-card a.msc-shopping-link:hover {
     color: #fff;
     text-decoration: underline;
 }

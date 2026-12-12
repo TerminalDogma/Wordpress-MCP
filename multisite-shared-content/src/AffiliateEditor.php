@@ -30,7 +30,8 @@ final class AffiliateEditor {
 				'category' => array( 'type' => 'string' ),
 				'affiliate' => array( 'type' => 'boolean' ),
 				'review' => array( 'type' => array( 'object', 'null' ), 'properties' => array(
-					'url' => array( 'type' => 'string' ), 'title' => array( 'type' => 'string' ), 'score' => array( 'type' => 'string' ),
+					'url' => array( 'type' => 'string' ), 'title' => array( 'type' => 'string' ),
+					'score' => array( 'type' => 'string' ), 'award' => array( 'type' => 'string', 'enum' => array( '', 'gold', 'silver', 'bronze' ) ),
 				) ),
 				'features' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ) ),
 				'specs' => array( 'type' => 'array', 'items' => array(

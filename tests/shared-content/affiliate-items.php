@@ -200,6 +200,12 @@ update_field( 'field_msc_review_item', $item, $hardware_review );
 affiliate_check( 'affiliate:' . $item === get_post_meta( $hardware_review, '_msc_review_item', true )
 	&& $item === (int) get_field( 'field_msc_review_item', $hardware_review ), 'ACF saves and reloads a hardware product as the review subject.' );
 affiliate_check( Reviews::affiliate_review( $item )?->ID === $hardware_review, 'Cards find the published hardware review automatically.' );
+foreach ( array( '10' => 'gold', '9.5' => 'gold', '9' => 'silver', '8.5' => 'bronze', '8' => '' ) as $score => $medal ) {
+	update_post_meta( $hardware_review, '_msc_review_score', (string) $score );
+	$review_card = AffiliateLists::editor_card( get_post( $item ) )['review'];
+	affiliate_check( $medal === $review_card['award'], "The score $score uses its correct medal treatment on the item card." );
+}
+update_post_meta( $hardware_review, '_msc_review_score', '8.5' );
 affiliate_check( ! Reviews::set_selected_review( $item, $story ), 'An ordinary post cannot be selected as a Review.' );
 affiliate_check( Reviews::set_selected_review( $other, $hardware_review ), 'A related published review can be selected manually.' );
 $related = AffiliateLists::editor_card( get_post( $other ) )['review'];

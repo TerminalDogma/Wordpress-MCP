@@ -286,9 +286,11 @@ final class AffiliateLists {
 		if ( ! $review ) { return null; }
 		$score = ( Reviews::product( $review->ID )->ID ?? 0 ) === $product
 			? Reviews::score( get_post_meta( $review->ID, '_msc_review_score', true ) ) : null;
+		$award = null === $score ? '' : Reviews::award( $score );
 		return array(
 			'url' => get_permalink( $review ), 'title' => Presentation::text( get_the_title( $review ) ),
 			'score' => null === $score ? '' : Reviews::number( $score ) . '/10',
+			'award' => 'copper' === $award ? 'bronze' : $award,
 		);
 	}
 
@@ -346,20 +348,37 @@ final class AffiliateLists {
 		ob_start();
 		?>
 		<article class="msc-shopping-card<?php if ( ! $image ) { echo ' msc-shopping-card--text'; } ?>" data-profile="<?php echo esc_attr( $profile['profile'] ); ?>">
-			<?php if ( 'general' !== $profile['profile'] || '' !== $label ) : ?>
-				<div class="msc-shopping-header">
-					<?php if ( 'general' !== $profile['profile'] ) : ?><span class="msc-shopping-category"><?php echo esc_html( $profile['category'] ); ?></span><?php endif; ?>
-					<?php if ( '' !== $label ) : ?><span class="msc-shopping-pick"><?php echo esc_html( $label ); ?></span><?php endif; ?>
-				</div>
+			<?php if ( '' !== $label ) : ?>
+				<div class="msc-shopping-header"><span class="msc-shopping-pick"><?php echo esc_html( $label ); ?></span></div>
 			<?php endif; ?>
 			<div class="msc-shopping-body">
-				<?php if ( $image ) : ?>
-					<div class="msc-shopping-image">
-						<?php if ( $rank ) : ?><span class="msc-shopping-position" aria-hidden="true"><?php echo esc_html( (string) $rank ); ?></span><?php endif; ?>
-						<?php if ( $link ) : ?>
-							<a<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'View ' . $title . ' on Amazon' ); ?>"><?php echo $image; ?></a>
-						<?php else : ?>
-							<?php echo $image; ?>
+				<?php if ( $image || $review ) : ?>
+					<div class="msc-shopping-media">
+						<?php if ( $image ) : ?>
+							<div class="msc-shopping-image">
+								<?php if ( $rank ) : ?><span class="msc-shopping-position" aria-hidden="true"><?php echo esc_html( (string) $rank ); ?></span><?php endif; ?>
+								<?php if ( $link ) : ?>
+									<a<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'View ' . $title . ' on Amazon' ); ?>"><?php echo $image; ?></a>
+								<?php else : ?>
+									<?php echo $image; ?>
+								<?php endif; ?>
+							</div>
+						<?php endif; ?>
+						<?php if ( $review ) : ?>
+							<?php
+							$review_label = array( 'Read our review', $review['title'] );
+							if ( $review['score'] ) { $review_label[] = $review['score']; }
+							if ( $review['award'] ) { $review_label[] = ucfirst( $review['award'] ) . ' recommendation'; }
+							?>
+							<a class="msc-shopping-review" data-award="<?php echo esc_attr( $review['award'] ); ?>" href="<?php echo esc_url( $review['url'] ); ?>" aria-label="<?php echo esc_attr( implode( ' · ', $review_label ) ); ?>">
+								<?php if ( $review['score'] ) : ?>
+									<span class="msc-shopping-review-rating">
+										<strong><?php echo esc_html( $review['score'] ); ?></strong>
+										<?php if ( $review['award'] ) : ?><span class="msc-shopping-medal"><?php echo esc_html( ucfirst( $review['award'] ) ); ?></span><?php endif; ?>
+									</span>
+								<?php endif; ?>
+								<span class="msc-shopping-review-cta">Read our review <span aria-hidden="true">→</span></span>
+							</a>
 						<?php endif; ?>
 					</div>
 				<?php endif; ?>
@@ -399,14 +418,9 @@ final class AffiliateLists {
 					<?php endif; ?>
 				</div>
 			</div>
-			<?php if ( $link || $review ) : ?>
+			<?php if ( $link ) : ?>
 				<div class="msc-shopping-actions">
-					<?php if ( $review ) : ?>
-						<a class="msc-shopping-link msc-shopping-review" href="<?php echo esc_url( $review['url'] ); ?>" aria-label="<?php echo esc_attr( 'Read our review · ' . $review['title'] . ( $review['score'] ? ' · ' . $review['score'] : '' ) ); ?>">Read our review<?php if ( $review['score'] ) : ?><span><?php echo esc_html( $review['score'] ); ?></span><?php endif; ?></a>
-					<?php endif; ?>
-					<?php if ( $link ) : ?>
-						<a class="msc-shopping-link"<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'Check on Amazon · ' . $title ); ?>">Check on Amazon <span aria-hidden="true">↗</span></a>
-					<?php endif; ?>
+					<a class="msc-shopping-link"<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'Check on Amazon · ' . $title ); ?>">Check on Amazon <span aria-hidden="true">↗</span></a>
 				</div>
 			<?php endif; ?>
 		</article>
