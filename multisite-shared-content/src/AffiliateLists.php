@@ -346,67 +346,69 @@ final class AffiliateLists {
 		ob_start();
 		?>
 		<article class="msc-shopping-card<?php if ( ! $image ) { echo ' msc-shopping-card--text'; } ?>" data-profile="<?php echo esc_attr( $profile['profile'] ); ?>">
-			<?php if ( $image ) : ?>
-				<div class="msc-shopping-image">
-					<?php if ( $rank ) : ?><span class="msc-shopping-position" aria-hidden="true"><?php echo esc_html( (string) $rank ); ?></span><?php endif; ?>
-				<?php if ( $link ) : ?>
-					<a<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'View ' . $title . ' on Amazon' ); ?>"><?php echo $image; ?></a>
-				<?php else : ?>
-					<?php echo $image; ?>
-				<?php endif; ?>
+			<?php if ( 'general' !== $profile['profile'] || '' !== $label ) : ?>
+				<div class="msc-shopping-header">
+					<?php if ( 'general' !== $profile['profile'] ) : ?><span class="msc-shopping-category"><?php echo esc_html( $profile['category'] ); ?></span><?php endif; ?>
+					<?php if ( '' !== $label ) : ?><span class="msc-shopping-pick"><?php echo esc_html( $label ); ?></span><?php endif; ?>
 				</div>
 			<?php endif; ?>
-			<div class="msc-shopping-copy">
-				<?php if ( 'general' !== $profile['profile'] || '' !== $label ) : ?>
-					<div class="msc-shopping-meta">
-						<?php if ( 'general' !== $profile['profile'] ) : ?><span class="msc-shopping-category"><?php echo esc_html( $profile['category'] ); ?></span><?php endif; ?>
-						<?php if ( '' !== $label ) : ?><span class="msc-shopping-pick"><?php echo esc_html( $label ); ?></span><?php endif; ?>
-					</div>
-				<?php endif; ?>
-				<h2 class="msc-shopping-title"><?php echo esc_html( $title ); ?></h2>
-				<?php if ( $brand ) : ?><p class="msc-shopping-brand"><?php echo esc_html( $brand ); ?></p><?php endif; ?>
-				<?php if ( $profile['specs'] ) : ?>
-					<dl class="msc-shopping-specs">
-						<?php foreach ( $profile['specs'] as $spec ) : ?>
-							<div><dt><?php echo esc_html( $spec['label'] ); ?></dt><dd><?php echo esc_html( $spec['value'] ); ?></dd></div>
-						<?php endforeach; ?>
-					</dl>
-				<?php endif; ?>
-				<?php if ( $summary ) : ?>
-					<p class="msc-shopping-summary"><?php echo esc_html( $summary ); ?></p>
-				<?php endif; ?>
-				<?php if ( ! empty( $cached['features'] ) ) : ?>
-					<ul class="msc-shopping-features">
-						<?php foreach ( self::highlights( $cached ) as $feature ) : ?>
-							<li><?php echo esc_html( $feature ); ?></li>
-						<?php endforeach; ?>
-					</ul>
-				<?php endif; ?>
-				<?php if ( $tradeoffs ) : ?>
-					<div class="msc-shopping-tradeoffs">
-						<?php foreach ( $tradeoffs as $kind => $points ) : ?>
-							<section data-kind="<?php echo esc_attr( $kind ); ?>">
-								<h3><?php echo esc_html( ucfirst( $kind ) ); ?></h3>
-								<ul>
-									<?php foreach ( $points as $point ) : ?>
-										<li><?php echo esc_html( $point ); ?></li>
-									<?php endforeach; ?>
-								</ul>
-							</section>
-						<?php endforeach; ?>
-					</div>
-				<?php endif; ?>
-				<?php if ( $link || $review ) : ?>
-					<div class="msc-shopping-actions">
+			<div class="msc-shopping-body">
+				<?php if ( $image ) : ?>
+					<div class="msc-shopping-image">
+						<?php if ( $rank ) : ?><span class="msc-shopping-position" aria-hidden="true"><?php echo esc_html( (string) $rank ); ?></span><?php endif; ?>
 						<?php if ( $link ) : ?>
-							<a class="msc-shopping-link"<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'Check on Amazon · ' . $title ); ?>">Check on Amazon <span aria-hidden="true">↗</span></a>
-						<?php endif; ?>
-						<?php if ( $review ) : ?>
-							<a class="msc-shopping-link msc-shopping-review" href="<?php echo esc_url( $review['url'] ); ?>" aria-label="<?php echo esc_attr( 'Read our review · ' . $review['title'] . ( $review['score'] ? ' · ' . $review['score'] : '' ) ); ?>">Read our review<?php if ( $review['score'] ) : ?><span><?php echo esc_html( $review['score'] ); ?></span><?php endif; ?></a>
+							<a<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'View ' . $title . ' on Amazon' ); ?>"><?php echo $image; ?></a>
+						<?php else : ?>
+							<?php echo $image; ?>
 						<?php endif; ?>
 					</div>
 				<?php endif; ?>
+				<div class="msc-shopping-copy">
+					<h2 class="msc-shopping-title"><?php echo esc_html( $title ); ?></h2>
+					<?php if ( $brand ) : ?><p class="msc-shopping-brand"><?php echo esc_html( $brand ); ?></p><?php endif; ?>
+					<?php if ( $profile['specs'] ) : ?>
+						<dl class="msc-shopping-specs">
+							<?php foreach ( $profile['specs'] as $spec ) : ?>
+								<div><dt><?php echo esc_html( $spec['label'] ); ?></dt><dd><?php echo esc_html( $spec['value'] ); ?></dd></div>
+							<?php endforeach; ?>
+						</dl>
+					<?php endif; ?>
+					<?php if ( $summary ) : ?>
+						<p class="msc-shopping-summary"><?php echo esc_html( $summary ); ?></p>
+					<?php endif; ?>
+					<?php if ( ! empty( $cached['features'] ) ) : ?>
+						<ul class="msc-shopping-features">
+							<?php foreach ( self::highlights( $cached ) as $feature ) : ?>
+								<li><?php echo esc_html( $feature ); ?></li>
+							<?php endforeach; ?>
+						</ul>
+					<?php endif; ?>
+					<?php if ( $tradeoffs ) : ?>
+						<div class="msc-shopping-tradeoffs">
+							<?php foreach ( $tradeoffs as $kind => $points ) : ?>
+								<section data-kind="<?php echo esc_attr( $kind ); ?>">
+									<h3><?php echo esc_html( ucfirst( $kind ) ); ?></h3>
+									<ul>
+										<?php foreach ( $points as $point ) : ?>
+											<li><?php echo esc_html( $point ); ?></li>
+										<?php endforeach; ?>
+									</ul>
+								</section>
+							<?php endforeach; ?>
+						</div>
+					<?php endif; ?>
+				</div>
 			</div>
+			<?php if ( $link || $review ) : ?>
+				<div class="msc-shopping-actions">
+					<?php if ( $review ) : ?>
+						<a class="msc-shopping-link msc-shopping-review" href="<?php echo esc_url( $review['url'] ); ?>" aria-label="<?php echo esc_attr( 'Read our review · ' . $review['title'] . ( $review['score'] ? ' · ' . $review['score'] : '' ) ); ?>">Read our review<?php if ( $review['score'] ) : ?><span><?php echo esc_html( $review['score'] ); ?></span><?php endif; ?></a>
+					<?php endif; ?>
+					<?php if ( $link ) : ?>
+						<a class="msc-shopping-link"<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'Check on Amazon · ' . $title ); ?>">Check on Amazon <span aria-hidden="true">↗</span></a>
+					<?php endif; ?>
+				</div>
+			<?php endif; ?>
 		</article>
 		<?php
 		return array( 'html' => (string) ob_get_clean(), 'link' => '' !== $link );

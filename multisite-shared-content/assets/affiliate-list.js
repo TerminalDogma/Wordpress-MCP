@@ -10,36 +10,38 @@
             className: 'msc-shopping-card msc-inline-item-preview' + (item.image ? '' : ' msc-shopping-card--text'),
             'data-profile': profile,
         },
-        item.image && el('div', { className: 'msc-shopping-image' },
-            el('span', { className: 'msc-shopping-position', 'aria-hidden': true }, position),
-            el('img', { src: item.image, alt: '', loading: 'lazy' }),
+        (profile !== 'general' || item.label) && el('div', { className: 'msc-shopping-header' },
+            profile !== 'general' && el('span', { className: 'msc-shopping-category' }, item.category),
+            item.label && el('span', { className: 'msc-shopping-pick' }, item.label),
         ),
-        el('div', { className: 'msc-shopping-copy' },
-            (profile !== 'general' || item.label) && el('div', { className: 'msc-shopping-meta' },
-                profile !== 'general' && el('span', { className: 'msc-shopping-category' }, item.category),
-                item.label && el('span', { className: 'msc-shopping-pick' }, item.label),
+        el('div', { className: 'msc-shopping-body' },
+            item.image && el('div', { className: 'msc-shopping-image' },
+                el('span', { className: 'msc-shopping-position', 'aria-hidden': true }, position),
+                el('img', { src: item.image, alt: '', loading: 'lazy' }),
             ),
-            el('h3', { className: 'msc-shopping-title' }, item.title),
-            item.brand && el('p', { className: 'msc-shopping-brand' }, item.brand),
-            item.specs?.length ? el('dl', { className: 'msc-shopping-specs' }, ...item.specs.map(spec =>
-                el('div', { key: spec.label }, el('dt', {}, spec.label), el('dd', {}, spec.value))
-            )) : null,
-            item.description && el('p', { className: 'msc-shopping-summary' }, item.description),
-            item.features?.length ? el('ul', { className: 'msc-shopping-features' },
-                ...item.features.map((feature, index) => el('li', { key: index }, feature))
-            ) : null,
-            tradeoffs.length ? el('div', { className: 'msc-shopping-tradeoffs' }, ...tradeoffs.map(([key, label]) =>
-                el('section', { key, 'data-kind': key },
-                    el('h4', {}, label),
-                    el('ul', {}, ...item[key].map((point, index) => el('li', { key: index }, point))),
-                )
-            )) : null,
-            (item.affiliate || item.review) && el('div', { className: 'msc-shopping-actions' },
-                item.affiliate && el('span', { className: 'msc-shopping-link' }, 'Check on Amazon ↗'),
-                item.review && el('span', { className: 'msc-shopping-link msc-shopping-review' },
-                    'Read our review', item.review.score && el('span', {}, item.review.score),
-                ),
+            el('div', { className: 'msc-shopping-copy' },
+                el('h3', { className: 'msc-shopping-title' }, item.title),
+                item.brand && el('p', { className: 'msc-shopping-brand' }, item.brand),
+                item.specs?.length ? el('dl', { className: 'msc-shopping-specs' }, ...item.specs.map(spec =>
+                    el('div', { key: spec.label }, el('dt', {}, spec.label), el('dd', {}, spec.value))
+                )) : null,
+                item.description && el('p', { className: 'msc-shopping-summary' }, item.description),
+                item.features?.length ? el('ul', { className: 'msc-shopping-features' },
+                    ...item.features.map((feature, index) => el('li', { key: index }, feature))
+                ) : null,
+                tradeoffs.length ? el('div', { className: 'msc-shopping-tradeoffs' }, ...tradeoffs.map(([key, label]) =>
+                    el('section', { key, 'data-kind': key },
+                        el('h4', {}, label),
+                        el('ul', {}, ...item[key].map((point, index) => el('li', { key: index }, point))),
+                    )
+                )) : null,
             ),
+        ),
+        (item.affiliate || item.review) && el('div', { className: 'msc-shopping-actions' },
+            item.review && el('span', { className: 'msc-shopping-link msc-shopping-review' },
+                'Read our review', item.review.score && el('span', {}, item.review.score),
+            ),
+            item.affiliate && el('span', { className: 'msc-shopping-link' }, 'Check on Amazon ↗'),
         ));
     }
 

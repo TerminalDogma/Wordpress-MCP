@@ -24,6 +24,17 @@ def local_only(route):
     else:
         route.abort()
 
+def check_category_heading(card):
+    category = card.locator('.msc-shopping-header > .msc-shopping-category')
+    expect(category).to_have_text('Headphones & earbuds')
+    assert category.evaluate("label => parseFloat(getComputedStyle(label).fontSize)") >= 24
+    label_box = category.bounding_box()
+    card_box = card.bounding_box()
+    title_box = card.locator('.msc-shopping-title').bounding_box()
+    assert 0 < label_box['x'] - card_box['x'] < 40
+    assert label_box['y'] + label_box['height'] <= title_box['y']
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(args=['--no-sandbox'])
     visitor = browser.new_page(viewport={'width': 390, 'height': 850})
@@ -56,9 +67,10 @@ with sync_playwright() as playwright:
     expect(cards.first.get_by_text('Best for travel')).to_be_visible()
     expect(cards.first.locator('.msc-shopping-tradeoffs')).to_have_count(0)
     expect(cards.first).to_have_attribute('data-profile', 'headphones')
-    category = cards.first.locator('.msc-shopping-meta > :first-child')
-    expect(category).to_have_text('Headphones & earbuds')
-    expect(category).to_have_css('background-color', 'rgb(72, 55, 135)')
+    check_category_heading(cards.first)
+    visitor.set_viewport_size({'width': 1280, 'height': 900})
+    check_category_heading(cards.first)
+    visitor.set_viewport_size({'width': 390, 'height': 850})
     expect(cards.first.locator('.msc-shopping-specs')).to_contain_text('Up to 30 hours')
     review_link = cards.first.get_by_role('link', name=re.compile('Read our review'))
     expect(review_link).to_have_attribute('href', fixture['review_url'])
@@ -143,7 +155,7 @@ with sync_playwright() as playwright:
     items = article.get_by_role('list', name='Selected list items')
     expect(items.get_by_role('heading', name='Our test headphones')).to_be_visible()
     check_editorial(items.locator('.msc-shopping-card').first)
-    expect(items.locator('.msc-shopping-category').first).to_have_text('Headphones & earbuds')
+    check_category_heading(items.locator('.msc-shopping-card').first)
     expect(items.locator('.msc-shopping-review').first).to_contain_text('8.5/10')
     expect(items.locator('.msc-shopping-specs').first).to_contain_text('Up to 30 hours')
     expect(items.locator('.msc-shopping-image img').first).to_have_attribute('src', re.compile('fixture.jpg'))
