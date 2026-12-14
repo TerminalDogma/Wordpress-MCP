@@ -59,16 +59,16 @@ foreach ( $cases as $key => list( $category, $pattern ) ) {
 		$id = wp_insert_post( $fields, true );
 		if ( is_wp_error( $id ) ) { throw new RuntimeException( $id->get_error_message() ); }
 		$results[] = verify_test_site_permalink( $id, sprintf( $pattern, $id ), $title );
-		if ( 'a' === $key ) {
-			$sent = Copies::send( $id, array( $sites['f'] ) );
-			$copy = $sent[0]['id'] ?? 0;
-			if ( ! $copy ) { throw new RuntimeException( 'Could not send the crosspost fixture.' ); }
-			$source = get_permalink( $id );
-		}
+		if ( 'a' === $key ) { $original = $id; }
 	} finally {
 		restore_current_blog();
 	}
 }
+
+$sent = Copies::send( $original, array( $sites['f'] ) );
+$copy = $sent[0]['id'] ?? 0;
+if ( ! $copy ) { throw new RuntimeException( 'Could not send the crosspost fixture.' ); }
+$source = get_permalink( $original );
 
 switch_to_blog( $sites['f'] );
 try {
