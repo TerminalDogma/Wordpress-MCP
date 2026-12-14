@@ -112,7 +112,7 @@ Create reusable products under **Affiliate Posts → Affiliate Items**. Paste an
 
 For a hardware review, publish the product under **Affiliate Items**, then choose it in **Reviews → Add Review → Reviewed item**. Consoles in the catalog can also be the review subject. Product cards automatically link to their latest published review and show its score. Choose an existing review in **Related review** to override the automatic link. Product, ItemList, and qualifying Review data appear in Yoast’s generated graph on pages showing the cards or the hardware review.
 
-Configure Creators API and the site’s Associates tag under **Settings → Amazon Items**. The network Serper key under **Shared Content → Image Search** is the fallback. It supplies indexed listing details and photos only when it finds a match for the exact Amazon ASIN. The card displays the available Amazon-hosted photo automatically. Leave WP-Cron enabled to refresh the imported details. You can override an image with the item’s featured image.
+Configure Creators API and the site’s Associates tag under **Settings → Amazon Items**. The network Serper key under **Shared Content → Image Search** is the fallback. It supplies indexed listing details and photos only when it finds a match for the exact Amazon ASIN. Saving an Affiliate Item copies a matching image from the Google lookup to the site’s Media Library and sets it as the featured image. Existing editorial featured images are kept. Photos supplied through Creators API are displayed from their source URL. Leave WP-Cron enabled to refresh the imported details. You can override an image with the item’s featured image.
 
 ## Evolve Crossposts
 

@@ -354,6 +354,17 @@ final class AmazonCatalog {
 		set_transient( $key, $record, DAY_IN_SECONDS - MINUTE_IN_SECONDS );
 	}
 
+	/** Creators API photos remain at their source. Only import the displayed search image. */
+	public static function indexed_photo_for_save( array $ref ): string {
+		if ( empty( $ref['asin'] ) || empty( $ref['market'] ) || ! ImageSearch::configured()
+			|| ! empty( self::cached( $ref )['image'] ) ) { return ''; }
+		$record = get_transient( self::indexed_key( $ref ) );
+		if ( ! is_array( $record ) && 'google' === ( $ref['source'] ?? '' ) ) {
+			$record = self::indexed_product( $ref );
+		}
+		return is_array( $record ) ? self::image( $record['image'] ?? '' ) : '';
+	}
+
 	public static function product_data( array $ref ): array {
 		$catalog = self::cached( $ref );
 		if ( ! empty( $catalog['image'] ) || empty( $ref['asin'] ) || empty( $ref['market'] ) || ! ImageSearch::configured() ) { return $catalog; }

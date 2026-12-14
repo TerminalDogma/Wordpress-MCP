@@ -182,7 +182,8 @@ final class AffiliateEditor {
 		$canonical = $ref ? 'https://www.' . $ref['market'] . '/dp/' . $ref['asin'] : '';
 		$value = ! empty( $ref['tag'] ) && $link ? $link : $canonical;
 		$data = array_replace( AffiliateLists::cached_product_data( $post, $ref ), $ref['details'] ?? array() );
-		$image = get_the_post_thumbnail_url( $post, 'medium' ) ?: ( $data['image'] ?? '' );
+		$local_image = get_the_post_thumbnail_url( $post, 'medium' );
+		$image = $local_image ?: ( $data['image'] ?? '' );
 		$profile = $ref['card_type'] ?? '';
 		$detected = AffiliateCardProfiles::detect( $data + array( 'title' => $post->post_title ) );
 		$active = isset( AffiliateCardProfiles::TYPES[ $profile ] ) ? $profile : $detected;
@@ -212,6 +213,7 @@ final class AffiliateEditor {
 					<div class="msc-product-art">
 						<strong>Product image</strong>
 						<img data-msc-product-image alt="Product preview" <?php if ( $image ) { echo 'src="' . esc_url( $image ) . '"'; } else { echo 'hidden'; } ?>>
+						<?php if ( $local_image ) : ?><p class="description">Saved in the Media Library.</p><?php endif; ?>
 						<p class="description" data-msc-image-empty <?php if ( $image ) { echo 'hidden'; } ?>>No photo found for this listing.</p>
 					</div>
 					<div class="msc-product-data">
@@ -338,6 +340,9 @@ final class AffiliateEditor {
 			}
 		}
 		if ( ! AffiliateLists::save_product( $post, $ref ) ) { self::save_error(); return; }
+		if ( is_wp_error( AffiliateLists::save_photo( $post ) ) ) {
+			add_filter( 'redirect_post_location', static fn( string $url ): string => add_query_arg( 'msc_affiliate_photo_error', '1', $url ) );
+		}
 		$review = $_POST['msc_affiliate_review'] ?? null;
 		if ( is_string( $review ) && ctype_digit( $review ) && ! Reviews::set_selected_review( $post_id, (int) $review ) ) {
 			self::save_error();
@@ -358,6 +363,9 @@ final class AffiliateEditor {
 	}
 
 	public static function notice(): void {
+		if ( isset( $_GET['msc_affiliate_photo_error'] ) && current_user_can( Permissions::EDITOR ) ) {
+			wp_admin_notice( 'The item was saved. WordPress could not save its product photo to the Media Library. Save the item again to retry.', array( 'type' => 'warning' ) );
+		}
 		if ( isset( $_GET['msc_affiliate_error'] ) && current_user_can( Permissions::EDITOR ) ) {
 			wp_admin_notice( 'The affiliate item settings could not be saved. Check the Amazon reference, related review, or selected list items.', array( 'type' => 'error' ) );
 		}

@@ -61,7 +61,14 @@ update_site_option( 'msc_image_search_key', 'serper-fixture-key' );
 $google_request = array( 'post' => $item, 'query' => 'travel headphones', 'source' => 'google' );
 $calls = array();
 $google_calls = 0;
-add_filter( 'pre_http_request', static function ( $prior, array $args, string $url ) use ( &$calls, &$google_calls ) {
+$photo_downloads = 0;
+add_filter( 'pre_http_request', static function ( $prior, array $args, string $url ) use ( &$calls, &$google_calls, &$photo_downloads ) {
+	if ( 'https://m.media-amazon.com/images/I/google-fixture.jpg' === $url ) {
+		++$photo_downloads;
+		$picture = imagecreatetruecolor( 32, 18 );
+		imagejpeg( $picture, $args['filename'] );
+		return array( 'response' => array( 'code' => 200 ), 'headers' => array(), 'body' => '' );
+	}
 	if ( 'https://amzn.to/example' === $url ) {
 		affiliate_check( 'HEAD' === $args['method'] && 0 === $args['redirection'], 'Short-link expansion does not automatically follow redirects.' );
 		return array(
@@ -145,6 +152,26 @@ $indexed_ref['source'] = 'google';
 affiliate_check( AffiliateLists::save_product( get_post( $indexed_item ), $indexed_ref ), 'An item can use the exact indexed listing.' );
 $indexed_card = do_shortcode( '[affiliate_item id="' . $indexed_item . '"]' );
 affiliate_check( str_contains( $indexed_card, 'google-fixture.jpg' ) && str_contains( $indexed_card, 'tag=short-20' ), 'The published card automatically uses the Amazon listing image and affiliate tag.' );
+$photo_form = $_POST;
+$_POST['msc_affiliate_nonce'] = wp_create_nonce( 'msc_affiliate_editor_' . $indexed_item );
+$_POST['msc_amazon_reference'] = $short_product['reference'];
+$_POST['msc_amazon_source'] = 'google';
+try {
+	wp_update_post( array( 'ID' => $indexed_item, 'post_title' => 'Indexed headphones saved' ), true );
+	$local_photo = (int) get_post_thumbnail_id( $indexed_item );
+	affiliate_check( $local_photo > 0 && is_readable( get_attached_file( $local_photo ) )
+		&& $indexed_item === wp_get_post_parent_id( $local_photo ), 'Saving an affiliate item creates a local featured image.' );
+	$photo_cache = 'msc_amazon_indexed_' . md5( $indexed_ref['market'] . '|' . $indexed_ref['asin'] );
+	$present = get_transient( $photo_cache );
+	delete_transient( $photo_cache );
+	$live_card = do_shortcode( '[affiliate_item id="' . $indexed_item . '"]' );
+	affiliate_check( str_contains( $live_card, '/wp-content/uploads/' ) && ! str_contains( $live_card, 'google-fixture.jpg' ), 'Published cards keep their local image after the provider cache is cleared.' );
+	wp_update_post( array( 'ID' => $indexed_item, 'post_title' => 'Indexed headphones resaved' ), true );
+	affiliate_check( $local_photo === (int) get_post_thumbnail_id( $indexed_item ) && 1 === $photo_downloads, 'Resaving an unchanged affiliate item does not download another copy.' );
+	set_transient( $photo_cache, $present, HOUR_IN_SECONDS );
+} finally {
+	$_POST = $photo_form;
+}
 update_option( AmazonCatalog::OPTION, $catalog_config, false );
 $search = affiliate_rest( 'POST', '/msc/v1/affiliate-items/amazon', array( 'post' => $item, 'query' => 'travel headphones' ) );
 affiliate_check( 200 === $search->get_status() && 'Manufacturer product title' === $search->get_data()[0]['title'], 'An editor can preview results from a title search.' );
@@ -155,6 +182,8 @@ affiliate_check( 3 === count( $calls ), 'The token is reused across catalog requ
 $imported = AmazonCatalog::import_url( 'https://www.amazon.com/dp/B000HZD168?tag=fixture-20' );
 affiliate_check( is_array( $imported ) && 'catalog' === $imported[0]['source'] && 'headphones' === $imported[0]['profile'] && 'Up to 30 hours' === $imported[0]['facts']['battery'], 'A pasted URL previews licensed Amazon product details.' );
 affiliate_check( AffiliateLists::save_product( get_post( $item ), $manual ), 'The approved product can be saved.' );
+affiliate_check( true === AffiliateLists::save_photo( get_post( $item ) ) && ! get_post_thumbnail_id( $item )
+	&& 1 === $photo_downloads, 'Creators API artwork remains source-hosted.' );
 affiliate_check( AffiliateLists::save_product( get_post( $other ), AmazonCatalog::reference( 'B09B2SBHQK' ) ), 'A manually entered item can be saved.' );
 $selection = array( array( 'id' => $item, 'label' => 'Best for travel' ), array( 'id' => $other, 'label' => 'Best for a desk' ) );
 $saved = affiliate_rest( 'POST', '/wp/v2/msc_item_list/' . $list, array( AffiliateLists::FIELD => $selection ) );

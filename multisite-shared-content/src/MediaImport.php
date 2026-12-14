@@ -14,7 +14,7 @@ final class MediaImport {
         if ( ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE ) ) { throw new \InvalidArgumentException( 'Use a public HTTPS image URL. Local and reserved network addresses are not supported.' ); }
         return esc_url_raw( $url, $https_only ? array( 'https' ) : array( 'http', 'https' ) );
     }
-    public static function import( string $url, string $title = '', string $source_page = '', string $credit = '' ): array {
+    public static function import( string $url, string $title = '', string $source_page = '', string $credit = '', int $parent = 0 ): array {
         if ( ! self::allowed() ) { throw new SourceError( 'Image upload and shared-content editing permission are required.', 403 ); }
         $url = self::url( trim( $url ) ); $source_page = trim( $source_page ); if ( $source_page ) { $source_page = self::url( $source_page, false ); }
         $title = mb_substr( sanitize_text_field( $title ), 0, 200 ); $credit = mb_substr( sanitize_text_field( $credit ), 0, 500 );
@@ -36,7 +36,7 @@ final class MediaImport {
             $mime = wp_get_image_mime( $tmp ); $ext = array( 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif', 'image/avif' => 'avif' )[ $mime ] ?? ''; $size = @getimagesize( $tmp );
             if ( ! $ext || ! $size || $size[0] > 10000 || $size[1] > 10000 || $size[0] * $size[1] > 20000000 ) { throw new \InvalidArgumentException( 'Use a JPEG, PNG, WebP, GIF or AVIF image up to 20 megapixels. Search pages and SVG files cannot be imported.' ); }
             $name = substr( sanitize_title( $title ?: 'imported-image' ), 0, 100 ) ?: 'imported-image';
-            $id = media_handle_sideload( array( 'name' => $name . '.' . $ext, 'tmp_name' => $tmp ), 0, $title ?: 'Imported image' );
+            $id = media_handle_sideload( array( 'name' => $name . '.' . $ext, 'tmp_name' => $tmp ), $parent, $title ?: 'Imported image' );
             if ( is_wp_error( $id ) ) { throw new SourceError( 'WordPress could not save this image to the media library.', 502 ); }
             update_post_meta( $id, '_wp_attachment_image_alt', $title );
             update_post_meta( $id, '_msc_manual_image_source', array( 'image_url' => $url, 'source_page' => $source_page, 'credit' => $credit ) );

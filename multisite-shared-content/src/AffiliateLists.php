@@ -14,6 +14,7 @@ final class AffiliateLists {
 	private const ROUTE_VERSION = 3;
 	private const ENTRIES = '_msc_item_list_entries';
 	private const PRODUCT = '_msc_amazon_item_ref';
+	private const IMPORTED_PHOTO = '_msc_affiliate_imported_photo';
 	private const EDITORIAL = '_msc_affiliate_editorial';
 	private const REFRESH = 'msc_refresh_affiliate_item';
 
@@ -151,6 +152,52 @@ final class AffiliateLists {
 			self::queue_refresh( $post->ID, empty( AmazonCatalog::product_data( $reference )['image'] ) ? 15 : 20 * HOUR_IN_SECONDS );
 		}
 		return true;
+	}
+
+	private static function product_identity( array $ref ): string {
+		return isset( $ref['market'], $ref['asin'] ) ? $ref['market'] . ':' . $ref['asin'] : '';
+	}
+
+	/** Download the selected product photo once and leave manually chosen artwork alone. */
+	public static function save_photo( \WP_Post $post ): true|\WP_Error {
+		if ( self::ITEM !== $post->post_type || ! Permissions::edit_post( $post->ID ) ) {
+			return new \WP_Error( 'msc_affiliate_photo_permission', 'You cannot edit this affiliate item.' );
+		}
+
+		try {
+			return Database::lock( 'affiliate-photo-' . get_current_blog_id() . '-' . $post->ID, static function () use ( $post ) {
+				$ref = self::product( $post->ID );
+				$identity = self::product_identity( $ref );
+				$thumbnail = (int) get_post_thumbnail_id( $post );
+				if ( $thumbnail ) {
+					$imported = get_post_meta( $thumbnail, self::IMPORTED_PHOTO, true );
+					if ( ! $imported || wp_get_post_parent_id( $thumbnail ) !== $post->ID || $imported === $identity ) { return true; }
+					// A photo imported for the previous ASIN should not represent its replacement.
+					delete_post_thumbnail( $post );
+				}
+
+				$url = AmazonCatalog::indexed_photo_for_save( $ref );
+				if ( ! $url ) { return true; }
+				$source = 'https://www.' . $ref['market'] . '/dp/' . $ref['asin'];
+				$media = MediaImport::import( $url, self::title( $post ), $source, '', $post->ID );
+				$id = $media['attachment_id'];
+				update_post_meta( $id, self::IMPORTED_PHOTO, $identity );
+
+				// A concurrent save may have selected another product or assigned a manual photo.
+				wp_cache_delete( $post->ID, 'post_meta' );
+				if ( $identity !== self::product_identity( self::product( $post->ID ) ) || get_post_thumbnail_id( $post ) ) {
+					wp_delete_attachment( $id, true );
+					return true;
+				}
+				if ( ! set_post_thumbnail( $post, $id ) ) {
+					wp_delete_attachment( $id, true );
+					return new \WP_Error( 'msc_affiliate_photo_save', 'WordPress could not attach the imported product photo.' );
+				}
+				return true;
+			} );
+		} catch ( \InvalidArgumentException | \RuntimeException $error ) {
+			return new \WP_Error( 'msc_affiliate_photo_import', $error->getMessage() );
+		}
 	}
 
 	private static function queue_refresh( int $post_id, int $delay ): void {
