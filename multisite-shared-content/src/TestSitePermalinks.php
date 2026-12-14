@@ -25,6 +25,7 @@ final class TestSitePermalinks {
 		add_filter( 'post_type_link', array( self::class, 'type_link' ), 20, 4 );
 		add_filter( 'post_type_archive_link', array( self::class, 'archive_link' ), 20, 2 );
 		add_filter( 'redirect_canonical', array( self::class, 'redirect' ), 20, 2 );
+		add_action( 'template_redirect', array( self::class, 'redirect_legacy' ), 11 );
 		add_filter( 'wpseo_canonical', array( self::class, 'yoast_url' ), 10, 2 );
 		add_filter( 'wpseo_opengraph_url', array( self::class, 'yoast_url' ), 10, 2 );
 	}
@@ -203,6 +204,17 @@ final class TestSitePermalinks {
 
 		$path = self::path( $site, $post, $post->post_name );
 		return $path ? home_url( $path ) : $url;
+	}
+
+	/** WordPress skips its canonical filter when a legacy permalink already matches its own rules. */
+	public static function redirect_legacy(): void {
+		if ( ! in_array( $_SERVER['REQUEST_METHOD'] ?? '', array( 'GET', 'HEAD' ), true ) || is_404() ) { return; }
+		$request = wp_unslash( $_SERVER['REQUEST_URI'] ?? '' );
+		$path = wp_parse_url( $request, PHP_URL_PATH );
+		if ( ! is_string( $path ) || '' === $path ) { return; }
+		$target = self::redirect( false, $request );
+		if ( $target && $path !== wp_parse_url( $target, PHP_URL_PATH ) &&
+			wp_safe_redirect( $target, 301, 'MSC Test Site Permalinks' ) ) { exit; }
 	}
 
 	public static function redirect( $redirect, string $requested ) {
