@@ -74,7 +74,7 @@ switch_to_blog( $sites['f'] );
 try {
 	$copy_slug = 'crosspost-' . $slug;
 	$published = wp_update_post( array(
-		'ID' => $copy, 'post_status' => 'publish', 'post_name' => $copy_slug,
+		'ID' => $copy, 'post_status' => 'publish', 'post_name' => $copy_slug, 'edit_date' => true,
 		'post_date' => '2020-06-03 12:00:00', 'post_date_gmt' => '2020-06-03 16:00:00',
 	), true );
 	if ( is_wp_error( $published ) ) { throw new RuntimeException( $published->get_error_message() ); }
