@@ -338,36 +338,49 @@ final class AmazonCatalog {
 		if ( array() === $result && $name ) {
 			$result = self::web_lookup( $asin, $market, mb_substr( $name, 0, 140 ) );
 		}
-		if ( is_wp_error( $result ) ) { return $result; }
-		$record = $result[0] ?? array();
+		$record = is_array( $result ) ? ( $result[0] ?? array() ) : array();
 		$image = ( $record['image'] ?? '' ) ?: self::indexed_image( $asin, $market );
 		if ( $image ) { $record['image'] = $image; }
-		if ( $record ) { set_transient( self::indexed_key( $ref ), $record, DAY_IN_SECONDS ); }
-		return $record;
+		if ( $record ) { self::cache_product( self::indexed_key( $ref ), $record ); }
+		return $record ?: $result;
+	}
+
+	/** Leave a working photo in place through its original expiry after a partial refresh. */
+	private static function cache_product( string $key, array $record ): void {
+		if ( empty( $record['image'] ) ) {
+			$previous = get_transient( $key );
+			if ( is_array( $previous ) && ! empty( $previous['image'] ) ) { return; }
+		}
+		set_transient( $key, $record, DAY_IN_SECONDS - MINUTE_IN_SECONDS );
 	}
 
 	public static function product_data( array $ref ): array {
 		$catalog = self::cached( $ref );
-		if ( $catalog || empty( $ref['asin'] ) || empty( $ref['market'] ) || ! ImageSearch::configured() ) { return $catalog; }
+		if ( ! empty( $catalog['image'] ) || empty( $ref['asin'] ) || empty( $ref['market'] ) || ! ImageSearch::configured() ) { return $catalog; }
 		$indexed = get_transient( self::indexed_key( $ref ) );
 		// Feed cards use the item's affiliate link, not the link from the search index.
-		return is_array( $indexed ) ? array_diff_key( $indexed, array( 'link' => true ) ) : array();
+		if ( ! is_array( $indexed ) ) { return $catalog; }
+		if ( ! $catalog ) { return array_diff_key( $indexed, array( 'link' => true ) ); }
+		if ( ! empty( $indexed['image'] ) ) { $catalog['image'] = $indexed['image']; }
+		return $catalog;
+	}
+
+	private static function can_use_catalog( array $ref, array $config ): bool {
+		return self::enabled() && $config['market'] === $ref['market'] && ( empty( $ref['tag'] ) || $config['tag'] === $ref['tag'] );
 	}
 
 	public static function can_refresh( array $ref ): bool {
-		$config = self::config();
-		if ( empty( $ref['asin'] ) || empty( $ref['market'] ) ) { return false; }
-		if ( self::enabled() && $config['market'] === $ref['market'] && ( ! $ref['tag'] || $config['tag'] === $ref['tag'] ) ) { return true; }
-		return 'google' === ( $ref['source'] ?? '' ) && ImageSearch::configured();
+		return ! empty( $ref['asin'] ) && isset( self::MARKETS[ $ref['market'] ?? '' ] )
+			&& ( ImageSearch::configured() || self::can_use_catalog( $ref, self::config() ) );
 	}
 
 	public static function refresh_product( array $ref ): bool {
-		if ( 'google' === ( $ref['source'] ?? '' ) && ImageSearch::configured() ) {
-			$result = self::indexed_product( $ref );
-		} else {
-			$result = self::lookup( $ref['asin'], true );
+		if ( self::can_use_catalog( $ref, self::config() ) ) {
+			$items = self::lookup( $ref['asin'], true );
+			if ( is_array( $items ) && ! empty( $items[0]['image'] ) ) { return true; }
 		}
-		return is_array( $result ) && ! empty( $result );
+		$record = ImageSearch::configured() ? self::indexed_product( $ref ) : array();
+		return is_array( $record ) && ! empty( $record['image'] );
 	}
 
 	public static function default_title( string $asin ): string {
@@ -397,7 +410,7 @@ final class AmazonCatalog {
 		if ( preg_match( '#/([^/]+)/dp/#', $path, $match ) ) {
 			$name = sanitize_text_field( str_replace( '-', ' ', rawurldecode( $match[1] ) ) );
 		}
-		if ( self::enabled() && $market === $config['market'] && ( ! $ref['tag'] || $config['tag'] === $ref['tag'] ) ) {
+		if ( self::can_use_catalog( $ref, $config ) ) {
 			$results = self::lookup( $asin );
 			if ( is_array( $results ) && $results ) {
 				$record = $results[0];
@@ -407,12 +420,16 @@ final class AmazonCatalog {
 			}
 		}
 
-		if ( ! $record && ImageSearch::configured() ) {
+		if ( empty( $record['image'] ) && ImageSearch::configured() ) {
 			$result = self::indexed_product( $ref, $name );
 			if ( is_array( $result ) && $result ) {
-				$record = $result;
-				$source = 'google';
-			} else {
+				if ( ! $record ) {
+					$record = $result;
+					$source = 'google';
+				} elseif ( ! empty( $result['image'] ) ) {
+					$record['image'] = $result['image'];
+				}
+			} elseif ( ! $record ) {
 				$notes[] = is_wp_error( $result ) ? $result->get_error_message() : 'Google has no indexed product details for this listing.';
 			}
 		} elseif ( ! $record ) {
@@ -482,7 +499,7 @@ final class AmazonCatalog {
 				'features' => array_slice( array_values( array_filter( array_map( 'sanitize_text_field', (array) $details ) ) ), 0, 5 ),
 			) + AffiliateCardProfiles::catalog( (array) ( $item['itemInfo'] ?? array() ) );
 			// Amazon product content is temporary. Keep the ASIN on the item, and keep artwork at its source.
-			set_transient( self::product_key( $c, $asin ), $record, DAY_IN_SECONDS - MINUTE_IN_SECONDS );
+			self::cache_product( self::product_key( $c, $asin ), $record );
 			$found[] = $record;
 		}
 		return $found;

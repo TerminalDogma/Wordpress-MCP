@@ -148,7 +148,7 @@ final class AffiliateLists {
 			wp_clear_scheduled_hook( self::REFRESH, array( $post->ID ) );
 		}
 		if ( self::available_item( $post ) && $reference ) {
-			self::queue_refresh( $post->ID, AmazonCatalog::product_data( $reference ) ? 23 * HOUR_IN_SECONDS : 15 );
+			self::queue_refresh( $post->ID, empty( AmazonCatalog::product_data( $reference )['image'] ) ? 15 : 20 * HOUR_IN_SECONDS );
 		}
 		return true;
 	}
@@ -163,7 +163,7 @@ final class AffiliateLists {
 	public static function refresh( int $post_id ): void {
 		$ref = self::product( $post_id );
 		if ( ! self::available_item( get_post( $post_id ) ) || ! AmazonCatalog::can_refresh( $ref ) ) { return; }
-		$delay = AmazonCatalog::refresh_product( $ref ) ? 23 * HOUR_IN_SECONDS : HOUR_IN_SECONDS;
+		$delay = AmazonCatalog::refresh_product( $ref ) ? 20 * HOUR_IN_SECONDS : HOUR_IN_SECONDS;
 		self::queue_refresh( $post_id, $delay );
 	}
 
@@ -329,7 +329,7 @@ final class AffiliateLists {
 		$link = AmazonCatalog::link( $ref );
 		$cached = AmazonCatalog::product_data( $ref );
 		$link = $cached['link'] ?? $link;
-		if ( ! $cached ) { self::queue_refresh( $item->ID, 15 ); }
+		if ( ! $cached || ( empty( $cached['image'] ) && ! has_post_thumbnail( $item ) ) ) { self::queue_refresh( $item->ID, 15 ); }
 		$cached = array_replace( $cached, $ref['details'] ?? array() );
 
 		$title = self::title( $item, $cached );

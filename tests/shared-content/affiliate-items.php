@@ -170,6 +170,20 @@ affiliate_check( str_contains( $html, 'Amazon Associate' ) && str_contains( $htm
 affiliate_check( '' === do_shortcode( '[affiliate_item id="' . $draft . '"]' ), 'The shortcode hides a draft item.' );
 affiliate_check( 3 === count( $calls ), 'Rendering uses the product cache without a blocking Amazon request.' );
 
+// Model a response that still knows the listing but has stopped reporting its image.
+$partial_ref = AmazonCatalog::reference( 'https://www.amazon.com/dp/B000HZD168?tag=short-20' );
+$indexed_key = 'msc_amazon_indexed_' . md5( 'amazon.com|B000HZD168' );
+$serper_fingerprint = hash( 'sha256', ImageSearch::key() );
+$image_results_key = 'msc_product_search_' . hash( 'sha256', $serper_fingerprint . '|B000HZD168 site:amazon.com|1' );
+set_site_transient( $image_results_key, array(), MINUTE_IN_SECONDS );
+$without_image = AmazonCatalog::indexed_product( $partial_ref );
+affiliate_check( is_array( $without_image ) && empty( $without_image['image'] )
+	&& str_contains( AmazonCatalog::product_data( $partial_ref )['image'] ?? '', 'google-fixture.jpg' ), 'A partial refresh keeps the previous exact photo until its existing cache expiry.' );
+delete_transient( $indexed_key );
+delete_site_transient( $image_results_key );
+affiliate_check( AmazonCatalog::can_refresh( $partial_ref ) && AmazonCatalog::refresh_product( $partial_ref )
+	&& str_contains( AmazonCatalog::product_data( $partial_ref )['image'] ?? '', 'google-fixture.jpg' ), 'Older saved products can recover an expired photo without a saved provider flag.' );
+
 wp_set_current_user( $admin );
 $story = wp_insert_post( array( 'post_title' => 'Affiliate shortcode fixture', 'post_content' => $shortcode, 'post_status' => 'publish' ) );
 $items_block = '<!-- wp:' . AffiliateLists::BLOCK . ' /-->';

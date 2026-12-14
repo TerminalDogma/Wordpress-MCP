@@ -1,0 +1,51 @@
+"""Check the live Yoast canonical and send a draft through the WordPress editor."""
+import json
+from pathlib import Path
+import re
+import sys
+from urllib.parse import urlparse
+
+from playwright.sync_api import TimeoutError, expect, sync_playwright
+
+root = Path(__file__).resolve().parents[2]
+settings = dict(line.split('=', 1) for line in (root / '.env').read_text().splitlines()
+                if '=' in line and not line.startswith('#'))
+base = settings['WORDPRESS_URL'].rstrip('/')
+if urlparse(base).hostname not in ('localhost', '127.0.0.1'):
+    raise SystemExit('Use a disposable local network.')
+fixture = json.loads(re.search(r'^CROSSPOST_FIXTURE=(.+)$', Path(sys.argv[1]).read_text(), re.MULTILINE)[1])
+
+with sync_playwright() as playwright:
+    browser = playwright.chromium.launch(args=['--no-sandbox'])
+    page = browser.new_page(viewport={'width': 1440, 'height': 960})
+    page.route('**/*', lambda route: route.continue_()
+               if urlparse(route.request.url).hostname in ('localhost', '127.0.0.1') else route.abort())
+    page.goto(fixture['copy'])
+    expect(page.locator('link[rel="canonical"]')).to_have_attribute('href', fixture['canonical'])
+    expect(page.locator('meta[property="og:url"]')).to_have_attribute('content', fixture['canonical'])
+
+    page.goto(base + '/wp-login.php')
+    page.locator('#user_login').fill(settings['WORDPRESS_ADMIN_USER'])
+    page.locator('#user_pass').fill(settings['WORDPRESS_ADMIN_PASSWORD'])
+    page.locator('#wp-submit').click()
+    page.wait_for_url('**/wp-admin/**')
+    page.goto(f"{base}/site-a/wp-admin/post.php?post={fixture['post']}&action=edit")
+    welcome = page.get_by_role('dialog', name=re.compile('Welcome'))
+    try:
+        welcome.wait_for(timeout=3000)
+        welcome.get_by_role('button', name='Close', exact=True).click()
+    except TimeoutError:
+        pass
+    panel = page.locator('#evolve-crossposts')
+    expect(panel).to_be_visible()
+    panel.get_by_label('Mark this post for crossposting').check()
+    destination = panel.locator(f"[data-crosspost-site='{fixture['site']}']")
+    destination.get_by_role('checkbox').check()
+    panel.get_by_role('button', name='Send drafts', exact=True).click()
+    expect(destination.get_by_role('link')).to_have_text('Draft created · draft')
+    panel.get_by_role('button', name='Send drafts', exact=True).click()
+    expect(destination.get_by_role('link')).to_have_text('Existing crosspost · draft')
+    destination.get_by_role('link').click()
+    expect(page.locator('#evolve-crossposts')).to_contain_text('This post is a crosspost.')
+    print('PASS: Yoast uses the source canonical and the editor sends exactly one draft.')
+    browser.close()

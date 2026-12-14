@@ -1,0 +1,91 @@
+<?php
+/** Verify standalone Crossposts on the disposable multisite. */
+use Evolve\Crossposts\Copies;
+
+if ( '1' !== getenv( 'MSC_DISPOSABLE_TESTS' ) || ! is_multisite() || ! is_super_admin() ) {
+	throw new RuntimeException( 'Use a disposable multisite with a super administrator.' );
+}
+function crosspost_check( bool $ok, string $message ): void {
+	if ( ! $ok ) { throw new RuntimeException( $message ); }
+	WP_CLI::log( 'PASS: ' . $message );
+}
+function crosspost_request( int $id, int $site ): WP_REST_Response {
+	$request = new WP_REST_Request( 'POST', "/evolve-crossposts/v1/posts/$id/send" );
+	$request->set_param( 'sites', array( $site ) );
+	return rest_do_request( $request );
+}
+
+$original_site = get_current_blog_id();
+$target = get_sites( array( 'network_id' => get_current_network_id(), 'path' => '/site-b/', 'number' => 1 ) )[0];
+$target_site = (int) $target->blog_id;
+$owner = get_current_user_id();
+$editor = wp_insert_user( array( 'user_login' => 'crosspost-editor', 'user_pass' => wp_generate_password(), 'role' => 'editor' ) );
+$original_author = wp_insert_user( array( 'user_login' => 'crosspost-author', 'user_pass' => wp_generate_password(), 'role' => 'author' ) );
+$body = '<!-- wp:paragraph --><p>A <a href="https://example.org/story?arg=1&amp;b=2"><strong>related story</strong></a> and a photo.</p><!-- /wp:paragraph -->'
+	. '<!-- wp:embed {"url":"https://www.instagram.com/reel/example/","type":"rich","providerNameSlug":"instagram"} -->'
+	. '<figure class="wp-block-embed"><div class="wp-block-embed__wrapper">https://www.instagram.com/reel/example/</div></figure><!-- /wp:embed -->';
+$original = wp_insert_post( wp_slash( array(
+	'post_type' => 'post', 'post_status' => 'publish', 'post_title' => 'Network fashion headline',
+	'post_content' => $body, 'post_excerpt' => '<a href="https://example.org/">Short excerpt</a>',
+	'post_author' => $original_author,
+) ) );
+$original_url = get_permalink( $original );
+
+require_once ABSPATH . 'wp-admin/includes/image.php';
+$canvas = imagecreatetruecolor( 32, 18 );
+ob_start();
+imagepng( $canvas );
+$file = wp_upload_bits( 'crossposts-photo.png', null, ob_get_clean() );
+$photo = wp_insert_attachment( array(
+	'post_mime_type' => 'image/png', 'post_title' => 'Original photo',
+	'post_excerpt' => 'Photo credit: Example Photographer', 'post_content' => 'Original image description.',
+), $file['file'], $original );
+wp_update_attachment_metadata( $photo, wp_generate_attachment_metadata( $photo, $file['file'] ) );
+update_post_meta( $photo, '_wp_attachment_image_alt', 'A photograph of the event' );
+set_post_thumbnail( $original, $photo );
+
+wp_set_current_user( $original_author );
+crosspost_check( 403 === crosspost_request( $original, $target_site )->get_status(), 'An author cannot send a crosspost even from their own story.' );
+wp_set_current_user( $editor );
+crosspost_check( 400 === crosspost_request( $original, $target_site )->get_status(), 'A source editor cannot send to a site without destination permission.' );
+add_user_to_blog( $target_site, $editor, 'editor' );
+$response = crosspost_request( $original, $target_site );
+$delivery = $response->get_data()[0] ?? array();
+crosspost_check( 200 === $response->get_status() && ! empty( $delivery['id'] ) && 'draft' === $delivery['status'], 'A permitted editor can send a draft. ' . ( $delivery['error'] ?? '' ) );
+$id = $delivery['id'];
+switch_to_blog( $target_site );
+try {
+	$post = get_post( $id );
+	$photo_copy = (int) get_post_thumbnail_id( $id );
+	crosspost_check( $post && 'draft' === $post->post_status && 'post' === $post->post_type && (int) $post->post_author === $original_author, 'The copy is a regular destination post with the original author.' );
+	crosspost_check( has_category( Copies::CATEGORY, $id ), 'The destination is filed under Crossposts.' );
+	crosspost_check( ! str_contains( $post->post_content, 'href=' ) && str_contains( $post->post_content, '<strong>related story</strong>' )
+		&& has_block( 'core/embed', $post ) && $post->post_excerpt === 'Short excerpt', 'The copy keeps text and embeds and strips article links.' );
+	crosspost_check( $photo_copy && is_readable( get_attached_file( $photo_copy ) )
+		&& str_contains( get_attached_file( $photo_copy ), '/sites/' . $target_site . '/' )
+		&& 'Photo credit: Example Photographer' === wp_get_attachment_caption( $photo_copy )
+		&& 'A photograph of the event' === get_post_meta( $photo_copy, '_wp_attachment_image_alt', true ), 'The featured image is copied locally with credit and alt text.' );
+	crosspost_check( 409 === crosspost_request( $id, $original_site )->get_status(), 'A copy cannot create a new origin.' );
+	wp_update_post( array( 'ID' => $id, 'post_title' => 'Local editor changed this title', 'post_status' => 'publish' ) );
+	$copy_url = get_permalink( $id );
+	crosspost_check( $original_url === wp_get_canonical_url( $id ), 'Core canonical points to the original post after destination publication.' );
+} finally {
+	restore_current_blog();
+}
+$again = crosspost_request( $original, $target_site )->get_data()[0];
+crosspost_check( $again['existing'] && $id === $again['id'], 'A repeated send returns the existing destination.' );
+crosspost_check( $original_site === get_current_blog_id() && 'Network fashion headline' === get_the_title( $original ), 'Crossposting leaves the original and current site intact.' );
+switch_to_blog( $target_site );
+try {
+	crosspost_check( 'Local editor changed this title' === get_the_title( $id ), 'A repeated send preserves destination edits.' );
+} finally {
+	restore_current_blog();
+}
+
+wp_set_current_user( $owner );
+$browser_post = wp_insert_post( array(
+	'post_title' => 'Crossposts browser source', 'post_content' => '<p>Saved editorial content.</p>', 'post_status' => 'draft', 'post_author' => $owner,
+) );
+WP_CLI::log( 'CROSSPOST_FIXTURE=' . wp_json_encode( array(
+	'post' => $browser_post, 'site' => $target_site, 'canonical' => $original_url, 'copy' => $copy_url,
+) ) );
