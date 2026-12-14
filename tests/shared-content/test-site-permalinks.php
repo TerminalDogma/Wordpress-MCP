@@ -40,7 +40,7 @@ $cases = array(
 	'f' => array( '', '/2020/06/03/' . $slug . '/' ),
 );
 $results = array();
-foreach ( $cases as $key => array( $category, $pattern ) ) {
+foreach ( $cases as $key => list( $category, $pattern ) ) {
 	switch_to_blog( $sites[ $key ] );
 	try {
 		// Yoast suppresses its canonical tag on noindex sites.
