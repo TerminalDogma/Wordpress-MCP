@@ -15,6 +15,18 @@ if urlparse(base).hostname not in ('localhost', '127.0.0.1'):
     raise SystemExit('Use a disposable local network.')
 fixture = json.loads(re.search(r'^CROSSPOST_FIXTURE=(.+)$', Path(sys.argv[1]).read_text(), re.MULTILINE)[1])
 
+def open_crossposts(page):
+    panel = page.get_by_role('button', name='Crossposts', exact=True)
+    fields = page.locator('.evolve-crossposts')
+    if not panel.is_visible() and not fields.is_visible():
+        settings = page.get_by_role('button', name='Settings', exact=True)
+        if settings.get_attribute('aria-pressed') == 'false':
+            settings.click()
+    expect(panel).to_be_visible()
+    if panel.get_attribute('aria-expanded') != 'true':
+        panel.click()
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(args=['--no-sandbox'])
     page = browser.new_page(viewport={'width': 1440, 'height': 960})
@@ -36,7 +48,8 @@ with sync_playwright() as playwright:
         welcome.get_by_role('button', name='Close', exact=True).click()
     except TimeoutError:
         pass
-    panel = page.locator('#evolve-crossposts')
+    open_crossposts(page)
+    panel = page.locator('.evolve-crossposts')
     expect(panel).to_be_visible()
     panel.get_by_label('Mark this post for crossposting').check()
     destination = panel.locator(f"[data-crosspost-site='{fixture['site']}']")
@@ -46,6 +59,7 @@ with sync_playwright() as playwright:
     panel.get_by_role('button', name='Send drafts', exact=True).click()
     expect(destination.get_by_role('link')).to_have_text('Existing crosspost · draft')
     destination.get_by_role('link').click()
-    expect(page.locator('#evolve-crossposts')).to_contain_text('This post is a crosspost.')
+    open_crossposts(page)
+    expect(page.get_by_text('This post is a crosspost.', exact=False)).to_be_visible()
     print('PASS: Yoast uses the source canonical and the editor sends exactly one draft.')
     browser.close()

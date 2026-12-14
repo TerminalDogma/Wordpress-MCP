@@ -3,9 +3,11 @@ namespace Evolve\Crossposts;
 
 final class Editor {
 	private const NONCE = 'evolve_crossposts';
+	private const FIELD = 'evolve_crossposts_settings';
 
 	public static function boot(): void {
 		add_action( 'add_meta_boxes_post', array( self::class, 'add_box' ) );
+		add_action( 'enqueue_block_editor_assets', array( self::class, 'block_editor' ) );
 		add_action( 'save_post_post', array( self::class, 'save' ), 10, 2 );
 		add_action( 'rest_api_init', array( self::class, 'routes' ) );
 		add_action( 'admin_menu', static function (): void {
@@ -14,6 +16,27 @@ final class Editor {
 	}
 
 	public static function routes(): void {
+		register_rest_field( 'post', self::FIELD, array(
+			'schema' => array( 'type' => 'object', 'context' => array( 'edit' ), 'properties' => array(
+				'marked' => array( 'type' => 'boolean' ),
+				'sites' => array( 'type' => 'array', 'maxItems' => 20, 'items' => array( 'type' => 'integer', 'minimum' => 1 ) ),
+			) ),
+			'get_callback' => static function ( array $value ): ?array {
+				$id = (int) ( $value['id'] ?? 0 );
+				if ( ! $id || ! Copies::can_edit( $id ) || get_post_meta( $id, Copies::ORIGIN, true ) ) { return null; }
+				return array(
+					'marked' => '1' === get_post_meta( $id, Copies::MARKED, true ),
+					'sites' => wp_parse_id_list( get_post_meta( $id, Copies::DESTINATIONS, true ) ?: array() ),
+				);
+			},
+			'update_callback' => static function ( array $value, \WP_Post $post ): true|\WP_Error {
+				if ( ! Copies::can_edit( $post->ID ) || get_post_meta( $post->ID, Copies::ORIGIN, true ) ) {
+					return new \WP_Error( 'crossposts_forbidden', 'These settings are available on the original post.', array( 'status' => 403 ) );
+				}
+				Copies::save_settings( $post->ID, ! empty( $value['marked'] ), $value['sites'] ?? array() );
+				return true;
+			},
+		) );
 		register_rest_route( 'evolve-crossposts/v1', '/posts/(?P<id>[1-9]\d*)/send', array(
 			'methods' => 'POST',
 			'permission_callback' => static fn( \WP_REST_Request $r ): bool => Copies::can_edit( (int) $r['id'] ),
@@ -26,13 +49,32 @@ final class Editor {
 	}
 
 	public static function add_box( \WP_Post $post ): void {
-		if ( ! Copies::can_edit( $post->ID ) ) { return; }
+		if ( ! Copies::can_edit( $post->ID ) || use_block_editor_for_post( $post ) ) { return; }
 		add_meta_box( 'evolve-crossposts', 'Crossposts', array( self::class, 'box' ), 'post', 'normal' );
+		self::assets();
+	}
+
+	public static function block_editor(): void {
+		$post = get_post();
+		if ( ! $post || ! Copies::can_edit( $post->ID ) ) { return; }
+		self::assets( true );
+		add_action( 'admin_footer', static function () use ( $post ): void {
+			echo '<template id="evolve-crossposts-template">';
+			self::box( $post );
+			echo '</template>';
+		} );
+	}
+
+	private static function assets( bool $block = false ): void {
 		$script = 'assets/editor.js';
 		$style = 'assets/editor.css';
 		$root = dirname( EVOLVE_CROSSPOSTS_FILE ) . '/';
+		$dependencies = array( 'wp-api-fetch', 'wp-data' );
+		if ( $block ) {
+			$dependencies = array_merge( $dependencies, array( 'wp-element', 'wp-editor', 'wp-plugins' ) );
+		}
 		wp_enqueue_script( 'evolve-crossposts', plugins_url( $script, EVOLVE_CROSSPOSTS_FILE ),
-			array( 'wp-api-fetch', 'wp-data' ), (string) filemtime( $root . $script ), true );
+			$dependencies, (string) filemtime( $root . $script ), true );
 		wp_enqueue_style( 'evolve-crossposts', plugins_url( $style, EVOLVE_CROSSPOSTS_FILE ),
 			array(), (string) filemtime( $root . $style ) );
 	}
@@ -56,7 +98,7 @@ final class Editor {
 		$selected = (array) get_post_meta( $post->ID, Copies::DESTINATIONS, true );
 		wp_nonce_field( self::NONCE . '_' . $post->ID, 'evolve_crossposts_nonce' );
 		?>
-		<div class="evolve-crossposts" data-crosspost-id="<?php echo (int) $post->ID; ?>" data-block-editor="<?php echo use_block_editor_for_post( $post ) ? '1' : '0'; ?>">
+		<div class="evolve-crossposts" data-crosspost-id="<?php echo (int) $post->ID; ?>" data-crosspost-field="<?php echo esc_attr( self::FIELD ); ?>">
 			<p><label><input type="checkbox" name="evolve_crossposts_marked" value="1" <?php checked( $enabled ); ?>> Mark this post for crossposting</label></p>
 			<fieldset>
 				<legend>Destination sites</legend>
