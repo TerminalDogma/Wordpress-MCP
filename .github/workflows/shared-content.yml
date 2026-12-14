@@ -133,11 +133,6 @@ jobs:
           MSC_DISPOSABLE_TESTS=1 sh bin/shared-content.sh wp --url=http://localhost:8080/site-a/ --user=1 eval-file /msc-tests/affiliate-items.php > /tmp/msc-affiliate-items.log 2>&1 || { cat /tmp/msc-affiliate-items.log; exit 1; }
           cat /tmp/msc-affiliate-items.log
           MSC_DISPOSABLE_TESTS=1 /tmp/msc-browser-env/bin/python tests/shared-content/affiliate-items-browser.py /tmp/msc-affiliate-items.log
-      - name: Verify Crossposts permissions, delivery, and canonical
-        run: |
-          MSC_DISPOSABLE_TESTS=1 sh bin/shared-content.sh wp --url=http://localhost:8080/site-a/ --user=1 eval-file /msc-tests/crossposts.php > /tmp/evolve-crossposts.log 2>&1 || { cat /tmp/evolve-crossposts.log; exit 1; }
-          cat /tmp/evolve-crossposts.log
-          /tmp/msc-browser-env/bin/python tests/shared-content/crossposts-browser.py /tmp/evolve-crossposts.log
       - name: Stop services
         if: always()
         run: COMPOSE_FILE=compose.yaml:compose.shared-content.yaml docker compose down --volumes

@@ -181,7 +181,7 @@ final class AffiliateEditor {
 		$link = AmazonCatalog::link( $ref );
 		$canonical = $ref ? 'https://www.' . $ref['market'] . '/dp/' . $ref['asin'] : '';
 		$value = ! empty( $ref['tag'] ) && $link ? $link : $canonical;
-		$data = array_replace( AmazonCatalog::product_data( $ref ), $ref['details'] ?? array() );
+		$data = array_replace( AffiliateLists::cached_product_data( $post, $ref ), $ref['details'] ?? array() );
 		$image = get_the_post_thumbnail_url( $post, 'medium' ) ?: ( $data['image'] ?? '' );
 		$profile = $ref['card_type'] ?? '';
 		$detected = AffiliateCardProfiles::detect( $data + array( 'title' => $post->post_title ) );

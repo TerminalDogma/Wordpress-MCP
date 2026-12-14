@@ -19,6 +19,9 @@ $original_site = get_current_blog_id();
 $target = get_sites( array( 'network_id' => get_current_network_id(), 'path' => '/site-b/', 'number' => 1 ) )[0];
 $target_site = (int) $target->blog_id;
 $owner = get_current_user_id();
+// Yoast withholds canonical tags on the private sites created by local setup.
+update_blog_option( $original_site, 'blog_public', 1 );
+update_blog_option( $target_site, 'blog_public', 1 );
 $editor = wp_insert_user( array( 'user_login' => 'crosspost-editor', 'user_pass' => wp_generate_password(), 'role' => 'editor' ) );
 $original_author = wp_insert_user( array( 'user_login' => 'crosspost-author', 'user_pass' => wp_generate_password(), 'role' => 'author' ) );
 $body = '<!-- wp:paragraph --><p>A <a href="https://example.org/story?arg=1&amp;b=2"><strong>related story</strong></a> and a photo.</p><!-- /wp:paragraph -->'

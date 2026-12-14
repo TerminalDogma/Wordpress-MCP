@@ -294,9 +294,17 @@ final class AffiliateLists {
 		);
 	}
 
+	public static function cached_product_data( \WP_Post $item, array $ref ): array {
+		$data = AmazonCatalog::product_data( $ref );
+		if ( self::available_item( $item ) && ( ! $data || ( empty( $data['image'] ) && ! has_post_thumbnail( $item ) ) ) ) {
+			self::queue_refresh( $item->ID, 15 );
+		}
+		return $data;
+	}
+
 	public static function editor_card( \WP_Post $item ): array {
 		$ref = self::product( $item->ID );
-		$data = array_replace( AmazonCatalog::product_data( $ref ), $ref['details'] ?? array() );
+		$data = array_replace( self::cached_product_data( $item, $ref ), $ref['details'] ?? array() );
 		$data['title'] = $data['title'] ?? self::title( $item, $data );
 		$notes = self::editorial( $item->ID );
 		return array(
@@ -327,9 +335,8 @@ final class AffiliateLists {
 	private static function card( \WP_Post $item, string $label = '', int $rank = 0 ): array {
 		$ref = self::product( $item->ID );
 		$link = AmazonCatalog::link( $ref );
-		$cached = AmazonCatalog::product_data( $ref );
+		$cached = self::cached_product_data( $item, $ref );
 		$link = $cached['link'] ?? $link;
-		if ( ! $cached || ( empty( $cached['image'] ) && ! has_post_thumbnail( $item ) ) ) { self::queue_refresh( $item->ID, 15 ); }
 		$cached = array_replace( $cached, $ref['details'] ?? array() );
 
 		$title = self::title( $item, $cached );

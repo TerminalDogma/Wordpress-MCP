@@ -1,0 +1,55 @@
+name: Evolve Crossposts plugin
+on:
+  push:
+    paths:
+      - wp-content/plugins/evolve-crossposts/**
+      - tests/shared-content/crossposts*
+      - compose.shared-content.yaml
+      - bin/shared-content.sh
+      - tools/package-msc.py
+      - .github/workflows/crossposts.yml
+  pull_request:
+    paths:
+      - wp-content/plugins/evolve-crossposts/**
+      - tests/shared-content/crossposts*
+      - compose.shared-content.yaml
+      - bin/shared-content.sh
+      - tools/package-msc.py
+      - .github/workflows/crossposts.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  crossposts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_FILE: compose.yaml:compose.shared-content.yaml
+      COMPOSE_PROJECT_NAME: evolve-crossposts-ci
+      MSC_DISPOSABLE_TESTS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the standalone plugin and Yoast
+        run: |
+          mkdir -p dist
+          sh bin/start.sh multisite
+          docker compose run --rm -T cli plugin activate evolve-crossposts --network
+          docker compose run --rm -T cli plugin install wordpress-seo --activate-network
+      - name: Check syntax and packaging
+        run: |
+          docker compose exec -T wordpress sh -c 'find wp-content/plugins/evolve-crossposts -name "*.php" -print0 | xargs -0 -n1 php -l'
+          python3 tools/package-msc.py
+          python3 -m zipfile -t dist/evolve-crossposts-1.0.0.zip
+      - name: Verify draft creation, permissions, media, and duplicate protection
+        run: |
+          docker compose run --rm -T cli --url=http://localhost:8080/site-a/ --user=1 eval-file /msc-tests/crossposts.php > /tmp/evolve-crossposts.log 2>&1 || { cat /tmp/evolve-crossposts.log; exit 1; }
+          cat /tmp/evolve-crossposts.log
+      - name: Verify editor controls and the published Yoast canonical
+        run: |
+          python3 -m venv /tmp/crossposts-browser
+          /tmp/crossposts-browser/bin/pip install playwright==1.62.0
+          /tmp/crossposts-browser/bin/python -m playwright install --with-deps chromium
+          /tmp/crossposts-browser/bin/python tests/shared-content/crossposts-browser.py /tmp/evolve-crossposts.log
+      - name: Stop services
+        if: always()
+        run: docker compose down --volumes
