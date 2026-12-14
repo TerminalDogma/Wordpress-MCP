@@ -41,6 +41,20 @@ with sync_playwright() as playwright:
     page.locator('#user_pass').fill(settings['WORDPRESS_ADMIN_PASSWORD'])
     page.locator('#wp-submit').click()
     page.wait_for_url('**/wp-admin/**')
+    page.goto(fixture['copy_edit'])
+    welcome = page.get_by_role('dialog', name=re.compile('Welcome'))
+    try:
+        welcome.wait_for(timeout=3000)
+        welcome.get_by_role('button', name='Close', exact=True).click()
+    except TimeoutError:
+        pass
+    advanced = page.get_by_role('button', name='Advanced', exact=True).filter(visible=True).first
+    if not advanced.is_visible():
+        page.get_by_role('button', name='Yoast SEO', exact=True).filter(visible=True).first.click()
+    expect(advanced).to_be_visible()
+    advanced.click()
+    expect(page.get_by_label('Canonical URL', exact=True).filter(visible=True).first).to_have_value(fixture['canonical'])
+
     page.goto(f"{base}/site-a/wp-admin/post.php?post={fixture['post']}&action=edit")
     welcome = page.get_by_role('dialog', name=re.compile('Welcome'))
     try:

@@ -62,6 +62,7 @@ try {
 	$photo_copy = (int) get_post_thumbnail_id( $id );
 	crosspost_check( $post && 'draft' === $post->post_status && 'post' === $post->post_type && (int) $post->post_author === $original_author, 'The copy is a regular destination post with the original author.' );
 	crosspost_check( has_category( Copies::CATEGORY, $id ), 'The destination is filed under Crossposts.' );
+	crosspost_check( $original_url === WPSEO_Meta::get_value( 'canonical', $id ), 'A new draft has the original URL in native Yoast metadata.' );
 	crosspost_check( ! str_contains( $post->post_content, 'href=' ) && str_contains( $post->post_content, '<strong>related story</strong>' )
 		&& has_block( 'core/embed', $post ) && $post->post_excerpt === 'Short excerpt', 'The copy keeps text and embeds and strips article links.' );
 	crosspost_check( $photo_copy && is_readable( get_attached_file( $photo_copy ) )
@@ -71,6 +72,9 @@ try {
 	crosspost_check( 409 === crosspost_request( $id, $original_site )->get_status(), 'A copy cannot create a new origin.' );
 	wp_update_post( array( 'ID' => $id, 'post_title' => 'Local editor changed this title', 'post_status' => 'publish' ) );
 	$copy_url = get_permalink( $id );
+	$copy_edit = get_edit_post_link( $id, 'raw' );
+	// Reproduce a crosspost created before the editor field was populated.
+	delete_post_meta( $id, '_yoast_wpseo_canonical' );
 	crosspost_check( $original_url === wp_get_canonical_url( $id ), 'Core canonical points to the original post after destination publication.' );
 } finally {
 	restore_current_blog();
@@ -90,5 +94,5 @@ $browser_post = wp_insert_post( array(
 	'post_title' => 'Crossposts browser source', 'post_content' => '<p>Saved editorial content.</p>', 'post_status' => 'draft', 'post_author' => $owner,
 ) );
 WP_CLI::log( 'CROSSPOST_FIXTURE=' . wp_json_encode( array(
-	'post' => $browser_post, 'site' => $target_site, 'canonical' => $original_url, 'copy' => $copy_url,
+	'post' => $browser_post, 'site' => $target_site, 'canonical' => $original_url, 'copy' => $copy_url, 'copy_edit' => $copy_edit,
 ) ) );

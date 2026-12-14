@@ -7,6 +7,8 @@ final class Copies {
 	public const MARKED = '_evolve_crosspost_enabled';
 	public const DESTINATIONS = '_evolve_crosspost_destinations';
 	public const CATEGORY = 'crossposts';
+	private const YOAST_CANONICAL = '_yoast_wpseo_canonical';
+	private const SYNCED_CANONICAL = '_evolve_crosspost_yoast_canonical';
 	private const MAX_DESTINATIONS = 20;
 
 	public static function can_edit( int $id ): bool {
@@ -152,6 +154,7 @@ final class Copies {
 				wp_delete_post( $id, true );
 				return $attached;
 			}
+			self::sync_yoast_canonical( $id );
 			return self::delivery( get_post( $id ) ) + array( 'existing' => false );
 		} finally {
 			restore_current_blog();
@@ -176,6 +179,24 @@ final class Copies {
 		}
 	}
 
+	/** Populate Yoast's native Advanced field from the current source permalink. */
+	public static function sync_yoast_canonical( int $id ): void {
+		if ( ! class_exists( '\WPSEO_Meta' ) || ! get_post_meta( $id, self::ORIGIN, true ) ) { return; }
+		$url = self::source_url( $id );
+		$previous = get_post_meta( $id, self::SYNCED_CANONICAL, true );
+		if ( $url ) {
+			if ( $url !== get_post_meta( $id, self::YOAST_CANONICAL, true ) ) {
+				\WPSEO_Meta::set_value( 'canonical', $url, $id );
+			}
+			if ( $url === get_post_meta( $id, self::YOAST_CANONICAL, true ) ) {
+				update_post_meta( $id, self::SYNCED_CANONICAL, $url );
+			}
+		} elseif ( $previous ) {
+			delete_post_meta( $id, self::YOAST_CANONICAL, $previous );
+			delete_post_meta( $id, self::SYNCED_CANONICAL );
+		}
+	}
+
 	public static function canonical( string $url, \WP_Post $post ): string {
 		return 'post' === $post->post_type ? ( self::source_url( $post->ID ) ?: $url ) : $url;
 	}
@@ -186,6 +207,11 @@ final class Copies {
 		$id = 'post' === ( $indexable->object_type ?? '' ) ? (int) $indexable->object_id
 			: ( is_singular( 'post' ) ? get_queried_object_id() : 0 );
 		$post = $id ? get_post( $id ) : null;
-		return $post && 'post' === $post->post_type ? ( self::source_url( $post->ID ) ?: $url ) : $url;
+		if ( ! $post || 'post' !== $post->post_type ) { return $url; }
+		$source = self::source_url( $post->ID );
+		if ( $source ) { return $source; }
+		// Yoast can keep a previously saved canonical in its index until this post is edited again.
+		$derived = get_post_meta( $post->ID, self::SYNCED_CANONICAL, true );
+		return $derived && $derived === $url ? get_permalink( $post ) : $url;
 	}
 }

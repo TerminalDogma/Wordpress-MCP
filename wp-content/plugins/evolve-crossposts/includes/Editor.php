@@ -10,9 +10,16 @@ final class Editor {
 		add_action( 'enqueue_block_editor_assets', array( self::class, 'block_editor' ) );
 		add_action( 'save_post_post', array( self::class, 'save' ), 10, 2 );
 		add_action( 'rest_api_init', array( self::class, 'routes' ) );
+		add_action( 'load-post.php', array( self::class, 'sync_canonical_field' ) );
 		add_action( 'admin_menu', static function (): void {
 			add_submenu_page( 'edit.php', 'Crossposts', 'Crossposts', 'edit_others_posts', 'edit.php?category_name=' . Copies::CATEGORY );
 		} );
+	}
+
+	public static function sync_canonical_field(): void {
+		$input = $_GET['post'] ?? '';
+		$id = is_string( $input ) && ctype_digit( $input ) ? (int) $input : 0;
+		if ( $id && Copies::can_edit( $id ) ) { Copies::sync_yoast_canonical( $id ); }
 	}
 
 	public static function routes(): void {
