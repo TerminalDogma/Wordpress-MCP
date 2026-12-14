@@ -24,6 +24,8 @@ function verify_test_site_permalink( int $id, string $path, string $title, strin
 	return array(
 		'url' => $url, 'canonical' => $canonical ?: $url, 'title' => $title,
 		'old_url' => add_query_arg( array( 'p' => $id, 'utm_source' => 'test' ), home_url( '/' ) ),
+		'legacy_url' => '/%postname%/' === get_option( 'permalink_structure' )
+			? add_query_arg( 'utm_source', 'test', home_url( '/' . get_post_field( 'post_name', $id ) . '/' ) ) : '',
 	);
 }
 
@@ -41,6 +43,8 @@ $results = array();
 foreach ( $cases as $key => array( $category, $pattern ) ) {
 	switch_to_blog( $sites[ $key ] );
 	try {
+		// Yoast suppresses its canonical tag on noindex sites.
+		update_option( 'blog_public', 1 );
 		$fields = array(
 			'post_type' => 'post', 'post_status' => 'publish', 'post_title' => $title, 'post_name' => $slug,
 			'post_content' => '<p>Editorial permalink regression fixture.</p>',

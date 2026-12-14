@@ -32,12 +32,13 @@ for case in cases:
         parser.feed(html)
         assert parser.canonical == case["canonical"], (case, parser.canonical)
 
-    try:
-        with no_redirects.open(case["old_url"], timeout=15):
-            raise AssertionError(f'Expected a redirect from {case["old_url"]}')
-    except HTTPError as redirect:
-        assert redirect.code == 301, (case, redirect.code)
-        assert redirect.headers["Location"] == case["url"] + "?utm_source=test", (
-            case, redirect.headers["Location"]
-        )
+    for old_url in filter(None, (case["old_url"], case["legacy_url"])):
+        try:
+            with no_redirects.open(old_url, timeout=15):
+                raise AssertionError(f"Expected a redirect from {old_url}")
+        except HTTPError as redirect:
+            assert redirect.code == 301, (old_url, redirect.code)
+            assert redirect.headers["Location"] == case["url"] + "?utm_source=test", (
+                old_url, redirect.headers["Location"]
+            )
     print(case["url"])
