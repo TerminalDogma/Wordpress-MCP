@@ -15,7 +15,7 @@ case "${1:-setup}" in
     sh bin/start.sh multisite
     if ! wp site list --field=path | grep -Fxq /site-c/; then wp site create --slug=site-c --title="Test Site C" --private; fi
     if ! wp site list --field=path | grep -Fxq /site-d/; then wp site create --slug=site-d --title="Test Site D" --private; fi
-    wp plugin activate multisite-shared-content site-takeovers evolve-syndication --network
+    wp plugin activate multisite-shared-content site-takeovers evolve-syndication evolve-crossposts --network
     wp --user=1 msc sites
     wp eval 'for($i=0;$i<100 && \MSC\Queue::status()["pending"];$i++){$r=\MSC\Queue::run(1000);if($r["errors"]||!$r["processed"]){throw new RuntimeException("Queue needs recovery");}}if(array_sum(\MSC\Queue::status())){throw new RuntimeException("Queue did not drain");}echo "Shared content ready on Sites A, B, C and D.\n";'
     wp --user=1 msc reconcile
@@ -48,6 +48,11 @@ case "${1:-setup}" in
     mkdir -p dist
     docker compose up -d --wait db wordpress
     wp plugin activate evolve-syndication --network
+    ;;
+  crossposts)
+    mkdir -p dist
+    docker compose up -d --wait db wordpress
+    wp plugin activate evolve-crossposts --network
     ;;
   wp) shift; wp "$@" ;;
   trash-uncategorized)
@@ -178,5 +183,5 @@ case "${1:-setup}" in
     wp --url="$site_a_url" --user=1 eval-file /msc-tests/training-recovery.php
     ;;
   stop) docker compose down ;;
-  *) echo 'Usage: sh bin/shared-content.sh setup|network-homepages|coverage-demo|comingsoon-weekly-demo|realitytea-catalog|realitytea-artwork|dogtime-demo|gamerevolution-demo|takeover-demo|star-wars-demo|comingsoon-preview|comingsoon-preview-b|comingsoon-preview-c|comingsoon-preview-d|comingsoon-abc-previews|comingsoon-detail-previews|comingsoon-research-previews|comingsoon-studio-previews|comingsoon-layout-previews|comingsoon-release-previews|restore-demo-genres|training|timeline|movie-preview|movie-portraits|iron-man-coverage|movie-spotlight-posts|franchise-demo|demo|style|queue|test|stop|syndication|trash-uncategorized [apply]|wp [WP-CLI arguments]' >&2; exit 2 ;;
+  *) echo 'Usage: sh bin/shared-content.sh setup|network-homepages|coverage-demo|comingsoon-weekly-demo|realitytea-catalog|realitytea-artwork|dogtime-demo|gamerevolution-demo|takeover-demo|star-wars-demo|comingsoon-preview|comingsoon-preview-b|comingsoon-preview-c|comingsoon-preview-d|comingsoon-abc-previews|comingsoon-detail-previews|comingsoon-research-previews|comingsoon-studio-previews|comingsoon-layout-previews|comingsoon-release-previews|restore-demo-genres|training|timeline|movie-preview|movie-portraits|iron-man-coverage|movie-spotlight-posts|franchise-demo|demo|style|queue|test|stop|syndication|crossposts|trash-uncategorized [apply]|wp [WP-CLI arguments]' >&2; exit 2 ;;
 esac

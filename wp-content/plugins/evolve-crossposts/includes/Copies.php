@@ -1,0 +1,191 @@
+<?php
+namespace Evolve\Crossposts;
+
+/** Keep each destination post independent after the first successful delivery. */
+final class Copies {
+	public const ORIGIN = '_evolve_crosspost_origin';
+	public const MARKED = '_evolve_crosspost_enabled';
+	public const DESTINATIONS = '_evolve_crosspost_destinations';
+	public const CATEGORY = 'crossposts';
+	private const MAX_DESTINATIONS = 20;
+
+	public static function can_edit( int $id ): bool {
+		return 'post' === get_post_type( $id ) && current_user_can( 'edit_others_posts' ) && current_user_can( 'edit_post', $id );
+	}
+
+	private static function can_receive( int $site ): bool {
+		return current_user_can_for_site( $site, 'edit_others_posts' ) && current_user_can_for_site( $site, 'edit_posts' );
+	}
+
+	public static function destinations(): array {
+		$sites = get_sites( array(
+			'network_id' => get_current_network_id(), 'site__not_in' => array( get_current_blog_id() ),
+			'archived' => 0, 'spam' => 0, 'deleted' => 0, 'number' => 0,
+		) );
+		$destinations = array();
+		foreach ( $sites as $site ) {
+			$id = (int) $site->blog_id;
+			if ( self::can_receive( $id ) ) {
+				$destinations[ $id ] = (string) get_blog_option( $id, 'blogname', $site->domain . $site->path );
+			}
+		}
+		asort( $destinations, SORT_NATURAL | SORT_FLAG_CASE );
+		return $destinations;
+	}
+
+	private static function origin( int $source ): string {
+		return get_current_blog_id() . ':' . $source;
+	}
+
+	private static function existing( string $origin ): ?\WP_Post {
+		return get_posts( array(
+			'post_type' => 'post', 'post_status' => array( 'draft', 'pending', 'future', 'private', 'publish', 'trash' ),
+			'numberposts' => 1, 'orderby' => 'ID', 'order' => 'ASC', 'cache_results' => false,
+			'meta_key' => self::ORIGIN, 'meta_value' => $origin,
+		) )[0] ?? null;
+	}
+
+	public static function category(): int|\WP_Error {
+		$term = get_term_by( 'slug', self::CATEGORY, 'category' );
+		if ( $term ) { return (int) $term->term_id; }
+		$created = wp_insert_term( 'Crossposts', 'category', array( 'slug' => self::CATEGORY ) );
+		if ( ! is_wp_error( $created ) ) { return (int) $created['term_id']; }
+		// Another delivery may have created the category while this one was running.
+		$term = get_term_by( 'slug', self::CATEGORY, 'category' );
+		return $term ? (int) $term->term_id : $created;
+	}
+
+	public static function save_settings( int $id, bool $enabled, array $sites ): array {
+		$selected = array_values( array_intersect( wp_parse_id_list( $sites ), array_keys( self::destinations() ) ) );
+		$selected = array_slice( $selected, 0, self::MAX_DESTINATIONS );
+		update_post_meta( $id, self::MARKED, $enabled ? '1' : '0' );
+		update_post_meta( $id, self::DESTINATIONS, $selected );
+		return $selected;
+	}
+
+	public static function copies( int $source, array $sites ): array {
+		$origin = self::origin( $source );
+		$result = array();
+		foreach ( $sites as $id ) {
+			switch_to_blog( $id );
+			try {
+				$copy = self::existing( $origin );
+				if ( $copy ) { $result[ $id ] = self::delivery( $copy ); }
+			} finally {
+				restore_current_blog();
+			}
+		}
+		return $result;
+	}
+
+	private static function delivery( \WP_Post $post ): array {
+		return array(
+			'id' => $post->ID, 'status' => $post->post_status,
+			'url' => get_edit_post_link( $post->ID, 'raw' ) ?: '',
+		);
+	}
+
+	public static function send( int $id, array $sites ): array|\WP_Error {
+		if ( ! self::can_edit( $id ) ) {
+			return new \WP_Error( 'crossposts_forbidden', 'You cannot send this post.', array( 'status' => 403 ) );
+		}
+		$source = get_post( $id );
+		if ( get_post_meta( $id, self::ORIGIN, true ) ) {
+			return new \WP_Error( 'crossposts_already_copy', 'Send drafts from the original post.', array( 'status' => 409 ) );
+		}
+		if ( ! in_array( $source->post_status, array( 'draft', 'pending', 'future', 'publish' ), true )
+			|| '' === trim( $source->post_title ) || $source->post_password ) {
+			return new \WP_Error( 'crossposts_save_first', 'Save the source post with a title before sending it. Password-protected posts stay on the source site.', array( 'status' => 400 ) );
+		}
+
+		$names = self::destinations();
+		$sites = wp_parse_id_list( $sites );
+		if ( ! $sites || count( $sites ) > self::MAX_DESTINATIONS || array_diff( $sites, array_keys( $names ) ) ) {
+			return new \WP_Error( 'crossposts_sites', 'Choose up to 20 sites where you can edit posts.', array( 'status' => 400 ) );
+		}
+		self::save_settings( $id, true, $sites );
+		$origin = self::origin( $id );
+		$copy = wp_slash( array(
+			'post_type' => 'post', 'post_status' => 'draft', 'post_author' => $source->post_author,
+			'post_title' => $source->post_title, 'post_name' => $source->post_name,
+			'post_content' => Article::unlink( $source->post_content ), 'post_excerpt' => Article::unlink( $source->post_excerpt ),
+			'meta_input' => array( self::ORIGIN => $origin ),
+		) );
+		$image = null;
+		$has_photo = (bool) get_post_thumbnail_id( $id );
+		$deliveries = array();
+		try {
+			foreach ( $sites as $site ) {
+				// Image preparation is on the origin site, once per batch.
+				if ( $has_photo && null === $image ) { $image = Article::featured_image( $id ); }
+				$result = self::create( $site, $origin, $copy, $image ?? array() );
+				$deliveries[] = array( 'site' => $site, 'name' => $names[ $site ] ) + (
+					is_wp_error( $result ) ? array( 'error' => $result->get_error_message() ) : $result
+				);
+			}
+		} finally {
+			if ( is_array( $image ) && ! empty( $image['temporary'] ) ) { wp_delete_file( $image['path'] ); }
+		}
+		return $deliveries;
+	}
+
+	private static function create( int $site, string $origin, array $fields, array|\WP_Error $image ): array|\WP_Error {
+		global $wpdb;
+		// Serialize concurrent sends for this origin and destination across PHP workers.
+		$key = 'evolve-crossposts:' . substr( hash( 'sha256', DB_NAME . ':' . $wpdb->base_prefix . ':' . $origin . ':' . $site ), 0, 42 );
+		$locked = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 0)', $key ) );
+		if ( '1' !== (string) $locked ) { return new \WP_Error( 'crossposts_busy', 'A delivery to this site is already in progress. Try again shortly.' ); }
+
+		switch_to_blog( $site );
+		try {
+			$existing = self::existing( $origin );
+			if ( $existing ) { return self::delivery( $existing ) + array( 'existing' => true ); }
+			if ( is_wp_error( $image ) ) { return $image; }
+			if ( $image && ! current_user_can( 'upload_files' ) ) {
+				return new \WP_Error( 'crossposts_upload', 'You need media upload access on this site to copy the featured image.' );
+			}
+			$category = self::category();
+			if ( is_wp_error( $category ) ) { return $category; }
+			$id = wp_insert_post( $fields + array( 'post_category' => array( $category ) ), true );
+			if ( is_wp_error( $id ) ) { return $id; }
+			if ( $image && is_wp_error( $attached = Article::attach_image( $id, $image ) ) ) {
+				wp_delete_post( $id, true );
+				return $attached;
+			}
+			return self::delivery( get_post( $id ) ) + array( 'existing' => false );
+		} finally {
+			restore_current_blog();
+			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $key ) );
+		}
+	}
+
+	public static function source_url( int $id ): string {
+		$source = get_post_meta( $id, self::ORIGIN, true );
+		if ( ! is_string( $source ) || ! preg_match( '/^([1-9]\d*):([1-9]\d*)$/D', $source, $parts ) ) { return ''; }
+		$site = get_site( (int) $parts[1] );
+		if ( ! $site || $site->archived || $site->spam || $site->deleted
+			|| (int) $site->site_id !== get_current_network_id() || (int) $site->blog_id === get_current_blog_id() ) { return ''; }
+
+		switch_to_blog( (int) $site->blog_id );
+		try {
+			$post = get_post( (int) $parts[2] );
+			if ( ! $post || 'post' !== $post->post_type || 'publish' !== $post->post_status || $post->post_password ) { return ''; }
+			return (string) get_permalink( $post );
+		} finally {
+			restore_current_blog();
+		}
+	}
+
+	public static function canonical( string $url, \WP_Post $post ): string {
+		return 'post' === $post->post_type ? ( self::source_url( $post->ID ) ?: $url ) : $url;
+	}
+
+	public static function yoast_canonical( $url, $presentation = null ) {
+		if ( false === $url ) { return $url; }
+		$indexable = $presentation->model ?? null;
+		$id = 'post' === ( $indexable->object_type ?? '' ) ? (int) $indexable->object_id
+			: ( is_singular( 'post' ) ? get_queried_object_id() : 0 );
+		$post = $id ? get_post( $id ) : null;
+		return $post && 'post' === $post->post_type ? ( self::source_url( $post->ID ) ?: $url ) : $url;
+	}
+}

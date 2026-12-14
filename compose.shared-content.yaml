@@ -4,12 +4,14 @@ services:
       - ./multisite-shared-content:/var/www/html/wp-content/plugins/multisite-shared-content:ro
       - ./wp-content/plugins/site-takeovers:/var/www/html/wp-content/plugins/site-takeovers:ro
       - ./wp-content/plugins/evolve-syndication:/var/www/html/wp-content/plugins/evolve-syndication:ro
+      - ./wp-content/plugins/evolve-crossposts:/var/www/html/wp-content/plugins/evolve-crossposts:ro
       - ./wp-content/themes/msc-screening-room:/var/www/html/wp-content/themes/msc-screening-room:ro
   setup:
     volumes:
       - ./multisite-shared-content:/var/www/html/wp-content/plugins/multisite-shared-content:ro
       - ./wp-content/plugins/site-takeovers:/var/www/html/wp-content/plugins/site-takeovers:ro
       - ./wp-content/plugins/evolve-syndication:/var/www/html/wp-content/plugins/evolve-syndication:ro
+      - ./wp-content/plugins/evolve-crossposts:/var/www/html/wp-content/plugins/evolve-crossposts:ro
       - ./wp-content/themes/msc-screening-room:/var/www/html/wp-content/themes/msc-screening-room:ro
   cli:
     environment:
@@ -18,6 +20,7 @@ services:
       - ./multisite-shared-content:/var/www/html/wp-content/plugins/multisite-shared-content:ro
       - ./wp-content/plugins/site-takeovers:/var/www/html/wp-content/plugins/site-takeovers:ro
       - ./wp-content/plugins/evolve-syndication:/var/www/html/wp-content/plugins/evolve-syndication:ro
+      - ./wp-content/plugins/evolve-crossposts:/var/www/html/wp-content/plugins/evolve-crossposts:ro
       - ./wp-content/themes/msc-screening-room:/var/www/html/wp-content/themes/msc-screening-room:ro
       - ./tests/shared-content:/msc-tests:ro
       - ./multisite-shared-content/examples:/msc-examples:ro
@@ -46,6 +49,7 @@ services:
       - ./multisite-shared-content:/var/www/html/wp-content/plugins/multisite-shared-content:ro
       - ./wp-content/plugins/site-takeovers:/var/www/html/wp-content/plugins/site-takeovers:ro
       - ./wp-content/plugins/evolve-syndication:/var/www/html/wp-content/plugins/evolve-syndication:ro
+      - ./wp-content/plugins/evolve-crossposts:/var/www/html/wp-content/plugins/evolve-crossposts:ro
       - ./wp-content/themes/msc-screening-room:/var/www/html/wp-content/themes/msc-screening-room:ro
       - ./wp-content/mu-plugins:/var/www/html/wp-content/mu-plugins:ro
     depends_on:

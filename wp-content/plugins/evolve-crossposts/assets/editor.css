@@ -1,0 +1,31 @@
+.evolve-crossposts fieldset {
+    margin-block: .85rem;
+}
+
+.evolve-crossposts legend {
+    margin-bottom: .55rem;
+    font-weight: 650;
+}
+
+.evolve-crossposts-sites {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: .5rem;
+}
+
+.evolve-crossposts-site {
+    padding: .6rem .7rem;
+    border: 1px solid #dcdcde;
+    border-radius: 5px;
+    background: #f6f7f7;
+    overflow-wrap: anywhere;
+}
+
+.evolve-crossposts-site label {
+    display: block;
+    font-weight: 600;
+}
+
+.evolve-crossposts-site [data-crosspost-result]:not(:empty) {
+    margin: .3rem 0 0 1.45rem;
+}

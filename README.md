@@ -114,6 +114,14 @@ For a hardware review, publish the product under **Affiliate Items**, then choos
 
 Configure Creators API and the site’s Associates tag under **Settings → Amazon Items**. The network Serper key under **Shared Content → Image Search** is the fallback. It supplies indexed listing details and photos only when it finds a match for the exact Amazon ASIN. The card displays the available Amazon-hosted photo automatically. Leave WP-Cron enabled to refresh the imported details. You can override an image with the item’s featured image.
 
+## Evolve Crossposts
+
+Run `sh bin/shared-content.sh crossposts` on the local multisite or network-activate the standalone plugin packaged by `python3 tools/package-msc.py`.
+
+In **Posts → Add Post**, save the original, then open **Crossposts**, mark the post for crossposting, select destination sites, and click **Send drafts**. Editors can send to sites where they can edit other authors’ posts. Each destination gets an editable draft under **Posts → Crossposts**, using the normal post URL structure when published. The copy keeps the author, article, featured image, image caption and alt text, and embeds. The article body keeps link text and removes ordinary hyperlinks.
+
+Review and publish each copy on its destination site. The canonical and Yoast social URL point to the original once it is public. An existing draft or published copy is reused when you send again, preserving its destination edits.
+
 ## Evolve Syndication
 
 Evolve Syndication is a separate plugin. On an existing local multisite, run

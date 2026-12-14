@@ -21,6 +21,8 @@ takeovers = root / 'wp-content/plugins/site-takeovers'
 takeover_version = re.search(r'\* Version: ([0-9.]+)', (takeovers / 'site-takeovers.php').read_text()).group(1)
 syndication = root / 'wp-content/plugins/evolve-syndication'
 syndication_version = re.search(r'\* Version: ([0-9.]+)', (syndication / 'evolve-syndication.php').read_text()).group(1)
+crossposts = root / 'wp-content/plugins/evolve-crossposts'
+crossposts_version = re.search(r'\* Version: ([0-9.]+)', (crossposts / 'evolve-crossposts.php').read_text()).group(1)
 archives = []
 packages = [
     ('multisite-shared-content', list(plugin.rglob('*')), root, version),
@@ -28,6 +30,7 @@ packages = [
     ('msc-screening-room', list(theme.rglob('*')), theme.parent, version),
     ('site-takeovers', list(takeovers.rglob('*')), takeovers.parent, takeover_version),
     ('evolve-syndication', list(syndication.rglob('*')), syndication.parent, syndication_version),
+    ('evolve-crossposts', list(crossposts.rglob('*')), crossposts.parent, crossposts_version),
 ]
 for stem, paths, base, version in packages:
     target = out / f'{stem}-{version}.zip'
