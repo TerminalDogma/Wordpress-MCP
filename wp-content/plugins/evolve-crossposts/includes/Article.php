@@ -66,7 +66,7 @@ final class Article {
 
 		if ( ! $path || ! $directory || ! str_starts_with( $path, trailingslashit( $directory ) ) || ! is_readable( $path ) ) {
 			$url = wp_get_attachment_url( $id );
-			$filename = wp_basename( (string) wp_parse_url( $url, PHP_URL_PATH ) );
+			$filename = wp_basename( (string) wp_parse_url( (string) $url, PHP_URL_PATH ) );
 			$path = $url && $filename ? wp_tempnam( $filename ) : false;
 			if ( ! $path ) { return new \WP_Error( 'missing_thumbnail', 'WordPress could not locate the original featured image.' ); }
 			$temporary = true;
@@ -99,10 +99,11 @@ final class Article {
 			if ( $temporary ) { wp_delete_file( $temporary ); }
 			return new \WP_Error( 'copy_thumbnail', 'WordPress could not stage the featured image.' );
 		}
+		$file = array(
+			'name' => $image['filename'], 'tmp_name' => $temporary, 'size' => $image['size'], 'error' => UPLOAD_ERR_OK,
+		);
 		try {
-			$upload = wp_handle_sideload( array(
-				'name' => $image['filename'], 'tmp_name' => $temporary, 'size' => $image['size'], 'error' => UPLOAD_ERR_OK,
-			), array( 'test_form' => false ) );
+			$upload = wp_handle_sideload( $file, array( 'test_form' => false ) );
 		} finally {
 			if ( is_file( $temporary ) ) { wp_delete_file( $temporary ); }
 		}
