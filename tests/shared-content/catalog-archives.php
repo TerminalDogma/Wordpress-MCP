@@ -9,6 +9,9 @@ try {
     ar_at( $sites['a'], static function () use ( $fixture ) {
         extract( $fixture ); $model = CatalogArchive::build( array( 'msc_movie' ), array( 'catalog_q' => $prefix, 'catalog_sort' => 'title_asc' ) );
         ar_check( 21 === count( $model['records'] ) && $movies[0]['uuid'] === $model['records'][0]['uuid'], 'Title search and stable A–Z sorting return only the 21 public matching Movies' );
+        $first = CatalogArchive::build( array( 'msc_movie' ), array( 'catalog_q' => $prefix, 'catalog_sort' => 'title_asc' ), null, 1 );
+        $second = CatalogArchive::build( array( 'msc_movie' ), array( 'catalog_q' => $prefix, 'catalog_sort' => 'title_asc' ), null, 2 );
+        ar_check( 21 === $first['matched'] && 20 === count( $first['records'] ) && array( $movies[20]['uuid'] ) === array_column( $second['records'], 'uuid' ), 'Public archive counts and hydrates only the requested results page' );
         ar_check( ! isset( $model['facets'][ 'PRIVATE_GENRE_' . $tag ] ) && ! array_intersect( array_column( $hidden, 'uuid' ), array_column( $model['records'], 'uuid' ) ), 'Draft, private, password-protected and archived records cannot leak titles or facets' );
         ar_check( ! array_key_exists( 'excerpt', $model['records'][0]['data'] ) && ! array_key_exists( 'content', $model['records'][0]['data'] ) && $excerpt === Plugin::store()->get( $movies[0]['uuid'] )['data']['excerpt'], 'Listing models omit excerpts and bodies while stored content remains unchanged' );
         $filtered = CatalogArchive::build( array( 'msc_movie' ), array( 'catalog_q' => $prefix, 'catalog_facet' => 'Drama', 'catalog_year' => '2091' ) ); ar_check( 10 === count( $filtered['records'] ), 'Genre and year filters combine using effective fields' );

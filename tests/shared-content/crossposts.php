@@ -24,9 +24,14 @@ update_blog_option( $original_site, 'blog_public', 1 );
 update_blog_option( $target_site, 'blog_public', 1 );
 $editor = wp_insert_user( array( 'user_login' => 'crosspost-editor', 'user_pass' => wp_generate_password(), 'role' => 'editor' ) );
 $original_author = wp_insert_user( array( 'user_login' => 'crosspost-author', 'user_pass' => wp_generate_password(), 'role' => 'author' ) );
+$pattern = wp_insert_post( array(
+	'post_type' => 'wp_block', 'post_status' => 'publish', 'post_title' => 'Source editorial pattern',
+	'post_content' => '<!-- wp:paragraph --><p>Source-only pattern text.</p><!-- /wp:paragraph -->',
+) );
 $body = '<!-- wp:paragraph --><p>A <a href="https://example.org/story?arg=1&amp;b=2"><strong>related story</strong></a> and a photo.</p><!-- /wp:paragraph -->'
 	. '<!-- wp:embed {"url":"https://www.instagram.com/reel/example/","type":"rich","providerNameSlug":"instagram"} -->'
-	. '<figure class="wp-block-embed"><div class="wp-block-embed__wrapper">https://www.instagram.com/reel/example/</div></figure><!-- /wp:embed -->';
+	. '<figure class="wp-block-embed"><div class="wp-block-embed__wrapper">https://www.instagram.com/reel/example/</div></figure><!-- /wp:embed -->'
+	. '<!-- wp:block {"ref":' . $pattern . '} /--><p>[affiliate_item id="456"]</p>';
 $original = wp_insert_post( wp_slash( array(
 	'post_type' => 'post', 'post_status' => 'publish', 'post_title' => 'Network fashion headline',
 	'post_content' => $body, 'post_excerpt' => '<a href="https://example.org/">Short excerpt</a>',
@@ -65,6 +70,8 @@ try {
 	crosspost_check( $original_url === WPSEO_Meta::get_value( 'canonical', $id ), 'A new draft has the original URL in native Yoast metadata.' );
 	crosspost_check( ! str_contains( $post->post_content, 'href=' ) && str_contains( $post->post_content, '<strong>related story</strong>' )
 		&& has_block( 'core/embed', $post ) && $post->post_excerpt === 'Short excerpt', 'The copy keeps text and embeds and strips article links.' );
+	crosspost_check( str_contains( $post->post_content, 'Source-only pattern text.' ) && ! has_block( 'core/block', $post )
+		&& ! str_contains( $post->post_content, '[affiliate_item' ) && get_post_meta( $id, Copies::REVIEW_NOTES, true ), 'The source pattern is expanded and the local Affiliate Item is flagged for review.' );
 	crosspost_check( $photo_copy && is_readable( get_attached_file( $photo_copy ) )
 		&& str_contains( get_attached_file( $photo_copy ), '/sites/' . $target_site . '/' )
 		&& 'Photo credit: Example Photographer' === wp_get_attachment_caption( $photo_copy )

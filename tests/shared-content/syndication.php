@@ -35,6 +35,11 @@ $page_id = wp_insert_post( $article_fields + array( 'post_title' => 'Syndication
 $protected_id = wp_insert_post( $article_fields + array( 'post_title' => 'Password protected test article', 'post_password' => 'protected-fixture' ), true );
 $sample_id = wp_insert_post( $article_fields + array( 'post_title' => 'Prototype sample test article' ), true );
 $affiliate_id = wp_insert_post( $article_fields + array( 'post_title' => 'Affiliate test article' ), true );
+wp_insert_post( array( 'post_content' => $body . '<p>[affiliate_item id="99"]</p>', 'post_status' => 'publish',
+	'post_title' => 'Embedded affiliate item is held', 'post_author' => $author ) );
+for ( $i = 0; $i < 110; ++$i ) {
+	wp_insert_post( $article_fields + array( 'post_title' => 'Spotlight sample ' . $i, 'meta_input' => array( '_msc_movie_spotlight_example' => $i + 1 ) ) );
+}
 $excluded_id = wp_insert_post( $article_fields + array( 'post_title' => 'Explicitly excluded test article' ), true );
 $category = wp_insert_term( 'Internal Coverage', 'category' );
 $tag_term = wp_insert_term( 'Syndication Hold', 'post_tag' );
@@ -46,7 +51,7 @@ $tag_id = (int) $tag_term['term_id'];
 $category_post = wp_insert_post( $article_fields + array( 'post_title' => 'Category excluded test article', 'post_category' => array( $category_id ) ), true );
 $tag_post = wp_insert_post( $article_fields + array( 'post_title' => 'Tag excluded test article' ), true );
 wp_set_post_terms( $tag_post, array( $tag_id ), 'post_tag' );
-add_post_meta( $sample_id, '_msc_network_demo_slug', 'syndication-test-sample' );
+add_post_meta( $sample_id, '_msc_editorial_coverage_demo', 'syndication-test-sample' );
 
 $image = imagecreatetruecolor( 1600, 900 );
 ob_start();

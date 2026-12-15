@@ -143,3 +143,28 @@ jobs:
       - name: Stop services
         if: always()
         run: COMPOSE_FILE=compose.yaml:compose.shared-content.yaml docker compose down --volumes
+  frontend-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      COMPOSE_PROJECT_NAME: msc-browser-smoke
+      MSC_BROWSER_ENGINE: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install all six sample sites
+        run: |
+          sh bin/shared-content.sh setup
+          sh bin/shared-content.sh dogtime-demo
+      - name: Verify mobile and desktop homepages
+        run: |
+          python3 -m venv /tmp/msc-smoke
+          /tmp/msc-smoke/bin/pip install playwright==1.62.0
+          /tmp/msc-smoke/bin/python -m playwright install --with-deps "$MSC_BROWSER_ENGINE"
+          /tmp/msc-smoke/bin/python tests/shared-content/frontend-smoke.py
+      - name: Stop services
+        if: always()
+        run: COMPOSE_FILE=compose.yaml:compose.shared-content.yaml docker compose down --volumes

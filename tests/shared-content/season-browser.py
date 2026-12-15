@@ -51,7 +51,10 @@ async def main():
             original_documents = len(documents)
             assert await page.locator('.season-pagination a').count() == 4
             assert not await page.get_by_role('link', name='Season 9', exact=True).count()
-            await page.get_by_role('link', name='Season 7', exact=True).click()
+            async with page.expect_response(lambda reply: 'msc_fragment=episodes' in reply.url) as pending_fragment:
+                await page.get_by_role('link', name='Season 7', exact=True).click()
+            fragment = await pending_fragment.value
+            assert fragment.ok and '<html' not in (await fragment.text()).lower()
             await assert_season('Season 7', 2)
             assert parse_qs(urlparse(page.url).query)['season'] == ['7']
             await page.get_by_role('link', name='Season 1', exact=True).click()

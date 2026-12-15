@@ -42,6 +42,14 @@ final class Store {
 		if ( $state && ! current_user_can( 'manage_network_options' ) ) { throw new AccessDenied( 'Only network administrators can change global lifecycle state.' ); }
 		if ( $state && ! in_array( $state, array( 'active', 'trash', 'archived' ), true ) ) { throw new \InvalidArgumentException( 'Invalid global state.' ); }
 		$clean = Schema::values( $r['type'], $data );
+		if ( ! $replace && ! array_key_exists( 'additional_metadata', $clean ) && isset( $r['data']['additional_metadata']['credit_names'] ) ) {
+			$metadata = $r['data']['additional_metadata'];
+			$names = array_diff_key( $metadata['credit_names'], $clean );
+			if ( $names !== $metadata['credit_names'] ) {
+				$metadata['credit_names'] = $names;
+				$clean['additional_metadata'] = $metadata;
+			}
+		}
 		return Database::transaction( function () use ( $r, $clean, $version, $state, $replace ) {
 			global $wpdb;
 			$r['data'] = $replace ? $clean : array_replace( $r['data'], $clean );

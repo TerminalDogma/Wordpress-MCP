@@ -10,8 +10,10 @@ final class GamePolicy {
     public static function platform_allowed( $id, string $label = '', ?int $site = null ): bool {
         if ( 'all' === self::mode( $site ) ) { return true; } $sony = self::sony( $site );
         if ( is_numeric( $id ) && isset( $sony[ (int) $id ] ) ) { return true; }
-        $labels = array_map( 'strtolower', array_values( $sony ) ); if ( isset( $sony[38] ) ) { $labels[] = 'psp'; } if ( isset( $sony[46] ) ) { $labels[] = 'ps vita'; }
-        return in_array( strtolower( trim( $label ) ), $labels, true );
+        $label = strtolower( trim( $label ) );
+        $aliases = array( 'ps1' => 7, 'ps2' => 8, 'ps3' => 9, 'ps4' => 48, 'ps5' => 167,
+            'psp' => 38, 'ps vita' => 46, 'psvr' => 165, 'psvr2' => 390, 'playstation vr 2' => 390 );
+        return isset( $sony[ $aliases[ $label ] ?? 0 ] ) || in_array( $label, array_map( 'strtolower', $sony ), true );
     }
     public static function accepts( array $record, ?int $site = null ): bool {
         if ( 'msc_console' === $record['type'] ) { return self::platform_allowed( $record['data']['platform_id'] ?? 0, $record['data']['title'] ?? '', $site ); }
