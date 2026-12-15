@@ -151,14 +151,15 @@ final class Store {
 	public function index( array $r, int $site, array $data, bool $replace = true, array $overrides = array() ): void {
 		global $wpdb;
 		if ( $replace ) { $this->clear_index( (int) $r['id'], $site ); }
-		$indexed = $site && 'msc_game' === $r['type'] ? GamePolicy::project(
-			array_replace( $r, array( 'data' => $data, 'global' => $r['data'], 'overrides' => $overrides ) ), $site
-		)['data'] : $data;
+		$local = array_replace( $r, array( 'data' => $data, 'global' => $r['data'], 'overrides' => $overrides ) );
+		if ( $site && 'msc_game' === $r['type'] ) { $local = GamePolicy::project( $local, $site ); }
+		$indexed = $local['data'];
 		foreach ( Schema::get( $r['type'] )['fields'] as $key => $field ) {
 			if ( empty( $field['indexed'] ) || ! isset( $indexed[ $key ] ) || ! is_scalar( $indexed[ $key ] ) ) { continue; }
 			Database::check( $wpdb->insert( Database::table( 'lookup' ), array( 'record_id' => $r['id'], 'site_id' => $site, 'field' => $key, 'text_value' => (string) $indexed[ $key ], 'number_value' => is_numeric( $indexed[ $key ] ) ? $indexed[ $key ] : null ) ) );
 		}
 		ReleaseCalendar::index( $r, $site, $data );
+		if ( $site ) { CatalogIndex::index( $local, $site ); }
 	}
 	/** Indexed global/site-materialized queries. Returns IDs; pagination is bounded. */
 	public function query( string $type, array $filters = array(), int $site = 0, int $limit = 50, int $after = 0 ): array {

@@ -55,6 +55,19 @@ at_msc( $a, static function () use ( $id ) {
 	check_msc( false === update_post_meta( $post, 'msc_test_locked', 'Bypass' ) && $before === get_post_meta( $post, 'msc_test_locked', true ), 'Direct materialized metadata writes cannot bypass field policies' );
 	check_msc( false === update_post_meta( $post, '_msc_uuid', wp_generate_uuid4() ), 'Reserved mapping metadata cannot be overwritten through generic meta APIs' );
 } );
+at_msc( $a, static function () use ( $id ) {
+	$post_id = msc_local_post_id( $id );
+	wp_update_post( array( 'ID' => $post_id, 'post_date' => '2020-03-02 08:30:00', 'post_date_gmt' => '2020-03-02 13:30:00',
+		'comment_status' => 'open', 'post_name' => 'local-show-permalink', 'edit_date' => true, 'page_template' => '' ), true );
+	$before = get_post( $post_id, ARRAY_A );
+	$user = get_current_user_id();
+	wp_set_current_user( 0 );
+	try { Plugin::materializer()->sync( $id, get_current_blog_id() ); }
+	finally { wp_set_current_user( $user ); }
+	$after = get_post( $post_id, ARRAY_A );
+	$fields = array_fill_keys( array( 'post_date', 'post_date_gmt', 'post_author', 'comment_status', 'post_name' ), true );
+	check_msc( array_intersect_key( $before, $fields ) === array_intersect_key( $after, $fields ), 'Synchronization preserves native dates, author, comment settings, and permalink slug' );
+} );
 // Native WordPress editor update creates an override, never a global edit.
 at_msc( $b, static function () use ( $id ) { $post = msc_local_post_id( $id ); wp_update_post( array( 'ID' => $post, 'post_title' => 'Native local title' ) ); check_msc( 'Native local title' === msc_get_field( $id, 'title' ), 'Native post edit creates local override' ); } );
 check_msc( 'Integration Show ' . $tag === msc_get_global( $id, 'title' ), 'Native local editing does not change global title' );

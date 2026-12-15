@@ -153,8 +153,9 @@
 
 .csd-home a:focus-visible,
 .csd-releases:focus-visible {
-    outline: 3px solid #4ca5ed;
-    outline-offset: 4px;
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 6px #173454;
 }
 
 .csd-masthead {

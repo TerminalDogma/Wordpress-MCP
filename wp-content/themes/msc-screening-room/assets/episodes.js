@@ -13,8 +13,10 @@ document.addEventListener('DOMContentLoaded', () => {
         content.setAttribute('aria-busy', 'true');
         status.textContent = 'Loading episodes…';
         try {
-            const response = await fetch(url.href, {
-                signal: controller.signal, credentials: 'same-origin', cache: 'no-store',
+            const fragment = new URL(url);
+            fragment.searchParams.set('msc_fragment', 'episodes');
+            const response = await fetch(fragment.href, {
+                signal: controller.signal, credentials: 'same-origin',
                 headers: {'Accept': 'text/html'}
             });
             if (!response.ok) throw new Error('Episodes could not be loaded. Please try the season link again.');
@@ -33,7 +35,17 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             const nextFooter = nextDocument.querySelector('#msc-source-footer');
             const footer = document.querySelector('#msc-source-footer');
-            if (footer && nextFooter) footer.replaceChildren(...nextFooter.childNodes);
+            if (footer && nextFooter) {
+                const currentList = footer.querySelector('.msc-footer-credits ul');
+                const nextList = nextFooter.querySelector('.msc-footer-credits ul');
+                if (!currentList && nextList) footer.append(...nextFooter.childNodes);
+                if (currentList && nextList) {
+                    const credits = new Set([...currentList.children].map(item => item.innerHTML));
+                    for (const item of [...nextList.children]) {
+                        if (!credits.has(item.innerHTML)) currentList.append(item);
+                    }
+                }
+            }
             if (pushHistory) history.pushState({}, '', url.href);
             status.textContent = '';
         } catch (error) {

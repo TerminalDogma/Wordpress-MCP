@@ -43,8 +43,8 @@ final class OpenImport {
         if ( 'json' !== ( $fields['external_ids']['type'] ?? '' ) || 'json' !== ( $fields['additional_metadata']['type'] ?? '' ) ) { throw new SourceError( 'This type needs external_ids and additional_metadata JSON fields to retain identity and attribution.' ); }
         if ( 'msc_episode' === $type && ( 'relationship' !== ( $fields['parent_show']['type'] ?? '' ) || 'msc_show' !== ( $fields['parent_show']['target'] ?? '' ) ) ) { throw new SourceError( 'Episodes require a parent_show relationship to TV Shows.' ); }
     }
-    public static function preview( string $provider, string $id, string $type, string $target = '', string $parent = '' ): array {
-        self::validate_type( $type ); $s = OpenSources::details( $provider, $id, $type );
+    public static function preview( string $provider, string $id, string $type, string $target = '', string $parent = '', bool $with_credits = true ): array {
+        self::validate_type( $type ); $s = OpenSources::details( $provider, $id, $type, $with_credits );
         $matches = self::matches( $type, $s['external_ids'] );
         if ( count( $matches ) > 1 ) { throw new SourceError( 'Source IDs identify multiple shared records. Resolve these before importing.', 409 ); }
         $person_match = 'msc_person' === $type ? PersonIdentity::assess( $s['fields']['title'] ?? '', $s['external_ids'], $s['fields']['birth_date'] ?? '' ) : array( 'strong' => array(), 'possible' => array() );
@@ -63,8 +63,13 @@ final class OpenImport {
         // Keep source associations when a network schema renames a native property field.
         foreach ( Schema::defaults()[ $type ]['fields'] as $key => $definition ) { if ( ! isset( $definition['property'], $original[ $key ] ) ) { continue; } foreach ( Schema::get( $type )['fields'] as $dest => $field ) { if ( ( $field['property'] ?? '' ) === $definition['property'] && isset( $s['field_sources'][ $key ] ) ) { $s['field_sources'][ $dest ] = $s['field_sources'][ $key ]; } } }
         $s['roles'] = array();
-        if ( Schema::enabled( 'msc_person' ) ) { foreach ( $s['credits'] as $credit ) { foreach ( $credit['roles'] as $role ) { $field = Schema::get( $type )['fields'][ $role ] ?? array(); if ( 'relationship_list' === ( $field['type'] ?? '' ) && 'msc_person' === ( $field['target'] ?? '' ) ) { $s['roles'][ $role ][] = $credit['name']; } } } }
-        $s['person_matches'] = PersonIdentity::review( $s['credits'] ); $s['person_candidates'] = ! $r ? $person_match['possible'] : array();
+        foreach ( $s['credits'] as $credit ) {
+            foreach ( $credit['roles'] as $role ) {
+                $field = Schema::get( $type )['fields'][ $role ] ?? array();
+                if ( 'relationship_list' === ( $field['type'] ?? '' ) && 'msc_person' === ( $field['target'] ?? '' ) ) { $s['roles'][ $role ][] = $credit['name']; }
+            }
+        }
+        $s['person_matches'] = Schema::enabled( 'msc_person' ) ? PersonIdentity::review( $s['credits'] ) : array(); $s['person_candidates'] = ! $r ? $person_match['possible'] : array();
         $s += array( 'target' => $r['uuid'] ?? '', 'version' => (int) ( $r['version'] ?? 0 ) );
         $s['owner'] = array( get_current_network_id(), get_current_blog_id(), get_current_user_id() );
         $s['token'] = wp_generate_uuid4(); set_site_transient( 'msc_open_preview_' . $s['token'], $s, 30 * MINUTE_IN_SECONDS ); return $s;
@@ -166,14 +171,32 @@ final class OpenImport {
                         $existing = PersonIdentity::resolve( $s['fields']['title'] ?? '', $s['external_ids'], $s['fields']['birth_date'] ?? '', ! empty( $request['distinct_person'] ) ? 'new_distinct' : 'new' );
                         if ( $existing ) { throw new SourceError( 'This Person now exists. Open a fresh preview to update the existing record.', 409 ); }
                     }
-                    foreach ( $roles as $role ) { $values[ $role ] = array(); }
+                    $names = (array) ( $r['data']['additional_metadata']['credit_names'] ?? array() );
+                    $people_enabled = Schema::enabled( 'msc_person' );
+                    foreach ( $roles as $role ) {
+                        $values[ $role ] = array();
+                        unset( $names[ $role ] );
+                    }
                     foreach ( $s['credits'] as $credit_key => $credit ) {
                         $used = array_intersect( $roles, $credit['roles'] ); if ( ! $used ) { continue; }
                         if ( 'skip' === ( $choices[ $credit_key ] ?? '' ) ) { continue; }
+                        if ( ! $people_enabled ) {
+                            $ids = PersonIdentity::credit_ids( $credit );
+                            try {
+                                $matches = PersonIdentity::assess( $credit['name'], $ids, $credit['fields']['birth_date'] ?? '' );
+                                $uuid = array_key_first( $matches['strong'] );
+                            } catch ( SourceError $error ) { $uuid = null; }
+                            foreach ( $used as $role ) {
+                                if ( $uuid ) { $values[ $role ][] = $uuid; }
+                                else { $names[ $role ][] = $credit['name']; }
+                            }
+                            continue;
+                        }
                         $person = self::person( $credit, $choices[ $credit_key ] ?? 'auto' ); $people[ $person['uuid'] ] = $person['uuid'];
                         foreach ( $used as $role ) { $values[ $role ][] = $person['uuid']; }
                     }
                     $values['additional_metadata'] = self::provenance( $r['data'] ?? array(), $values, $s );
+                    if ( $roles ) { $values['additional_metadata']['credit_names'] = $names; }
                     return $r ? Plugin::store()->update( $r['uuid'], $values, $s['version'] ) : Plugin::store()->create( $s['type'], $values );
                 } ); } );
             } catch ( \Throwable $e ) { if ( $media ) { wp_delete_attachment( $media['attachment_id'], true ); } throw $e; }
@@ -208,7 +231,7 @@ final class OpenImport {
             $item = $job['items'][ $job['index'] ];
             try {
                 if ( $item['target'] ) { $r = Plugin::store()->get( $item['target'] ); if ( ! $r || (int) $r['version'] !== $item['version'] ) { throw new SourceError( 'This Episode changed after the batch was reviewed. Preview it individually before updating.', 409 ); } }
-                $s = self::preview( 'tvmaze', $item['id'], 'msc_episode', $item['target'], $job['parent'] );
+                $s = self::preview( 'tvmaze', $item['id'], 'msc_episode', $item['target'], $job['parent'], false );
                 if ( $item['target'] && $s['version'] !== $item['version'] ) { throw new SourceError( 'This Episode changed during the batch. Preview it individually.', 409 ); }
                 if ( ! $item['target'] && $s['target'] ) { $job['results'][] = array( 'title' => $item['title'], 'status' => 'Skipped: already imported', 'uuid' => $s['target'] ); }
                 else {

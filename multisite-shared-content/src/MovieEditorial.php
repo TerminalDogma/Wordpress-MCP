@@ -87,32 +87,61 @@ final class MovieEditorial {
         return $rows;
     }
 
+    private static function release_field( string $label ): string {
+        $label = strtolower( $label );
+        if ( str_contains( $label, 'premiere' ) ) { return 'release_history'; }
+        if ( preg_match( '/\b(?:theatrical|cinema|wide release)\b/', $label ) ) { return 'release_date'; }
+        if ( preg_match( '/stream|svod/', $label ) ) { return 'streaming_release_date'; }
+        if ( preg_match( '/digital|video on demand|\btvod\b/', $label ) ) { return 'digital_release_date'; }
+        if ( preg_match( '/physical|\bdvd\b|blu.ray|\bdisc\b/', $label ) ) { return 'physical_release_date'; }
+        return 'release_history';
+    }
+
     public static function releases( array $data ): array {
         $releases = array();
+        $date_types = array();
         foreach ( self::release_history( $data ) as $row ) {
             $date = ReleaseCalendar::date( $row['date'] ?? '' );
             if ( ! $date ) { continue; }
-            $label = is_string( $row['label'] ?? null ) && trim( $row['label'] ) ? $row['label'] : 'Release';
-            $releases[] = array( 'date' => $date, 'label' => $label, 'region' => is_string( $row['region'] ?? null ) ? $row['region'] : '', 'url' => self::link( $row['url'] ?? '' ) );
+            $label = is_string( $row['label'] ?? null ) && trim( $row['label'] ) ? trim( $row['label'] ) : 'Release';
+            $region = is_string( $row['region'] ?? null ) ? trim( $row['region'] ) : '';
+            $field = self::release_field( $label );
+            $key = $date . '|' . $field . '|' . strtolower( $region );
+            if ( 'release_history' === $field ) { $key .= '|' . strtolower( $label ); }
+            $event = array( 'date' => $date, 'label' => $label, 'field' => $field, 'region' => $region, 'url' => self::link( $row['url'] ?? '' ) );
+            if ( ! isset( $releases[ $key ] ) || ( ! $releases[ $key ]['url'] && $event['url'] ) ) { $releases[ $key ] = $event; }
+            $date_types[ $field ][ $date ] = true;
         }
-        foreach ( array( 'release_date' => 'Theatrical release', 'digital_release_date' => 'Digital release', 'streaming_release_date' => 'Streaming release', 'physical_release_date' => 'Physical release' ) as $key => $label ) {
+        foreach ( ReleaseCalendar::FIELDS['msc_movie'] as $key => $kind ) {
             $date = ReleaseCalendar::date( $data[ $key ] ?? '' );
-            if ( $date && ! in_array( $date, array_column( $releases, 'date' ), true ) ) {
-                $releases[] = array( 'date' => $date, 'label' => $label, 'region' => '', 'url' => '' );
-            }
+            if ( ! $date || isset( $date_types[ $key ][ $date ] ) ) { continue; }
+            $source = $data['additional_metadata']['open_import']['fields'][ $key ] ?? array();
+            // Earlier Wikidata imports stored an unqualified P577 date in the theatrical field.
+            $unqualified = 'release_date' === $key && 'wikidata' === ( $source['source']['provider'] ?? '' )
+                && OpenImport::hash( $date ) === ( $source['hash'] ?? '' );
+            if ( $unqualified && isset( $date_types['release_history'][ $date ] ) ) { continue; }
+            $releases[] = array(
+                'date' => $date, 'label' => $unqualified ? 'Release' : $kind . ' release',
+                'field' => $unqualified ? 'release_history' : $key, 'region' => '', 'url' => '',
+            );
         }
+        $releases = array_values( $releases );
         usort( $releases, static fn( $a, $b ) => $a['date'] <=> $b['date'] );
         return $releases;
     }
 
     public static function theatrical_release( array $data ): array {
+        $first_theatrical = $first_release = '';
         foreach ( self::releases( $data ) as $event ) {
+            if ( 'Release' === $event['label'] && ! $first_release ) { $first_release = $event['date']; }
+            if ( 'release_date' !== $event['field'] ) { continue; }
+            $first_theatrical = $first_theatrical ?: $event['date'];
             $region = strtolower( preg_replace( '/[^a-z]/i', '', $event['region'] ) );
-            if ( in_array( $region, array( 'us', 'usa', 'unitedstates', 'unitedstatesofamerica' ), true ) && preg_match( '/\b(?:theatrical|cinema|wide release)\b/i', $event['label'] ) && ! preg_match( '/\bpremiere\b/i', $event['label'] ) ) {
+            if ( in_array( $region, array( 'us', 'usa', 'unitedstates', 'unitedstatesofamerica' ), true ) ) {
                 return array( 'date' => $event['date'], 'label' => 'U.S. theatrical release' );
             }
         }
-        return array( 'date' => ReleaseCalendar::date( $data['release_date'] ?? '' ), 'label' => 'Theatrical release' );
+        return array( 'date' => $first_theatrical ?: $first_release, 'label' => $first_theatrical ? 'Theatrical release' : 'Release' );
     }
 
     public static function link( $url ): string {

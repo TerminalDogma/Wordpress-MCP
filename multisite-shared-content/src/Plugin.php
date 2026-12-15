@@ -37,7 +37,7 @@ final class Plugin {
 		CatalogArchive::boot();
 		EditorialCoverage::boot(); HomepageLayout::boot(); TopicSpotlight::boot();
 		add_filter( 'cron_schedules', static function ( $s ) { $s['msc_minute'] = array( 'interval' => 60, 'display' => 'Every minute (MSC)' ); return $s; } );
-		add_action( 'init', static function () { if ( 1 !== (int) get_network_option( get_current_network_id(), 'msc_db_version' ) ) { Database::migrate(); } NetworkSites::upgrade_current_site(); self::register_posts(); }, 8 );
+		add_action( 'init', static function () { if ( 1 !== (int) get_network_option( get_current_network_id(), 'msc_db_version' ) ) { Database::migrate(); } NetworkSites::upgrade_current_site(); CatalogIndex::upgrade(); DogBreeds::upgrade_article_rails(); self::register_posts(); }, 8 );
 		add_action( 'init', static function () {
 			Permissions::ensure_roles();
 			if ( get_option( 'msc_flush_rewrite' ) ) { flush_rewrite_rules( false ); delete_option( 'msc_flush_rewrite' ); }

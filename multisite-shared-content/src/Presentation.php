@@ -127,13 +127,36 @@ final class Presentation {
 		}
 		echo '</div></a>' . Attribution::collect( $r, $fields ) . Attribution::collect_image( $r ) . '</article>';
 	}
+	/** Include imported names when the originating site does not publish Person records. */
+	public static function people( array $record, string $field ): array {
+		$people = array();
+		$seen = array();
+		foreach ( (array) ( $record['data'][ $field ] ?? array() ) as $uuid ) {
+			$person = is_string( $uuid ) ? self::credit( $uuid, 'msc_person' ) : null;
+			if ( $person ) {
+				$people[] = $person;
+				$seen[ PersonIdentity::name( $person['title'] ) ] = true;
+			}
+		}
+		if ( array_key_exists( $field, $record['overrides'] ?? array() ) ) { return $people; }
+		foreach ( (array) ( $record['data']['additional_metadata']['credit_names'][ $field ] ?? array() ) as $name ) {
+			if ( ! is_string( $name ) || '' === trim( $name ) ) { continue; }
+			$key = PersonIdentity::name( $name );
+			if ( isset( $seen[ $key ] ) ) { continue; }
+			$seen[ $key ] = true;
+			$person = EntityCatalog::named( 'msc_person', $name );
+			$people[] = array( 'title' => self::text( $name ), 'uuid' => $person['uuid'] ?? '', 'url' => $person ? self::url( $person ) : '', 'public' => $person );
+		}
+		return $people;
+	}
+
 	public static function credits( array $r, bool $compact = false, bool $crew_cards = false ): void {
 		$crew = array();
 		$characters = CastRoles::by_actor( $r['data']['cast_roles'] ?? '' );
 		$groups = array( 'actors' => 'Cast', 'directors' => 'Directors', 'screenwriters' => 'Writers', 'producers' => 'Producers', 'creators' => 'Creators' );
 		if ( $crew_cards ) { $groups += MovieEditorial::CREW; }
 		foreach ( $groups as $key => $label ) {
-			$people = array(); foreach ( (array) ( $r['data'][ $key ] ?? array() ) as $uuid ) { $person = self::credit( $uuid, 'msc_person' ); if ( $person ) { $people[] = $person; } }
+			$people = self::people( $r, $key );
 			if ( ! $people ) { continue; }
 			if ( $crew_cards && 'directors' === $key && 1 === count( $people ) ) { $label = 'Director'; }
 			if ( $compact && 'actors' !== $key ) {
@@ -213,27 +236,44 @@ final class Presentation {
 		$name = esc_html( $person['title'] );
 		return ! empty( $person['url'] ) ? '<a href="' . esc_url( $person['url'] ) . '">' . $name . '</a>' : $name;
 	}
-	public static function filmography( string $person ): array {
+	/** Scan native candidates in stable batches. Callers decide which effective links qualify. */
+	public static function relationship_candidates( array $args ): \Generator {
+		$defaults = array(
+			'post_status' => 'publish', 'has_password' => false,
+			'fields' => 'ids', 'posts_per_page' => 50, 'orderby' => array( 'title' => 'ASC', 'ID' => 'ASC' ),
+		);
+		$page = 1;
+		do {
+			$posts = get_posts( $args + $defaults + array( 'paged' => $page++ ) );
+			$ids = Plugin::store()->record_ids_for_posts( $posts );
+			foreach ( $posts as $post ) {
+				$record = isset( $ids[ $post ] ) ? self::record( (int) $ids[ $post ] ) : null;
+				if ( $record && NetworkSites::show_in_catalog( $record ) ) { yield $record; }
+			}
+		} while ( count( $posts ) === $defaults['posts_per_page'] );
+	}
+
+	public static function filmography( string $person, int $offset = 0, ?int $limit = null ): array {
 		$credit_roles = array(
 			'actors' => 'Actor', 'directors' => 'Director', 'screenwriters' => 'Writer', 'producers' => 'Producer', 'creators' => 'Creator',
 			'cinematographers' => 'Cinematographer', 'film_editors' => 'Editor', 'composers' => 'Composer',
 		);
 		$meta = array( 'relation' => 'OR' );
-		foreach ( array_keys( $credit_roles ) as $field ) { $meta[] = array( 'key' => 'msc_' . $field, 'value' => $person, 'compare' => 'LIKE' ); }
-		$posts = get_posts( array( 'post_type' => array( 'msc_movie', 'msc_show', 'msc_episode' ), 'post_status' => 'publish', 'posts_per_page' => 100, 'meta_query' => $meta, 'orderby' => 'title', 'order' => 'ASC' ) );
-		if ( ! $posts ) { return array(); }
+		foreach ( array_keys( $credit_roles ) as $field ) { $meta[] = array( 'key' => 'msc_' . $field, 'value' => '"' . $person . '"', 'compare' => 'LIKE' ); }
 		$profile = Plugin::store()->resolved( $person );
+		foreach ( array_unique( array_filter( array( $profile['data']['title'] ?? '', $profile['global']['title'] ?? '' ) ) ) as $name ) {
+			$meta[] = array( 'key' => 'msc_additional_metadata', 'value' => '"' . $name . '"', 'compare' => 'LIKE' );
+		}
+		$posts = self::relationship_candidates( array( 'post_type' => array( 'msc_movie', 'msc_show', 'msc_episode' ), 'meta_query' => $meta ) );
 		$names = array_unique( array_map( array( PersonIdentity::class, 'name' ), array( $profile['data']['title'] ?? '', $profile['global']['title'] ?? '' ) ) );
 		$result = array();
-		foreach ( $posts as $post ) {
-			$global = Plugin::store()->by_post( $post->ID );
-			$r = $global ? self::record( $global['id'] ) : null;
-			if ( ! $r ) { continue; }
+		foreach ( $posts as $r ) {
 			$roles = array();
 			foreach ( $credit_roles as $field => $label ) {
-				if ( in_array( $person, (array) ( $r['data'][ $field ] ?? array() ), true ) ) { $roles[] = $label; }
+				if ( in_array( $person, array_column( self::people( $r, $field ), 'uuid' ), true ) ) { $roles[] = $label; }
 			}
 			if ( ! $roles ) { continue; }
+			if ( $offset > 0 ) { --$offset; continue; }
 			$r['credit_roles'] = $roles;
 			if ( in_array( 'Actor', $roles, true ) && ! empty( $r['data']['cast_roles'] ) ) {
 				$characters = CastRoles::by_actor( $r['data']['cast_roles'] );
@@ -245,6 +285,7 @@ final class Presentation {
 				}
 			}
 			$result[] = $r;
+			if ( null !== $limit && count( $result ) >= $limit ) { break; }
 		}
 		return $result;
 	}

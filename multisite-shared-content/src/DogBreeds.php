@@ -4,6 +4,50 @@ namespace MSC;
 final class DogBreeds {
     public const TYPE = 'msc_dog_breed';
 
+    /** Classify the original fixture stories once so the homepage can use editorial categories. */
+    public static function upgrade_article_rails(): void {
+        if ( 'e' !== get_option( 'msc_site_identity' ) || get_option( 'msc_dogtime_rail_categories' ) ) { return; }
+        $rails = array(
+            'dog-training' => array(
+                'Dog Training',
+                array(
+                    'herding-club-opens-its-first-practice-day-to-pet-owners',
+                    'border-collie-clinic-puts-settling-on-the-lesson-plan',
+                    'beagle-scent-club-brings-beginners-into-the-library-courtyard',
+                    'hand-signal-class-finds-a-regular-audience-among-dalmatian-owners',
+                    'toy-poodle-team-runs-a-trick-class-scaled-to-small-dogs',
+                    'boxer-class-builds-visitor-greetings-around-a-mat',
+                    'cattle-dog-handlers-set-up-a-turning-point-course-for-beginners',
+                ),
+            ),
+            'dog-essentials' => array(
+                'Dog Essentials',
+                array(
+                    'community-gear-swap-adds-a-giant-dog-fitting-table',
+                    'ramp-library-loans-out-equipment-for-low-slung-dogs',
+                    'groomers-invite-owners-to-practice-between-appointments',
+                    'husky-walking-group-maps-routes-with-two-gate-rest-stops',
+                    'shiba-walk-starts-with-a-gate-and-harness-check',
+                    'samoyed-club-turns-a-grooming-day-into-a-coat-donation-drive',
+                    'dachshund-walk-helps-owners-scout-accessible-trailheads',
+                ),
+            ),
+        );
+        foreach ( $rails as $slug => list( $label, $stories ) ) {
+            $category = get_term_by( 'slug', $slug, 'category' );
+            $term = $category ? array( 'term_id' => $category->term_id ) : wp_insert_term( $label, 'category', array( 'slug' => $slug ) );
+            if ( is_wp_error( $term ) ) { return; }
+            $posts = get_posts( array(
+                'post_type' => 'post', 'post_status' => 'any', 'fields' => 'ids', 'numberposts' => count( $stories ),
+                'meta_query' => array( array( 'key' => '_dogtime_seed_article', 'value' => $stories, 'compare' => 'IN' ) ),
+            ) );
+            foreach ( $posts as $post ) {
+                if ( is_wp_error( wp_set_object_terms( $post, (int) $term['term_id'], 'category', true ) ) ) { return; }
+            }
+        }
+        update_option( 'msc_dogtime_rail_categories', 1, false );
+    }
+
     public const FACTS = array(
         'breed_group' => 'Breed group',
         'origin' => 'Origin',

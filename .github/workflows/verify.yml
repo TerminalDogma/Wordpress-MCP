@@ -29,6 +29,10 @@ jobs:
         run: sh bin/start.sh "${{ matrix.mode }}"
       - name: Verify ACF and HTTP
         run: sh bin/verify.sh && python3 bin/verify-http.py "${{ matrix.mode }}"
+      - name: Verify subsite database upgrade from inside WordPress
+        if: matrix.mode == 'multisite'
+        run: |
+          docker compose exec -T wordpress php -r 'if (false === file_get_contents("http://127.0.0.1:8080/site-b/wp-admin/upgrade.php?step=upgrade_db", false, stream_context_create(["http" => ["header" => "Host: localhost:8080", "follow_location" => 0]]))) { exit(1); }'
       - name: Verify existing single-site conversion preserves content
         if: matrix.mode == 'single'
         run: |

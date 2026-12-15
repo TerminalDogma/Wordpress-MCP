@@ -7,7 +7,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const controller = new AbortController(); request = controller;
         archive.setAttribute('aria-busy', 'true');
         try {
-            const response = await fetch(url, {signal:controller.signal, credentials:'same-origin', cache:'no-store', headers:{Accept:'text/html'}});
+            const fragment = new URL(url);
+            fragment.searchParams.set('msc_fragment', 'catalog-archive');
+            const response = await fetch(fragment, {signal:controller.signal, credentials:'same-origin', headers:{Accept:'text/html'}});
             if (!response.ok) throw new Error();
             const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
             const next = doc.querySelector('#catalog-archive[data-catalog-key]');

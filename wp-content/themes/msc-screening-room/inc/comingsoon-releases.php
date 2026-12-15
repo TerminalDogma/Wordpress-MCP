@@ -10,12 +10,11 @@ function msc_cs_releases( string $type = 'msc_movie' ): array {
 	$end = $today->modify( '+46 days' );
 	$events = array();
 	foreach ( ReleaseCalendar::between( $start->format( 'Y-m-d' ), $end->format( 'Y-m-d' ), $type ) as $event ) {
-		if ( 'msc_show' === $type && 'premiere_date' !== $event['field'] ) { continue; }
+		if ( ( 'msc_show' === $type && 'premiere_date' !== $event['field'] ) || ( 'msc_movie' === $type && 'release_date' !== $event['field'] ) ) { continue; }
 		$day = new DateTimeImmutable( $event['date'], wp_timezone() );
 		$upcoming = $event['date'] > $now;
 		$distance = $today->diff( $day )->days;
-		$primary = 'msc_movie' !== $type || 'release_date' === $event['field'];
-		$rank = array( $upcoming && $primary ? 0 : ( $upcoming ? 2 : 1 ), $distance, $event['title'], $event['id'] );
+		$rank = array( $upcoming ? 0 : 1, $distance, $event['title'], $event['id'] );
 		if ( ! isset( $events[ $event['uuid'] ] ) || $rank < $events[ $event['uuid'] ]['rank'] ) {
 			$events[ $event['uuid'] ] = $event + compact( 'rank' );
 		}

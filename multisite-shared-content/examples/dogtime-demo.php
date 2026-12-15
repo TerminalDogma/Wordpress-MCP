@@ -157,6 +157,8 @@ Database::lock( 'dogtime-demo-' . $site, static function () use ( $site, $seed_d
     };
     $seed_articles( $news, 'Dog News', false );
     $seed_articles( $guides, 'Health Guides', true );
+    delete_option( 'msc_dogtime_rail_categories' );
+    \MSC\DogBreeds::upgrade_article_rails();
 
     $preview_slug = 'doberman-pinscher-preview';
     if ( ! $find_seed( 'page', '_dogtime_seed_preview', $preview_slug ) && ! get_page_by_path( $preview_slug ) ) {

@@ -52,13 +52,31 @@ final class CatalogArchive {
             }
         } while ( count( $batch ) === 200 );
     }
+    /** Hydrate the page of already matched site records. */
+    public static function card_record( int $id ): ?array {
+        $record = Presentation::record( $id );
+        if ( ! $record || ! NetworkSites::show_in_catalog( $record ) ||
+            get_post_field( 'post_password', $record['mapping']['post_id'], 'raw' ) ) { return null; }
+        $data = array_intersect_key( $record['data'], array_fill_keys( self::FIELDS, true ) );
+        if ( 'msc_game' === $record['type'] ) {
+            $data['platforms'] = array_values( array_unique( array_merge(
+                (array) ( $data['platforms'] ?? array() ), EntityCatalog::linked_names( $data, 'msc_console' )
+            ) ) );
+        }
+        $record['data'] = $data;
+        $record['catalog_date'] = ReleaseCalendar::date( $data[ self::spec( $record['type'] )['date'] ] ?? '' );
+        return $record;
+    }
     private static function input( array $input, string $key, string $default = '' ): string { return isset( $input[ $key ] ) && is_string( $input[ $key ] ) ? mb_substr( trim( sanitize_text_field( wp_unslash( $input[ $key ] ) ) ), 0, 160 ) : $default; }
-    public static function build( array $types, array $input = array(), ?\WP_Term $term = null ): array {
+    public static function build( array $types, array $input = array(), ?\WP_Term $term = null, int $page = 0 ): array {
         self::$related = array(); $spec = 1 === count( $types ) ? self::spec( $types[0] ) : array( 'type' => '', 'label' => 'Catalog', 'layout' => 'mixed', 'description' => 'Browse published titles in this category.', 'facet' => 'type', 'facet_label' => 'Content type', 'date' => 'release_date', 'noun' => 'titles' );
         $spec['url'] = $term ? get_term_link( $term ) : get_post_type_archive_link( $types[0] ); $spec['key'] = $term ? 'tax:' . $term->term_taxonomy_id : 'type:' . $types[0]; if ( $term ) { $spec['label'] = $term->name; }
         $sorts = array( 'updated' => 'Recently updated', 'title_asc' => 'Title: A–Z', 'title_desc' => 'Title: Z–A' ); if ( $spec['date'] ) { $sorts += array( 'date_new' => 'Release date: newest', 'date_old' => 'Release date: oldest' ); }
         $sort = self::input( $input, 'catalog_sort', in_array( $spec['layout'], array( 'people', 'directory', 'hardware' ), true ) ? 'title_asc' : 'updated' ); if ( ! isset( $sorts[ $sort ] ) ) { $sort = array_key_first( $sorts ); }
         $f = array( 'catalog_q' => self::input( $input, 'catalog_q' ), 'catalog_facet' => self::input( $input, 'catalog_facet' ), 'catalog_year' => $spec['date'] ? self::input( $input, 'catalog_year' ) : '', 'catalog_platform' => in_array( 'msc_game', $types, true ) ? self::input( $input, 'catalog_platform' ) : '', 'catalog_sort' => $sort );
+        if ( $page && ( $indexed = CatalogIndex::page( $types, $spec, $f, $term, $page ) ) ) {
+            return array( 'spec' => $spec, 'filters' => $f, 'sorts' => $sorts ) + $indexed;
+        }
         $facets = array(); $years = array(); $platforms = array(); $filtered = array(); $next = null; $today = wp_date( 'Y-m-d' ); $total = 0;
         foreach ( self::records( $types, $term ) as $r ) {
             ++$total;
@@ -83,7 +101,7 @@ final class CatalogArchive {
             elseif ( 'updated' === $sort && $a['modified'] !== $b['modified'] ) { return strcmp( $b['modified'], $a['modified'] ); }
             return ( 'title_desc' === $sort ? -$title : $title ) ?: ( $a['id'] <=> $b['id'] );
         } );
-        return array( 'spec' => $spec, 'filters' => $f, 'sorts' => $sorts, 'facets' => $facets, 'years' => $years, 'platforms' => $platforms, 'records' => $filtered, 'total' => $total, 'next' => $next );
+        return array( 'spec' => $spec, 'filters' => $f, 'sorts' => $sorts, 'facets' => $facets, 'years' => $years, 'platforms' => $platforms, 'records' => $page ? array_slice( $filtered, ( $page - 1 ) * self::PAGE_SIZE, self::PAGE_SIZE ) : $filtered, 'matched' => count( $filtered ), 'total' => $total, 'next' => $next );
     }
     public static function current(): ?array { return self::$current; }
     public static function url( array $model, array $replace = array() ): string { return add_query_arg( array_filter( array_replace( $model['filters'], $replace ), 'strlen' ), $model['spec']['url'] ); }
@@ -94,11 +112,10 @@ final class CatalogArchive {
             if ( $q->is_post_type_archive() ) { $types = array_values( array_intersect( (array) $q->get( 'post_type' ), array_keys( Schema::all() ) ) ); }
             elseif ( $q->is_tax() ) { $object = $q->get_queried_object(); if ( $object instanceof \WP_Term && isset( Taxonomies::definitions()[ $object->taxonomy ] ) ) { $term = $object; $types = array_values( array_intersect( get_taxonomy( $term->taxonomy )->object_type, array_keys( Schema::all() ) ) ); } }
             $types = array_values( array_filter( $types, static fn( $type ) => Schema::enabled( $type ) ) ); if ( ! $types ) { return; }
-            self::$current = self::build( $types, $_GET, $term );
-            $count = count( self::$current['records'] );
-            $pages = (int) ceil( $count / self::PAGE_SIZE );
             $page = max( 1, (int) $q->get( 'paged' ) );
-            self::$current['records'] = $page <= $pages ? array_slice( self::$current['records'], ( $page - 1 ) * self::PAGE_SIZE, self::PAGE_SIZE ) : array();
+            self::$current = self::build( $types, $_GET, $term, $page );
+            $count = self::$current['matched'];
+            $pages = (int) ceil( $count / self::PAGE_SIZE );
             $ids = array_column( array_column( self::$current['records'], 'mapping' ), 'post_id' );
             $q->set( 'post__in', $ids ?: array( 0 ) );
             $q->set( 'orderby', 'post__in' );

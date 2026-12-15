@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/inc/catalog-archive.php';
+require_once __DIR__ . '/inc/catalog-fragments.php';
 require_once __DIR__ . '/inc/dogtime.php';
 require_once __DIR__ . '/inc/comingsoon-releases.php';
 require_once __DIR__ . '/inc/comingsoon-homepage-d.php';
@@ -28,6 +29,17 @@ add_action( 'wp_enqueue_scripts', static function () {
         wp_enqueue_script( 'msc-collections', get_template_directory_uri() . '/assets/collections.js', array(), MSC_VERSION, true );
     }
 } );
+function msc_linked_titles_pager( string $section, string $key, int $page, bool $more ): void {
+    if ( 1 === $page && ! $more ) { return; }
+    echo '<nav class="archive-pagination" aria-label="Related title pages">';
+    if ( $page > 1 ) {
+        echo '<a href="' . esc_url( add_query_arg( $key, $page - 1 ) . '#' . $section ) . '">Previous titles</a>';
+    }
+    if ( $more ) {
+        echo '<a href="' . esc_url( add_query_arg( $key, $page + 1 ) . '#' . $section ) . '">Next titles</a>';
+    }
+    echo '</nav>';
+}
 function msc_collection_page( string $key ): int {
     $value = $_GET[ $key ] ?? '';
     return is_string( $value ) && preg_match( '/^[1-9][0-9]{0,6}$/D', $value ) ? (int) $value : 1;

@@ -20,8 +20,10 @@
         section.removeAttribute('aria-busy');
     }
 
-    async function fetchPage(url, signal) {
-        const response = await fetch(url, {credentials: 'same-origin', signal});
+    async function fetchSection(url, section, signal) {
+        const fragment = new URL(url);
+        fragment.searchParams.set('msc_fragment', section);
+        const response = await fetch(fragment, {credentials: 'same-origin', signal});
         if (!response.ok) throw new Error('Could not load the requested page');
         return new DOMParser().parseFromString(await response.text(), 'text/html');
     }
@@ -34,7 +36,7 @@
         const request = start(coverage);
         coverageMessage('');
         try {
-            const page = await fetchPage(url, request.signal);
+            const page = await fetchSection(url, coverage.id, request.signal);
             if (request.signal.aborted) return;
             const updated = page.querySelector('[data-movie-coverage]');
             if (!updated) throw new Error('Coverage is unavailable');
@@ -104,7 +106,7 @@
         const request = start(section);
         if (section === coverage) coverageMessage('');
         try {
-            const page = await fetchPage(link.href, request.signal);
+            const page = await fetchSection(link.href, section.id, request.signal);
             if (request.signal.aborted) return;
             const next = page.getElementById(section.id);
             const items = next?.querySelector('[data-collection-items]');

@@ -60,7 +60,7 @@ final class EntityCatalog {
         return $names;
     }
     /** Ambiguous names stay text; an explicit UUID can resolve a namesake. */
-    private static function named( string $type, string $name ): ?array {
+    public static function named( string $type, string $name ): ?array {
         if ( ! Schema::enabled( $type ) ) { return null; } global $wpdb;
         $ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM $wpdb->posts WHERE post_type=%s AND post_status='publish' AND post_password='' AND post_title=%s LIMIT 3", $type, $name ) );
         $matches = array(); foreach ( $ids as $id ) { $g = Plugin::store()->by_post( (int) $id ); $r = $g ? Presentation::record( $g['id'] ) : null; if ( $r && self::name( $r['data']['title'] ?? '' ) === self::name( $name ) ) { $matches[] = $r; } } return 1 === count( $matches ) ? $matches[0] : null;
@@ -70,6 +70,11 @@ final class EntityCatalog {
         $rows = array(); $schema = Schema::get( $record['type'] ); $definitions = self::definitions();
         foreach ( $schema['fields'] as $key => $field ) {
             if ( ! in_array( $field['type'], array( 'relationship', 'relationship_list' ), true ) ) { continue; }
+            if ( 'msc_person' === ( $field['target'] ?? '' ) ) {
+                $people = Presentation::people( $record, $key );
+                if ( $people ) { $rows[ $key ] = array( 'label' => $field['label'] ?? ucwords( $key ), 'items' => $people ); }
+                continue;
+            }
             $items = array(); $seen = array();
             foreach ( (array) ( $record['data'][ $key ] ?? array() ) as $uuid ) {
                 if ( ! is_string( $uuid ) || ! $uuid ) { continue; } $credit = Presentation::credit( $uuid, $field['target'] ?? null );
@@ -96,11 +101,20 @@ final class EntityCatalog {
         } return $html ? '<dl class="facts related-records">' . $html . '</dl>' : '';
     }
     /** Reverse links use effective fields and the same publication rules as the sidebar. */
-    public static function related( array $entity ): array {
+    public static function related( array $entity, int $offset = 0, ?int $limit = null ): array {
         $d = self::definitions()[ $entity['type'] ] ?? null; if ( ! $d || '' === trim( $entity['data']['title'] ?? '' ) ) { return array(); }
         $types = array_values( array_filter( $d[5], static fn( $type ) => Schema::enabled( $type ) ) ); if ( ! $types ) { return array(); }
         $query = array( 'relation' => 'OR', array( 'key' => 'msc_' . $d[3], 'value' => $entity['uuid'], 'compare' => 'LIKE' ), array( 'key' => 'msc_' . $d[4], 'value' => $entity['data']['title'] ?? '', 'compare' => 'LIKE' ) );
-        $posts = get_posts( array( 'post_type' => $types, 'post_status' => 'publish', 'posts_per_page' => 100, 'meta_query' => $query, 'orderby' => 'title', 'order' => 'ASC' ) ); $out = array();
-        foreach ( $posts as $post ) { $g = Plugin::store()->by_post( $post->ID ); $r = $g ? Presentation::record( $g['id'] ) : null; if ( ! $r ) { continue; } foreach ( self::rows( $r ) as $row ) { if ( in_array( $entity['uuid'], array_column( $row['items'], 'uuid' ), true ) ) { $out[] = $r; break; } } } return $out;
+        $out = array();
+        foreach ( Presentation::relationship_candidates( array( 'post_type' => $types, 'meta_query' => $query ) ) as $record ) {
+            foreach ( self::rows( $record ) as $row ) {
+                if ( ! in_array( $entity['uuid'], array_column( $row['items'], 'uuid' ), true ) ) { continue; }
+                if ( $offset > 0 ) { --$offset; }
+                else { $out[] = $record; }
+                break;
+            }
+            if ( null !== $limit && count( $out ) >= $limit ) { break; }
+        }
+        return $out;
     }
 }

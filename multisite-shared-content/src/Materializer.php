@@ -53,6 +53,8 @@ final class Materializer {
 				} else {
 					// Merge with the native post to preserve author, dates, discussion and local protection.
 					$post['edit_date'] = true;
+					// Leave the stored template untouched even when the active theme cannot validate it.
+					$post['page_template'] = '';
 					$post_id = wp_update_post( wp_slash( $post ), true );
 				}
 				if ( is_wp_error( $post_id ) ) { throw new \RuntimeException( $post_id->get_error_message() ); }

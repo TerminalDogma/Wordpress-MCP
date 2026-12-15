@@ -128,7 +128,7 @@ final class TestSitePermalinks {
 				in_array( 'dog-health', $categories, true ) && in_array( 'general', $categories, true ) => 'dog-health/general',
 				$matches( 'health|wellness' ) => 'dog-health',
 				$matches( 'training' ) => 'reference/dog-training',
-				$matches( 'products?|gear' ) => 'products',
+				$matches( 'products?|gear|essentials' ) => 'products',
 				default => 'news',
 			};
 		}

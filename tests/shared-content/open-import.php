@@ -76,7 +76,7 @@ try {
     $migrated = OpenImport::import( open_request( $migration ) )['record'];
     open_check( $migrated['uuid'] === $legacy_ep['uuid'] && $migrated['data']['season_number'] === 2 && $migrated['data']['episode_number'] === 1 && $migrated['data']['external_ids']['tvmaze'] === (string) ( $seed + 15 ), 'An explicitly connected legacy Episode is corrected in place without creating a duplicate' );
     $movie_preview = open_preview( 'wikidata', 'Q' . ( $seed + 101 ), 'msc_movie' );
-    open_check( 120.0 === (float) $movie_preview['fields']['runtime'] && '2001-02-03' === $movie_preview['fields']['release_date'], 'Wikidata runtime units convert to minutes and full release dates are retained' );
+    open_check( 120.0 === (float) $movie_preview['fields']['runtime'] && '2001-02-03' === $movie_preview['fields']['release_history'][0]['date'] && ! isset( $movie_preview['fields']['release_date'] ), 'Wikidata runtime units convert to minutes and unqualified dates are retained without assuming theatrical release' );
     open_check( 'United States' === $movie_preview['fields']['country'] && array( 'Drama' ) === $movie_preview['fields']['genres'], 'Movie country/language/genre entity IDs resolve to editable taxonomy names' );
     open_check( 'CC BY-SA 4.0' === $movie_preview['field_sources']['content']['license'] && 'CC0 1.0' === $movie_preview['source']['license'], 'Wikipedia prose and Wikidata facts retain their separate licences' );
     open_check( $movie_preview['image']['source']['attribution'] === 'Fixture Photographer', 'Commons author markup is converted to a safe retained credit' );

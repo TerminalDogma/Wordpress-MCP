@@ -24,6 +24,14 @@ final class ReleaseCalendar {
     public static function events( array $record, int $site ): array {
         if ( ! isset( self::FIELDS[ $record['type'] ] ) || $site && ( ! Schema::enabled( $record['type'], $site ) || ! GamePolicy::accepts( $record, $site ) ) ) { return array(); }
         if ( $site ) { $record = GamePolicy::project( $record, $site ); } $data = $record['data']; $events = array();
+        if ( 'msc_movie' === $record['type'] ) {
+            foreach ( MovieEditorial::releases( $data ) as $event ) {
+                $events[] = array(
+                    'date' => $event['date'], 'kind' => self::FIELDS['msc_movie'][ $event['field'] ] ?? $event['label'],
+                    'field' => $event['field'], 'region' => $event['region'], 'platforms' => array(),
+                );
+            }
+        }
         if ( 'msc_game' === $record['type'] && ! array_key_exists( 'release_date', $record['overrides'] ?? array() ) ) {
             foreach ( (array) ( $data['release_dates'] ?? array() ) as $row ) {
                 if ( ! is_array( $row ) || 'day' !== ( $row['precision'] ?? 'day' ) || ! self::date( $row['date'] ?? '' ) || $site && ! GamePolicy::platform_allowed( $row['platform_id'] ?? 0, $row['platform'] ?? '', $site ) ) { continue; }
@@ -32,10 +40,10 @@ final class ReleaseCalendar {
                 if ( ! empty( $row['platform'] ) ) { $events[ $key ]['platforms'][] = sanitize_text_field( $row['platform'] ); }
             }
         }
-        if ( ! $events ) {
+        if ( ! $events && 'msc_movie' !== $record['type'] ) {
             foreach ( self::FIELDS[ $record['type'] ] as $field => $kind ) { $date = self::date( $data[ $field ] ?? '' ); if ( $date ) { $events[ $field ] = array( 'date' => $date, 'kind' => $kind, 'field' => $field, 'region' => '', 'platforms' => self::platforms( $record, $site ) ); } }
         }
-        foreach ( $events as &$event ) { $event['platforms'] = array_values( array_unique( $event['platforms'] ) ); $event['id'] = hash( 'sha256', $record['uuid'] . '|' . $event['date'] . '|' . $event['field'] . '|' . $event['region'] ); } unset( $event ); return array_values( $events );
+        foreach ( $events as &$event ) { $event['platforms'] = array_values( array_unique( $event['platforms'] ) ); $event['id'] = hash( 'sha256', $record['uuid'] . '|' . $event['date'] . '|' . $event['field'] . '|' . $event['region'] . ( 'release_history' === $event['field'] ? '|' . $event['kind'] : '' ) ); } unset( $event ); return array_values( $events );
     }
     public static function index( array $record, int $site, array $data ): void {
         if ( ! isset( self::FIELDS[ $record['type'] ] ) ) { return; } $record['global'] = $record['data']; $record['data'] = $data; $record['overrides'] = $site && 'msc_game' === $record['type'] ? Plugin::store()->overrides( (int) $record['id'], $site ) : array();

@@ -41,7 +41,11 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:${WORDPRESS_PORT:-8080}:80"
-    environment: *wordpress-environment
+    entrypoint: [/bin/sh, /opt/wordpress/wordpress-entrypoint.sh]
+    command: [apache2-foreground]
+    environment:
+      <<: *wordpress-environment
+      WORDPRESS_LOOPBACK_PORT: ${WORDPRESS_PORT:-8080}
     volumes: *wordpress-volumes
     depends_on:
       db:

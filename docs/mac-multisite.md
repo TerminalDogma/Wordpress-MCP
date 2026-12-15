@@ -113,6 +113,7 @@ Keep both the SQL dump and WordPress files private; the backups folder is ignore
 - **Cannot connect to Docker:** open Docker Desktop and wait for the engine, then rerun `docker version`.
 - **Port 8080 is occupied:** before the first install, set both `WORDPRESS_PORT=8081` and `WORDPRESS_URL=http://localhost:8081` in `.env`. Use 8081 in the browser. Keep the URL stable once the network is installed.
 - **Subsite dashboard or CSS returns 404:** rerun `sh bin/start.sh multisite` to reapply the multisite rules.
+- **Network Upgrade redirects or cannot reach localhost:** rebuild the current Docker image with `docker compose up -d --build --wait wordpress`. The image listens on the configured host port inside the container for WordPress’s upgrade requests. If you prefer WP-CLI, run `docker compose run --rm -T cli core update-db --network` after updating WordPress core.
 - **Network Admin is missing:** ensure you ran setup with `multisite` and signed in as the Super Admin.
 - **Login verification fails after conversion:** the account retains its existing password. To intentionally reset it, run `docker compose run --rm cli user update siteadmin --prompt=user_pass` interactively.
 - **Inspect a failed start:** run `docker compose ps` and `docker compose logs --tail=80 wordpress db`. Keep your `.env` and full container configuration private when sharing diagnostics.

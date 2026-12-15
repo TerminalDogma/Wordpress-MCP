@@ -9,10 +9,23 @@ final class OpenSources {
         $license = 'wikidata' === $provider ? 'CC0 1.0' : 'CC BY-SA 4.0';
         return array( 'provider' => $provider, 'url' => $url, 'license' => $license, 'license_url' => 'wikidata' === $provider ? 'https://creativecommons.org/publicdomain/zero/1.0/' : 'https://creativecommons.org/licenses/by-sa/4.0/', 'attribution' => array( 'gcd' => 'Grand Comics Database contributors', 'tvmaze' => 'TVmaze contributors', 'wikidata' => 'Wikidata contributors', 'wikipedia' => 'Wikipedia contributors' )[ $provider ], 'changes' => 'Selected, formatted and adapted for this catalog.' );
     }
-    public static function claims( array $entity, string $property ): array {
+    private static function statements( array $entity, string $property, bool $all_ranks = false ): array {
         $claims = array_values( array_filter( (array) ( $entity['claims'][ $property ] ?? array() ), static fn( $c ) => 'deprecated' !== ( $c['rank'] ?? '' ) && 'value' === ( $c['mainsnak']['snaktype'] ?? '' ) ) );
         $preferred = array_filter( $claims, static fn( $c ) => 'preferred' === ( $c['rank'] ?? '' ) );
-        return array_values( array_map( static fn( $c ) => $c['mainsnak']['datavalue']['value'] ?? null, $preferred ?: $claims ) );
+        return array_values( $all_ranks ? $claims : ( $preferred ?: $claims ) );
+    }
+    public static function claims( array $entity, string $property ): array {
+        return array_map( static fn( $c ) => $c['mainsnak']['datavalue']['value'] ?? null, self::statements( $entity, $property ) );
+    }
+    private static function qualifier_ids( array $statement, array $properties ): array {
+        $ids = array();
+        foreach ( $properties as $property ) {
+            foreach ( (array) ( $statement['qualifiers'][ $property ] ?? array() ) as $snak ) {
+                $id = $snak['datavalue']['value']['id'] ?? '';
+                if ( is_string( $id ) && preg_match( '/^Q[1-9][0-9]*$/D', $id ) ) { $ids[] = $id; }
+            }
+        }
+        return array_values( array_unique( $ids ) );
     }
     private static function ids( array $entity, string $property ): array { return array_values( array_unique( array_filter( array_column( self::claims( $entity, $property ), 'id' ) ) ) ); }
     private static function label( array $entity ): string {
@@ -114,7 +127,14 @@ final class OpenSources {
     private static function tv_url( string $type, string $id ): string {
         return 'https://www.tvmaze.com/' . array( 'msc_show' => 'shows', 'msc_episode' => 'episodes', 'msc_person' => 'people' )[ $type ] . '/' . $id;
     }
-    public static function tv( string $id, string $type ): array {
+    private static function tv_optional( string $path, string $label, array &$warnings ): ?array {
+        try { return OpenClient::get( 'tvmaze', $path ); }
+        catch ( SourceError $error ) {
+            $warnings[] = 'TVmaze could not load ' . $label . '. The available title fields can still be imported.';
+            return null;
+        }
+    }
+    public static function tv( string $id, string $type, bool $with_credits = true ): array {
         OpenClient::numeric( $id ); $show = array(); $credits = array();
         if ( 'msc_show' === $type ) { $d = self::show( $id ); }
         elseif ( 'msc_person' === $type ) { $d = OpenClient::get( 'tvmaze', 'people/' . $id ); }
@@ -126,9 +146,13 @@ final class OpenSources {
         $url = self::tv_url( $type, $id ); $source = self::source( 'tvmaze', $url ); $warnings = array();
         if ( in_array( $type, array( 'msc_show', 'msc_episode' ), true ) ) {
             // The episode list remains separate: searching a show must never import a whole series.
-            if ( 'msc_show' === $type ) { $seasons = OpenClient::get( 'tvmaze', 'shows/' . $id . '/seasons' ); $fields['number_of_seasons'] = count( $seasons ); }
+            if ( 'msc_show' === $type ) {
+                $seasons = self::tv_optional( 'shows/' . $id . '/seasons', 'season information', $warnings );
+                if ( null !== $seasons ) { $fields['number_of_seasons'] = count( $seasons ); }
+            }
             $root = 'msc_show' === $type ? 'shows/' : 'episodes/';
-            $cast = OpenClient::get( 'tvmaze', $root . $id . ( 'msc_show' === $type ? '/cast' : '/guestcast' ) ); $crew = OpenClient::get( 'tvmaze', $root . $id . ( 'msc_show' === $type ? '/crew' : '/guestcrew' ) );
+            $cast = $with_credits ? self::tv_optional( $root . $id . ( 'msc_show' === $type ? '/cast' : '/guestcast' ), 'cast', $warnings ) ?? array() : array();
+            $crew = $with_credits ? self::tv_optional( $root . $id . ( 'msc_show' === $type ? '/crew' : '/guestcrew' ), 'crew', $warnings ) ?? array() : array();
             foreach ( array_merge( array_slice( $cast, 0, 30 ), array_slice( $crew, 0, 30 ) ) as $credit ) {
                 $p = $credit['person'] ?? array(); $role = isset( $credit['character'] ) ? 'actors' : ( array( 'Director' => 'directors', 'Writer' => 'screenwriters', 'Creator' => 'creators', 'Producer' => 'producers', 'Executive Producer' => 'producers' )[ $credit['type'] ?? '' ] ?? '' );
                 if ( ! $role || empty( $p['id'] ) || empty( $p['name'] ) ) { continue; }
@@ -170,6 +194,10 @@ final class OpenSources {
         foreach ( $roles as $property => $role ) { $related = array_merge( $related, array_slice( self::ids( $e, $property ), 0, 30 ) ); }
         $characters = 'msc_movie' === $type ? CastRoles::wiki_characters( $e ) : array();
         foreach ( $characters as $row ) { $related = array_merge( $related, $row['ids'] ?? array() ); }
+        $release_statements = 'msc_movie' === $type ? self::statements( $e, 'P577', true ) : array();
+        foreach ( $release_statements as $statement ) {
+            $related = array_merge( $related, self::qualifier_ids( $statement, array( 'P291', 'P17', 'P276', 'P437', 'P3831' ) ) );
+        }
         $cast_names = array();
         $entities = OpenClient::entities( array_slice( array_values( array_unique( $related ) ), 0, 200 ) );
         foreach ( $properties as $property => $field ) {
@@ -177,7 +205,32 @@ final class OpenSources {
             if ( $labels ) { $fields[ $field ] = in_array( $field, array( 'genres', 'professions' ), true ) ? $labels : ( in_array( $field, array( 'country', 'language' ), true ) ? $labels[0] : implode( ', ', $labels ) ); }
         }
         $date_property = 'msc_person' === $type ? 'P569' : 'P577'; $dates = self::claims( $e, $date_property ); $exact = array_filter( array_map( static fn( $d ) => is_array( $d ) ? self::wiki_date( $d ) : '', $dates ) ); sort( $exact );
-        if ( $exact ) { $fields[ 'msc_person' === $type ? 'birth_date' : 'release_date' ] = $exact[0]; }
+        if ( 'msc_person' === $type && $exact ) { $fields['birth_date'] = $exact[0]; }
+        if ( $release_statements ) {
+            $releases = array();
+            foreach ( $release_statements as $statement ) {
+                $date = self::wiki_date( (array) ( $statement['mainsnak']['datavalue']['value'] ?? array() ) );
+                if ( ! $date ) { continue; }
+                $regions = self::qualifier_ids( $statement, array( 'P291', 'P17', 'P276' ) ) ?: array( '' );
+                $labels = self::qualifier_ids( $statement, array( 'P437', 'P3831' ) ) ?: array( '' );
+                foreach ( $regions as $region_id ) {
+                    $region = self::label( $entities[ $region_id ] ?? array() );
+                    foreach ( $labels as $label_id ) {
+                        $label = self::label( $entities[ $label_id ] ?? array() ) ?: 'Release';
+                        $releases[ $date . '|' . $region . '|' . $label ] = array(
+                            'date' => $date, 'label' => $label, 'region' => $region, 'url' => $source['url'],
+                        );
+                    }
+                }
+            }
+            if ( $releases ) {
+                $fields['release_history'] = array_values( $releases );
+                $theatrical = MovieEditorial::theatrical_release( $fields );
+                if ( ! empty( $theatrical['date'] ) && 'Release' !== $theatrical['label'] ) {
+                    $fields['release_date'] = $theatrical['date'];
+                }
+            }
+        }
         if ( $dates && ! $exact ) { $warnings[] = 'The source date is incomplete or uses another calendar. It was retained in source details without inventing a day or month.'; }
         $site = self::claims( $e, 'P856' )[0] ?? ''; if ( is_string( $site ) && wp_http_validate_url( $site ) ) { $fields['official_website'] = esc_url_raw( $site ); }
         if ( 'msc_movie' === $type ) {
@@ -212,10 +265,10 @@ final class OpenSources {
         if ( is_string( $imdb ) && preg_match( 'msc_person' === $type ? '/^nm[0-9]{7,12}$/D' : '/^tt[0-9]{7,12}$/D', $imdb ) ) { $ids['imdb'] = $imdb; }
         return array( 'provider' => 'wikidata', 'id' => $id, 'type' => $type, 'fields' => $fields, 'external_ids' => $ids, 'source' => $source, 'field_sources' => $field_sources, 'credits' => $credits, 'image' => $image, 'warnings' => $warnings, 'parent_tvmaze' => '', 'details' => array( 'dates' => $dates, 'description' => sanitize_text_field( $e['descriptions']['en']['value'] ?? '' ) ) );
     }
-    public static function details( string $provider, string $id, string $type ): array {
+    public static function details( string $provider, string $id, string $type, bool $with_credits = true ): array {
         if ( 'gcd' === $provider ) { return OpenClient::paced( static fn() => ComicSource::details( $id, $type ) ); }
         if ( 'igdb' === $provider && 'msc_game' === $type ) { return IgdbSource::details( $id ); }
-        if ( 'tvmaze' === $provider ) { return self::tv( $id, $type ); }
+        if ( 'tvmaze' === $provider ) { return self::tv( $id, $type, $with_credits ); }
         if ( 'wikidata' === $provider ) { return self::wiki( $id, $type ); }
         throw new SourceError( 'Choose a supported source.' );
     }

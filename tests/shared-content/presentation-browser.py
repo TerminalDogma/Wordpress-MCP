@@ -49,7 +49,7 @@ async def main():
             accents.append(await page.locator('body').evaluate("(el) => getComputedStyle(el).getPropertyValue('--accent').trim()"))
             await page.locator('img').evaluate_all("imgs => Promise.all(imgs.map(img => { img.loading = 'eager'; return img.decode().catch(() => {}); }))")
             await page.screenshot(path=str(screenshots / ('site-' + letter + '-home.png')), full_page=True)
-            kinds = {'a': {'movie', 'show', 'episode', 'actor'}, 'b': {'movie', 'show', 'episode'}, 'c': set()}[letter]
+            kinds = {'a': {'movie', 'show', 'episode', 'actor'}, 'b': {'movie', 'show', 'episode', 'actor'}, 'c': set()}[letter]
             urls = data['sites'][prefix]
             assert kinds == (urls.keys() & {'movie', 'show', 'episode', 'actor'}), (letter, urls)
             for kind in sorted(kinds):
@@ -61,7 +61,7 @@ async def main():
                 assert await art.evaluate('(el) => el.complete && el.naturalWidth > 0'), (letter, kind, 'missing art')
                 if kind == 'movie':
                     assert await page.locator('#credits .person-card').count() == 2
-                    expected_links = 2 if letter == 'a' else 0
+                    expected_links = 2
                     assert await page.locator('#credits a.person-card').count() == expected_links
                     await page.locator('img').evaluate_all("imgs => Promise.all(imgs.map(img => { img.loading = 'eager'; return img.decode().catch(() => {}); }))")
                     await page.screenshot(path=str(screenshots / ('site-' + letter + '-movie.png')), full_page=True)

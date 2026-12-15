@@ -1,28 +1,8 @@
 <?php
 get_header();
 $news = msc_dogtime_stories( 'dog-news', 12 );
-$training = msc_dogtime_stories( 'dog-news', 7, array(
-    'post_name__in' => array(
-        'herding-club-opens-its-first-practice-day-to-pet-owners',
-        'border-collie-clinic-puts-settling-on-the-lesson-plan',
-        'beagle-scent-club-brings-beginners-into-the-library-courtyard',
-        'hand-signal-class-finds-a-regular-audience-among-dalmatian-owners',
-        'toy-poodle-team-runs-a-trick-class-scaled-to-small-dogs',
-        'boxer-class-builds-visitor-greetings-around-a-mat',
-        'cattle-dog-handlers-set-up-a-turning-point-course-for-beginners',
-    ),
-) );
-$essentials = msc_dogtime_stories( 'dog-news', 7, array(
-    'post_name__in' => array(
-        'community-gear-swap-adds-a-giant-dog-fitting-table',
-        'ramp-library-loans-out-equipment-for-low-slung-dogs',
-        'groomers-invite-owners-to-practice-between-appointments',
-        'husky-walking-group-maps-routes-with-two-gate-rest-stops',
-        'shiba-walk-starts-with-a-gate-and-harness-check',
-        'samoyed-club-turns-a-grooming-day-into-a-coat-donation-drive',
-        'dachshund-walk-helps-owners-scout-accessible-trailheads',
-    ),
-) );
+$training = msc_dogtime_stories( 'dog-training', 7 );
+$essentials = msc_dogtime_stories( 'dog-essentials', 7 );
 $archive = get_post_type_archive_link( \MSC\DogBreeds::TYPE );
 $breeds = $archive ? get_posts( array(
     'post_type' => \MSC\DogBreeds::TYPE,
