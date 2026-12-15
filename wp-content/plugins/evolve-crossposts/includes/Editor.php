@@ -90,6 +90,9 @@ final class Editor {
 		if ( get_post_meta( $post->ID, Copies::ORIGIN, true ) ) {
 			$url = Copies::source_url( $post->ID );
 			echo '<p>This post is a crosspost. Category, tags, and edits are local to this site.</p>';
+			foreach ( (array) get_post_meta( $post->ID, Copies::REVIEW_NOTES, true ) as $note ) {
+				if ( is_string( $note ) && '' !== $note ) { echo '<p>' . esc_html( $note ) . '</p>'; }
+			}
 			if ( $url ) {
 				echo '<p><a href="' . esc_url( $url ) . '">View the original post</a>. The canonical points to that URL.</p>';
 			} else {

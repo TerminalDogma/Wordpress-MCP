@@ -146,6 +146,7 @@ Database::lock( 'dogtime-demo-' . $site, static function () use ( $site, $seed_d
                 'tags_input' => $tags,
                 'meta_input' => array(
                     '_dogtime_seed_article' => $slug,
+                    '_evolve_demo_content' => '1',
                     '_dogtime_article_kind' => $is_guide ? 'guide' : 'sample-news',
                     '_dogtime_guide_sources' => $is_guide ? $sources : array(),
                     '_thumbnail_id' => $photos[ $breed_keys[0] ],

@@ -45,9 +45,11 @@ final class ReviewScores {
         $own = Reviews::own( $r ); if ( $own ) { $rows[] = $own; }
         $legacy = self::omdb( (array) ( $r['data']['additional_metadata']['omdb'] ?? array() ) );
         foreach ( $providers as $p ) {
+            $platform = 'metacritic' === $p ? (string) ( $r['data']['metacritic_platform'] ?? '' ) : '';
+            if ( 'msc_game' === $r['type'] && $platform && ! GamePolicy::platform_allowed( 0, $platform ) ) { continue; }
             $key = $p . '_score'; $score = self::value( array_key_exists( $key, $r['data'] ) ? $r['data'][ $key ] : ( $legacy[ $key ] ?? '' ) ); if ( null === $score ) { continue; }
             $url = self::provider_url( $p, $r['data'][ $p . '_url' ] ?? '' ); $wiki = self::source_url( $r['data'][ $p . '_data_source' ] ?? '' ); if ( ! $url && str_starts_with( $wiki, 'https://en.wikipedia.org/' ) ) { $url = $wiki; }
-            $rows[] = array( 'provider' => $p, 'name' => self::PROVIDERS[ $p ], 'score' => $score, 'max' => 100, 'url' => $url, 'award' => '', 'metric' => 'opencritic' === $p && 'recommended' === ( $r['data']['opencritic_metric'] ?? '' ) ? 'recommended' : 'average', 'platform' => 'metacritic' === $p ? ( $r['data']['metacritic_platform'] ?? '' ) : '' );
+            $rows[] = array( 'provider' => $p, 'name' => self::PROVIDERS[ $p ], 'score' => $score, 'max' => 100, 'url' => $url, 'award' => '', 'metric' => 'opencritic' === $p && 'recommended' === ( $r['data']['opencritic_metric'] ?? '' ) ? 'recommended' : 'average', 'platform' => $platform );
         }
         return $rows;
     }

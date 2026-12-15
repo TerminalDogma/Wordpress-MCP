@@ -17,7 +17,7 @@ final class NetworkSites {
     public static function profiles(): array {
         $profiles = array(
             'a' => array( 'name' => 'ComingSoon.net', 'label' => 'Site A · ComingSoon', 'source' => 'https://www.comingsoon.net/', 'color' => '#187DAF', 'ink' => '#ffffff', 'header' => '#122E39', 'highlight' => '#DFE000', 'font' => 'Archivo', 'body_font' => 'Open Sans', 'tagline' => 'Movie, TV and streaming news', 'types' => array( 'msc_movie', 'msc_show', 'msc_episode', 'msc_person', 'msc_franchise', Timelines::TYPE ), 'policy' => 'all', 'sections' => array( 'Top Stories', 'Must Read', 'Breaking News' ), 'nav' => array( 'Streaming', 'Movies', 'TV', 'Games', 'Trailers', 'Genres' ) ),
-            'b' => array( 'name' => 'SuperHeroHype', 'label' => 'Site B · SuperHeroHype', 'source' => 'https://www.superherohype.com/', 'color' => '#C30912', 'ink' => '#ffffff', 'header' => '#87060C', 'highlight' => '#F6C223', 'font' => 'Roboto', 'body_font' => 'Rubik', 'tagline' => 'Superhero movie and TV news', 'types' => array( 'msc_movie', 'msc_show', 'msc_episode', 'msc_franchise', Timelines::TYPE, 'msc_comic', 'msc_comic_issue', 'msc_comic_arc' ), 'policy' => 'all', 'sections' => array( 'Top Stories', 'Breaking News', 'Latest News' ), 'nav' => array( 'Movies', 'TV', 'Comics', 'News', 'Geek Culture', 'Features' ) ),
+            'b' => array( 'name' => 'SuperHeroHype', 'label' => 'Site B · SuperHeroHype', 'source' => 'https://www.superherohype.com/', 'color' => '#C30912', 'ink' => '#ffffff', 'header' => '#87060C', 'highlight' => '#F6C223', 'font' => 'Roboto', 'body_font' => 'Rubik', 'tagline' => 'Superhero movie and TV news', 'types' => array( 'msc_movie', 'msc_show', 'msc_episode', 'msc_person', 'msc_franchise', Timelines::TYPE, 'msc_comic', 'msc_comic_issue', 'msc_comic_arc' ), 'policy' => 'all', 'sections' => array( 'Top Stories', 'Breaking News', 'Latest News' ), 'nav' => array( 'Movies', 'TV', 'Comics', 'News', 'Geek Culture', 'Features' ) ),
             'c' => array( 'name' => 'GameRevolution', 'label' => 'Site C · GameRevolution', 'source' => 'https://www.gamerevolution.com/', 'color' => '#DF1362', 'ink' => '#ffffff', 'header' => '#ffffff', 'highlight' => '#DF1362', 'font' => 'Play', 'body_font' => 'Rubik', 'tagline' => 'Video game news, reviews and guides', 'types' => array( 'msc_game' ), 'policy' => 'all', 'sections' => array( 'Featured Reviews', 'Gaming Culture', 'Gaming News' ), 'nav' => array( 'Home', 'News', 'Reviews', 'Guides', 'Games', 'Videos', 'Best Products' ) ),
             'd' => array( 'name' => 'PlayStation LifeStyle', 'label' => 'Site D · PlayStation LifeStyle', 'source' => 'https://www.playstationlifestyle.net/', 'color' => '#0072BB', 'ink' => '#ffffff', 'header' => '#030C1B', 'highlight' => '#2BA1CB', 'font' => 'Inter', 'body_font' => 'Inter', 'tagline' => 'PlayStation news, reviews and features', 'types' => array( 'msc_game' ), 'policy' => 'sony_all', 'sections' => array( 'Featured Stories', 'More Stories', 'Trending' ), 'nav' => array( 'News', 'PS5', 'PS4', 'PSVR', 'Features', 'Reviews' ) ),
             'e' => array( 'name' => 'DogTime', 'label' => 'Site E · DogTime', 'source' => 'https://dogtime.com/', 'color' => '#a61c20', 'ink' => '#ffffff', 'header' => '#f5f6f7', 'highlight' => '#bc549b', 'font' => 'Baloo', 'body_font' => 'Quicksand', 'tagline' => 'Dog breeds, news and health guides', 'types' => array( DogBreeds::TYPE ), 'policy' => 'all', 'sections' => array( 'Dog News', 'Health Guides' ), 'nav' => array( 'Dog Breeds', 'Dog News', 'Health Guides' ) ),
@@ -52,9 +52,28 @@ final class NetworkSites {
                 update_blog_option( $id, 'show_on_front', 'posts' ); update_blog_option( $id, 'timezone_string', 'America/New_York' ); update_blog_option( $id, 'msc_network_profile_version', 200 );
                 switch_to_blog( $id ); try { switch_theme( 'msc-screening-room' ); } finally { restore_current_blog(); }
             }
-            switch_to_blog( $id ); try { self::calendar_page(); UpcomingReleases::hub(); ReleasePages::upgrade(); update_option( 'msc_flush_rewrite', 1 ); } finally { restore_current_blog(); }
+            switch_to_blog( $id ); try { self::upgrade_current_site(); self::calendar_page(); UpcomingReleases::hub(); ReleasePages::upgrade(); update_option( 'msc_flush_rewrite', 1 ); } finally { restore_current_blog(); }
         }
         EntityCatalog::enroll(); Comics::enroll(); Franchises::enroll(); Timelines::enroll(); StreamingServices::seed();
+    }
+
+    /** Enable People on established SuperHeroHype sites once, preserving other choices. */
+    public static function upgrade_current_site(): void {
+        if ( 'b' !== get_option( 'msc_site_identity' ) || (int) get_option( 'msc_network_profile_version' ) >= 201 ) { return; }
+
+        Database::lock( 'superherohype-people-' . get_current_blog_id(), static function () {
+            wp_cache_delete( 'alloptions', 'options' );
+            wp_cache_delete( 'msc_network_profile_version', 'options' );
+            if ( (int) get_option( 'msc_network_profile_version' ) >= 201 ) { return; }
+            $types = (array) get_option( 'msc_types', array() );
+            if ( isset( Schema::all()['msc_person'] ) && ! in_array( 'msc_person', $types, true ) ) {
+                $types[] = 'msc_person';
+                update_option( 'msc_types', $types );
+                update_option( 'msc_flush_rewrite', 1 );
+            }
+            if ( in_array( 'msc_person', $types, true ) ) { Queue::seed( get_current_blog_id(), 'msc_person' ); }
+            update_option( 'msc_network_profile_version', 201 );
+        } );
     }
 
     public static function setup_realitytea( int $site_id ): void {

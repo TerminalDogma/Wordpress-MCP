@@ -136,6 +136,7 @@ try {
 						'post_category' => array( (int) $news['term_id'] ),
 						'meta_input' => array(
 							'_msc_editorial_coverage_demo' => $article_key,
+							'_evolve_demo_content' => '1',
 							'_thumbnail_id' => in_array( $key, $secondary_art_keys, true ) ? $update_art : $cover,
 							EditorialCoverage::ARCHIVE_SOURCES => array( $story['sources'][ $source_key ] ),
 						),

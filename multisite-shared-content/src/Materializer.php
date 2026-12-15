@@ -46,10 +46,15 @@ final class Materializer {
 					$existing = get_posts( array( 'post_type' => $r['type'], 'post_status' => 'any', 'meta_key' => '_msc_uuid', 'meta_value' => $r['uuid'], 'numberposts' => 1, 'fields' => 'ids' ) );
 					if ( $existing ) { $post['ID'] = $existing[0]; }
 				}
-				// A password is local publication protection, never an inherited field.
-				if ( ! empty( $post['ID'] ) ) { $post['post_password'] = get_post_field( 'post_password', (int) $post['ID'], 'raw' ); }
 				$post['meta_input'] = array( '_msc_uuid' => $r['uuid'] );
-				$post_id = wp_insert_post( wp_slash( $post ), true );
+				if ( empty( $post['ID'] ) ) {
+					$post['post_author'] = (int) $r['author'];
+					$post_id = wp_insert_post( wp_slash( $post ), true );
+				} else {
+					// Merge with the native post to preserve author, dates, discussion and local protection.
+					$post['edit_date'] = true;
+					$post_id = wp_update_post( wp_slash( $post ), true );
+				}
 				if ( is_wp_error( $post_id ) ) { throw new \RuntimeException( $post_id->get_error_message() ); }
 				foreach ( $schema['fields'] as $key => $field ) {
 					if ( ! isset( $field['property'] ) ) { update_post_meta( $post_id, 'msc_' . $key, wp_slash( $values[ $key ] ?? '' ) ); }
@@ -61,8 +66,12 @@ final class Materializer {
 				update_post_meta( $post_id, '_msc_override_count', count( $overrides ) );
 				if ( in_array( $r['type'], array( 'msc_game', 'msc_console' ), true ) ) { update_post_meta( $post_id, '_msc_game_eligible', $enabled ? '1' : '0' ); }
 				update_post_meta( $post_id, '_msc_baseline', $values );
-				Database::check( $wpdb->update( Database::table( 'maps' ), array( 'post_id' => $post_id, 'version' => $r['version'] ), array( 'record_id' => $id, 'site_id' => $site ) ) );
-				$store->index( $r, $site, $values ); clean_post_cache( $post_id );
+				$projection = array( 'post_id' => $post_id, 'version' => $r['version'] );
+				if ( 'future' === $post['post_status'] && 'publish' === get_post_status( $post_id ) ) {
+					$projection['status'] = 'publish';
+				}
+				Database::check( $wpdb->update( Database::table( 'maps' ), $projection, array( 'record_id' => $id, 'site_id' => $site ) ) );
+				$store->index( $r, $site, $values, true, $overrides ); clean_post_cache( $post_id );
 				do_action( 'msc_materialized', $r['uuid'], $site, $post_id, (int) $r['version'] );
 			} catch ( \Throwable $e ) { if ( ! empty( $post_id ) ) { clean_post_cache( $post_id ); } throw $e; }
 			finally { self::$writing = false; restore_current_blog(); }
@@ -75,14 +84,17 @@ final class Materializer {
 		foreach ( $schema['fields'] as $key => $field ) { if ( isset( $field['property'] ) ) { $values[ $key ] = $post->{$field['property']}; } }
 		try {
 			if ( ! $r ) {
-				$r = $store->create( $post->post_type, $values ); global $wpdb;
-				Database::check( $wpdb->insert( Database::table( 'maps' ), array( 'record_id' => $r['id'], 'site_id' => get_current_blog_id(), 'post_id' => $post_id, 'status' => in_array( $post->post_status, array( 'publish', 'private' ), true ) ? $post->post_status : 'draft' ) ) );
+				$r = $store->create( $post->post_type, $values, $post );
 				Plugin::materializer()->sync( (int) $r['id'], get_current_blog_id() );
 			} else {
 				$baseline = get_post_meta( $post_id, '_msc_baseline', true ) ?: array(); $changed = array();
 				foreach ( $values as $key => $value ) { if ( (string) ( $baseline[ $key ] ?? '' ) !== (string) $value ) { $changed[ $key ] = $value; } }
 				$m = $store->mapping( (int) $r['id'] );
 				$status = $post->post_status !== ( 'unpublished' === $m['status'] ? 'draft' : $m['status'] ) ? $post->post_status : null;
+				if ( 'publish' === $status && 'future' === $m['status'] && doing_action( 'publish_future_post' ) ) {
+					self::capture_scheduled( $r, $m );
+					return;
+				}
 				if ( $changed || $status ) { $store->local( $r['id'], $changed, array(), self::$native_versions[ $post_id ] ?? (int) $m['local_version'], $status ); }
 			}
 		} catch ( \Throwable $e ) {
@@ -90,6 +102,26 @@ final class Materializer {
 			if ( $r ) { Queue::sync( (int) $r['id'], get_current_blog_id() ); }
 		} finally { unset( self::$native_versions[ $post_id ] ); }
 	}
+	/** WordPress already checked the scheduled post's due date and published it. */
+	private static function capture_scheduled( array $record, array $mapping ): void {
+		global $wpdb;
+		$site = get_current_blog_id();
+		$id = (int) $record['id'];
+		Database::lock( "record:$id:$site", static function () use ( $wpdb, $site, $id, $mapping ) {
+			Database::transaction( static function () use ( $wpdb, $site, $id, $mapping ) {
+				$record = Plugin::store()->resolved( $id, $site );
+				if ( 'active' === $record['state'] && Schema::enabled( $record['type'], $site ) && GamePolicy::accepts( $record, $site ) ) {
+					Database::check( $wpdb->update(
+						Database::table( 'maps' ), array( 'status' => 'publish', 'local_version' => $mapping['local_version'] + 1 ),
+						array( 'record_id' => $id, 'site_id' => $site, 'status' => 'future', 'local_version' => $mapping['local_version'], 'suppressed' => 0 )
+					) );
+				}
+				Queue::sync( $id, $site );
+			} );
+		} );
+		Plugin::materializer()->sync( $id, $site );
+	}
+
 	public static function deleted( int $post_id ): void {
 		if ( self::$writing ) { return; }
 		$r = Plugin::store()->by_post( $post_id );

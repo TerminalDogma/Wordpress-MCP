@@ -164,6 +164,10 @@ final class AffiliateLists {
 			return new \WP_Error( 'msc_affiliate_photo_permission', 'You cannot edit this affiliate item.' );
 		}
 
+		return self::persist_indexed_photo( $post );
+	}
+
+	private static function persist_indexed_photo( \WP_Post $post ): true|\WP_Error {
 		try {
 			return Database::lock( 'affiliate-photo-' . get_current_blog_id() . '-' . $post->ID, static function () use ( $post ) {
 				$ref = self::product( $post->ID );
@@ -210,8 +214,14 @@ final class AffiliateLists {
 	public static function refresh( int $post_id ): void {
 		$ref = self::product( $post_id );
 		if ( ! self::available_item( get_post( $post_id ) ) || ! AmazonCatalog::can_refresh( $ref ) ) { return; }
-		$delay = AmazonCatalog::refresh_product( $ref ) ? 20 * HOUR_IN_SECONDS : HOUR_IN_SECONDS;
-		self::queue_refresh( $post_id, $delay );
+		$refreshed = AmazonCatalog::refresh_product( $ref );
+		if ( $refreshed && ! get_post_thumbnail_id( $post_id ) ) {
+			$post = get_post( $post_id );
+			if ( self::available_item( $post ) && is_wp_error( self::persist_indexed_photo( $post ) ) ) {
+				$refreshed = false;
+			}
+		}
+		self::queue_refresh( $post_id, $refreshed ? 20 * HOUR_IN_SECONDS : HOUR_IN_SECONDS );
 	}
 
 	public static function assets(): void {

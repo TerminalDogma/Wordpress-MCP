@@ -5,12 +5,41 @@ namespace Evolve\Crossposts;
 final class Article {
 	private const MAX_IMAGE_BYTES = 25 * MB_IN_BYTES;
 
-	public static function unlink( string $content ): string {
-		return serialize_blocks( array_map( array( self::class, 'unlink_block' ), parse_blocks( $content ) ) );
+	public static function unlink( string $content, array &$notes = array() ): string {
+		return serialize_blocks( self::portable_blocks( parse_blocks( $content ), array(), $notes ) );
 	}
 
-	private static function unlink_block( array $block ): array {
+	private static function portable_blocks( array $blocks, array $patterns, array &$notes ): array {
+		foreach ( $blocks as &$block ) {
+			$block = self::unlink_block( $block, $patterns, $notes );
+		}
+		unset( $block );
+		return $blocks;
+	}
+
+	private static function group( array $blocks ): array {
+		return array(
+			'blockName' => 'core/group', 'attrs' => array(), 'innerBlocks' => $blocks, 'innerHTML' => '',
+			'innerContent' => array( '<div class="wp-block-group">', ...array_fill( 0, count( $blocks ), null ), '</div>' ),
+		);
+	}
+
+	private static function unlink_block( array $block, array $patterns, array &$notes ): array {
 		$name = $block['blockName'];
+		if ( 'core/block' === $name ) {
+			$ref = absint( $block['attrs']['ref'] ?? 0 );
+			$pattern = $ref ? get_post( $ref ) : null;
+			if ( $pattern && 'wp_block' === $pattern->post_type && 'publish' === $pattern->post_status && ! $pattern->post_password
+				&& count( $patterns ) < 15 && ! in_array( $ref, $patterns, true ) ) {
+				return self::group( self::portable_blocks( parse_blocks( $pattern->post_content ), array_merge( $patterns, array( $ref ) ), $notes ) );
+			}
+			$notes['pattern'] = 'A synced pattern could not be included. Check the source article.';
+			return self::group( array() );
+		}
+		if ( in_array( $name, array( 'msc/affiliate-items', 'msc/coverage-timeline' ), true ) ) {
+			$notes['local_block'] = 'A site-specific block was omitted. Add a local replacement if needed.';
+			return self::group( array() );
+		}
 		// Providers may need fallback markup to reconstruct an embed on the destination site.
 		if ( 'core/embed' === $name || 'core/code' === $name ) { return $block; }
 		if ( 'core/button' === $name ) {
@@ -19,7 +48,7 @@ final class Article {
 			return array( 'blockName' => 'core/paragraph', 'attrs' => array(), 'innerBlocks' => array(),
 				'innerHTML' => $markup, 'innerContent' => array( $markup ) );
 		}
-		$block['innerBlocks'] = array_map( array( self::class, 'unlink_block' ), $block['innerBlocks'] );
+		$block['innerBlocks'] = self::portable_blocks( $block['innerBlocks'], $patterns, $notes );
 		if ( 'core/buttons' === $name ) {
 			// Preserve button text in an editable group after removing the buttons' links.
 			$block['blockName'] = 'core/group';
@@ -33,6 +62,16 @@ final class Article {
 		}
 		foreach ( $block['innerContent'] as &$part ) {
 			if ( ! is_string( $part ) ) { continue; }
+			if ( str_contains( $part, '[affiliate_item' ) ) {
+				$part = preg_replace_callback( '/' . get_shortcode_regex( array( 'affiliate_item' ) ) . '/s', static function ( array $match ) use ( &$notes ): string {
+					if ( '[' === $match[1] && ']' === $match[6] ) { return $match[0]; }
+					$notes['affiliate_item'] = 'Affiliate cards need to be added from the destination site’s Affiliate Items.';
+					$attributes = shortcode_parse_atts( $match[3] );
+					$item = ! empty( $attributes['id'] ) ? get_post( absint( $attributes['id'] ) ) : null;
+					return $item && 'msc_affiliate_item' === $item->post_type && 'publish' === $item->post_status && ! $item->post_password
+						? esc_html( $item->post_title ) : '';
+				}, $part ) ?? '';
+			}
 			$part = preg_replace( '~</?a(?=[\s/>])(?:[^>"\x27]+|"[^"]*"|\x27[^\x27]*\x27)*>~i', '', $part ) ?? $part;
 			if ( 'core/image' === $name ) {
 				$html = new \WP_HTML_Tag_Processor( $part );

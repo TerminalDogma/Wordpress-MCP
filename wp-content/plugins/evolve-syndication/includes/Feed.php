@@ -88,7 +88,7 @@ final class Feed {
 		if ( ! $types || $limit < 1 ) { return array(); }
 		$args = array(
 			'post_type' => $types, 'post_status' => 'publish', 'has_password' => false,
-			'posts_per_page' => min( 500, max( 30, $limit * 3 ) ),
+			'posts_per_page' => min( 100, max( 30, $limit ) ),
 			'orderby' => array( ( $cursor ? 'date' : 'modified' ) => 'DESC', 'ID' => 'DESC' ),
 			'ignore_sticky_posts' => true, 'no_found_rows' => true, 'update_post_term_cache' => false,
 		);
@@ -110,7 +110,7 @@ final class Feed {
 
 		$rows = array();
 		$seen = array();
-		foreach ( ( new \WP_Query( $args ) )->posts as $post ) {
+		foreach ( self::candidates( $args, $cursor ? 'post_date' : 'post_modified' ) as $post ) {
 			if ( ! Editorial::eligible( $post, $partner, $config ) ) { continue; }
 			$row = self::article( $post, $partner, $config );
 			if ( ! $row || isset( $seen[ $row['guid'] ] ) || isset( $seen[ $row['url'] ] ) ) { continue; }
@@ -119,6 +119,27 @@ final class Feed {
 			if ( count( $rows ) >= $limit ) { break; }
 		}
 		return $rows;
+	}
+
+	/** Page through candidates in the same stable order used by the feed. */
+	private static function candidates( array $args, string $column ): \Generator {
+		global $wpdb;
+		$query = new \WP_Query();
+		$after = null;
+		$where = static function ( string $sql, \WP_Query $active ) use ( $query, &$after, $column, $wpdb ): string {
+			if ( $active !== $query || ! $after ) { return $sql; }
+			return $sql . $wpdb->prepare(
+				" AND ({$wpdb->posts}.$column < %s OR ({$wpdb->posts}.$column = %s AND {$wpdb->posts}.ID < %d))",
+				$after->$column, $after->$column, $after->ID
+			);
+		};
+		do {
+			add_filter( 'posts_where', $where, 10, 2 );
+			try { $posts = $query->query( $args ); }
+			finally { remove_filter( 'posts_where', $where, 10 ); }
+			foreach ( $posts as $post ) { yield $post; }
+			$after = end( $posts );
+		} while ( count( $posts ) === $args['posts_per_page'] );
 	}
 
 	private static function url( $value ): string {
@@ -139,6 +160,8 @@ final class Feed {
 
 	/** Keep editorial markup, without executing blocks, shortcodes, or theme content filters. */
 	private static function body( \WP_Post $post, string $url ): array {
+		$affiliate = Editorial::affiliate( $post->ID ) || 'msc_item_list' === $post->post_type
+			|| has_block( 'msc/affiliate-items', $post ) || str_contains( $post->post_content, '[affiliate_item' );
 		$html = preg_replace( '#<(script|style|iframe|object|form)\b[^>]*>.*?</\1\s*>#is', '', $post->post_content ) ?? '';
 		$html = preg_replace( '/<!--.*?-->/s', '', $html ) ?? '';
 		$allowed = array_fill_keys(
@@ -149,7 +172,7 @@ final class Feed {
 		$allowed['img'] = array_fill_keys( array( 'src', 'alt', 'width', 'height', 'data-credit' ), true );
 		$html = wp_kses( wpautop( strip_shortcodes( $html ) ), $allowed, array( 'http', 'https' ) );
 
-		$affiliate = Editorial::affiliate( $post->ID );
+
 		$processor = new \WP_HTML_Tag_Processor( $html );
 		while ( $processor->next_tag() ) {
 			$tag = $processor->get_tag();

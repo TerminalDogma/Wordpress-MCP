@@ -12,28 +12,39 @@ final class Store {
 		$row['data'] = json_decode( $row['data'], true, 64, JSON_THROW_ON_ERROR );
 		return $row;
 	}
-	public function create( string $type, array $data ): array {
+	public function create( string $type, array $data, ?\WP_Post $origin = null ): array {
 		Permissions::require( 'msc_create_global', $type );
 		$data = Schema::values( $type, $data );
-		return Database::transaction( function () use ( $type, $data ) {
+		return Database::transaction( function () use ( $type, $data, $origin ) {
 			global $wpdb;
 			Database::check( $wpdb->insert( Database::table( 'records' ), array( 'uuid' => wp_generate_uuid4(), 'type' => $type, 'data' => wp_json_encode( $data ), 'author' => get_current_user_id(), 'updated_at' => current_time( 'mysql', true ) ) ) );
 			$r = $this->get( (int) $wpdb->insert_id );
+			if ( $origin ) {
+				// The worker cannot see the new record or its fan-out until the native post is mapped.
+				$status = in_array( $origin->post_status, array( 'publish', 'private', 'pending', 'future' ), true ) ? $origin->post_status : 'draft';
+				Database::check( $wpdb->insert( Database::table( 'maps' ), array(
+					'record_id' => $r['id'], 'site_id' => get_current_blog_id(), 'post_id' => $origin->ID, 'status' => $status,
+				) ) );
+			}
 			$this->revision( $r ); $this->index( $r, 0, $data, false ); Queue::fanout( (int) $r['id'] );
 			return $r;
 		} );
 	}
 	/** Save a versioned change with its revision, index and queued propagation in one transaction. */
 	public function update( $id, array $data, int $version, ?string $state = null ): array {
+		return $this->save_global( $id, $data, $version, $state, false );
+	}
+
+	private function save_global( $id, array $data, int $version, ?string $state, bool $replace ): array {
 		$r = $this->get( $id );
 		if ( ! $r ) { throw new \InvalidArgumentException( 'Record not found.' ); }
 		Permissions::require( $state ? 'msc_trash_global' : 'msc_edit_global', $r['type'] );
 		if ( $state && ! current_user_can( 'manage_network_options' ) ) { throw new AccessDenied( 'Only network administrators can change global lifecycle state.' ); }
 		if ( $state && ! in_array( $state, array( 'active', 'trash', 'archived' ), true ) ) { throw new \InvalidArgumentException( 'Invalid global state.' ); }
 		$clean = Schema::values( $r['type'], $data );
-		return Database::transaction( function () use ( $r, $clean, $version, $state ) {
+		return Database::transaction( function () use ( $r, $clean, $version, $state, $replace ) {
 			global $wpdb;
-			$r['data'] = array_replace( $r['data'], $clean );
+			$r['data'] = $replace ? $clean : array_replace( $r['data'], $clean );
 			$result = Database::check( $wpdb->query( $wpdb->prepare( 'UPDATE ' . Database::table( 'records' ) . ' SET data=%s, state=%s, version=version+1, updated_at=%s WHERE id=%d AND version=%d', wp_json_encode( $r['data'] ), $state ?? $r['state'], current_time( 'mysql', true ), $r['id'], $version ) ) );
 			if ( 1 !== $result ) { throw new \RuntimeException( 'Conflict: global record changed. Reload before saving.' ); }
 			$r = $this->get( (int) $r['id'] ); $this->revision( $r ); $this->index( $r, 0, $r['data'] ); Queue::fanout( (int) $r['id'] );
@@ -56,7 +67,8 @@ final class Store {
 		$row = $wpdb->get_var( $wpdb->prepare( 'SELECT snapshot FROM ' . Database::table( 'revisions' ) . ' WHERE record_id=%d AND version=%d', $r['id'], $revision ) );
 		if ( ! $row ) { throw new \InvalidArgumentException( 'Revision not found.' ); }
 		$snapshot = json_decode( $row, true, 64, JSON_THROW_ON_ERROR );
-		return $this->update( $id, $snapshot['data'], $expected );
+		$fields = array_intersect_key( $snapshot['data'], Schema::get( $r['type'] )['fields'] );
+		return $this->save_global( $id, $fields, $expected, null, true );
 	}
 	public function mapping( int $id, ?int $site = null ): ?array {
 		global $wpdb;
@@ -112,7 +124,7 @@ final class Store {
 		}
 		if ( $status ) {
 			Permissions::require( 'msc_publish_local', $r['type'] );
-			if ( ! in_array( $status, array( 'draft', 'publish', 'private', 'unpublished', 'removed' ), true ) ) { throw new \InvalidArgumentException( 'Invalid local status.' ); }
+			if ( ! in_array( $status, array( 'draft', 'publish', 'private', 'pending', 'future', 'unpublished', 'removed' ), true ) ) { throw new \InvalidArgumentException( 'Invalid local status.' ); }
 		}
 		$values = Schema::values( $r['type'], $values ); $site = get_current_blog_id();
 		Database::transaction( function () use ( $r, $values, $reset, $version, $status, $site ) {
@@ -136,12 +148,15 @@ final class Store {
 			Database::check( $wpdb->delete( $table, array( 'record_id' => $record, 'site_id' => $site, 'field' => $field ) ) );
 		}
 	}
-	public function index( array $r, int $site, array $data, bool $replace = true ): void {
+	public function index( array $r, int $site, array $data, bool $replace = true, array $overrides = array() ): void {
 		global $wpdb;
 		if ( $replace ) { $this->clear_index( (int) $r['id'], $site ); }
+		$indexed = $site && 'msc_game' === $r['type'] ? GamePolicy::project(
+			array_replace( $r, array( 'data' => $data, 'global' => $r['data'], 'overrides' => $overrides ) ), $site
+		)['data'] : $data;
 		foreach ( Schema::get( $r['type'] )['fields'] as $key => $field ) {
-			if ( empty( $field['indexed'] ) || ! isset( $data[ $key ] ) || ! is_scalar( $data[ $key ] ) ) { continue; }
-			Database::check( $wpdb->insert( Database::table( 'lookup' ), array( 'record_id' => $r['id'], 'site_id' => $site, 'field' => $key, 'text_value' => (string) $data[ $key ], 'number_value' => is_numeric( $data[ $key ] ) ? $data[ $key ] : null ) ) );
+			if ( empty( $field['indexed'] ) || ! isset( $indexed[ $key ] ) || ! is_scalar( $indexed[ $key ] ) ) { continue; }
+			Database::check( $wpdb->insert( Database::table( 'lookup' ), array( 'record_id' => $r['id'], 'site_id' => $site, 'field' => $key, 'text_value' => (string) $indexed[ $key ], 'number_value' => is_numeric( $indexed[ $key ] ) ? $indexed[ $key ] : null ) ) );
 		}
 		ReleaseCalendar::index( $r, $site, $data );
 	}

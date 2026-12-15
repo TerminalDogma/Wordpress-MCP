@@ -162,7 +162,7 @@ try {
 						'post_title' => $article['title'], 'post_excerpt' => $article['excerpt'],
 						'post_content' => $content,
 						'post_category' => array( (int) $category['term_id'] ),
-						'meta_input' => array( '_msc_movie_spotlight_pending' => $slug, EditorialCoverage::ARCHIVE_SOURCES => $sources ),
+						'meta_input' => array( '_evolve_demo_content' => '1', '_msc_movie_spotlight_pending' => $slug, EditorialCoverage::ARCHIVE_SOURCES => $sources ),
 					) ), true ) );
 					if ( ! $post_id ) { throw new RuntimeException( 'Could not create ' . $article['title'] . '.' ); }
 				}

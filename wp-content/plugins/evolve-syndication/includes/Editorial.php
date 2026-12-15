@@ -9,13 +9,18 @@ final class Editorial {
 		'include' => 'Include in feed',
 		'exclude' => 'Exclude from feed',
 	);
+	public const DEMO_META = '_evolve_demo_content';
 	private const DEMO_MARKERS = array(
+		self::DEMO_META, '_msc_editorial_coverage_demo', '_msc_editorial_demo_seeded', '_dogtime_seed_article',
+		'_msc_movie_spotlight_example', '_msc_movie_spotlight_pending', '_msc_iron_man_coverage_story',
+		'_msc_realitytea_example', '_msc_comingsoon_story_source', '_msc_studio_design',
 		'_msc_cs_d_sample_slug', '_msc_network_demo_slug', '_msc_mcu_article', '_msc_movie_preview',
 		'_msc_cs_d_sample_review', '_msc_comingsoon_detail_preview', '_msc_comingsoon_preview',
 	);
 
 	public static function boot(): void {
 		add_action( 'rest_api_init', array( self::class, 'register_fields' ) );
+		add_filter( 'evolve_crosspost_demo_content', static fn( $demo, $id ) => $demo || self::demo_content( $id ), 10, 2 );
 		add_action( 'enqueue_block_editor_assets', array( self::class, 'block_editor' ) );
 		add_action( 'add_meta_boxes', array( self::class, 'add_box' ), 10, 2 );
 		add_action( 'save_post', array( self::class, 'save_classic' ), 10, 2 );
@@ -58,10 +63,27 @@ final class Editorial {
 			|| ( ! $config['allow_affiliate'] && self::affiliate( $post->ID ) ) ) { return false; }
 		$exclusions = array_filter( $config['excluded_terms'] );
 		if ( $exclusions && self::term_exclusion( self::post_terms( $post->ID, array_keys( $exclusions ) ), $exclusions ) ) { return false; }
+		return ! self::demo_content( $post->ID );
+	}
+
+	private static function has_demo_marker( int $id ): bool {
 		foreach ( self::DEMO_MARKERS as $marker ) {
-			if ( get_post_meta( $post->ID, $marker, true ) ) { return false; }
+			if ( get_post_meta( $id, $marker, true ) ) { return true; }
 		}
-		return true;
+		return false;
+	}
+
+	public static function demo_content( int $id ): bool {
+		if ( self::has_demo_marker( $id ) ) { return true; }
+
+		// Recognize existing crossposts sent before the common marker was introduced.
+		$origin = get_post_meta( $id, '_evolve_crosspost_origin', true );
+		if ( ! is_string( $origin ) || ! preg_match( '/^([1-9]\d*):([1-9]\d*)$/D', $origin, $parts ) ) { return false; }
+		$site = get_site( (int) $parts[1] );
+		if ( ! $site || (int) $site->network_id !== get_current_network_id() || (int) $site->blog_id === get_current_blog_id() ) { return false; }
+		switch_to_blog( (int) $site->blog_id );
+		try { return self::has_demo_marker( (int) $parts[2] ); }
+		finally { restore_current_blog(); }
 	}
 
 	private static function post_terms( int $post_id, array $taxonomies = array( 'category', 'post_tag' ) ): array {

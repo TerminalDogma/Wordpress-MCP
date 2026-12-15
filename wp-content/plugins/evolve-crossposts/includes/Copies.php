@@ -7,6 +7,7 @@ final class Copies {
 	public const MARKED = '_evolve_crosspost_enabled';
 	public const DESTINATIONS = '_evolve_crosspost_destinations';
 	public const CATEGORY = 'crossposts';
+	public const REVIEW_NOTES = '_evolve_crosspost_review_notes';
 	private const YOAST_CANONICAL = '_yoast_wpseo_canonical';
 	private const SYNCED_CANONICAL = '_evolve_crosspost_yoast_canonical';
 	private const MAX_DESTINATIONS = 20;
@@ -107,11 +108,18 @@ final class Copies {
 		}
 		self::save_settings( $id, true, $sites );
 		$origin = self::origin( $id );
+		$notes = array();
+		$content = Article::unlink( $source->post_content, $notes );
+		$excerpt = Article::unlink( $source->post_excerpt, $notes );
+		$meta = array( self::ORIGIN => $origin, self::REVIEW_NOTES => array_values( $notes ) );
+		if ( apply_filters( 'evolve_crosspost_demo_content', (bool) get_post_meta( $id, '_evolve_demo_content', true ), $id ) ) {
+			$meta['_evolve_demo_content'] = '1';
+		}
 		$copy = wp_slash( array(
 			'post_type' => 'post', 'post_status' => 'draft', 'post_author' => $source->post_author,
 			'post_title' => $source->post_title, 'post_name' => $source->post_name,
-			'post_content' => Article::unlink( $source->post_content ), 'post_excerpt' => Article::unlink( $source->post_excerpt ),
-			'meta_input' => array( self::ORIGIN => $origin ),
+			'post_content' => $content, 'post_excerpt' => $excerpt,
+			'meta_input' => $meta,
 		) );
 		$image = null;
 		$has_photo = (bool) get_post_thumbnail_id( $id );

@@ -219,7 +219,7 @@ Database::lock( 'network-homepage-examples', static function () use ( $site_id )
                     'post_content' => '<p><em>Fictional story for the network prototype.</em></p>' . $paragraphs( (array) $body ),
                     'post_category' => array( (int) $term['term_id'] ),
                     'tax_input' => array( ArticleMentions::TAXONOMY => array_filter( array( $titles[ $show ] ) ) ),
-                    'meta_input' => array( '_msc_realitytea_example' => $key, '_msc_network_demo_slug' => $key, '_thumbnail_id' => $thumbnail ),
+                    'meta_input' => array( '_evolve_demo_content' => '1', '_msc_realitytea_example' => $key, '_msc_network_demo_slug' => $key, '_thumbnail_id' => $thumbnail ),
                 ) ), true ) );
             }
             if ( is_int( $index ) && $index < 6 ) { $featured[] = $id; }
