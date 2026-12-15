@@ -109,8 +109,8 @@ final class Copies {
 		self::save_settings( $id, true, $sites );
 		$origin = self::origin( $id );
 		$notes = array();
-		$content = Article::unlink( $source->post_content, $notes );
-		$excerpt = Article::unlink( $source->post_excerpt, $notes );
+		$content = Article::unlink( $source->post_content, $notes, $source->ID );
+		$excerpt = Article::unlink( $source->post_excerpt, $notes, $source->ID );
 		$meta = array( self::ORIGIN => $origin, self::REVIEW_NOTES => array_values( $notes ) );
 		if ( apply_filters( 'evolve_crosspost_demo_content', (bool) get_post_meta( $id, '_evolve_demo_content', true ), $id ) ) {
 			$meta['_evolve_demo_content'] = '1';

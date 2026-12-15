@@ -46,6 +46,8 @@ final class Plugin {
 		}, 20 );
 		add_action( 'msc_tick', static function () { Queue::run( 100 ); } );
 		add_action( 'wp_initialize_site', static function ( $site ) { switch_to_blog( (int) $site->blog_id ); try { Permissions::install_roles(); } finally { restore_current_blog(); } }, 20 );
+		remove_action( 'publish_future_post', 'check_and_publish_future_post' );
+		add_action( 'publish_future_post', array( Materializer::class, 'publish_scheduled' ) );
 		add_action( 'wp_after_insert_post', array( Materializer::class, 'capture' ), 20, 2 );
 		add_action( 'deleted_post', array( Materializer::class, 'deleted' ) );
 		add_action( 'trashed_post', array( Materializer::class, 'trashed' ) );

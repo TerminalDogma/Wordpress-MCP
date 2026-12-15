@@ -2,6 +2,7 @@
 /** Standalone plugin contract tests for a disposable WordPress multisite. */
 use Evolve\Syndication\Editorial;
 use Evolve\Syndication\Settings;
+use Evolve\Syndication\Feed;
 
 if ( ! defined( 'WP_CLI' ) || ! is_multisite() || '1' !== getenv( 'MSC_DISPOSABLE_TESTS' ) ) {
 	throw new RuntimeException( 'Use a disposable WordPress multisite.' );
@@ -117,10 +118,48 @@ syndication_check( ! Editorial::eligible( get_post( $sample_id ), 'yahoo', Setti
 syndication_check( ! Editorial::eligible( get_post( $affiliate_id ), 'yahoo', Settings::get( 'yahoo' ) ), 'Flagged affiliate posts are held when commerce is disabled.' );
 syndication_check( 'existing-newsbreak-guid' === Editorial::identifier( $article_id, 'newsbreak' ), 'An existing partner GUID can be retained per article.' );
 
+$commerce_pattern = wp_insert_post( array(
+	'post_type' => 'wp_block', 'post_status' => 'publish', 'post_title' => 'Affiliate editorial pattern',
+	'post_content' => '<!-- wp:shortcode -->[affiliate_item id="99"]<!-- /wp:shortcode -->',
+) );
+$outer_pattern = wp_insert_post( array(
+	'post_type' => 'wp_block', 'post_status' => 'publish', 'post_title' => 'Outer editorial pattern',
+	'post_content' => '<!-- wp:group --><div class="wp-block-group"><!-- wp:block {"ref":' . $commerce_pattern . '} /--></div><!-- /wp:group -->',
+) );
+$pattern_article = wp_insert_post( $article_fields + array( 'post_title' => 'Article using a commerce pattern' ) );
+wp_update_post( array( 'ID' => $pattern_article, 'post_content' => $body . '<!-- wp:block {"ref":' . $outer_pattern . '} /-->' ) );
+set_post_thumbnail( $pattern_article, $attachment );
+$feed_article = new ReflectionMethod( Feed::class, 'article' );
+$config = Settings::get( 'yahoo' );
+syndication_check( null === $feed_article->invoke( null, get_post( $pattern_article ), 'yahoo', $config )
+	&& $feed_article->invoke( null, get_post( $pattern_article ), 'yahoo', array_replace( $config, array( 'allow_affiliate' => true ) ) ),
+	'A nested published pattern with an affiliate item is filtered according to the partner commerce setting.' );
+
+$candidates = new ReflectionMethod( Feed::class, 'candidates' );
+update_post_meta( $article_id, Editorial::DEMO_META, '0' );
+$selected = iterator_to_array( $candidates->invoke( null, array(
+	'post_type' => 'post', 'post_status' => 'publish', 'post__in' => array( $article_id, $sample_id, $excluded_id ), 'posts_per_page' => 10,
+), 'post_modified', 'yahoo' ) );
+delete_post_meta( $article_id, Editorial::DEMO_META );
+syndication_check( array( $article_id ) === array_column( $selected, 'ID' ), 'Candidate queries skip direct demo markers and opt-outs while retaining falsey demo markers.' );
+
 $other_site = get_sites( array( 'site__not_in' => array( get_current_blog_id() ), 'number' => 1 ) )[0];
 switch_to_blog( (int) $other_site->blog_id );
 try {
 	syndication_check( ! Settings::get( 'yahoo' )['enabled'], 'Feed configuration is isolated by site.' );
+	global $wpdb;
+	$fixture_title = 'Candidate budget fixture ' . $tag;
+	$time = current_time( 'mysql' );
+	$row = $wpdb->prepare( "(%s,'Short candidate body.','publish',%s,%s,'','','','')", $fixture_title, $time, $time );
+	$inserted = $wpdb->query( "INSERT INTO $wpdb->posts (post_title,post_content,post_status,post_date,post_modified,post_excerpt,to_ping,pinged,post_content_filtered) VALUES " . implode( ',', array_fill( 0, 1001, $row ) ) );
+	syndication_check( 1001 === $inserted, 'The disposable network has more plausible candidates than the feed budget.' );
+	$fixture_ids = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM $wpdb->posts WHERE post_title=%s ORDER BY ID", $fixture_title ) ) );
+	$loaded = iterator_to_array( $candidates->invoke( null, array(
+		'post_type' => 'post', 'post_status' => 'publish', 'post__in' => $fixture_ids, 'posts_per_page' => 30,
+		'orderby' => array( 'modified' => 'DESC', 'ID' => 'DESC' ), 'no_found_rows' => true,
+	), 'post_modified', 'aol' ) );
+	syndication_check( count( array_unique( array_column( $loaded, 'ID' ) ) ) === 1000
+		&& ! in_array( $fixture_ids[0], array_column( $loaded, 'ID' ), true ), 'Candidate pagination stops at 1,000 before loading the oldest plausible row.' );
 } finally {
 	restore_current_blog();
 	wp_set_current_user( $admin );

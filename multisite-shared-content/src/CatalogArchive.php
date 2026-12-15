@@ -6,6 +6,7 @@ final class CatalogArchive {
     public const PAGE_SIZE = 20;
     private static ?array $current = null;
     private static array $related = array();
+    private const MOVIE_DATE_FIELDS = array( 'release_history', 'additional_release_dates', 'additional_metadata' );
     private const FIELDS = array( 'title', 'featured_image', 'poster', 'headshot', 'logo', 'release_date', 'premiere_date', 'release_dates', 'runtime', 'content_rating', 'genres', 'platforms', 'platform_ids', 'console_records', 'professions', 'country', 'network', 'tv_network_records', 'streaming_service', 'streaming_service_records', 'status', 'release_status', 'number_of_seasons', 'number_of_episodes', 'parent_comic', 'issue_number', 'story_arc', 'arc_position', 'publisher', 'writers', 'artists', 'start_year', 'end_year', 'parent_show', 'season_number', 'episode_number', 'headquarters', 'founded_date', 'manufacturer', 'platform_kind' );
     public static function spec( string $type ): array {
         $base = array( 'type' => $type, 'label' => Schema::get( $type )['label'], 'layout' => 'directory', 'description' => 'Browse profiles, key information and related titles.', 'facet' => 'country', 'facet_label' => 'Country', 'date' => '', 'noun' => 'profiles' );
@@ -34,7 +35,7 @@ final class CatalogArchive {
         $types = array_values( array_filter( $types, static fn( $type ) => isset( $schemas[ $type ] ) && Schema::enabled( $type ) ) ); if ( ! $types ) { return; }
         $date_fields = array();
         foreach ( $types as $type ) { $date_fields[ $type ] = self::spec( $type )['date']; }
-        global $wpdb; $records = Database::table( 'records' ); $maps = Database::table( 'maps' ); $overrides = Database::table( 'overrides' ); $site = get_current_blog_id(); $after = 0; $keys = array_fill_keys( self::FIELDS, true );
+        global $wpdb; $records = Database::table( 'records' ); $maps = Database::table( 'maps' ); $overrides = Database::table( 'overrides' ); $site = get_current_blog_id(); $after = 0; $keys = array_fill_keys( array_merge( self::FIELDS, in_array( 'msc_movie', $types, true ) ? self::MOVIE_DATE_FIELDS : array() ), true );
         do {
             $where = $term ? $wpdb->prepare( " AND EXISTS (SELECT 1 FROM $wpdb->term_relationships tr WHERE tr.object_id=p.ID AND tr.term_taxonomy_id=%d)", $term->term_taxonomy_id ) : '';
             $sql = "SELECT r.id,r.uuid,r.type,r.state,r.data,m.post_id,p.post_modified_gmt FROM $records r INNER JOIN $maps m ON m.record_id=r.id AND m.site_id=%d INNER JOIN $wpdb->posts p ON p.ID=m.post_id WHERE r.id>%d AND r.state='active' AND m.status='publish' AND m.suppressed=0 AND p.post_status='publish' AND p.post_password='' AND r.type IN (" . implode( ',', array_fill( 0, count( $types ), '%s' ) ) . ")$where ORDER BY r.id LIMIT 200";
@@ -47,11 +48,19 @@ final class CatalogArchive {
                 $r = array( 'id' => $after, 'uuid' => $row['uuid'], 'type' => $row['type'], 'state' => 'active', 'global' => $global, 'overrides' => $local[ $after ] ?? array(), 'mapping' => array( 'post_id' => (int) $row['post_id'] ), 'modified' => $row['post_modified_gmt'] ); $r['data'] = array_replace( $global, $r['overrides'] );
                 if ( ! GamePolicy::accepts( $r ) || ! NetworkSites::show_in_catalog( $r ) ) { continue; } $r = GamePolicy::project( $r );
                 if ( 'msc_game' === $r['type'] ) { $r['data']['platforms'] = array_values( array_unique( array_merge( (array) ( $r['data']['platforms'] ?? array() ), EntityCatalog::linked_names( $r['data'], 'msc_console' ) ) ) ); }
-                $r['catalog_date'] = ReleaseCalendar::date( $r['data'][ $date_fields[ $r['type'] ] ] ?? '' );
+                $r['catalog_date'] = self::release_date( $r['type'], $r['data'], $date_fields[ $r['type'] ] );
+                foreach ( array( 'data', 'global', 'overrides' ) as $part ) {
+                    $r[ $part ] = array_diff_key( $r[ $part ], array_flip( self::MOVIE_DATE_FIELDS ) );
+                }
                 yield $r;
             }
         } while ( count( $batch ) === 200 );
     }
+    public static function release_date( string $type, array $data, string $field ): string {
+        if ( 'msc_movie' === $type ) { return MovieEditorial::theatrical_release( $data )['date']; }
+        return (string) ReleaseCalendar::date( $data[ $field ] ?? '' );
+    }
+
     /** Hydrate the page of already matched site records. */
     public static function card_record( int $id ): ?array {
         $record = Presentation::record( $id );
@@ -63,8 +72,8 @@ final class CatalogArchive {
                 (array) ( $data['platforms'] ?? array() ), EntityCatalog::linked_names( $data, 'msc_console' )
             ) ) );
         }
+        $record['catalog_date'] = self::release_date( $record['type'], $record['data'], self::spec( $record['type'] )['date'] );
         $record['data'] = $data;
-        $record['catalog_date'] = ReleaseCalendar::date( $data[ self::spec( $record['type'] )['date'] ] ?? '' );
         return $record;
     }
     private static function input( array $input, string $key, string $default = '' ): string { return isset( $input[ $key ] ) && is_string( $input[ $key ] ) ? mb_substr( trim( sanitize_text_field( wp_unslash( $input[ $key ] ) ) ), 0, 160 ) : $default; }

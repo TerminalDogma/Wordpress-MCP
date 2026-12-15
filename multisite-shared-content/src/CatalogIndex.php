@@ -3,7 +3,7 @@ namespace MSC;
 
 /** Small public archive lookup rows, stored alongside the release and REST indexes. */
 final class CatalogIndex {
-    private const VERSION = 1;
+    private const VERSION = 2;
 
     public static function upgrade(): void {
         if ( (int) get_option( 'msc_catalog_index_version' ) >= self::VERSION ) { return; }
@@ -14,7 +14,7 @@ final class CatalogIndex {
     }
 
     private static function scope( int $site ): string {
-        return GamePolicy::mode( $site ) . ':' . get_blog_option( $site, 'msc_site_identity', '' );
+        return self::VERSION . ':' . GamePolicy::mode( $site ) . ':' . get_blog_option( $site, 'msc_site_identity', '' );
     }
 
     private static function key( string $kind, string $value ): string {
@@ -33,7 +33,7 @@ final class CatalogIndex {
             'catalog:scope' => self::scope( $site ),
             'catalog:visible' => $show && GamePolicy::accepts( $record, $site ) ? '1' : '0',
             'catalog:sort' => preg_replace_callback( '/[0-9]+/', static fn( $part ) => str_pad( $part[0], 12, '0', STR_PAD_LEFT ), $title ),
-            'catalog:date' => ReleaseCalendar::date( $data[ $spec['date'] ] ?? '' ),
+            'catalog:date' => CatalogArchive::release_date( $type, $data, $spec['date'] ),
             'catalog:parent' => $parent,
         );
         $platforms = 'msc_game' === $type ? array_merge(

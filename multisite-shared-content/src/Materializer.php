@@ -7,6 +7,30 @@ final class Materializer {
 	public static bool $writing = false;
 	public static array $native_versions = array();
 
+	/** Check the shared record before WordPress can fire native publication hooks. */
+	public static function publish_scheduled( int $post_id ): void {
+		$post = get_post( $post_id );
+		if ( ! $post || 'future' !== $post->post_status ) { return; }
+		if ( ! isset( Schema::all()[ $post->post_type ] ) ) {
+			check_and_publish_future_post( $post_id );
+			return;
+		}
+
+		$store = Plugin::store();
+		$shared = $store->by_post( $post_id );
+		$record = $shared ? $store->resolved( (int) $shared['id'] ) : null;
+		$mapping = $record['mapping'] ?? array();
+		if ( ! $record || 'active' !== $record['state'] || 'future' !== ( $mapping['status'] ?? '' )
+			|| ! empty( $mapping['suppressed'] ) || ! Schema::enabled( $record['type'] ) || ! GamePolicy::accepts( $record ) ) {
+			if ( $record ) {
+				// A queued archive or policy change can leave a native schedule behind.
+				Queue::sync( (int) $record['id'], get_current_blog_id() );
+			}
+			return;
+		}
+		check_and_publish_future_post( $post_id );
+	}
+
 	public function sync( int $id, int $site ): void {
 		Database::lock( "record:$id:$site", function () use ( $id, $site ) {
 			return Database::transaction( function () use ( $id, $site ) {
@@ -18,6 +42,10 @@ final class Materializer {
 				if ( ! post_type_exists( $r['type'] ) ) { Plugin::register_posts(); }
 				$m = $store->mapping( $id, $site );
 				$participates = Schema::enabled( $r['type'], $site );
+				if ( 'msc_console' === $r['type'] && Schema::enabled( 'msc_game', $site )
+					&& ( ! $m || (int) $m['version'] !== (int) $r['version'] ) ) {
+					Queue::seed( $site, 'msc_game' );
+				}
 				if ( ! $m && ! $participates ) {
 					return;
 				}
@@ -46,8 +74,27 @@ final class Materializer {
 					$existing = get_posts( array( 'post_type' => $r['type'], 'post_status' => 'any', 'meta_key' => '_msc_uuid', 'meta_value' => $r['uuid'], 'numberposts' => 1, 'fields' => 'ids' ) );
 					if ( $existing ) { $post['ID'] = $existing[0]; }
 				}
+				$native = ! empty( $post['ID'] ) ? get_post( (int) $post['ID'] ) : null;
+				$baseline = $native ? get_post_meta( $native->ID, '_msc_baseline', true ) : null;
+				if ( $native && 'msc_console' === $r['type'] && Schema::enabled( 'msc_game', $site )
+					&& ( ( $baseline['title'] ?? null ) !== ( $values['title'] ?? null )
+						|| ( $baseline['platform_id'] ?? null ) !== ( $values['platform_id'] ?? null ) ) ) {
+					Queue::seed( $site, 'msc_game' );
+				}
+
+				$changed = ! $native || $values !== $baseline || $r['uuid'] !== get_post_meta( $native->ID, '_msc_uuid', true );
+				if ( ! $changed ) {
+					foreach ( $post as $field => $value ) {
+						if ( (string) $value !== (string) ( $native->{$field} ?? '' ) ) {
+							$changed = true;
+							break;
+						}
+					}
+				}
 				$post['meta_input'] = array( '_msc_uuid' => $r['uuid'] );
-				if ( empty( $post['ID'] ) ) {
+				if ( ! $changed ) {
+					$post_id = $native->ID;
+				} elseif ( ! $native ) {
 					$post['post_author'] = (int) $r['author'];
 					$post_id = wp_insert_post( wp_slash( $post ), true );
 				} else {
@@ -67,7 +114,7 @@ final class Materializer {
 				else { delete_post_meta( $post_id, '_thumbnail_id' ); }
 				update_post_meta( $post_id, '_msc_override_count', count( $overrides ) );
 				if ( in_array( $r['type'], array( 'msc_game', 'msc_console' ), true ) ) { update_post_meta( $post_id, '_msc_game_eligible', $enabled ? '1' : '0' ); }
-				update_post_meta( $post_id, '_msc_baseline', $values );
+				update_post_meta( $post_id, '_msc_baseline', wp_slash( $values ) );
 				$projection = array( 'post_id' => $post_id, 'version' => $r['version'] );
 				if ( 'future' === $post['post_status'] && 'publish' === get_post_status( $post_id ) ) {
 					$projection['status'] = 'publish';

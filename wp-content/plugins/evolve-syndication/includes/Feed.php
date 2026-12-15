@@ -3,6 +3,8 @@ namespace Evolve\Syndication;
 
 /** Serves the current site's outbound feeds for partner crawlers. */
 final class Feed {
+	// Limit expensive validation after the database has excluded known ineligible rows.
+	private const MAX_CANDIDATES = 1000;
 	private const QUERY = 'evolve_syndication';
 	private const CONTENT = 'http://purl.org/rss/1.0/modules/content/';
 	private const MEDIA = array(
@@ -85,6 +87,7 @@ final class Feed {
 
 	private static function articles( string $partner, array $config, int $limit, int $cursor ): array {
 		$types = array_values( array_intersect( $config['post_types'], array_keys( Settings::types() ) ) );
+		if ( ! $config['allow_affiliate'] ) { $types = array_values( array_diff( $types, array( 'msc_item_list' ) ) ); }
 		if ( ! $types || $limit < 1 ) { return array(); }
 		$args = array(
 			'post_type' => $types, 'post_status' => 'publish', 'has_password' => false,
@@ -110,7 +113,7 @@ final class Feed {
 
 		$rows = array();
 		$seen = array();
-		foreach ( self::candidates( $args, $cursor ? 'post_date' : 'post_modified' ) as $post ) {
+		foreach ( self::candidates( $args, $cursor ? 'post_date' : 'post_modified', $partner ) as $post ) {
 			if ( ! Editorial::eligible( $post, $partner, $config ) ) { continue; }
 			$row = self::article( $post, $partner, $config );
 			if ( ! $row || isset( $seen[ $row['guid'] ] ) || isset( $seen[ $row['url'] ] ) ) { continue; }
@@ -122,24 +125,36 @@ final class Feed {
 	}
 
 	/** Page through candidates in the same stable order used by the feed. */
-	private static function candidates( array $args, string $column ): \Generator {
+	private static function candidates( array $args, string $column, string $partner ): \Generator {
 		global $wpdb;
 		$query = new \WP_Query();
 		$after = null;
-		$where = static function ( string $sql, \WP_Query $active ) use ( $query, &$after, $column, $wpdb ): string {
-			if ( $active !== $query || ! $after ) { return $sql; }
+		$remaining = self::MAX_CANDIDATES;
+		$batch_size = $args['posts_per_page'];
+		$eligibility = Editorial::candidate_filter( $partner );
+		$where = static function ( string $sql, \WP_Query $active ) use ( $query, &$after, $column, $wpdb, $eligibility, $partner ): string {
+			if ( $active !== $query ) { return $sql; }
+			$sql .= $eligibility . " AND {$wpdb->posts}.post_content<>''";
+			if ( in_array( $partner, array( 'yahoo', 'smartnews' ), true ) ) {
+				$sql .= " AND EXISTS (SELECT 1 FROM {$wpdb->postmeta} photo WHERE photo.post_id={$wpdb->posts}.ID
+					AND photo.meta_key='_thumbnail_id' AND photo.meta_value NOT IN ('','0'))";
+			}
+			if ( ! $after ) { return $sql; }
 			return $sql . $wpdb->prepare(
 				" AND ({$wpdb->posts}.$column < %s OR ({$wpdb->posts}.$column = %s AND {$wpdb->posts}.ID < %d))",
 				$after->$column, $after->$column, $after->ID
 			);
 		};
 		do {
+			$args['posts_per_page'] = min( $batch_size, $remaining );
 			add_filter( 'posts_where', $where, 10, 2 );
 			try { $posts = $query->query( $args ); }
 			finally { remove_filter( 'posts_where', $where, 10 ); }
 			foreach ( $posts as $post ) { yield $post; }
 			$after = end( $posts );
-		} while ( count( $posts ) === $args['posts_per_page'] );
+			$count = count( $posts );
+			$remaining -= $count;
+		} while ( $remaining > 0 && $count === $args['posts_per_page'] );
 	}
 
 	private static function url( $value ): string {
@@ -158,6 +173,28 @@ final class Feed {
 			|| ( preg_match( '/(^|\.)amazon\.[a-z.]+$/i', $host ) && preg_match( '/(?:^|&)tag=/i', $query ) );
 	}
 
+	/** Inspect referenced content without executing dynamic blocks or shortcodes. */
+	private static function pattern_commerce( array $blocks, array &$seen, int $depth = 0 ): bool {
+		foreach ( $blocks as $block ) {
+			if ( 'core/block' === $block['blockName'] ) {
+				$id = absint( $block['attrs']['ref'] ?? 0 );
+				if ( ! $id || isset( $seen[ $id ] ) ) { continue; }
+				if ( $depth >= 15 || count( $seen ) >= 100 ) { return true; }
+				$seen[ $id ] = true;
+				$pattern = get_post( $id );
+				if ( ! $pattern || 'wp_block' !== $pattern->post_type || 'publish' !== $pattern->post_status || $pattern->post_password ) { continue; }
+				if ( has_block( 'msc/affiliate-items', $pattern ) || str_contains( $pattern->post_content, '[affiliate_item' ) ) { return true; }
+				$html = new \WP_HTML_Tag_Processor( $pattern->post_content );
+				while ( $html->next_tag( 'A' ) ) {
+					if ( self::affiliate_url( (string) $html->get_attribute( 'href' ), (string) $html->get_attribute( 'rel' ) ) ) { return true; }
+				}
+				if ( self::pattern_commerce( parse_blocks( $pattern->post_content ), $seen, $depth + 1 ) ) { return true; }
+			}
+			if ( $block['innerBlocks'] && self::pattern_commerce( $block['innerBlocks'], $seen, $depth ) ) { return true; }
+		}
+		return false;
+	}
+
 	/** Keep editorial markup, without executing blocks, shortcodes, or theme content filters. */
 	private static function body( \WP_Post $post, string $url ): array {
 		$affiliate = Editorial::affiliate( $post->ID ) || 'msc_item_list' === $post->post_type
@@ -171,7 +208,6 @@ final class Feed {
 		$allowed['a'] = array_fill_keys( array( 'href', 'title', 'rel' ), true );
 		$allowed['img'] = array_fill_keys( array( 'src', 'alt', 'width', 'height', 'data-credit' ), true );
 		$html = wp_kses( wpautop( strip_shortcodes( $html ) ), $allowed, array( 'http', 'https' ) );
-
 
 		$processor = new \WP_HTML_Tag_Processor( $html );
 		while ( $processor->next_tag() ) {
@@ -197,6 +233,10 @@ final class Feed {
 		$url = self::url( get_permalink( $post ) );
 		$title = self::plain( $post->post_title );
 		if ( '' === $url || '' === $title ) { return null; }
+		if ( ! $config['allow_affiliate'] && has_block( 'core/block', $post ) ) {
+			$seen = array();
+			if ( self::pattern_commerce( parse_blocks( $post->post_content ), $seen ) ) { return null; }
+		}
 		list( $body, $affiliate ) = self::body( $post, $url );
 		$text = self::plain( $body );
 		if ( '' === $text || ( $affiliate && ! $config['allow_affiliate'] ) ) { return null; }

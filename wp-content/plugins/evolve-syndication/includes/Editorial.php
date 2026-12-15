@@ -66,6 +66,20 @@ final class Editorial {
 		return ! self::demo_content( $post->ID );
 	}
 
+	/** Skip posts whose own stored metadata already makes them ineligible. */
+	public static function candidate_filter( string $partner ): string {
+		global $wpdb;
+		$posts = $wpdb->posts;
+		$meta = $wpdb->postmeta;
+		$keys = implode( ',', array_fill( 0, count( self::DEMO_MARKERS ), '%s' ) );
+		return $wpdb->prepare(
+			" AND NOT EXISTS (SELECT 1 FROM $meta hold WHERE hold.post_id=$posts.ID
+			    AND ((hold.meta_key IN ($keys) AND hold.meta_value NOT IN ('','0'))
+			    OR (hold.meta_key=%s AND hold.meta_value='exclude')))",
+			...array_merge( self::DEMO_MARKERS, array( self::selection_key( $partner ) ) )
+		);
+	}
+
 	private static function has_demo_marker( int $id ): bool {
 		foreach ( self::DEMO_MARKERS as $marker ) {
 			if ( get_post_meta( $id, $marker, true ) ) { return true; }
@@ -134,8 +148,8 @@ final class Editorial {
 		foreach ( array_keys( Settings::PARTNERS ) as $key ) {
 			$index = self::selection_key( $key );
 			$selection = $value['partners'][ $key ]['selection'] ?? 'inherit';
-			if ( 'include' === $selection ) {
-				update_post_meta( $post_id, $index, 'include' );
+			if ( 'inherit' !== $selection ) {
+				update_post_meta( $post_id, $index, $selection );
 			} else {
 				delete_post_meta( $post_id, $index );
 			}

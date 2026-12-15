@@ -59,14 +59,26 @@ at_msc( $a, static function () use ( $id ) {
 	$post_id = msc_local_post_id( $id );
 	wp_update_post( array( 'ID' => $post_id, 'post_date' => '2020-03-02 08:30:00', 'post_date_gmt' => '2020-03-02 13:30:00',
 		'comment_status' => 'open', 'post_name' => 'local-show-permalink', 'edit_date' => true, 'page_template' => '' ), true );
+	global $wpdb;
+	$wpdb->update( $wpdb->posts, array( 'post_modified' => '2020-03-03 09:00:00', 'post_modified_gmt' => '2020-03-03 14:00:00' ), array( 'ID' => $post_id ) );
+	clean_post_cache( $post_id );
 	$before = get_post( $post_id, ARRAY_A );
 	$user = get_current_user_id();
 	wp_set_current_user( 0 );
 	try { Plugin::materializer()->sync( $id, get_current_blog_id() ); }
 	finally { wp_set_current_user( $user ); }
 	$after = get_post( $post_id, ARRAY_A );
+	check_msc( $before['post_modified_gmt'] === $after['post_modified_gmt'], 'A no-op synchronization preserves the native modification date.' );
 	$fields = array_fill_keys( array( 'post_date', 'post_date_gmt', 'post_author', 'comment_status', 'post_name' ), true );
 	check_msc( array_intersect_key( $before, $fields ) === array_intersect_key( $after, $fields ), 'Synchronization preserves native dates, author, comment settings, and permalink slug' );
+	$excerpt = 'Updated projection with a literal backslash: \\';
+	local_msc( get_current_blog_id(), $id, array( 'excerpt' => $excerpt ) );
+	$changed = get_post( $post_id );
+	check_msc( $excerpt === $changed->post_excerpt && $changed->post_modified_gmt > $after['post_modified_gmt'], 'A visible projection change updates the native modification date.' );
+	$wpdb->update( $wpdb->posts, array( 'post_modified' => $before['post_modified'], 'post_modified_gmt' => $before['post_modified_gmt'] ), array( 'ID' => $post_id ) );
+	clean_post_cache( $post_id );
+	Plugin::materializer()->sync( $id, get_current_blog_id() );
+	check_msc( $before['post_modified_gmt'] === get_post( $post_id )->post_modified_gmt, 'A replay preserves the date when a projected value contains a backslash.' );
 } );
 // Native WordPress editor update creates an override, never a global edit.
 at_msc( $b, static function () use ( $id ) { $post = msc_local_post_id( $id ); wp_update_post( array( 'ID' => $post, 'post_title' => 'Native local title' ) ); check_msc( 'Native local title' === msc_get_field( $id, 'title' ), 'Native post edit creates local override' ); } );
@@ -92,6 +104,38 @@ at_msc( $a, static function () {
 	check_msc( 'publish' === get_post_status( $post ) && 'publish' === Plugin::store()->mapping( (int) $record['id'] )['status'],
 		'WordPress cron publishes the scheduled catalog projection.' );
 } );
+foreach ( array( 'ordinary', 'archived', 'disabled' ) as $scenario ) {
+	at_msc( $a, static function () use ( $scenario ) {
+		global $wpdb;
+		$ordinary = 'ordinary' === $scenario;
+		$scheduled = gmdate( 'Y-m-d H:i:s', time() + 600 );
+		$post = wp_insert_post( array( 'post_type' => $ordinary ? 'post' : 'msc_show', 'post_status' => 'future',
+			'post_title' => ucfirst( $scenario ) . ' scheduled post fixture', 'post_date_gmt' => $scheduled,
+			'post_date' => get_date_from_gmt( $scheduled ) ), true );
+		if ( is_wp_error( $post ) ) { throw new RuntimeException( $post->get_error_message() ); }
+		check_msc( 'future' === get_post_status( $post ) && wp_next_scheduled( 'publish_future_post', array( $post ) ), "The $scenario fixture has a native publication schedule." );
+		if ( 'archived' === $scenario ) {
+			$record = Plugin::store()->by_post( $post );
+			Plugin::store()->update( (int) $record['id'], array(), (int) $record['version'], 'archived' );
+		}
+		$types = get_option( 'msc_types' );
+		if ( 'disabled' === $scenario ) { Schema::participate( get_current_blog_id(), array_diff( $types, array( 'msc_show' ) ) ); }
+		$due = gmdate( 'Y-m-d H:i:s', time() - 60 );
+		$wpdb->update( $wpdb->posts, array( 'post_date_gmt' => $due, 'post_date' => get_date_from_gmt( $due ) ), array( 'ID' => $post ) );
+		clean_post_cache( $post );
+		$published = false;
+		$watch = static function ( string $new_status, string $old_status, WP_Post $changed ) use ( $post, &$published ): void {
+			if ( 'publish' === $new_status && $post === $changed->ID ) { $published = true; }
+		};
+		add_action( 'transition_post_status', $watch, 10, 3 );
+		try { do_action( 'publish_future_post', $post ); }
+		finally {
+			remove_action( 'transition_post_status', $watch, 10 );
+			if ( 'disabled' === $scenario ) { Schema::participate( get_current_blog_id(), $types ); }
+		}
+		check_msc( $ordinary === $published && $ordinary === ( 'publish' === get_post_status( $post ) ), "The $scenario fixture follows its expected native publication behavior." );
+	} );
+}
 // Indexed relationship and release-date access.
 $episode = at_msc( $a, static fn() => Plugin::store()->create( 'msc_episode', array( 'title' => 'Pilot ' . $tag, 'parent_show' => $uuid, 'season_number' => 1, 'episode_number' => 1, 'release_date' => '2099-01-01', 'air_time' => '20:00', 'time_zone' => 'America/New_York' ) ) ); drain_msc();
 foreach ( $sites as $site ) { local_msc( $site, $id, array(), array(), 'publish' ); local_msc( $site, $episode['id'], array(), array(), 'publish' ); }
