@@ -16,6 +16,19 @@ final class MediaImport {
     }
     public static function import( string $url, string $title = '', string $source_page = '', string $credit = '', int $parent = 0 ): array {
         if ( ! self::allowed() ) { throw new SourceError( 'Image upload and shared-content editing permission are required.', 403 ); }
+        return self::download( $url, $title, $source_page, $credit, $parent );
+    }
+
+    /** Permit the scheduled product refresh to save only its verified indexed photo. */
+    public static function import_affiliate_photo( \WP_Post $item, string $url, string $title, string $source ): array {
+        if ( ! self::allowed() && ( ! doing_action( AffiliateLists::REFRESH ) || ! AffiliateLists::available_item( $item )
+            || $url !== AmazonCatalog::indexed_photo_for_save( AffiliateLists::product( $item->ID ) ) ) ) {
+            throw new SourceError( 'Only the scheduled product refresh or an editor may save this photo.', 403 );
+        }
+        return self::download( $url, $title, $source, '', $item->ID );
+    }
+
+    private static function download( string $url, string $title, string $source_page, string $credit, int $parent ): array {
         $url = self::url( trim( $url ) ); $source_page = trim( $source_page ); if ( $source_page ) { $source_page = self::url( $source_page, false ); }
         $title = mb_substr( sanitize_text_field( $title ), 0, 200 ); $credit = mb_substr( sanitize_text_field( $credit ), 0, 500 );
         require_once ABSPATH . 'wp-admin/includes/file.php'; require_once ABSPATH . 'wp-admin/includes/media.php'; require_once ABSPATH . 'wp-admin/includes/image.php';

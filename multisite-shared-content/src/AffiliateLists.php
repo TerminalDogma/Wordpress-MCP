@@ -16,7 +16,7 @@ final class AffiliateLists {
 	private const PRODUCT = '_msc_amazon_item_ref';
 	private const IMPORTED_PHOTO = '_msc_affiliate_imported_photo';
 	private const EDITORIAL = '_msc_affiliate_editorial';
-	private const REFRESH = 'msc_refresh_affiliate_item';
+	public const REFRESH = 'msc_refresh_affiliate_item';
 
 	/** One entry per active the_content filter, including nested renders. */
 	private static array $content_renders = array();
@@ -183,7 +183,7 @@ final class AffiliateLists {
 				$url = AmazonCatalog::indexed_photo_for_save( $ref );
 				if ( ! $url ) { return true; }
 				$source = 'https://www.' . $ref['market'] . '/dp/' . $ref['asin'];
-				$media = MediaImport::import( $url, self::title( $post ), $source, '', $post->ID );
+				$media = MediaImport::import_affiliate_photo( $post, $url, self::title( $post ), $source );
 				$id = $media['attachment_id'];
 				update_post_meta( $id, self::IMPORTED_PHOTO, $identity );
 

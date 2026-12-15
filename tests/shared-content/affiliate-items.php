@@ -213,6 +213,16 @@ delete_site_transient( $image_results_key );
 affiliate_check( AmazonCatalog::can_refresh( $partial_ref ) && AmazonCatalog::refresh_product( $partial_ref )
 	&& str_contains( AmazonCatalog::product_data( $partial_ref )['image'] ?? '', 'google-fixture.jpg' ), 'Older saved products can recover an expired photo without a saved provider flag.' );
 
+$recover = wp_insert_post( array( 'post_type' => AffiliateLists::ITEM, 'post_title' => 'Recovered indexed headphones', 'post_status' => 'publish' ) );
+affiliate_check( AffiliateLists::save_product( get_post( $recover ), $partial_ref ), 'An older item can be configured for indexed refresh.' );
+delete_transient( $indexed_key );
+wp_set_current_user( 0 );
+try { do_action( AffiliateLists::REFRESH, $recover ); }
+finally { wp_set_current_user( $editor ); }
+$recovered_photo = (int) get_post_thumbnail_id( $recover );
+affiliate_check( $recovered_photo > 0 && $recover === wp_get_post_parent_id( $recovered_photo )
+	&& is_readable( get_attached_file( $recovered_photo ) ), 'The scheduled refresh persists the recovered image without an editor session.' );
+
 wp_set_current_user( $admin );
 $story = wp_insert_post( array( 'post_title' => 'Affiliate shortcode fixture', 'post_content' => $shortcode, 'post_status' => 'publish' ) );
 $items_block = '<!-- wp:' . AffiliateLists::BLOCK . ' /-->';

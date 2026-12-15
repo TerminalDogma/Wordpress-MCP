@@ -72,7 +72,10 @@ final class EntityCatalog {
             if ( ! in_array( $field['type'], array( 'relationship', 'relationship_list' ), true ) ) { continue; }
             if ( 'msc_person' === ( $field['target'] ?? '' ) ) {
                 $people = Presentation::people( $record, $key );
-                if ( $people ) { $rows[ $key ] = array( 'label' => $field['label'] ?? ucwords( $key ), 'items' => $people ); }
+                if ( $people ) {
+                    $items = array_map( static fn( $person ) => array_intersect_key( $person, array_flip( array( 'title', 'url', 'uuid' ) ) ), $people );
+                    $rows[ $key ] = array( 'label' => $field['label'] ?? ucwords( $key ), 'items' => $items );
+                }
                 continue;
             }
             $items = array(); $seen = array();

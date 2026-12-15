@@ -71,6 +71,27 @@ at_msc( $a, static function () use ( $id ) {
 // Native WordPress editor update creates an override, never a global edit.
 at_msc( $b, static function () use ( $id ) { $post = msc_local_post_id( $id ); wp_update_post( array( 'ID' => $post, 'post_title' => 'Native local title' ) ); check_msc( 'Native local title' === msc_get_field( $id, 'title' ), 'Native post edit creates local override' ); } );
 check_msc( 'Integration Show ' . $tag === msc_get_global( $id, 'title' ), 'Native local editing does not change global title' );
+at_msc( $a, static function () {
+	global $wpdb;
+	$post = wp_insert_post( array( 'post_type' => 'msc_show', 'post_status' => 'pending', 'post_title' => 'Native pending catalog fixture' ), true );
+	if ( is_wp_error( $post ) ) { throw new RuntimeException( $post->get_error_message() ); }
+	$record = Plugin::store()->by_post( $post );
+	check_msc( $record && 'pending' === Plugin::store()->mapping( (int) $record['id'] )['status'], 'Native catalog records can enter pending review.' );
+	$when = gmdate( 'Y-m-d H:i:s', time() + 600 );
+	$updated = wp_update_post( array( 'ID' => $post, 'post_status' => 'future', 'post_date_gmt' => $when,
+		'post_date' => get_date_from_gmt( $when ), 'edit_date' => true ), true );
+	check_msc( ! is_wp_error( $updated ) && 'future' === get_post_status( $post ) && 'future' === Plugin::store()->mapping( (int) $record['id'] )['status'],
+		'Native scheduling retains the post date and publication state.' );
+	$when = gmdate( 'Y-m-d H:i:s', time() - 60 );
+	$wpdb->update( $wpdb->posts, array( 'post_date_gmt' => $when, 'post_date' => get_date_from_gmt( $when ) ), array( 'ID' => $post ) );
+	clean_post_cache( $post );
+	$admin = get_current_user_id();
+	wp_set_current_user( 0 );
+	try { do_action( 'publish_future_post', $post ); }
+	finally { wp_set_current_user( $admin ); }
+	check_msc( 'publish' === get_post_status( $post ) && 'publish' === Plugin::store()->mapping( (int) $record['id'] )['status'],
+		'WordPress cron publishes the scheduled catalog projection.' );
+} );
 // Indexed relationship and release-date access.
 $episode = at_msc( $a, static fn() => Plugin::store()->create( 'msc_episode', array( 'title' => 'Pilot ' . $tag, 'parent_show' => $uuid, 'season_number' => 1, 'episode_number' => 1, 'release_date' => '2099-01-01', 'air_time' => '20:00', 'time_zone' => 'America/New_York' ) ) ); drain_msc();
 foreach ( $sites as $site ) { local_msc( $site, $id, array(), array(), 'publish' ); local_msc( $site, $episode['id'], array(), array(), 'publish' ); }
