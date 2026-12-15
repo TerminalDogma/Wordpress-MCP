@@ -5,13 +5,13 @@ namespace Evolve\Crossposts;
 final class Article {
 	private const MAX_IMAGE_BYTES = 25 * MB_IN_BYTES;
 
-	public static function unlink( string $content, array &$notes = array() ): string {
-		return serialize_blocks( self::portable_blocks( parse_blocks( $content ), array(), $notes ) );
+	public static function unlink( string $content, array &$notes = array(), int $post_id = 0 ): string {
+		return serialize_blocks( self::portable_blocks( parse_blocks( $content ), array(), $notes, $post_id ) );
 	}
 
-	private static function portable_blocks( array $blocks, array $patterns, array &$notes ): array {
+	private static function portable_blocks( array $blocks, array $patterns, array &$notes, int $post_id, array $overrides = array() ): array {
 		foreach ( $blocks as &$block ) {
-			$block = self::unlink_block( $block, $patterns, $notes );
+			$block = self::unlink_block( $block, $patterns, $notes, $post_id, $overrides );
 		}
 		unset( $block );
 		return $blocks;
@@ -24,14 +24,33 @@ final class Article {
 		);
 	}
 
-	private static function unlink_block( array $block, array $patterns, array &$notes ): array {
+	/** Match the two override attribute formats supported by WordPress's synced patterns. */
+	private static function override_values( array $attributes ): array {
+		$values = (array) ( $attributes['content'] ?? $attributes['overrides'] ?? array() );
+		foreach ( $values as &$value ) {
+			if ( is_array( $value['values'] ?? null ) && ! array_is_list( $value['values'] ) ) {
+				$value = $value['values'];
+			}
+		}
+		unset( $value );
+		return $values;
+	}
+
+	private static function static_markup( string $html ): array {
+		return array( 'blockName' => null, 'attrs' => array(), 'innerBlocks' => array(), 'innerHTML' => $html, 'innerContent' => array( $html ) );
+	}
+
+	private static function unlink_block( array $block, array $patterns, array &$notes, int $post_id, array $overrides ): array {
 		$name = $block['blockName'];
 		if ( 'core/block' === $name ) {
 			$ref = absint( $block['attrs']['ref'] ?? 0 );
 			$pattern = $ref ? get_post( $ref ) : null;
 			if ( $pattern && 'wp_block' === $pattern->post_type && 'publish' === $pattern->post_status && ! $pattern->post_password
 				&& count( $patterns ) < 15 && ! in_array( $ref, $patterns, true ) ) {
-				return self::group( self::portable_blocks( parse_blocks( $pattern->post_content ), array_merge( $patterns, array( $ref ) ), $notes ) );
+				return self::group( self::portable_blocks(
+					parse_blocks( $pattern->post_content ), array_merge( $patterns, array( $ref ) ), $notes,
+					$post_id, self::override_values( $block['attrs'] )
+				) );
 			}
 			$notes['pattern'] = 'A synced pattern could not be included. Check the source article.';
 			return self::group( array() );
@@ -39,6 +58,17 @@ final class Article {
 		if ( in_array( $name, array( 'msc/affiliate-items', 'msc/coverage-timeline' ), true ) ) {
 			$notes['local_block'] = 'A site-specific block was omitted. Add a local replacement if needed.';
 			return self::group( array() );
+		}
+		$metadata = $block['attrs']['metadata'] ?? array();
+		$override = $overrides[ $metadata['name'] ?? '' ] ?? array();
+		if ( $override && in_array( 'core/pattern-overrides', array_column( (array) ( $metadata['bindings'] ?? array() ), 'source' ), true ) ) {
+			if ( in_array( $name, array( 'core/paragraph', 'core/heading', 'core/button', 'core/image' ), true ) && empty( $block['innerBlocks'] ) ) {
+				// Render the supported override while the source context is still available.
+				$instance = new \WP_Block( $block, array( 'pattern/overrides' => $overrides ) );
+				$block = self::static_markup( wp_kses_post( $instance->render( array( 'dynamic' => false ) ) ) );
+			} else {
+				$notes['override'] = 'Check the source article’s synced pattern overrides before publishing this copy.';
+			}
 		}
 		// Providers may need fallback markup to reconstruct an embed on the destination site.
 		if ( 'core/embed' === $name || 'core/code' === $name ) { return $block; }
@@ -48,7 +78,7 @@ final class Article {
 			return array( 'blockName' => 'core/paragraph', 'attrs' => array(), 'innerBlocks' => array(),
 				'innerHTML' => $markup, 'innerContent' => array( $markup ) );
 		}
-		$block['innerBlocks'] = self::portable_blocks( $block['innerBlocks'], $patterns, $notes );
+		$block['innerBlocks'] = self::portable_blocks( $block['innerBlocks'], $patterns, $notes, $post_id, $overrides );
 		if ( 'core/buttons' === $name ) {
 			// Preserve button text in an editable group after removing the buttons' links.
 			$block['blockName'] = 'core/group';
@@ -72,20 +102,40 @@ final class Article {
 						? esc_html( $item->post_title ) : '';
 				}, $part ) ?? '';
 			}
+			if ( str_contains( $part, '[gallery' ) ) {
+				$part = shortcode_unautop( $part );
+				$part = preg_replace_callback( '/' . get_shortcode_regex( array( 'gallery' ) ) . '/s', static function ( array $match ) use ( &$notes, $post_id ): string {
+					if ( '[' === $match[1] && ']' === $match[6] ) { return $match[0]; }
+					$attributes = shortcode_parse_atts( $match[3] );
+					$attributes['id'] = absint( $attributes['id'] ?? $post_id );
+					$attributes['link'] = 'none';
+					if ( $attributes['id'] || ! empty( $attributes['ids'] ) || ! empty( $attributes['include'] ) ) {
+						$gallery = wp_kses_post( gallery_shortcode( $attributes ) );
+						if ( $gallery ) { return self::portable_image_markup( $gallery ); }
+					}
+					$notes['gallery'] = 'A gallery could not be copied. Check its images on the source article.';
+					return '';
+				}, $part ) ?? '';
+			}
 			$part = preg_replace( '~</?a(?=[\s/>])(?:[^>"\x27]+|"[^"]*"|\x27[^\x27]*\x27)*>~i', '', $part ) ?? $part;
 			if ( 'core/image' === $name ) {
-				$html = new \WP_HTML_Tag_Processor( $part );
-				if ( $html->next_tag( 'IMG' ) ) {
-					$classes = preg_split( '/\s+/', (string) $html->get_attribute( 'class' ) ) ?: array();
-					foreach ( $classes as $class ) {
-						if ( preg_match( '/^wp-image-\d+$/D', $class ) ) { $html->remove_class( $class ); }
-					}
-					$part = $html->get_updated_html();
-				}
+				$part = self::portable_image_markup( $part );
 			}
 		}
 		unset( $part );
 		return $block;
+	}
+
+	/** Remove source-site attachment classes so WordPress cannot resolve them locally. */
+	private static function portable_image_markup( string $markup ): string {
+		$html = new \WP_HTML_Tag_Processor( $markup );
+		while ( $html->next_tag( 'IMG' ) ) {
+			$classes = preg_split( '/\s+/', (string) $html->get_attribute( 'class' ) ) ?: array();
+			foreach ( $classes as $class ) {
+				if ( preg_match( '/^wp-image-\d+$/D', $class ) ) { $html->remove_class( $class ); }
+			}
+		}
+		return $html->get_updated_html();
 	}
 
 	/** Get the local file or stage a bounded download of an offloaded attachment. */

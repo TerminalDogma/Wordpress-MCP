@@ -1,13 +1,23 @@
 <?php
-use MSC\{CatalogArchive,GamePolicy,NetworkSites,Plugin,Schema};
+use MSC\{CatalogArchive,CatalogIndex,Database,GamePolicy,NetworkSites,Plugin,Queue,Schema};
 if ( ! defined( 'WP_CLI' ) || 'local' !== wp_get_environment_type() ) { throw new RuntimeException( 'Disposable local network required.' ); }
 $GLOBALS['ar_checks'] = 0;
 function ar_check( $ok, string $message ): void { if ( ! $ok ) { throw new RuntimeException( 'FAIL: ' . $message ); } ++$GLOBALS['ar_checks']; WP_CLI::log( 'PASS: ' . $message ); }
+function ar_drain(): void {
+    for ( $i = 0; $i < 100 && Queue::status()['pending']; ++$i ) {
+        $result = Queue::run( 1000 );
+        if ( $result['errors'] || ! $result['processed'] ) { throw new RuntimeException( 'Catalog queue did not complete.' ); }
+    }
+    if ( array_sum( Queue::status() ) ) { throw new RuntimeException( 'Catalog queue did not drain.' ); }
+}
 $saved = array(); foreach ( get_sites( array( 'number' => 0 ) ) as $site ) { $saved[ $site->blog_id ] = array( 'types' => get_blog_option( $site->blog_id, 'msc_types', array() ), 'policy' => GamePolicy::mode( (int) $site->blog_id ), 'children' => get_blog_option( $site->blog_id, 'msc_episodes_as_children', false ) ); }
 define( 'MSC_ARCHIVE_FIXTURE_INCLUDE', true ); require __DIR__ . '/archive-fixtures.php';
 try {
     ar_at( $sites['a'], static function () use ( $fixture ) {
-        extract( $fixture ); $model = CatalogArchive::build( array( 'msc_movie' ), array( 'catalog_q' => $prefix, 'catalog_sort' => 'title_asc' ) );
+        extract( $fixture );
+        $editorial = array( 'release_history' => array( array( 'date' => '2091-06-15', 'label' => 'Theatrical release', 'region' => 'US' ) ) );
+        ar_check( '2091-06-15' === CatalogArchive::release_date( 'msc_movie', $editorial, 'release_date' ), 'Movie catalog dates use the editorial U.S. theatrical date when the flat field is empty' );
+        $model = CatalogArchive::build( array( 'msc_movie' ), array( 'catalog_q' => $prefix, 'catalog_sort' => 'title_asc' ) );
         ar_check( 21 === count( $model['records'] ) && $movies[0]['uuid'] === $model['records'][0]['uuid'], 'Title search and stable A–Z sorting return only the 21 public matching Movies' );
         $first = CatalogArchive::build( array( 'msc_movie' ), array( 'catalog_q' => $prefix, 'catalog_sort' => 'title_asc' ), null, 1 );
         $second = CatalogArchive::build( array( 'msc_movie' ), array( 'catalog_q' => $prefix, 'catalog_sort' => 'title_asc' ), null, 2 );
@@ -54,5 +64,64 @@ try {
         ar_check( 200 === $request( '/wp/v2/msc_game/' . $id, array( 'context' => 'edit' ) )->get_status(), 'Authorized native REST edit context still reads the projection' );
     } );
     foreach ( $entities as $type => $entity ) { ar_at( in_array( $type, array( 'msc_developer', 'msc_publisher', 'msc_console' ), true ) ? $sites['c'] : $sites['a'], static function () use ( $type, $prefix ) { $model = CatalogArchive::build( array( $type ), array( 'catalog_q' => $prefix ) ); ar_check( 1 === count( $model['records'] ) && in_array( $model['spec']['layout'], array( 'directory', 'hardware' ), true ), 'Entity catalogs have an appropriate directory or hardware model' ); } ); }
+
+    ar_at( $sites['a'], static function () use ( $sites, $prefix ) {
+        global $wpdb;
+        $genre = $prefix . ' Editorial Date';
+        $date = '2098-06-15';
+        $movie = ar_create( $sites['a'], 'msc_movie', array(
+            'title' => $genre, 'genres' => array( $genre ), 'release_date' => '2097-12-01',
+            'release_history' => array(
+                array( 'date' => '2097-11-01', 'label' => 'Festival premiere', 'region' => 'US' ),
+                array( 'date' => '2097-12-01', 'label' => 'Theatrical release', 'region' => 'UK' ),
+                array( 'date' => $date, 'label' => 'Theatrical release', 'region' => 'US' ),
+            ),
+        ) );
+        $term = get_term_by( 'name', $genre, 'msc_genre' );
+        $types = array( 'msc_movie' );
+        $input = array( 'catalog_year' => '2098' );
+        $where = array( 'record_id' => $movie['id'], 'site_id' => $sites['a'] );
+        $wpdb->update( Database::table( 'lookup' ), array( 'text_value' => 'all:a' ), $where + array( 'field' => 'catalog:scope' ) );
+        $wpdb->update( Database::table( 'lookup' ), array( 'text_value' => '2097-12-01' ), $where + array( 'field' => 'catalog:date' ) );
+        update_option( 'msc_catalog_index_version', 1 );
+        $legacy = CatalogArchive::build( $types, $input, $term );
+        ar_check( null === CatalogIndex::page( $types, $legacy['spec'], $legacy['filters'], $term, 1 ), 'The old index falls back to the current editorial date during the upgrade' );
+        CatalogIndex::upgrade();
+        ar_drain();
+        $indexed = CatalogIndex::page( $types, $legacy['spec'], $legacy['filters'], $term, 1 );
+        foreach ( array( 'legacy' => $legacy, 'rebuilt index' => $indexed ) as $source => $model ) {
+            ar_check( $model && array( $movie['uuid'] ) === array_column( $model['records'], 'uuid' )
+                && $date === $model['records'][0]['catalog_date'] && $date === $model['next']['catalog_date']
+                && $movie['uuid'] === $model['next']['uuid'], "The $source uses the U.S. theatrical date for year filtering, cards, and the spotlight" );
+        }
+    } );
+
+    $old_name = $prefix . ' Sony Console';
+    $new_name = $prefix . ' Renamed Sony Console';
+    $console = ar_create( $sites['c'], 'msc_console', array( 'title' => $old_name, 'platform_id' => 167 ) );
+    ar_publish( $console['uuid'], $sites['d'] );
+    $linked_game = ar_create( $sites['c'], 'msc_game', array( 'title' => $prefix . ' Linked Game', 'console_records' => array( $console['uuid'] ) ) );
+    ar_publish( $linked_game['uuid'], $sites['d'] );
+    ar_drain();
+    $game_matches = static function ( int $site, string $platform ) use ( $linked_game ): array {
+        return ar_at( $site, static function () use ( $platform, $linked_game ) {
+            $types = array( 'msc_game' );
+            $model = CatalogArchive::build( $types, array( 'catalog_q' => $linked_game['data']['title'], 'catalog_platform' => $platform ) );
+            $indexed = CatalogIndex::page( $types, $model['spec'], $model['filters'], null, 1 );
+            if ( null === $indexed ) { throw new RuntimeException( 'Game lookup should use rebuilt index rows.' ); }
+            return array_column( $indexed['records'], 'uuid' );
+        } );
+    };
+    foreach ( array( $sites['c'], $sites['d'] ) as $site ) {
+        ar_check( array( $linked_game['uuid'] ) === $game_matches( $site, $old_name ), 'The existing game is indexed by its linked console name' );
+    }
+    $updated = ar_at( $sites['c'], static fn() => Plugin::store()->update( $console['id'], array( 'title' => $new_name ), (int) $console['version'] ) );
+    ar_drain();
+    foreach ( array( $sites['c'], $sites['d'] ) as $site ) {
+        ar_check( array( $linked_game['uuid'] ) === $game_matches( $site, $new_name ) && ! $game_matches( $site, $old_name ), 'Renaming a console refreshes its linked game lookup on each participating site' );
+    }
+    ar_at( $sites['c'], static fn() => Plugin::store()->update( $console['id'], array( 'platform_id' => 6 ), (int) $updated['version'] ) );
+    ar_drain();
+    ar_check( array( $linked_game['uuid'] ) === $game_matches( $sites['c'], $new_name ) && ! $game_matches( $sites['d'], $new_name ), 'Changing the linked console to a PC platform removes the game from the Sony-only lookup' );
 } finally { wp_set_current_user( 1 ); NetworkSites::apply( $saved ); }
 WP_CLI::success( $GLOBALS['ar_checks'] . ' archive filtering, privacy, projection and excerpt-preservation checks passed.' );
