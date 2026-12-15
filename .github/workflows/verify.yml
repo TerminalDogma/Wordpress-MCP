@@ -1,6 +1,8 @@
 name: Verify WordPress and ACF
 on:
   push:
+    branches-ignore:
+      - 'codex/draft/**'
   pull_request:
   workflow_dispatch:
 permissions:

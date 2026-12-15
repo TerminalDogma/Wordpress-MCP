@@ -257,6 +257,8 @@ Add project PHP code under `wp-content/mu-plugins/`; it is mounted read-only int
 
 ## Versions and verification
 
+Pushes to `codex/draft/` branches skip automatic GitHub Actions runs while changes are in progress. When a change is ready for review, use a pull request, push the finished change to a regular branch, or select **Run workflow** in GitHub Actions. Pushes to `main` continue to run the applicable checks.
+
 The WordPress/PHP 8.3, WP-CLI, and MariaDB 11.4 images are pinned by digest in `Dockerfile` and `compose.yaml`. ACF 6.8.10 is pinned to upstream commit `fa4ceb7b2773ac520d9b3c36d7271853bccd7a8f`, and its archive checksum is verified during the build. The image includes WP-CLI and the ACF package, so setup does not need to download plugins at runtime.
 
 `bin/verify.sh` checks the installed database, ACF activation, and a real ACF field write/read. It removes its temporary draft page afterward. GitHub Actions checks fresh single-site and multisite installations, conversion with existing content, ACF on every test site, authenticated dashboards, subsite asset routing, repeat setup, and availability of both amd64 and arm64 image manifests.

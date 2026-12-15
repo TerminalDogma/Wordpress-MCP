@@ -1,6 +1,8 @@
 name: Evolve Syndication plugin
 on:
   push:
+    branches-ignore:
+      - 'codex/draft/**'
     paths:
       - wp-content/plugins/evolve-syndication/**
       - tests/shared-content/syndication*

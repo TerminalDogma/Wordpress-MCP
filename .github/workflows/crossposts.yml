@@ -1,6 +1,8 @@
 name: Evolve Crossposts plugin
 on:
   push:
+    branches-ignore:
+      - 'codex/draft/**'
     paths:
       - wp-content/plugins/evolve-crossposts/**
       - tests/shared-content/crossposts*
