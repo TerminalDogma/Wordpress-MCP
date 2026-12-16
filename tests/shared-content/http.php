@@ -36,6 +36,27 @@ try {
 	$json = json_decode( $body, true );
 	if ( 200 !== $code || ( $json['uuid'] ?? '' ) !== $r['uuid'] || isset( $json['global'] ) ) { throw new RuntimeException( 'Public HTTP REST smoke failed: status ' . $code ); }
 	WP_CLI::log( 'PASS: HTTP REST returns published effective data without global internals' );
+	$withdraw = \MSC\Plugin::store()->create( 'msc_show', array( 'title' => 'Withdrawn audit fixture ' . wp_generate_uuid4(), 'content' => '<p>Editorial withdrawal test.</p>' ) );
+	\MSC\Plugin::materializer()->sync( (int) $withdraw['id'], 2 );
+	$map = \MSC\Plugin::store()->mapping( (int) $withdraw['id'] );
+	\MSC\Plugin::store()->local( $withdraw['id'], array(), array(), (int) $map['local_version'], 'publish' );
+	$native_id = (int) $map['post_id'];
+	$path = wp_parse_url( get_permalink( $native_id ), PHP_URL_PATH );
+	$feed = new ReflectionMethod( \Evolve\Syndication\Feed::class, 'candidates' );
+	$feed_args = array( 'post_type' => 'msc_show', 'post_status' => 'publish', 'post__in' => array( $native_id ), 'posts_per_page' => 5 );
+	$before_feed = iterator_to_array( $feed->invoke( null, $feed_args, 'post_modified', 'aol', true ) );
+	[$before_page] = http_msc( $path );
+	[$before_rest] = http_msc( '/site-a/?rest_route=/wp/v2/msc_show/' . $native_id );
+	\MSC\Plugin::store()->update( (int) $withdraw['id'], array(), (int) $withdraw['version'], 'archived' );
+	[$after_page] = http_msc( $path );
+	[$after_rest] = http_msc( '/site-a/?rest_route=/wp/v2/msc_show/' . $native_id );
+	[$collection_code, , $collection_body] = http_msc( '/site-a/?rest_route=/wp/v2/msc_show&include=' . $native_id );
+	$after_feed = iterator_to_array( $feed->invoke( null, $feed_args, 'post_modified', 'aol', true ) );
+	if ( array( 200, 200, 404, 404, 200 ) !== array( $before_page, $before_rest, $after_page, $after_rest, $collection_code )
+		|| array() !== json_decode( $collection_body, true ) ) { throw new RuntimeException( 'Native public reads did not track the editorial withdrawal.' ); }
+	WP_CLI::log( 'PASS: Archiving immediately withdraws the native page, REST item, and REST collection entry' );
+	if ( array( $native_id ) !== array_column( $before_feed, 'ID' ) || $after_feed ) { throw new RuntimeException( 'Syndication candidates did not track the editorial withdrawal.' ); }
+	WP_CLI::log( 'PASS: Syndication excludes archived shared records before applying the candidate limit' );
 	[$code,,$body] = http_msc( '/site-a/?rest_route=/msc/v1/records&type%5B%5D=msc_show' );
 	if ( 400 !== $code || 'rest_invalid_param' !== ( json_decode( $body, true )['code'] ?? '' ) ) { throw new RuntimeException( 'HTTP REST listing must reject a non-scalar record type.' ); }
 	WP_CLI::log( 'PASS: HTTP REST rejects incorrectly typed list parameters with a JSON error' );
@@ -96,5 +117,5 @@ try {
 	}
 	WP_CLI::log( 'PASS: Bulk publication returns only new result rows when requested and still supports the full history' );
 	WP_Session_Tokens::get_instance( 1 )->destroy( $token ); unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
-	WP_CLI::success( '12 HTTP smoke checks passed.' );
+	WP_CLI::success( '14 HTTP smoke checks passed.' );
 } finally { restore_current_blog(); }

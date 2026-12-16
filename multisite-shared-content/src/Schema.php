@@ -158,6 +158,35 @@ final class Schema {
 		} );
 	}
 	public static function register_type( string $name, callable $sanitize ): void { self::$types[ $name ] = $sanitize; }
+	private static function indexed_fields( array $schema ): array {
+		return array_keys( array_filter( $schema['fields'], static fn( $field ) => ! empty( $field['indexed'] ) ) );
+	}
+	private static function queue_indexes( array $types ): void {
+		if ( ! $types ) { return; }
+		$sites = get_sites( array( 'network_id' => get_current_network_id(), 'fields' => 'ids', 'number' => 0, 'archived' => 0, 'spam' => 0, 'deleted' => 0 ) );
+		foreach ( $types as $type ) {
+			Queue::seed( 0, $type );
+			foreach ( $sites as $site ) {
+				if ( self::enabled( $type, (int) $site ) ) { Queue::seed( (int) $site, $type ); }
+			}
+		}
+	}
+
+	public static function upgrade_indexes(): void {
+		$network = get_current_network_id();
+		if ( get_network_option( $network, 'msc_field_indexes_version' ) ) { return; }
+		Database::lock( 'schema-index-upgrade', static function () use ( $network ) {
+			wp_cache_delete( $network . ':msc_field_indexes_version', 'site-options' );
+			wp_cache_delete( $network . ':notoptions', 'site-options' );
+			if ( get_network_option( $network, 'msc_field_indexes_version' ) ) { return; }
+			Database::transaction( static function () use ( $network ) {
+				$types = array_keys( array_filter( self::all(), array( self::class, 'indexed_fields' ) ) );
+				self::queue_indexes( array_unique( array_merge( $types, array( 'msc_game', 'msc_console' ) ) ) );
+				if ( ! update_network_option( $network, 'msc_field_indexes_version', 1 ) ) { throw new \RuntimeException( 'Could not save the index upgrade version.' ); }
+			} );
+		} );
+	}
+
 	public static function save( array $schemas ): void {
 		if ( ! current_user_can( 'manage_network_options' ) && ! current_user_can( 'msc_manage_schemas' ) ) { throw new \RuntimeException( 'Schema permission denied.' ); }
 		if ( count( $schemas ) > 50 ) { throw new \InvalidArgumentException( 'Maximum 50 types.' ); }
@@ -183,8 +212,12 @@ final class Schema {
 		unset( $schema );
 		// Removing populated types/fields needs a deliberate migration, never a silent drop.
 		global $wpdb;
+		$rebuild = array();
 		foreach ( self::all() as $name => $previous ) {
 			if ( isset( $schemas[ $name ] ) ) {
+				$before = self::indexed_fields( $previous );
+				$after = self::indexed_fields( $schemas[ $name ] );
+				if ( array_diff( $before, $after ) || array_diff( $after, $before ) ) { $rebuild[] = $name; }
 				foreach ( $previous['fields'] as $key => $old_field ) {
 					$new_field = $schemas[ $name ]['fields'][ $key ] ?? null;
 					if ( $new_field && ( $new_field['type'] !== $old_field['type'] || ( $new_field['property'] ?? null ) !== ( $old_field['property'] ?? null ) || ( $new_field['override'] ?? true ) !== ( $old_field['override'] ?? true ) ) ) {
@@ -198,7 +231,13 @@ final class Schema {
 				}
 			}
 		}
-		update_network_option( get_current_network_id(), 'msc_schemas', $schemas );
+		Database::transaction( static function () use ( $schemas, $rebuild ) {
+			$network = get_current_network_id();
+			self::queue_indexes( $rebuild );
+			if ( ! update_network_option( $network, 'msc_schemas', $schemas ) && get_network_option( $network, 'msc_schemas' ) !== $schemas ) {
+				throw new \RuntimeException( 'Could not save the schemas.' );
+			}
+		} );
 	}
 	public static function field_types(): array {
 		return array_merge( array( 'text', 'richtext', 'slug', 'number', 'integer', 'boolean', 'date', 'time', 'timezone', 'select', 'multiselect', 'url', 'media', 'media_list', 'relationship', 'relationship_list', 'json' ), array_keys( self::$types ) );

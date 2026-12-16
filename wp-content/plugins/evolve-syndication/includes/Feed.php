@@ -113,7 +113,8 @@ final class Feed {
 
 		$rows = array();
 		$seen = array();
-		foreach ( self::candidates( $args, $cursor ? 'post_date' : 'post_modified', $partner ) as $post ) {
+		$selections_indexed = Editorial::upgrade_selections();
+		foreach ( self::candidates( $args, $cursor ? 'post_date' : 'post_modified', $partner, $selections_indexed ) as $post ) {
 			if ( ! Editorial::eligible( $post, $partner, $config ) ) { continue; }
 			$row = self::article( $post, $partner, $config );
 			if ( ! $row || isset( $seen[ $row['guid'] ] ) || isset( $seen[ $row['url'] ] ) ) { continue; }
@@ -125,15 +126,18 @@ final class Feed {
 	}
 
 	/** Page through candidates in the same stable order used by the feed. */
-	private static function candidates( array $args, string $column, string $partner ): \Generator {
+	private static function candidates( array $args, string $column, string $partner, bool $selections_indexed ): \Generator {
 		global $wpdb;
 		$query = new \WP_Query();
 		$after = null;
 		$remaining = self::MAX_CANDIDATES;
 		$batch_size = $args['posts_per_page'];
+		// Visibility can change before WordPress invalidates the native post query cache.
+		$args['cache_results'] = false;
 		$eligibility = Editorial::candidate_filter( $partner );
 		$where = static function ( string $sql, \WP_Query $active ) use ( $query, &$after, $column, $wpdb, $eligibility, $partner ): string {
 			if ( $active !== $query ) { return $sql; }
+			$sql = apply_filters( 'evolve_syndication_candidates_where', $sql );
 			$sql .= $eligibility . " AND {$wpdb->posts}.post_content<>''";
 			if ( in_array( $partner, array( 'yahoo', 'smartnews' ), true ) ) {
 				$sql .= " AND EXISTS (SELECT 1 FROM {$wpdb->postmeta} photo WHERE photo.post_id={$wpdb->posts}.ID
@@ -146,14 +150,19 @@ final class Feed {
 			);
 		};
 		do {
-			$args['posts_per_page'] = min( $batch_size, $remaining );
+			$args['posts_per_page'] = $selections_indexed ? min( $batch_size, $remaining ) : $batch_size;
 			add_filter( 'posts_where', $where, 10, 2 );
 			try { $posts = $query->query( $args ); }
 			finally { remove_filter( 'posts_where', $where, 10 ); }
-			foreach ( $posts as $post ) { yield $post; }
+			update_meta_cache( 'post', wp_list_pluck( $posts, 'ID' ) );
+			foreach ( $posts as $post ) {
+				if ( ! $selections_indexed && 'exclude' === Editorial::selection( $post->ID, $partner ) ) { continue; }
+				--$remaining;
+				yield $post;
+				if ( ! $remaining ) { return; }
+			}
 			$after = end( $posts );
 			$count = count( $posts );
-			$remaining -= $count;
 		} while ( $remaining > 0 && $count === $args['posts_per_page'] );
 	}
 

@@ -41,7 +41,11 @@ final class Queue {
 		}
 		if ( 'seed' === $j['kind'] ) {
 			$ids = $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM ' . Database::table( 'records' ) . ' WHERE type=%s AND id>%d ORDER BY id LIMIT 100', $j['type'], $j['scan_after'] ) );
-			foreach ( $ids as $id ) { self::sync( (int) $id, (int) $j['site_id'] ); }
+			Database::check( '' === $wpdb->last_error );
+			foreach ( $ids as $id ) {
+				if ( (int) $j['site_id'] ) { self::sync( (int) $id, (int) $j['site_id'] ); }
+				else { Plugin::store()->reindex_global( (int) $id ); }
+			}
 			return count( $ids ) === 100 ? (int) end( $ids ) : null;
 		}
 		throw new \RuntimeException( 'Unknown job kind.' );

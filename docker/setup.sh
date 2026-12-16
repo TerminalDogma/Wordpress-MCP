@@ -7,6 +7,20 @@ case "$mode" in
     *) echo 'Setup mode must be single or multisite.' >&2; exit 2 ;;
 esac
 wp_cli() { wp --url="$WORDPRESS_URL" "$@"; }
+write_rewrites() {
+    wp_cli eval '
+        require_once ABSPATH . "wp-admin/includes/misc.php";
+        $file = ABSPATH . ".htaccess";
+        $rules = preg_split("/\R/", trim(stream_get_contents(STDIN)));
+        $marker = "WordPress";
+        if (is_multisite() && is_file($file) && in_array("# BEGIN WordPress Multisite", file($file, FILE_IGNORE_NEW_LINES), true)) {
+            $marker = "WordPress Multisite";
+        }
+        if (!insert_with_markers($file, $marker, $rules)) {
+            WP_CLI::error("Could not update the WordPress rewrite rules in .htaccess.");
+        }
+    '
+}
 
 if wp_cli core is-installed --network >/dev/null 2>&1; then
     # A normal restart must retain an existing network and its rewrite rules.
@@ -34,8 +48,7 @@ cp -a /opt/acf/. wp-content/plugins/advanced-custom-fields/
 
 if [ "$mode" = multisite ]; then
     wp_cli plugin activate advanced-custom-fields --network
-    cat > .htaccess <<'HTACCESS'
-# BEGIN WordPress Multisite
+    write_rewrites <<'HTACCESS'
 <IfModule mod_rewrite.c>
 RewriteEngine On
 RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
@@ -49,7 +62,6 @@ RewriteRule ^([_0-9a-zA-Z-]+/)?(wp-(content|admin|includes).*) $2 [L]
 RewriteRule ^([_0-9a-zA-Z-]+/)?(.*\.php)$ $2 [L]
 RewriteRule . index.php [L]
 </IfModule>
-# END WordPress Multisite
 HTACCESS
     for slug in site-a site-b; do
         if ! wp_cli site list --field=path | grep -Fxq "/$slug/"; then
@@ -61,8 +73,7 @@ HTACCESS
 else
     wp_cli plugin activate advanced-custom-fields
     wp_cli rewrite structure '/%postname%/'
-    cat > .htaccess <<'HTACCESS'
-# BEGIN WordPress
+    write_rewrites <<'HTACCESS'
 <IfModule mod_rewrite.c>
 RewriteEngine On
 RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
@@ -72,7 +83,6 @@ RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule . /index.php [L]
 </IfModule>
-# END WordPress
 HTACCESS
 fi
 

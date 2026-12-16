@@ -94,9 +94,32 @@ at_msc( $a, static function () {
 		'post_date' => get_date_from_gmt( $when ), 'edit_date' => true ), true );
 	check_msc( ! is_wp_error( $updated ) && 'future' === get_post_status( $post ) && 'future' === Plugin::store()->mapping( (int) $record['id'] )['status'],
 		'Native scheduling retains the post date and publication state.' );
+	$publish_now = Plugin::store()->create( 'msc_show', array( 'title' => 'Publish now ' . wp_generate_uuid4() ) );
+	Plugin::materializer()->sync( (int) $publish_now['id'], get_current_blog_id() );
+	$target = (int) Plugin::store()->mapping( (int) $publish_now['id'] )['post_id'];
+	reject_msc( static fn() => local_msc( get_current_blog_id(), $publish_now['id'], array(), array(), 'future' ), 'Scheduling without a future date is rejected.' );
+	check_msc( 'draft' === get_post_status( $target ) && 'draft' === Plugin::store()->mapping( (int) $publish_now['id'] )['status'], 'An invalid scheduling request keeps the native and mapped drafts.' );
+	wp_update_post( array( 'ID' => $target, 'post_status' => 'future', 'post_date_gmt' => $when, 'post_date' => get_date_from_gmt( $when ), 'edit_date' => true ), true );
+	$mapping = Plugin::store()->mapping( (int) $publish_now['id'] );
+	\MSC\Publication::publish( (int) $publish_now['id'], 'site', (int) $mapping['local_version'] );
+	check_msc( 'publish' === get_post_status( $target ) && 'publish' === Plugin::store()->mapping( (int) $publish_now['id'] )['status']
+		&& ! wp_next_scheduled( 'publish_future_post', array( $target ) ), 'Publish now takes a scheduled article live and clears its native cron event.' );
+	$automatic = Plugin::store()->create( 'msc_show', array( 'title' => 'Generated permalink ' . wp_generate_uuid4() ) );
+	Plugin::materializer()->sync( (int) $automatic['id'], get_current_blog_id() );
+	local_msc( get_current_blog_id(), $automatic['id'], array(), array(), 'publish' );
+	$target = (int) Plugin::store()->mapping( (int) $automatic['id'] )['post_id'];
+	$generated_slug = get_post_field( 'post_name', $target );
+	$wpdb->update( $wpdb->posts, array( 'post_modified' => '2020-03-03 09:00:00', 'post_modified_gmt' => '2020-03-03 09:00:00' ), array( 'ID' => $target ) );
+	clean_post_cache( $target );
+	Plugin::materializer()->sync( (int) $automatic['id'], get_current_blog_id() );
+	check_msc( empty( get_post_meta( $target, '_msc_baseline', true )['slug'] )
+		&& '' !== $generated_slug && $generated_slug === get_post_field( 'post_name', $target )
+		&& '2020-03-03 09:00:00' === get_post_field( 'post_modified_gmt', $target ), 'Replaying a generated permalink retains the modification timestamp.' );
 	$when = gmdate( 'Y-m-d H:i:s', time() - 60 );
 	$wpdb->update( $wpdb->posts, array( 'post_date_gmt' => $when, 'post_date' => get_date_from_gmt( $when ) ), array( 'ID' => $post ) );
 	clean_post_cache( $post );
+	local_msc( get_current_blog_id(), $record['id'], array( 'excerpt' => 'Updated before scheduled publication.' ) );
+	check_msc( 'future' === get_post_status( $post ) && 'future' === Plugin::store()->mapping( (int) $record['id'] )['status'], 'Editing a due scheduled post leaves publication to the cron callback.' );
 	$admin = get_current_user_id();
 	wp_set_current_user( 0 );
 	try { do_action( 'publish_future_post', $post ); }
@@ -139,6 +162,20 @@ foreach ( array( 'ordinary', 'archived', 'disabled' ) as $scenario ) {
 // Indexed relationship and release-date access.
 $episode = at_msc( $a, static fn() => Plugin::store()->create( 'msc_episode', array( 'title' => 'Pilot ' . $tag, 'parent_show' => $uuid, 'season_number' => 1, 'episode_number' => 1, 'release_date' => '2099-01-01', 'air_time' => '20:00', 'time_zone' => 'America/New_York' ) ) ); drain_msc();
 foreach ( $sites as $site ) { local_msc( $site, $id, array(), array(), 'publish' ); local_msc( $site, $episode['id'], array(), array(), 'publish' ); }
+drain_msc();
+$index_fixture = at_msc( $a, static fn() => Plugin::store()->create( 'msc_show', array( 'title' => 'Index fixture ' . $tag, 'original_title' => 'Global ' . $tag ) ) );
+$index_id = (int) $index_fixture['id'];
+Plugin::materializer()->sync( $index_id, $a );
+local_msc( $a, $index_id, array( 'original_title' => 'Local ' . $tag ), array(), 'publish' );
+$schemas = Schema::all();
+$previous_index = $schemas['msc_show']['fields']['original_title'];
+$schemas['msc_show']['fields']['original_title']['indexed'] = true;
+Schema::save( $schemas );
+drain_msc();
+check_msc( array( $index_id ) === $s->query( 'msc_show', array( 'original_title' => 'Global ' . $tag ) )
+	&& array( $index_id ) === $s->query( 'msc_show', array( 'original_title' => 'Local ' . $tag ), $a ), 'Enabling an index rebuilds existing global values and site overrides.' );
+$schemas['msc_show']['fields']['original_title'] = $previous_index;
+Schema::save( $schemas );
 drain_msc();
 at_msc( $a, static function () use ( $uuid, $episode ) {
 	check_msc( in_array( (int) $episode['id'], msc_episodes( $uuid ), true ), 'Episode relationship resolves through network UUID' );

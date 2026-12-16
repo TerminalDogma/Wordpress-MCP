@@ -39,13 +39,17 @@ jobs:
         if: matrix.mode == 'single'
         run: |
           post_id=$(docker compose run --rm -T cli post create --post_title="Conversion preservation check" --post_status=draft --porcelain)
+          docker compose exec -T -u 33:33 wordpress sh -c 'printf "\nAddDefaultCharset UTF-8\n" >> .htaccess'
           docker compose run --rm -T setup multisite
           docker compose run --rm -T cli post get "$post_id" --field=post_title | grep -Fx "Conversion preservation check"
+          docker compose exec -T wordpress grep -Fx 'AddDefaultCharset UTF-8' .htaccess
           sh bin/verify.sh
           python3 bin/verify-http.py multisite
       - name: Verify setup is repeatable
         run: |
+          docker compose exec -T -u 33:33 wordpress sh -c 'printf "\nDirectoryIndex index.php\n" >> .htaccess'
           docker compose run --rm -T setup "${{ matrix.mode }}"
+          docker compose exec -T wordpress grep -Fx 'DirectoryIndex index.php' .htaccess
           sh bin/verify.sh
           python3 bin/verify-http.py multisite
           test "$(docker compose run --rm -T cli site list --field=blog_id | wc -l | tr -d ' ')" = 3

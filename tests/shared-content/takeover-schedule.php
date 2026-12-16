@@ -1,5 +1,5 @@
 <?php
-use SiteTakeovers\Schedule;
+use SiteTakeovers\{Admin,Plugin,Schedule};
 
 $check = static function ( bool $pass, string $message ): void {
     if ( ! $pass ) { throw new RuntimeException( $message ); }
@@ -31,4 +31,24 @@ try {
     }
 } finally {
     remove_filter( 'pre_option_timezone_string', $timezone );
+}
+
+require_once WP_PLUGIN_DIR . '/site-takeovers/includes/admin.php';
+Admin::boot();
+wp_set_current_user( 1 );
+$id = wp_insert_post( array( 'post_type' => Plugin::TYPE, 'post_status' => 'draft', 'post_title' => 'Campaign schedule validation' ), true );
+if ( is_wp_error( $id ) ) { throw new RuntimeException( $id->get_error_message() ); }
+Plugin::save( $id, array( 'scope' => 'site' ) );
+$settings = Plugin::read( $id );
+try {
+    $_POST['sat_nonce'] = wp_create_nonce( 'sat_save' );
+    $_POST['sat'] = array( 'scope' => 'off', 'window' => array( 'start' => '2027-02-22T00:00', 'end' => '2027-02-12T00:00' ) );
+    wp_update_post( array( 'ID' => $id, 'post_status' => 'publish' ), true );
+    $check( 'draft' === get_post_status( $id ) && $settings === Plugin::read( $id ), 'An invalid publishing period keeps a previously configured campaign in draft.' );
+    $_POST['sat']['window'] = array();
+    wp_update_post( array( 'ID' => $id, 'post_status' => 'publish' ), true );
+    $check( 'publish' === get_post_status( $id ) && 'off' === Plugin::read( $id )['scope'], 'A valid submission publishes the campaign with the new settings.' );
+} finally {
+    unset( $_POST['sat_nonce'], $_POST['sat'] );
+    wp_delete_post( $id, true );
 }

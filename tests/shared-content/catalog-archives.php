@@ -120,6 +120,21 @@ try {
     foreach ( array( $sites['c'], $sites['d'] ) as $site ) {
         ar_check( array( $linked_game['uuid'] ) === $game_matches( $site, $new_name ) && ! $game_matches( $site, $old_name ), 'Renaming a console refreshes its linked game lookup on each participating site' );
     }
+    ar_at( $sites['d'], static function () use ( $console ) {
+        $store = Plugin::store();
+        $store->local( $console['id'], array( 'platform_id' => 6 ), array(), (int) $store->mapping( $console['id'] )['local_version'] );
+    } );
+    ar_drain();
+    $native_game_status = static fn() => get_post_status( msc_local_post_id( $linked_game['uuid'] ) );
+    ar_check( array( $linked_game['uuid'] ) === $game_matches( $sites['c'], $new_name ) && ! $game_matches( $sites['d'], $new_name )
+        && 'draft' === ar_at( $sites['d'], $native_game_status ), 'A Site D console override withdraws linked games from its native catalog and Sony-only lookup.' );
+    ar_at( $sites['d'], static function () use ( $console ) {
+        $store = Plugin::store();
+        $store->local( $console['id'], array(), array( 'platform_id' ), (int) $store->mapping( $console['id'] )['local_version'] );
+    } );
+    ar_drain();
+    ar_check( array( $linked_game['uuid'] ) === $game_matches( $sites['d'], $new_name )
+        && 'publish' === ar_at( $sites['d'], $native_game_status ), 'Resetting the console override restores Sony game eligibility and publication.' );
     ar_at( $sites['c'], static fn() => Plugin::store()->update( $console['id'], array( 'platform_id' => 6 ), (int) $updated['version'] ) );
     ar_drain();
     ar_check( array( $linked_game['uuid'] ) === $game_matches( $sites['c'], $new_name ) && ! $game_matches( $sites['d'], $new_name ), 'Changing the linked console to a PC platform removes the game from the Sony-only lookup' );
