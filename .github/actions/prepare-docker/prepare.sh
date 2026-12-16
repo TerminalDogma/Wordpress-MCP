@@ -14,12 +14,13 @@ select_image() {
     fi
     for registry in docker.io/library public.ecr.aws/docker/library mirror.gcr.io/library; do
         candidate="$registry/$image"
-        if timeout 25s docker buildx imagetools inspect --raw "$candidate" >/dev/null; then
+        # A pull verifies the pinned manifest and its layers before selecting this registry.
+        if timeout 60s docker pull "$candidate" >&2; then
             printf '%s\n' "$candidate"
             return
         fi
     done
-    printf 'Could not resolve %s by digest from a public registry.\n' "$image" >&2
+    printf 'Could not pull %s by digest from a public registry.\n' "$image" >&2
     return 1
 }
 

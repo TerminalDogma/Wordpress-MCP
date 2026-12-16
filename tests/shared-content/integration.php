@@ -90,10 +90,19 @@ at_msc( $a, static function () {
 	$record = Plugin::store()->by_post( $post );
 	check_msc( $record && 'pending' === Plugin::store()->mapping( (int) $record['id'] )['status'], 'Native catalog records can enter pending review.' );
 	$when = gmdate( 'Y-m-d H:i:s', time() + 600 );
-	$updated = wp_update_post( array( 'ID' => $post, 'post_status' => 'future', 'post_date_gmt' => $when,
-		'post_date' => get_date_from_gmt( $when ), 'edit_date' => true ), true );
+	$schedule = array( 'ID' => $post, 'post_status' => 'future', 'post_date_gmt' => $when, 'post_date' => get_date_from_gmt( $when ), 'edit_date' => true );
+	$reject_cron = static fn( $result, $event ) => 'publish_future_post' === $event->hook && array( $post ) === $event->args ? false : $result;
+	add_filter( 'pre_schedule_event', $reject_cron, 10, 2 );
+	try { wp_update_post( $schedule, true ); }
+	finally { remove_filter( 'pre_schedule_event', $reject_cron, 10 ); }
+	check_msc( 'pending' === get_post_status( $post ) && 'pending' === Plugin::store()->mapping( (int) $record['id'] )['status']
+		&& ! wp_next_scheduled( 'publish_future_post', array( $post ) ), 'A failed cron enqueue restores the last accepted native and shared status.' );
+	$updated = wp_update_post( $schedule, true );
 	check_msc( ! is_wp_error( $updated ) && 'future' === get_post_status( $post ) && 'future' === Plugin::store()->mapping( (int) $record['id'] )['status'],
 		'Native scheduling retains the post date and publication state.' );
+	wp_clear_scheduled_hook( 'publish_future_post', array( $post ) );
+	Plugin::materializer()->sync( (int) $record['id'], get_current_blog_id() );
+	check_msc( strtotime( $when . ' UTC' ) === wp_next_scheduled( 'publish_future_post', array( $post ) ), 'Synchronization repairs a missing schedule for an existing future post.' );
 	$publish_now = Plugin::store()->create( 'msc_show', array( 'title' => 'Publish now ' . wp_generate_uuid4() ) );
 	Plugin::materializer()->sync( (int) $publish_now['id'], get_current_blog_id() );
 	$target = (int) Plugin::store()->mapping( (int) $publish_now['id'] )['post_id'];
@@ -199,6 +208,12 @@ check_msc( array( (int) $next_index['id'] ) === $s->query( 'msc_show', array( 'o
 check_msc( array( $integers[ PHP_INT_MAX ] ) === $s->query( 'msc_show', array( 'number_of_episodes' => (string) PHP_INT_MAX ) )
 	&& array( $integers[ PHP_INT_MAX ] ) === $s->query( 'msc_show', array( 'number_of_episodes' => array( 'operator' => '>', 'value' => PHP_INT_MAX - 1 ) ) ),
 	'Integer backfill preserves adjacent large values and exact range boundaries.' );
+$integer_field = $schemas['msc_show']['fields']['number_of_episodes'];
+reject_msc( static fn() => Schema::sanitize( $integer_field, PHP_INT_MAX . '0' ), 'An out-of-range integer is rejected instead of saturating.' );
+reject_msc( static fn() => Schema::sanitize( $integer_field, '9007199254740992.1' ), 'An exact decimal string with a fractional part is not accepted as an integer.' );
+check_msc( array() === $s->query( 'msc_show', array( 'number_of_episodes' => '0.999999999999999999999999999999999999' ) )
+	&& array( $integers[ PHP_INT_MAX ] ) === $s->query( 'msc_show', array( 'number_of_episodes' => array( 'operator' => '>', 'value' => ( PHP_INT_MAX - 1 ) . '.999999999999999999999999999999999999' ) ) ),
+	'Integer equality and ranges compare decimal strings without rounding.' );
 check_msc( array( $decimals['0.1234561'] ) === $s->query( 'msc_movie', array( 'runtime' => 0.1234561 ) )
 	&& array( $decimals['0.1234562'] ) === $s->query( 'msc_movie', array( 'runtime' => array( 'operator' => '>', 'value' => 0.1234561 ) ), 0, 50, $decimals['0.1234561'] - 1 ),
 	'Decimal backfill distinguishes values beyond six decimal places.' );
@@ -314,6 +329,16 @@ check_msc( 1 === $result['errors'] && 0 === $result['processed']
 $wpdb->query( "UPDATE $jobs SET available_at=UTC_TIMESTAMP() WHERE state='pending'" );
 drain_msc();
 check_msc( msc_local_post_id( $fanout['id'], $a ) > 0, 'Retrying fan-out creates the missing projection.' );
+$fail_checkpoint = static fn( string $sql ): string => str_starts_with( $sql, "UPDATE $jobs SET attempts=" ) ? '' : $fail_read( $sql );
+Queue::fanout( (int) $fanout['id'] );
+Queue::sync( $id, $a );
+add_filter( 'query', $fail_checkpoint );
+$suppress = $wpdb->suppress_errors( true );
+try { $result = Queue::run( 3 ); }
+finally { $wpdb->suppress_errors( $suppress ); remove_filter( 'query', $fail_checkpoint ); }
+check_msc( 1 === $result['errors'] && 1 === $result['processed'] && 1 === $result['status']['pending'],
+	'A failed retry checkpoint leaves the older job available without starving independent work.' );
+drain_msc();
 // Fail the write before commit so the worker must retry the projection.
 $crash = static function ( string $sql ): string {
 	if ( str_starts_with( $sql, 'UPDATE `' . Database::table( 'maps' ) . '` SET' ) ) { throw new RuntimeException( 'Injected integration failure' ); }

@@ -155,8 +155,8 @@ jobs:
         if: always()
         run: COMPOSE_FILE=compose.yaml:compose.shared-content.yaml docker compose down --volumes
   frontend-smoke:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ matrix.browser == 'webkit' && 30 || 15 }}
     strategy:
       fail-fast: false
       matrix:

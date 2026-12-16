@@ -136,7 +136,7 @@ Editors can use **Syndication** in a post's settings to see each destination's s
 
 Before enabling a production feed, enter the approved brand details, format, feed name, and access settings. Use the displayed HTTPS feed URL for onboarding or have the hosting team route the existing feed URL to it. Keep existing external article IDs when changing providers. The **Legacy ID** field on an article allows a partner-specific ID to be retained. Existing feed and canonical-policy fields record the partner setup for reference.
 
-Yahoo JSON feeds include a `Link` header with `rel="next"` when another page is available. Follow that URL to continue through articles with the same UTC publication time.
+Yahoo JSON feeds include a `Link` header with `rel="next"` when another page is available. Follow that URL within 30 minutes to keep UTC ordering and skip previously delivered articles, including when multiple posts share a GUID.
 
 Excluding or unpublishing an article removes it from the export. Use the publisher portal for withdrawal of a copy that is already live. The plugin serves feeds for partners to fetch and does not receive publication or acceptance receipts.
 

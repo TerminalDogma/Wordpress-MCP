@@ -107,16 +107,18 @@ try {
 	$feed_image = 0;
 	try {
 		update_option( 'timezone_string', 'America/New_York' );
-		update_option( $option, array( 'yahoo' => array( 'enabled' => true, 'format' => 'json' ) ) );
+		update_option( $option, array( 'yahoo' => array( 'enabled' => true, 'format' => 'json', 'legacy_id_meta' => 'msc_fixture_partner_id' ) ) );
 		ob_start();
 		imagejpeg( imagecreatetruecolor( 1600, 900 ) );
 		$photo = wp_upload_bits( 'syndication-cursor.jpg', null, ob_get_clean() );
 		if ( $photo['error'] ) { throw new RuntimeException( $photo['error'] ); }
 		$feed_image = wp_insert_attachment( array( 'post_title' => 'Cursor fixture artwork', 'post_mime_type' => 'image/jpeg' ), $photo['file'] );
 		wp_update_attachment_metadata( $feed_image, array( 'width' => 1600, 'height' => 900 ) );
+		update_post_meta( $feed_image, '_msc_manual_image_source', array( 'credit' => 'Fixture Photographer' ) );
 		$dates = array(
 			'Before the clock change' => array( '2025-11-02 01:55:00', '2025-11-02 05:55:00' ),
 			'After the clock change' => array( '2025-11-02 01:05:00', '2025-11-02 06:05:00' ),
+			'Older duplicate article' => array( '2025-11-02 02:00:00', '2025-11-02 07:00:00' ),
 			'First shared timestamp' => array( '2025-11-03 12:00:00', '2025-11-03 17:00:00' ),
 			'Second shared timestamp' => array( '2025-11-03 12:00:00', '2025-11-03 17:00:00' ),
 		);
@@ -126,16 +128,22 @@ try {
 				'post_content' => '<p>' . str_repeat( 'Editor prepares a detailed story. ', 35 ) . '</p>' ) );
 			$dated_posts[] = $id;
 			set_post_thumbnail( $id, $feed_image );
+			if ( in_array( $title, array( 'Older duplicate article', 'Second shared timestamp' ), true ) ) {
+				update_post_meta( $id, 'msc_fixture_partner_id', 'same-partner-guid' );
+			}
 			$selection = new WP_REST_Request( 'POST', '/wp/v2/posts/' . $id );
 			$selection->set_param( \Evolve\Syndication\Editorial::FIELD, array( 'partners' => array( 'yahoo' => array( 'selection' => 'include' ) ) ) );
 			if ( 200 !== rest_do_request( $selection )->get_status() ) { throw new RuntimeException( 'Could not opt in the Yahoo fixture.' ); }
 		}
+		unset( $dates['Older duplicate article'] );
 		$path = '/site-a/?evolve_syndication=evolve-yahoo&n=1&start=' . strtotime( '2025-11-03 18:00:00 UTC' );
 		foreach ( array_reverse( array_keys( $dates ) ) as $title ) {
 			[$code, $headers, $body] = http_msc( $path );
-			if ( 200 !== $code || array( $title ) !== array_column( json_decode( $body, true )['items'] ?? array(), 'title' ) ) {
+			$items = json_decode( $body, true )['items'] ?? array();
+			if ( 200 !== $code || array( $title ) !== array_column( $items, 'title' ) ) {
 				throw new RuntimeException( 'Yahoo pagination omitted or reordered ' . $title );
 			}
+			if ( 'Fixture Photographer' !== ( $items[0]['media'][0]['credit'] ?? '' ) ) { throw new RuntimeException( 'Yahoo lost the imported photo credit.' ); }
 			if ( preg_match( '/^Link: <([^>]+)>; rel="next"\r?$/mi', $headers, $next ) ) {
 				$path = wp_parse_url( $next[1], PHP_URL_PATH ) . '?' . wp_parse_url( $next[1], PHP_URL_QUERY );
 			} else { $path = ''; }
@@ -147,7 +155,7 @@ try {
 		foreach ( $dated_posts as $id ) { wp_delete_post( $id, true ); }
 		if ( $feed_image ) { wp_delete_attachment( $feed_image, true ); }
 	}
-	WP_CLI::log( 'PASS: Yahoo JSON continuation keeps every article across UTC ordering and equal timestamps' );
+	WP_CLI::log( 'PASS: Yahoo JSON keeps UTC order and photo credit across pages and skips duplicate GUIDs' );
 	[$code,,$body] = http_msc( '/site-a/?rest_route=/msc/v1/records&type%5B%5D=msc_show' );
 	if ( 400 !== $code || 'rest_invalid_param' !== ( json_decode( $body, true )['code'] ?? '' ) ) { throw new RuntimeException( 'HTTP REST listing must reject a non-scalar record type.' ); }
 	WP_CLI::log( 'PASS: HTTP REST rejects incorrectly typed list parameters with a JSON error' );
@@ -216,10 +224,56 @@ try {
 			throw new RuntimeException( 'Bulk Publish reported success for a post whose status was held at draft.' );
 		}
 		WP_CLI::log( 'PASS: Bulk publication reports a post as skipped when editorial validation keeps it in draft' );
+
+		$job = \MSC\BulkPublication::start( array( $held ), 'site', 'post' );
+		wp_update_post( array( 'ID' => $held, 'post_name' => 'changed-after-bulk-selection' ) );
+		$report = \MSC\BulkPublication::step( $job );
+		if ( 'draft' !== get_post_status( $held ) || ! str_starts_with( $report['results'][0]['status'], 'Skipped: Changed after selection' ) ) {
+			throw new RuntimeException( 'Bulk Publish accepted a changed permalink.' );
+		}
+		WP_CLI::log( 'PASS: A permalink edit invalidates a bulk publication selection' );
+
+		$job = \MSC\BulkPublication::start( array( $held ), 'site', 'post' );
+		$table = \MSC\Database::table( 'bulk_publications' );
+		$fail_checkpoint = static fn( string $sql ): string => str_starts_with( $sql, "INSERT INTO $table " ) ? '' : $sql;
+		add_filter( 'query', $fail_checkpoint );
+		$failed = false;
+		try { \MSC\BulkPublication::step( $job ); }
+		catch ( RuntimeException $error ) { $failed = true; }
+		finally { remove_filter( 'query', $fail_checkpoint ); }
+		if ( ! $failed || 'draft' !== get_post_status( $held ) || 0 !== \MSC\BulkPublication::job( $job )['index'] ) {
+			throw new RuntimeException( 'A failed checkpoint left the bulk publication or its progress committed.' );
+		}
+		$report = \MSC\BulkPublication::step( $job );
+		if ( 'publish' !== get_post_status( $held ) || 'Published' !== $report['results'][0]['status'] ) {
+			throw new RuntimeException( 'Retrying the failed checkpoint did not publish the unchanged draft.' );
+		}
+		WP_CLI::log( 'PASS: A failed bulk checkpoint rolls back publication and the same job can be retried' );
+
+		global $wpdb;
+		$second = $posts[1];
+		foreach ( array( $held, $second ) as $id ) { wp_update_post( array( 'ID' => $id, 'post_status' => 'draft' ) ); }
+		$job = \MSC\BulkPublication::start( array( $held, $second ), 'site', 'post' );
+		$abort_batch = static function ( string $sql ) use ( $wpdb, $second ): string {
+			if ( str_starts_with( $sql, "UPDATE `{$wpdb->posts}` SET " ) && str_ends_with( $sql, " WHERE `ID` = $second" ) ) {
+				$wpdb->query( 'ROLLBACK' );
+				return '';
+			}
+			return $sql;
+		};
+		$failed = false; $previous_suppression = $wpdb->suppress_errors();
+		add_filter( 'query', $abort_batch );
+		try { \MSC\BulkPublication::step( $job ); }
+		catch ( RuntimeException $error ) { $failed = true; }
+		finally { remove_filter( 'query', $abort_batch ); $wpdb->suppress_errors( $previous_suppression ); }
+		if ( ! $failed || 'draft' !== get_post_status( $held ) || 'draft' !== get_post_status( $second ) || 0 !== \MSC\BulkPublication::job( $job )['index'] ) {
+			throw new RuntimeException( 'Bulk progress advanced after the database discarded the batch transaction.' );
+		}
+		WP_CLI::log( 'PASS: A lost bulk transaction cannot advance the checkpoint' );
 	} finally {
 		foreach ( $posts as $post_id ) { wp_delete_post( $post_id, true ); }
 	}
 	WP_CLI::log( 'PASS: Bulk publication returns only new result rows when requested and still supports the full history' );
 	WP_Session_Tokens::get_instance( 1 )->destroy( $token ); unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
-	WP_CLI::success( '18 HTTP smoke checks passed.' );
+	WP_CLI::success( '21 HTTP smoke checks passed.' );
 } finally { restore_current_blog(); }

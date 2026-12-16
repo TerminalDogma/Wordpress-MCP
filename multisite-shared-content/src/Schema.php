@@ -286,8 +286,13 @@ final class Schema {
 		if ( ! is_scalar( $value ) && null !== $value ) { throw new \InvalidArgumentException( 'Expected scalar field.' ); }
 		if ( '' === $value || null === $value ) { return ''; }
 		if ( in_array( $type, array( 'number', 'integer' ), true ) ) {
-			if ( ! is_numeric( $value ) || ! is_finite( (float) $value ) || ( 'integer' === $type && (float) (int) $value !== (float) $value ) ) { throw new \InvalidArgumentException( 'Invalid number.' ); }
-			$n = 'integer' === $type ? (int) $value : (float) $value;
+			if ( ! is_numeric( $value ) || ( 'number' === $type && ! is_finite( (float) $value ) ) || ( is_float( $value ) && ! is_finite( $value ) ) ) { throw new \InvalidArgumentException( 'Invalid number.' ); }
+			if ( 'integer' === $type ) {
+				list( $n, $fraction, $overflow ) = IntegerValue::parts( $value );
+				if ( $fraction || $overflow ) { throw new \InvalidArgumentException( 'Expected a whole number within the supported integer range.' ); }
+			} else {
+				$n = (float) $value;
+			}
 			if ( isset( $field['min'] ) && $n < $field['min'] || isset( $field['max'] ) && $n > $field['max'] ) { throw new \InvalidArgumentException( 'Number outside allowed range.' ); }
 			return $n;
 		}

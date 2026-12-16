@@ -117,18 +117,18 @@ final class Publication {
         return $where . " AND ($unmanaged OR ($allowed))";
     }
 
-    /** Keep WordPress validation synchronous while publishing only committed notifications. */
+    /** Keep WordPress validation and scheduling synchronous while deferring save notifications. */
     public static function write_native( array $data, ?\WP_Post $before ): int|\WP_Error {
         $write = static fn() => $before ? wp_update_post( wp_slash( $data ), true ) : wp_insert_post( wp_slash( $data ), true );
-        if ( 'publish' !== $data['post_status'] ) { return $write(); }
 
         $type = $data['post_type'];
         $site = get_current_blog_id();
+        $scheduling = 'future' === $data['post_status'];
         $post_id = $before->ID ?? 0;
         $uuid = $data['meta_input']['_msc_uuid'] ?? '';
         $hooks = array_fill_keys( array( "edit_post_$type", 'edit_post', 'post_updated', "save_post_$type", 'save_post',
             'wp_insert_post', 'wp_after_insert_post' ), true );
-        $matches = static function ( array $args ) use ( $type, $site, $uuid, &$post_id, &$hooks ): bool {
+        $matches = static function ( array $args ) use ( $type, $site, $uuid, $scheduling, &$post_id, &$hooks ): bool {
             [ $hook ] = $args;
             if ( get_current_blog_id() !== $site ) { return false; }
             if ( 'transition_post_status' === $hook ) {
@@ -136,6 +136,8 @@ final class Publication {
                 if ( ! $post instanceof \WP_Post || $post->post_type !== $type ) { return false; }
                 if ( $post_id ? $post_id !== $post->ID : ( '' === $uuid || $uuid !== get_post_meta( $post->ID, '_msc_uuid', true ) ) ) { return false; }
                 $post_id = $post->ID;
+                // WordPress's future transition installs the event that the transaction verifies.
+                if ( $scheduling && 'future' === $args[1] ) { return false; }
                 $hooks[ "{$args[2]}_to_{$args[1]}" ] = $hooks[ "{$args[1]}_$type" ] = true;
                 return true;
             }

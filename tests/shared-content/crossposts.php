@@ -53,6 +53,7 @@ $photo = wp_insert_attachment( array(
 wp_update_attachment_metadata( $photo, wp_generate_attachment_metadata( $photo, $file['file'] ) );
 update_post_meta( $photo, '_wp_attachment_image_alt', 'A photograph of the event' );
 update_post_meta( $photo, 'image_credit', 'Example Photographer' );
+update_post_meta( $photo, '_msc_manual_image_source', array( 'credit' => 'Importer Photographer', 'source_page' => 'https://example.org/credit' ) );
 set_post_thumbnail( $original, $photo );
 $source_gallery_url = wp_get_attachment_image_url( $photo, 'thumbnail' );
 $override_photo = wp_upload_bits( 'crossposts-pattern-photo.png', null, file_get_contents( $file['file'] ) );
@@ -100,6 +101,7 @@ try {
 		&& str_contains( get_attached_file( $photo_copy ), '/sites/' . $target_site . '/' )
 		&& 'Photo credit: Example Photographer' === wp_get_attachment_caption( $photo_copy )
 		&& 'Example Photographer' === get_post_meta( $photo_copy, 'image_credit', true )
+		&& array( 'credit' => 'Importer Photographer', 'source_page' => 'https://example.org/credit' ) === get_post_meta( $photo_copy, '_msc_manual_image_source', true )
 		&& 'A photograph of the event' === get_post_meta( $photo_copy, '_wp_attachment_image_alt', true ), 'The featured image is copied locally with credit and alt text.' );
 	crosspost_check( 409 === crosspost_request( $id, $original_site )->get_status(), 'A copy cannot create a new origin.' );
 	wp_update_post( array( 'ID' => $id, 'post_title' => 'Local editor changed this title', 'post_status' => 'publish' ) );

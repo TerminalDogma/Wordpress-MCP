@@ -184,6 +184,8 @@ final class Article {
 			'title' => $attachment->post_title, 'caption' => $attachment->post_excerpt,
 			'description' => $attachment->post_content, 'alt' => get_post_meta( $id, '_wp_attachment_image_alt', true ),
 			'credit' => get_post_meta( $id, 'image_credit', true ),
+			'manual_source' => get_post_meta( $id, '_msc_manual_image_source', true ),
+			'open_source' => get_post_meta( $id, '_msc_open_source', true ),
 		);
 	}
 
@@ -216,6 +218,9 @@ final class Article {
 		update_post_meta( $id, '_wp_attachment_image_alt', wp_slash( $image['alt'] ) );
 		$credit = $image['credit'] ?? '';
 		if ( is_string( $credit ) && '' !== $credit ) { update_post_meta( $id, 'image_credit', wp_slash( $credit ) ); }
+		foreach ( array( 'manual_source' => '_msc_manual_image_source', 'open_source' => '_msc_open_source' ) as $field => $key ) {
+			if ( is_array( $image[ $field ] ?? null ) && $image[ $field ] ) { update_post_meta( $id, $key, wp_slash( $image[ $field ] ) ); }
+		}
 		wp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $upload['file'] ) );
 		if ( ! set_post_thumbnail( $post_id, $id ) ) {
 			wp_delete_attachment( $id, true );

@@ -21,7 +21,7 @@ final class Materializer {
 		} );
 	}
 
-	private static function invalidate_after_transaction( int $site, int $post, string $type ): void {
+	public static function invalidate_after_transaction( int $site, int $post, string $type ): void {
 		$invalidate = static function () use ( $site, $post, $type ): void {
 			$switch = get_current_blog_id() !== $site;
 			if ( $switch ) { switch_to_blog( $site ); }
@@ -40,6 +40,21 @@ final class Materializer {
 
 	public static function has_future_date( ?\WP_Post $post ): bool {
 		return $post && strtotime( $post->post_date_gmt . ' UTC' ) >= time() + MINUTE_IN_SECONDS;
+	}
+
+	private static function ensure_publish_event( int $post ): void {
+		$timestamp = strtotime( get_post_field( 'post_date_gmt', $post, 'raw' ) . ' UTC' );
+		$args = array( $post );
+		$hook = 'publish_future_post';
+		$existing = wp_next_scheduled( $hook, $args );
+		if ( $timestamp > 0 && $timestamp === $existing ) { return; }
+
+		$cleared = $existing ? wp_clear_scheduled_hook( $hook, $args, true ) : 0;
+		if ( $timestamp <= 0 || false === $cleared || is_wp_error( $cleared )
+			|| true !== wp_schedule_single_event( $timestamp, $hook, $args, true )
+			|| $timestamp !== wp_next_scheduled( $hook, $args ) ) {
+			throw new \RuntimeException( 'WordPress could not schedule this post for publication.' );
+		}
 	}
 
 	/** Check the shared record before WordPress can fire native publication hooks. */
@@ -123,6 +138,14 @@ final class Materializer {
 					// A schedule that expired while its projection was withdrawn needs an editorial decision.
 					$post['post_status'] = $projection['status'] = 'draft';
 				}
+				if ( 'future' === $post['post_status'] ) {
+					Database::after_rollback( static function () use ( $site ): void {
+						$switch = get_current_blog_id() !== $site;
+						if ( $switch ) { switch_to_blog( $site ); }
+						foreach ( array( 'cron', 'alloptions', 'notoptions' ) as $key ) { wp_cache_delete( $key, 'options' ); }
+						if ( $switch ) { restore_current_blog(); }
+					} );
+				}
 				if ( $native && 'publish' === $post['post_status'] && ( 'future' === $native->post_status || self::has_future_date( $native ) ) ) {
 					$post['post_date_gmt'] = current_time( 'mysql', true );
 					$post['post_date'] = get_date_from_gmt( $post['post_date_gmt'] );
@@ -172,7 +195,7 @@ final class Materializer {
 							return $data;
 						};
 						add_filter( 'wp_insert_post_data', $keep_schedule, 10, 2 );
-						try { $post_id = wp_update_post( wp_slash( $post ), true ); }
+						try { $post_id = Publication::write_native( $post, $native ); }
 						finally { remove_filter( 'wp_insert_post_data', $keep_schedule, 10 ); }
 					} else {
 						$post_id = Publication::write_native( $post, $native );
@@ -184,6 +207,7 @@ final class Materializer {
 					$status = $wpdb->get_var( $wpdb->prepare( "SELECT post_status FROM {$wpdb->posts} WHERE ID=%d", $post_id ) );
 					if ( $status !== $post['post_status'] ) { throw new \RuntimeException( 'WordPress did not apply the requested publication status.' ); }
 				}
+				if ( 'future' === $post['post_status'] ) { self::ensure_publish_event( $post_id ); }
 				foreach ( $schema['fields'] as $key => $field ) {
 					if ( ! isset( $field['property'] ) ) { update_post_meta( $post_id, 'msc_' . $key, wp_slash( $values[ $key ] ?? '' ) ); }
 				}
@@ -238,7 +262,16 @@ final class Materializer {
 			}
 		} catch ( \Throwable $e ) {
 			Admin::notice( $e->getMessage(), 'error' );
-			if ( $r ) { Queue::sync( (int) $r['id'], get_current_blog_id() ); }
+			if ( $r ) {
+				$id = (int) $r['id'];
+				$site = get_current_blog_id();
+				Queue::sync( $id, $site );
+				if ( 'future' === $post->post_status && 'future' !== ( $store->mapping( $id, $site )['status'] ?? '' ) ) {
+					// The native editor wrote first. Restore the last accepted status promptly.
+					try { Plugin::materializer()->sync( $id, $site ); }
+					catch ( \Throwable ) { /* The queued job will retry. */ }
+				}
+			}
 		} finally { unset( self::$native_versions[ $post_id ] ); }
 	}
 	/** WordPress already checked the scheduled post's due date and published it. */

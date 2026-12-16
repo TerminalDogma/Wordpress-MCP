@@ -2,7 +2,7 @@
 namespace MSC;
 
 final class Database {
-	public const VERSION = 3;
+	public const VERSION = 4;
 	private static int $transaction_depth = 0;
 	private static array $after_commit = array();
 	private static array $after_rollback = array();
@@ -77,6 +77,7 @@ final class Database {
 		$c = $wpdb->get_charset_collate();
 		$r = self::table( 'records' ); $o = self::table( 'overrides' ); $m = self::table( 'maps' );
 		$v = self::table( 'revisions' ); $j = self::table( 'jobs' ); $i = self::table( 'lookup' );
+		$b = self::table( 'bulk_publications' );
 		$sql = array(
 			"CREATE TABLE $r (
  id bigint unsigned NOT NULL AUTO_INCREMENT,
@@ -151,9 +152,16 @@ final class Database {
  KEY number_query (site_id,field,number_value,record_id),
  KEY integer_query (site_id,field,integer_value,record_id)
 ) ENGINE=InnoDB $c;",
+			"CREATE TABLE $b (
+ token char(36) NOT NULL,
+ payload longtext NOT NULL,
+ expires_at datetime NOT NULL,
+ PRIMARY KEY  (token),
+ KEY expires (expires_at)
+) ENGINE=InnoDB $c;",
 		);
 		foreach ( $sql as $statement ) { dbDelta( $statement ); }
-		foreach ( array( $r, $o, $m, $v, $j, $i ) as $table ) {
+		foreach ( array( $r, $o, $m, $v, $j, $i, $b ) as $table ) {
 			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) !== $table ) {
 				throw new \RuntimeException( 'Could not initialize MSC tables.' );
 			}
