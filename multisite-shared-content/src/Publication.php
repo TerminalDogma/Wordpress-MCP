@@ -117,15 +117,31 @@ final class Publication {
         return $where . " AND ($unmanaged OR ($allowed))";
     }
 
-    /** Keep WordPress validation synchronous while publishing only committed notifications. */
+    /** Read the current native row and make WordPress use it while the transaction holds the lock. */
+    public static function lock_native( int $post_id ): ?\WP_Post {
+        global $wpdb;
+        $row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->posts} WHERE ID=%d FOR UPDATE", $post_id ) );
+        Database::check( '' === $wpdb->last_error );
+        if ( ! $row ) { return null; }
+        $row = sanitize_post( $row, 'raw' );
+        wp_cache_set( $post_id, $row, 'posts' );
+        return new \WP_Post( $row );
+    }
+
     public static function write_native( array $data, ?\WP_Post $before ): int|\WP_Error {
         $write = static fn() => $before ? wp_update_post( wp_slash( $data ), true ) : wp_insert_post( wp_slash( $data ), true );
-        if ( 'publish' !== $data['post_status'] ) { return $write(); }
+        return self::defer_native_hooks( $write, $data['post_type'], $before->ID ?? 0, $data['meta_input']['_msc_uuid'] ?? '' );
+    }
 
-        $type = $data['post_type'];
+    public static function publish_due( \WP_Post $post ): void {
+        self::defer_native_hooks( static function () use ( $post ): int {
+            wp_publish_post( $post->ID );
+            return $post->ID;
+        }, $post->post_type, $post->ID );
+    }
+
+    private static function defer_native_hooks( callable $write, string $type, int $post_id, string $uuid = '' ): int|\WP_Error {
         $site = get_current_blog_id();
-        $post_id = $before->ID ?? 0;
-        $uuid = $data['meta_input']['_msc_uuid'] ?? '';
         $hooks = array_fill_keys( array( "edit_post_$type", 'edit_post', 'post_updated', "save_post_$type", 'save_post',
             'wp_insert_post', 'wp_after_insert_post' ), true );
         $matches = static function ( array $args ) use ( $type, $site, $uuid, &$post_id, &$hooks ): bool {
@@ -147,10 +163,27 @@ final class Publication {
         $result = PublicationHooks::capture( $write, $matches, $events );
         if ( ! is_wp_error( $result ) && $result ) {
             foreach ( $events as list( $hook, $args ) ) {
-                Materializer::after_commit( $site, static fn() => do_action( $hook, ...$args ) );
+                $future = "future_$type" === $hook || ( 'transition_post_status' === $hook && 'future' === $args[0] );
+                Materializer::after_commit( $site, static function () use ( $hook, $args, $future, $result ): void {
+                    if ( $future ) { self::notify_future( $hook, $args, $result ); }
+                    else { do_action( $hook, ...$args ); }
+                } );
             }
         }
         return $result;
+    }
+
+    /** Deliver the future transition using the cron event already verified by the transaction. */
+    private static function notify_future( string $hook, array $args, int $post_id ): void {
+        $clear = static fn( $result, string $name, array $arguments ) => 'publish_future_post' === $name && array( $post_id ) === $arguments ? 0 : $result;
+        $schedule = static fn( $result, $event ) => 'publish_future_post' === $event->hook && array( $post_id ) === $event->args ? true : $result;
+        add_filter( 'pre_clear_scheduled_hook', $clear, PHP_INT_MAX, 3 );
+        add_filter( 'pre_schedule_event', $schedule, PHP_INT_MAX, 2 );
+        try { do_action( $hook, ...$args ); }
+        finally {
+            remove_filter( 'pre_clear_scheduled_hook', $clear, PHP_INT_MAX );
+            remove_filter( 'pre_schedule_event', $schedule, PHP_INT_MAX );
+        }
     }
 
     public static function global_allowed(): bool { return current_user_can( 'manage_network_options' ) && current_user_can( 'msc_edit_global' ) && current_user_can( 'msc_publish_local' ); }

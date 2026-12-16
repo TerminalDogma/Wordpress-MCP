@@ -13,8 +13,9 @@ final class Queue {
 	public static function run( int $limit = 20 ): array {
 		return Database::lock( 'worker', static function () use ( $limit ) {
 			global $wpdb; $ok = 0; $failed = 0; $table = Database::table( 'jobs' ); $start = microtime( true );
+			$after = 0;
 			for ( $n = 0; $n < min( 5000, $limit ) && microtime( true ) - $start < 20; ++$n ) {
-				$j = $wpdb->get_row( "SELECT * FROM $table WHERE state='pending' AND available_at<=UTC_TIMESTAMP() ORDER BY id LIMIT 1", ARRAY_A );
+				$j = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table WHERE state='pending' AND available_at<=UTC_TIMESTAMP() AND id>%d ORDER BY id LIMIT 1", $after ), ARRAY_A );
 				Database::check( '' === $wpdb->last_error );
 				if ( ! $j ) { break; }
 				try {
@@ -25,7 +26,9 @@ final class Queue {
 					++$ok;
 				} catch ( \Throwable $e ) {
 					$a = (int) $j['attempts'] + 1;
-					$wpdb->query( $wpdb->prepare( "UPDATE $table SET attempts=%d,state=%s,available_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL %d SECOND),last_error=%s WHERE id=%d AND generation=%d", $a, $a >= 5 ? 'failed' : 'pending', min( 3600, 30 * ( 2 ** $a ) ), substr( sanitize_text_field( $e->getMessage() ), 0, 1000 ), $j['id'], $j['generation'] ) );
+					$checkpoint = $wpdb->query( $wpdb->prepare( "UPDATE $table SET attempts=%d,state=%s,available_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL %d SECOND),last_error=%s WHERE id=%d AND generation=%d", $a, $a >= 5 ? 'failed' : 'pending', min( 3600, 30 * ( 2 ** $a ) ), substr( sanitize_text_field( $e->getMessage() ), 0, 1000 ), $j['id'], $j['generation'] ) );
+					// Leave a failed checkpoint eligible for the next run without blocking younger jobs.
+					if ( false === $checkpoint ) { $after = (int) $j['id']; }
 					++$failed;
 				}
 			}
@@ -58,6 +61,7 @@ final class Queue {
 	}
 	public static function retry(): void {
 		if ( ! current_user_can( 'manage_network_options' ) ) { throw new \RuntimeException( 'Network permission required.' ); }
-		global $wpdb; $wpdb->query( 'UPDATE ' . Database::table( 'jobs' ) . " SET state='pending',attempts=0,available_at=UTC_TIMESTAMP() WHERE state='failed'" );
+		global $wpdb;
+		Database::check( $wpdb->query( 'UPDATE ' . Database::table( 'jobs' ) . " SET state='pending',attempts=0,available_at=UTC_TIMESTAMP() WHERE state='failed'" ) );
 	}
 }

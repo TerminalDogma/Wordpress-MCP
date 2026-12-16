@@ -149,28 +149,27 @@ final class Store {
 			foreach ( $reset as $key ) { Database::check( $wpdb->delete( Database::table( 'overrides' ), array( 'record_id' => $r['id'], 'site_id' => $site, 'field' => $key ) ) ); }
 			Queue::sync( (int) $r['id'], $site );
 		};
-		if ( $publication ) {
-			Database::lock( "record:$id:$site", function () use ( $id, $site, $status, $save ) {
-				Database::transaction( function () use ( $id, $site, $status, $save ) {
-					global $wpdb;
+		Database::lock( "record:$id:$site", function () use ( $id, $site, $status, $save, $publication ) {
+			Database::transaction( function () use ( $id, $site, $status, $save, $publication ) {
+				global $wpdb;
+				if ( 'future' === $status ) {
 					$before = $this->mapping( $id, $site );
-					if ( 'future' === $status && ( empty( $before['post_id'] ) || ! Materializer::has_future_date( get_post( (int) $before['post_id'] ) ) ) ) {
+					if ( empty( $before['post_id'] ) || ! Materializer::has_future_date( get_post( (int) $before['post_id'] ) ) ) {
 						throw new \InvalidArgumentException( 'Set a future publication date in the WordPress editor before scheduling.' );
 					}
-					$save();
-					Plugin::materializer()->sync( $id, $site );
+				}
+				$save();
+				Plugin::materializer()->sync( $id, $site );
+				if ( $publication ) {
 					$after = $this->mapping( $id, $site );
 					// Do not cache an uncommitted publication inside a larger global save.
 					$native = empty( $after['post_id'] ) ? null : $wpdb->get_var( $wpdb->prepare( "SELECT post_status FROM {$wpdb->posts} WHERE ID=%d", $after['post_id'] ) );
 					if ( $status !== ( $after['status'] ?? '' ) || $status !== $native ) {
 						throw new \RuntimeException( 'WordPress did not apply the requested publication status.' );
 					}
-				} );
+				}
 			} );
-		} else {
-			Database::transaction( $save );
-			Plugin::materializer()->sync( $id, $site );
-		}
+		} );
 		return $this->resolved( $id );
 	}
 	public function clear_index( int $record, int $site ): void {
@@ -228,21 +227,33 @@ final class Store {
 			if ( ! is_scalar( $value ) ) { throw new \InvalidArgumentException( 'Query comparison value must be scalar.' ); }
 			$field_type = $schema['fields'][ $field ]['type'];
 			$comparison = "COALESCE(x.full_text_value,x.text_value)$op%s";
+			$include_value = true;
 			if ( in_array( $field_type, array( 'number', 'integer' ), true ) ) {
-				if ( ! is_numeric( $value ) || ! is_finite( (float) $value ) ) { throw new \InvalidArgumentException( 'Finite numeric query value required.' ); }
+				if ( ! is_numeric( $value ) || ( is_float( $value ) && ! is_finite( $value ) ) ) { throw new \InvalidArgumentException( 'Finite numeric query value required.' ); }
 				if ( 'number' === $field_type ) {
+					if ( ! is_finite( (float) $value ) ) { throw new \InvalidArgumentException( 'Finite numeric query value required.' ); }
 					$value = wp_json_encode( (float) $value );
 					$comparison = "x.number_value$op(%s+0e0)";
 				} else {
-					// A signed integer compares identically against any bound strictly between 0 and ±1.
-					$magnitude = abs( (float) $value );
-					if ( $magnitude > 0 && $magnitude < 1e-20 ) { $value = (float) $value < 0 ? '-1e-20' : '1e-20'; }
-					elseif ( is_float( $value ) ) { $value = wp_json_encode( $value ); }
-					$comparison = self::integer_index( 'x' ) . "$op CAST(%s AS DECIMAL(65,30))";
+					list( $value, $fraction, $overflow ) = IntegerValue::parts( $value );
+					$column = self::integer_index( 'x' );
+					if ( ( $fraction || $overflow ) && '=' === $op
+						|| ( $overflow > 0 && '>' === $op[0] ) || ( $overflow < 0 && '<' === $op[0] ) ) {
+						$comparison = '0=1';
+						$include_value = false;
+					} elseif ( $overflow ) {
+						$comparison = "$column IS NOT NULL";
+						$include_value = false;
+					} else {
+						if ( $fraction > 0 ) { $op = '>' === $op[0] ? '>' : '<='; }
+						if ( $fraction < 0 ) { $op = '<' === $op[0] ? '<' : '>='; }
+						$comparison = "$column$op%d";
+					}
 				}
 			}
 			$sql .= ' AND EXISTS (SELECT 1 FROM ' . Database::table( 'lookup' ) . " x WHERE x.record_id=r.id AND x.site_id=%d AND x.field=%s AND $comparison)";
-			array_push( $args, $site, $field, $value );
+			array_push( $args, $site, $field );
+			if ( $include_value ) { $args[] = $value; }
 		}
 		$sql .= ' ORDER BY r.id LIMIT %d'; $args[] = min( 500, max( 1, $limit ) );
 		return array_map( 'intval', $wpdb->get_col( $wpdb->prepare( $sql, ...$args ) ) );

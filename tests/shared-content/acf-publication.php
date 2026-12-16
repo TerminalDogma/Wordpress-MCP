@@ -12,6 +12,20 @@ try {
     require __DIR__ . '/network-profiles.php'; Acf::register();
     pub_at( $sites['a'], static function () use ( $store, $sites ) {
         $make = static function () use ( $store, $sites ) { $r = $store->create( 'msc_movie', array( 'title' => 'ACF publication ' . wp_generate_uuid4(), 'runtime' => 90, 'release_date' => '2099-06-01' ) ); foreach ( array( 'a', 'b' ) as $key ) { Plugin::materializer()->sync( (int) $r['id'], $sites[ $key ] ); } return $store->resolved( $r['id'] ); };
+        $local = $make();
+        $local_post = (int) $local['mapping']['post_id'];
+        $form = pub_form( $local, 'local', '', array( Acf::key( 'msc_movie', 'runtime' ) => 222 ), array( 'runtime' => 1 ) );
+        $reject_local = static function ( array $data, array $post ) use ( $local_post ): array {
+            if ( $local_post === (int) ( $post['ID'] ?? 0 ) ) { throw new RuntimeException( 'Injected local projection failure.' ); }
+            return $data;
+        };
+        $pending = Queue::status();
+        add_filter( 'wp_insert_post_data', $reject_local, 99, 2 );
+        try { pub_reject( static fn() => Acf::save( $form ), 'A native projection failure rejects an ordinary local save.' ); }
+        finally { remove_filter( 'wp_insert_post_data', $reject_local, 99 ); }
+        pub_check( $local === $store->resolved( $local['id'] ) && '90' === get_post_meta( $local_post, 'msc_runtime', true ) && $pending === Queue::status(),
+            'A rejected local save preserves the original override, version, native fields, and queue state.' );
+        pub_check( 222 === Acf::save( $form )['data']['runtime'], 'The same form can be retried after a rejected local save.' );
         $r = $make(); $form = pub_form( $r, 'global', 'site', array( Acf::key( 'msc_movie', 'runtime' ) => 101 ) ); $result = Acf::save( $form );
         pub_check( array( $sites['a'] ) === $result['publication']['sites'] && 101 === $store->get( $r['id'] )['data']['runtime'], 'ACF saves global fields and publishes only the current site' );
         pub_check( 'publish' === $store->mapping( (int) $r['id'], $sites['a'] )['status'] && 'draft' === $store->mapping( (int) $r['id'], $sites['b'] )['status'], 'Local publication leaves other sites as drafts' );
@@ -55,7 +69,12 @@ try {
         }
         $r = $make();
         $post_id = (int) $r['mapping']['post_id'];
-        $events = array( 'late' => 0, 'all' => 0, 'materialized' => 0 );
+        $events = array( 'late' => 0, 'all' => 0, 'materialized' => 0, 'draft' => 0 );
+        $draft_save = static function ( int $id, WP_Post $post ) use ( $post_id, $sites, &$events ): void {
+            if ( $post_id === $id && 'draft' === $post->post_status && $sites['a'] === get_current_blog_id() ) {
+                ++$events['draft'];
+            }
+        };
         $late = static function ( int $id ) use ( $post_id, $sites, &$events ): void {
             if ( $post_id === $id && $sites['a'] === get_current_blog_id() ) { ++$events['late']; }
         };
@@ -76,22 +95,25 @@ try {
         };
         add_action( 'all', $all );
         add_action( 'msc_materialized', $materialized );
+        add_action( 'save_post_msc_movie', $draft_save, 10, 2 );
         try {
             add_filter( 'wp_insert_post_data', $fail_local, 99, 2 );
             try {
                 $field = Acf::key( 'msc_movie', 'runtime' );
                 pub_reject( static fn() => Acf::save( pub_form( $r, 'local', 'global', array( $field => 555 ), array( 'runtime' => 1 ) ) ), 'A destination failure rolls back a combined local override and global publish.' );
             } finally { remove_filter( 'wp_insert_post_data', $fail_local, 99 ); }
-            pub_check( ! array_filter( $events ) && has_action( 'publish_msc_movie', $late ), 'Rollback suppresses late, all, and materialized callbacks and preserves hook registrations.' );
+            pub_check( ! array_filter( $events ) && has_action( 'publish_msc_movie', $late ), 'Rollback suppresses draft-save, late, all, and materialized callbacks and preserves hook registrations.' );
             pub_check( 'draft' === get_post_status( $post_id ) && ! $store->overrides( (int) $r['id'] ), 'Rollback clears native caches and restores the original local overrides.' );
             $saved = Acf::save( pub_form( $r, 'local', '', array( $field => 222 ), array( 'runtime' => 1 ) ) );
             pub_check( 222 === $saved['data']['runtime'] && 222 === $store->resolved( $r['id'] )['data']['runtime'], 'A retry reads the committed override for the reused version.' );
+            pub_check( 1 === $events['draft'], 'A successful draft save delivers its notification.' );
             Acf::save( pub_form( $saved, 'local', 'global' ) );
             pub_check( 1 === $events['late'] && 1 === $events['all'] && $events['materialized'] > 0, 'The successful retry delivers all observers after commit.' );
         } finally {
             remove_action( 'publish_msc_movie', $late );
             remove_action( 'all', $all );
             remove_action( 'msc_materialized', $materialized );
+            remove_action( 'save_post_msc_movie', $draft_save, 10 );
         }
         $r = $make(); $before = $store->get( $r['id'] ); $form = pub_form( $r, 'global', 'global' ); $form['nonce'] = 'invalid'; pub_reject( static fn() => Acf::save( $form ), 'Publication requires the ACF action nonce' ); pub_check( $before === $store->get( $r['id'] ), 'Invalid nonce preserves shared content' );
         $r = $make(); $inactive = $store->update( $r['id'], array(), (int) $r['version'], 'archived' ); pub_reject( static fn() => Acf::save( pub_form( $store->resolved( $inactive['id'] ), 'global', 'site' ) ), 'Archived records cannot be published from ACF' );

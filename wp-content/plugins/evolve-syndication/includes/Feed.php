@@ -69,25 +69,47 @@ final class Feed {
 		$start = $json && 'aol' === $partner ? self::number( 'start', 0, 0, 199 ) : 0;
 		$yahoo_json = $json && 'yahoo' === $partner;
 		$cursor = null;
+		$seen = array();
 		if ( $yahoo_json ) {
 			$timestamp = self::number( 'start', null, max( PHP_INT_MIN, -30610224000 ), time() );
 			$before_id = self::number( 'before_id', 0, 0, PHP_INT_MAX );
 			if ( null !== $timestamp && ( $timestamp || $before_id ) ) {
 				$cursor = array( gmdate( 'Y-m-d H:i:s', $timestamp ), $before_id );
 			}
+			if ( isset( $_GET['continuation'] ) ) {
+				$token = $_GET['continuation'];
+				if ( ! is_string( $token ) || ! preg_match( '/^[a-f0-9]{64}$/D', $token ) ) { self::stop( 400 ); }
+				$previous = get_transient( 'evolve_yahoo_page_' . $token );
+				if ( ! is_array( $previous ) || $cursor !== $previous['cursor'] || $config['feed_slug'] !== $previous['slug'] ) { self::stop( 410 ); }
+				$seen = $previous['seen'];
+			}
 		}
 		$size = $json && 'aol' === $partner ? 200 : $limit + (int) $yahoo_json;
-		$rows = self::articles( $partner, $config, $size, $yahoo_json, $cursor );
-		status_header( 200 );
+		$rows = self::articles( $partner, $config, $size, $yahoo_json, $cursor, $seen );
 		if ( $json ) {
 			$page = array_slice( $rows, $start, $limit );
 			if ( $yahoo_json && count( $rows ) > $limit ) {
 				$last = end( $page );
-				$next = add_query_arg( array( 'start' => strtotime( $last['date_gmt'] . ' UTC' ), 'before_id' => $last['id'], 'n' => $limit ), Settings::feed_url( $partner, $config ) );
+				foreach ( $page as $row ) {
+					$seen[ hash( 'sha256', $row['guid'] ) ] = $seen[ hash( 'sha256', $row['url'] ) ] = true;
+				}
+				// A link issued anywhere in this window gets a full 30 minutes. Repeated crawls can reuse the same entry.
+				$now = time();
+				$window = 5 * MINUTE_IN_SECONDS;
+				$expires = $now - $now % $window + $window + 30 * MINUTE_IN_SECONDS;
+				$state = array( 'cursor' => array( $last['date_gmt'], (int) $last['id'] ), 'slug' => $config['feed_slug'], 'seen' => $seen, 'expires' => $expires );
+				$token = hash_hmac( 'sha256', wp_json_encode( $state ), wp_salt( 'nonce' ) );
+				$key = 'evolve_yahoo_page_' . $token;
+				if ( false === get_transient( $key ) && ! set_transient( $key, $state, $expires - $now )
+					&& false === get_transient( $key ) ) { self::stop( 503 ); }
+				$next = add_query_arg( array( 'start' => strtotime( $last['date_gmt'] . ' UTC' ), 'before_id' => $last['id'], 'n' => $limit,
+					'continuation' => $token ), Settings::feed_url( $partner, $config ) );
 				header( 'Link: <' . esc_url_raw( $next ) . '>; rel="next"', false );
 			}
+			status_header( 200 );
 			echo wp_json_encode( self::json( $partner, $config, $page, $start, count( $rows ) ), JSON_UNESCAPED_SLASHES );
 		} else {
+			status_header( 200 );
 			echo self::rss( $partner, $config, $rows, $logo );
 		}
 		exit;
@@ -99,7 +121,7 @@ final class Feed {
 		return false === $value ? $default : max( $min, min( $max, $value ) );
 	}
 
-	private static function articles( string $partner, array $config, int $limit, bool $by_publication, ?array $cursor ): array {
+	private static function articles( string $partner, array $config, int $limit, bool $by_publication, ?array $cursor, array $seen = array() ): array {
 		$types = array_values( array_intersect( $config['post_types'], array_keys( Settings::types() ) ) );
 		if ( ! $config['allow_affiliate'] ) { $types = array_values( array_diff( $types, array( 'msc_item_list' ) ) ); }
 		if ( ! $types || $limit < 1 ) { return array(); }
@@ -122,14 +144,16 @@ final class Feed {
 			$args['meta_value'] = 'include';
 		}
 		$rows = array();
-		$seen = array();
 		$selections_indexed = Editorial::upgrade_selections();
 		foreach ( self::candidates( $args, $by_publication ? 'post_date_gmt' : 'post_modified', $partner, $selections_indexed, $cursor ) as $post ) {
 			if ( ! Editorial::eligible( $post, $partner, $config ) ) { continue; }
 			$row = self::article( $post, $partner, $config );
-			if ( ! $row || isset( $seen[ $row['guid'] ] ) || isset( $seen[ $row['url'] ] ) ) { continue; }
+			if ( ! $row ) { continue; }
+			$guid = hash( 'sha256', $row['guid'] );
+			$url = hash( 'sha256', $row['url'] );
+			if ( isset( $seen[ $guid ] ) || isset( $seen[ $url ] ) ) { continue; }
 			$rows[] = $row + array( 'id' => $post->ID, 'date_gmt' => $post->post_date_gmt );
-			$seen[ $row['guid'] ] = $seen[ $row['url'] ] = true;
+			$seen[ $guid ] = $seen[ $url ] = true;
 			if ( count( $rows ) >= $limit ) { break; }
 		}
 		return $rows;
@@ -327,11 +351,17 @@ final class Feed {
 			get_post_mime_type( $id ), array( 'image/jpeg', 'image/png', 'image/gif' ), true
 		) ) ) { return null; }
 		if ( 'newsbreak' === $partner && ( $art[1] < 201 || $art[2] < 201 ) ) { return null; }
+		$credit = self::plain( get_post_meta( $id, 'image_credit', true ) );
+		if ( '' === $credit ) {
+			$manual = get_post_meta( $id, '_msc_manual_image_source', true );
+			$open = get_post_meta( $id, '_msc_open_source', true );
+			$credit = self::plain( $manual['credit'] ?? '' ) ?: self::plain( $open['attribution'] ?? '' );
+		}
 		return array(
 			'url' => $url, 'width' => (int) $art[1], 'height' => (int) $art[2],
 			'alt' => self::plain( get_post_meta( $id, '_wp_attachment_image_alt', true ) ),
 			'caption' => self::plain( wp_get_attachment_caption( $id ) ),
-			'credit' => self::plain( get_post_meta( $id, 'image_credit', true ) ),
+			'credit' => $credit,
 		);
 	}
 
