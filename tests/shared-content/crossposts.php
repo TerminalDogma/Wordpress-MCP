@@ -85,6 +85,13 @@ try {
 	crosspost_check( ! $override_photo['error'] && str_contains( $post->post_content, $override_photo['url'] )
 		&& str_contains( $post->post_content, 'alt="Article-specific pattern photo"' ) && ! str_contains( $post->post_content, 'pattern-default.jpg' ),
 		'The copy keeps the article-specific pattern image and alt text.' );
+	$groups = array_filter( parse_blocks( $post->post_content ), static fn( array $block ): bool => 'core/group' === $block['blockName'] );
+	$editable = array();
+	foreach ( $groups as $group ) {
+		foreach ( $group['innerBlocks'] as $block ) { $editable[ $block['attrs']['metadata']['name'] ?? '' ] = $block; }
+	}
+	crosspost_check( 'core/paragraph' === ( $editable['Lead']['blockName'] ?? null ) && 'core/image' === ( $editable['Photo']['blockName'] ?? null )
+		&& empty( $editable['Lead']['attrs']['metadata']['bindings'] ) && empty( $editable['Photo']['attrs']['metadata']['bindings'] ), 'Expanded pattern overrides remain editable as independent paragraph and image blocks.' );
 	crosspost_check( $source_gallery_url && str_contains( $post->post_content, $source_gallery_url )
 		&& ! str_contains( $post->post_content, '[gallery' ) && ! str_contains( $post->post_content, 'wp-image-' ),
 		'A classic gallery and pattern image keep source URLs without destination attachment IDs.' );

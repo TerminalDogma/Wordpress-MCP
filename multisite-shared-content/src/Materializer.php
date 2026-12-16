@@ -7,6 +7,10 @@ final class Materializer {
 	public static bool $writing = false;
 	public static array $native_versions = array();
 
+	public static function has_future_date( ?\WP_Post $post ): bool {
+		return $post && strtotime( $post->post_date_gmt . ' UTC' ) >= time() + MINUTE_IN_SECONDS;
+	}
+
 	/** Check the shared record before WordPress can fire native publication hooks. */
 	public static function publish_scheduled( int $post_id ): void {
 		$post = get_post( $post_id );
@@ -76,6 +80,28 @@ final class Materializer {
 				}
 				$native = ! empty( $post['ID'] ) ? get_post( (int) $post['ID'] ) : null;
 				$baseline = $native ? get_post_meta( $native->ID, '_msc_baseline', true ) : null;
+				$projection = array( 'version' => $r['version'] );
+				$existing_schedule = $native && 'future' === $native->post_status && 'future' === $post['post_status'];
+				if ( 'future' === $post['post_status'] && ! $existing_schedule && ! self::has_future_date( $native ) ) {
+					// A schedule that expired while its projection was withdrawn needs an editorial decision.
+					$post['post_status'] = $projection['status'] = 'draft';
+				}
+				if ( $native && 'publish' === $post['post_status'] && ( 'future' === $native->post_status || self::has_future_date( $native ) ) ) {
+					$post['post_date_gmt'] = current_time( 'mysql', true );
+					$post['post_date'] = get_date_from_gmt( $post['post_date_gmt'] );
+				}
+				if ( $native && isset( $post['post_name'] ) ) {
+					if ( '' === $post['post_name'] ) {
+						foreach ( $schema['fields'] as $key => $field ) {
+							if ( 'post_name' === ( $field['property'] ?? '' ) && '' === ( $baseline[ $key ] ?? '' ) ) {
+								$post['post_name'] = $native->post_name;
+								break;
+							}
+						}
+					} else {
+						$post['post_name'] = wp_unique_post_slug( $post['post_name'], $native->ID, $post['post_status'], $native->post_type, $native->post_parent );
+					}
+				}
 				if ( $native && 'msc_console' === $r['type'] && Schema::enabled( 'msc_game', $site )
 					&& ( ( $baseline['title'] ?? null ) !== ( $values['title'] ?? null )
 						|| ( $baseline['platform_id'] ?? null ) !== ( $values['platform_id'] ?? null ) ) ) {
@@ -96,15 +122,29 @@ final class Materializer {
 					$post_id = $native->ID;
 				} elseif ( ! $native ) {
 					$post['post_author'] = (int) $r['author'];
-					$post_id = wp_insert_post( wp_slash( $post ), true );
+					$post_id = Publication::write_native( $post, null );
 				} else {
 					// Merge with the native post to preserve author, dates, discussion and local protection.
 					$post['edit_date'] = true;
 					// Leave the stored template untouched even when the active theme cannot validate it.
 					$post['page_template'] = '';
-					$post_id = wp_update_post( wp_slash( $post ), true );
+					if ( $existing_schedule && ! self::has_future_date( $native ) ) {
+						// Leave due publication to the guarded cron callback, even during unrelated edits.
+						$keep_schedule = static function ( array $data, array $input ) use ( $native ): array {
+							if ( $native->ID === (int) ( $input['ID'] ?? 0 ) ) { $data['post_status'] = 'future'; }
+							return $data;
+						};
+						add_filter( 'wp_insert_post_data', $keep_schedule, 10, 2 );
+						try { $post_id = wp_update_post( wp_slash( $post ), true ); }
+						finally { remove_filter( 'wp_insert_post_data', $keep_schedule, 10 ); }
+					} else {
+						$post_id = Publication::write_native( $post, $native );
+					}
 				}
 				if ( is_wp_error( $post_id ) ) { throw new \RuntimeException( $post_id->get_error_message() ); }
+				if ( in_array( $post['post_status'], array( 'publish', 'future' ), true ) && get_post_status( $post_id ) !== $post['post_status'] ) {
+					throw new \RuntimeException( 'WordPress did not apply the requested publication status.' );
+				}
 				foreach ( $schema['fields'] as $key => $field ) {
 					if ( ! isset( $field['property'] ) ) { update_post_meta( $post_id, 'msc_' . $key, wp_slash( $values[ $key ] ?? '' ) ); }
 				}
@@ -115,10 +155,7 @@ final class Materializer {
 				update_post_meta( $post_id, '_msc_override_count', count( $overrides ) );
 				if ( in_array( $r['type'], array( 'msc_game', 'msc_console' ), true ) ) { update_post_meta( $post_id, '_msc_game_eligible', $enabled ? '1' : '0' ); }
 				update_post_meta( $post_id, '_msc_baseline', wp_slash( $values ) );
-				$projection = array( 'post_id' => $post_id, 'version' => $r['version'] );
-				if ( 'future' === $post['post_status'] && 'publish' === get_post_status( $post_id ) ) {
-					$projection['status'] = 'publish';
-				}
+				$projection['post_id'] = $post_id;
 				Database::check( $wpdb->update( Database::table( 'maps' ), $projection, array( 'record_id' => $id, 'site_id' => $site ) ) );
 				$store->index( $r, $site, $values, true, $overrides ); clean_post_cache( $post_id );
 				do_action( 'msc_materialized', $r['uuid'], $site, $post_id, (int) $r['version'] );
@@ -127,7 +164,7 @@ final class Materializer {
 			} );
 		} );
 	}
-	public static function capture( int $post_id, \WP_Post $post ): void {
+	public static function capture( int $post_id, \WP_Post $post, bool $update = false, ?\WP_Post $before = null ): void {
 		if ( self::$writing || wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) || in_array( $post->post_status, array( 'auto-draft', 'inherit', 'trash' ), true ) || ! isset( Schema::all()[ $post->post_type ] ) || ! Schema::enabled( $post->post_type ) ) { return; }
 		$store = Plugin::store(); $r = $store->by_post( $post_id ); $schema = Schema::get( $post->post_type ); $values = array();
 		foreach ( $schema['fields'] as $key => $field ) { if ( isset( $field['property'] ) ) { $values[ $key ] = $post->{$field['property']}; } }
@@ -137,7 +174,18 @@ final class Materializer {
 				Plugin::materializer()->sync( (int) $r['id'], get_current_blog_id() );
 			} else {
 				$baseline = get_post_meta( $post_id, '_msc_baseline', true ) ?: array(); $changed = array();
-				foreach ( $values as $key => $value ) { if ( (string) ( $baseline[ $key ] ?? '' ) !== (string) $value ) { $changed[ $key ] = $value; } }
+				foreach ( $values as $key => $value ) {
+					$previous = (string) ( $baseline[ $key ] ?? '' );
+					if ( $previous === (string) $value ) { continue; }
+					if ( 'post_name' === $schema['fields'][ $key ]['property'] && $before ) {
+						if ( $value === $before->post_name ) { continue; }
+						if ( '' === $previous && '' === $before->post_name ) {
+							$automatic = wp_unique_post_slug( sanitize_title( $post->post_title ), $post_id, $post->post_status, $post->post_type, $post->post_parent );
+							if ( $value === $automatic ) { continue; }
+						}
+					}
+					$changed[ $key ] = $value;
+				}
 				$m = $store->mapping( (int) $r['id'] );
 				$status = $post->post_status !== ( 'unpublished' === $m['status'] ? 'draft' : $m['status'] ) ? $post->post_status : null;
 				if ( 'publish' === $status && 'future' === $m['status'] && doing_action( 'publish_future_post' ) ) {

@@ -137,9 +137,12 @@ syndication_check( null === $feed_article->invoke( null, get_post( $pattern_arti
 
 $candidates = new ReflectionMethod( Feed::class, 'candidates' );
 update_post_meta( $article_id, Editorial::DEMO_META, '0' );
+delete_post_meta( $excluded_id, Editorial::selection_key( 'yahoo' ) );
+delete_option( 'evolve_syndication_selection_upgrade' );
+syndication_check( Editorial::upgrade_selections() && 'exclude' === get_post_meta( $excluded_id, Editorial::selection_key( 'yahoo' ), true ), 'Legacy opt-outs are backfilled into the selection index.' );
 $selected = iterator_to_array( $candidates->invoke( null, array(
 	'post_type' => 'post', 'post_status' => 'publish', 'post__in' => array( $article_id, $sample_id, $excluded_id ), 'posts_per_page' => 10,
-), 'post_modified', 'yahoo' ) );
+), 'post_modified', 'yahoo', true ) );
 delete_post_meta( $article_id, Editorial::DEMO_META );
 syndication_check( array( $article_id ) === array_column( $selected, 'ID' ), 'Candidate queries skip direct demo markers and opt-outs while retaining falsey demo markers.' );
 
@@ -154,12 +157,17 @@ try {
 	$inserted = $wpdb->query( "INSERT INTO $wpdb->posts (post_title,post_content,post_status,post_date,post_modified,post_excerpt,to_ping,pinged,post_content_filtered) VALUES " . implode( ',', array_fill( 0, 1001, $row ) ) );
 	syndication_check( 1001 === $inserted, 'The disposable network has more plausible candidates than the feed budget.' );
 	$fixture_ids = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM $wpdb->posts WHERE post_title=%s ORDER BY ID", $fixture_title ) ) );
-	$loaded = iterator_to_array( $candidates->invoke( null, array(
+	$query_args = array(
 		'post_type' => 'post', 'post_status' => 'publish', 'post__in' => $fixture_ids, 'posts_per_page' => 30,
 		'orderby' => array( 'modified' => 'DESC', 'ID' => 'DESC' ), 'no_found_rows' => true,
-	), 'post_modified', 'aol' ) );
+	);
+	$loaded = iterator_to_array( $candidates->invoke( null, $query_args, 'post_modified', 'aol', true ) );
 	syndication_check( count( array_unique( array_column( $loaded, 'ID' ) ) ) === 1000
 		&& ! in_array( $fixture_ids[0], array_column( $loaded, 'ID' ), true ), 'Candidate pagination stops at 1,000 before loading the oldest plausible row.' );
+	$latest = end( $fixture_ids );
+	update_post_meta( $latest, '_evolve_syndication_article', array( 'partners' => array( 'aol' => array( 'selection' => 'exclude' ) ) ) );
+	$loaded = array_column( iterator_to_array( $candidates->invoke( null, $query_args, 'post_modified', 'aol', false ) ), 'ID' );
+	syndication_check( 1000 === count( $loaded ) && in_array( $fixture_ids[0], $loaded, true ) && ! in_array( $latest, $loaded, true ), 'Legacy opt-outs leave room for eligible content while the backfill is running.' );
 } finally {
 	restore_current_blog();
 	wp_set_current_user( $admin );

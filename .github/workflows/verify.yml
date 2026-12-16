@@ -39,16 +39,42 @@ jobs:
         if: matrix.mode == 'single'
         run: |
           post_id=$(docker compose run --rm -T cli post create --post_title="Conversion preservation check" --post_status=draft --porcelain)
+          docker compose exec -T -u 33:33 wordpress sh -c 'printf "\nAddDefaultCharset UTF-8\n" >> .htaccess'
           docker compose run --rm -T setup multisite
           docker compose run --rm -T cli post get "$post_id" --field=post_title | grep -Fx "Conversion preservation check"
+          docker compose exec -T wordpress grep -Fx 'AddDefaultCharset UTF-8' .htaccess
           sh bin/verify.sh
           python3 bin/verify-http.py multisite
       - name: Verify setup is repeatable
         run: |
+          docker compose exec -T -u 33:33 wordpress sh -c 'printf "\nDirectoryIndex index.php\n" >> .htaccess'
           docker compose run --rm -T setup "${{ matrix.mode }}"
+          docker compose exec -T wordpress grep -Fx 'DirectoryIndex index.php' .htaccess
           sh bin/verify.sh
           python3 bin/verify-http.py multisite
           test "$(docker compose run --rm -T cli site list --field=blog_id | wc -l | tr -d ' ')" = 3
+      - name: Verify setup resolves overlapping legacy rewrite blocks
+        run: |
+          docker compose exec -T -u 33:33 wordpress sh -c '
+            set -eu
+            saved=$(mktemp)
+            trap "rm -f \"$saved\"" EXIT
+            sed "s/^# BEGIN WordPress$/# BEGIN WordPress Multisite/; s/^# END WordPress$/# END WordPress Multisite/" .htaccess > "$saved"
+            cat - "$saved" > .htaccess
+          ' <<'HTACCESS'
+          # BEGIN WordPress
+          <IfModule mod_rewrite.c>
+          RewriteEngine On
+          RewriteRule ^index\.php$ - [L]
+          RewriteCond %{REQUEST_FILENAME} !-f
+          RewriteCond %{REQUEST_FILENAME} !-d
+          RewriteRule . /index.php [L]
+          </IfModule>
+          # END WordPress
+          HTACCESS
+          docker compose run --rm -T setup multisite
+          docker compose exec -T wordpress grep -Fx 'DirectoryIndex index.php' .htaccess
+          curl -fsS -o /dev/null http://localhost:8080/site-b/wp-includes/css/dashicons.min.css
       - name: Stop test services
         if: always()
         run: docker compose down --volumes

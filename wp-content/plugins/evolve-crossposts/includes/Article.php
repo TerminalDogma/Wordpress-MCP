@@ -36,10 +36,6 @@ final class Article {
 		return $values;
 	}
 
-	private static function static_markup( string $html ): array {
-		return array( 'blockName' => null, 'attrs' => array(), 'innerBlocks' => array(), 'innerHTML' => $html, 'innerContent' => array( $html ) );
-	}
-
 	private static function unlink_block( array $block, array $patterns, array &$notes, int $post_id, array $overrides ): array {
 		$name = $block['blockName'];
 		if ( 'core/block' === $name ) {
@@ -60,15 +56,24 @@ final class Article {
 			return self::group( array() );
 		}
 		$metadata = $block['attrs']['metadata'] ?? array();
-		$override = $overrides[ $metadata['name'] ?? '' ] ?? array();
-		if ( $override && in_array( 'core/pattern-overrides', array_column( (array) ( $metadata['bindings'] ?? array() ), 'source' ), true ) ) {
-			if ( in_array( $name, array( 'core/paragraph', 'core/heading', 'core/button', 'core/image' ), true ) && empty( $block['innerBlocks'] ) ) {
+		$bindings = (array) ( $metadata['bindings'] ?? array() );
+		$pattern_bindings = array_filter( $bindings, static fn( $binding ) => 'core/pattern-overrides' === ( $binding['source'] ?? '' ) );
+		if ( $pattern_bindings ) {
+			$key = $metadata['name'] ?? '';
+			$override = is_string( $key ) ? $overrides[ $key ] ?? array() : array();
+			if ( $override && in_array( $name, array( 'core/paragraph', 'core/heading', 'core/button', 'core/image' ), true ) && empty( $block['innerBlocks'] ) ) {
 				// Render the supported override while the source context is still available.
-				$instance = new \WP_Block( $block, array( 'pattern/overrides' => $overrides ) );
-				$block = self::static_markup( wp_kses_post( $instance->render( array( 'dynamic' => false ) ) ) );
-			} else {
+				$source = $block;
+				$source['attrs']['metadata']['bindings'] = $pattern_bindings;
+				$instance = new \WP_Block( $source, array( 'pattern/overrides' => $overrides ) );
+				$markup = wp_kses_post( $instance->render( array( 'dynamic' => false ) ) );
+				$block['innerHTML'] = $markup;
+				$block['innerContent'] = array( $markup );
+			} elseif ( $override ) {
 				$notes['override'] = 'Check the source article’s synced pattern overrides before publishing this copy.';
 			}
+			$block['attrs']['metadata']['bindings'] = array_diff_key( $bindings, $pattern_bindings );
+			if ( ! $block['attrs']['metadata']['bindings'] ) { unset( $block['attrs']['metadata']['bindings'] ); }
 		}
 		// Providers may need fallback markup to reconstruct an embed on the destination site.
 		if ( 'core/embed' === $name || 'core/code' === $name ) { return $block; }

@@ -15,6 +15,15 @@ if urlparse(base).hostname not in ('localhost', '127.0.0.1'):
     raise SystemExit('Use a disposable local network.')
 fixture = json.loads(re.search(r'^CROSSPOST_FIXTURE=(.+)$', Path(sys.argv[1]).read_text(), re.MULTILINE)[1])
 
+def open_editor(page, url):
+    page.goto(url)
+    page.wait_for_function("Boolean(window.wp?.data?.select('core/editor')?.getCurrentPostId())")
+    welcome = page.get_by_role('dialog').filter(has_text=re.compile(r'welcome to the editor', re.I))
+    try:
+        welcome.get_by_role('button', name='Close', exact=True).click(timeout=5000)
+    except TimeoutError:
+        pass
+
 def open_crossposts(page):
     panel = page.get_by_role('button', name='Crossposts', exact=True)
     fields = page.locator('.evolve-crossposts')
@@ -41,13 +50,14 @@ with sync_playwright() as playwright:
     page.locator('#user_pass').fill(settings['WORDPRESS_ADMIN_PASSWORD'])
     page.locator('#wp-submit').click()
     page.wait_for_url('**/wp-admin/**')
-    page.goto(fixture['copy_edit'])
-    welcome = page.get_by_role('dialog', name=re.compile('Welcome'))
-    try:
-        welcome.wait_for(timeout=3000)
-        welcome.get_by_role('button', name='Close', exact=True).click()
-    except TimeoutError:
-        pass
+    open_editor(page, fixture['copy_edit'])
+    page.wait_for_function("window.wp?.data?.select('core/block-editor')?.getBlocks().length > 0")
+    assert page.evaluate("""() => {
+        const descendants = (blocks) => blocks.flatMap(block => [block, ...descendants(block.innerBlocks)]);
+        const blocks = descendants(wp.data.select('core/block-editor').getBlocks());
+        return [['Lead', 'core/paragraph'], ['Photo', 'core/image']].every(([label, name]) =>
+            blocks.some(block => block.attributes.metadata?.name === label && block.name === name && block.isValid));
+    }"""), 'WordPress should recognize the expanded overrides as valid editable blocks.'
     advanced = page.get_by_role('button', name='Advanced', exact=True).filter(visible=True).first
     if not advanced.is_visible():
         page.get_by_role('button', name='Yoast SEO', exact=True).filter(visible=True).first.click()
@@ -55,13 +65,7 @@ with sync_playwright() as playwright:
     advanced.click()
     expect(page.get_by_label('Canonical URL', exact=True).filter(visible=True).first).to_have_value(fixture['canonical'])
 
-    page.goto(f"{base}/site-a/wp-admin/post.php?post={fixture['post']}&action=edit")
-    welcome = page.get_by_role('dialog', name=re.compile('Welcome'))
-    try:
-        welcome.wait_for(timeout=3000)
-        welcome.get_by_role('button', name='Close', exact=True).click()
-    except TimeoutError:
-        pass
+    open_editor(page, f"{base}/site-a/wp-admin/post.php?post={fixture['post']}&action=edit")
     open_crossposts(page)
     panel = page.locator('.evolve-crossposts')
     expect(panel).to_be_visible()

@@ -4,6 +4,7 @@ namespace Evolve\Syndication;
 final class Editorial {
 	public const FIELD = 'evolve_syndication_article';
 	private const META = '_evolve_syndication_article';
+	private const SELECTION_UPGRADE = 'evolve_syndication_selection_upgrade';
 	private const CHOICES = array(
 		'inherit' => 'Use site default',
 		'include' => 'Include in feed',
@@ -25,6 +26,8 @@ final class Editorial {
 		add_action( 'add_meta_boxes', array( self::class, 'add_box' ), 10, 2 );
 		add_action( 'save_post', array( self::class, 'save_classic' ), 10, 2 );
 		add_action( 'admin_notices', array( self::class, 'save_notice' ) );
+		add_action( 'admin_init', array( self::class, 'upgrade_selections' ) );
+		add_action( self::SELECTION_UPGRADE, array( self::class, 'upgrade_selections' ) );
 	}
 
 	private static function can_edit( \WP_Post $post ): bool {
@@ -54,6 +57,57 @@ final class Editorial {
 		return '_evolve_syndication_selection_' . $key;
 	}
 
+	/** Backfill exclusions saved before the feed query indexed them. */
+	public static function upgrade_selections(): bool {
+		global $wpdb;
+		if ( 'done' === get_option( self::SELECTION_UPGRADE ) ) { return true; }
+		$lock = 'evolve-syndication-' . md5( DB_NAME . ':' . $wpdb->postmeta );
+		if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 0)', $lock ) ) ) { return false; }
+		$changed = false;
+		try {
+			$cursor = get_option( self::SELECTION_UPGRADE, 0 );
+			if ( 'done' === $cursor ) { return true; }
+			$meta = $wpdb->postmeta;
+			$batch_size = 200;
+			$rows = $wpdb->get_results( $wpdb->prepare(
+				"SELECT meta_id, post_id, meta_value FROM $meta WHERE meta_key=%s AND meta_id>%d ORDER BY meta_id LIMIT %d",
+				self::META, $cursor, $batch_size
+			) );
+			if ( $wpdb->last_error ) { return false; }
+			foreach ( $rows as $row ) {
+				$stored = maybe_unserialize( $row->meta_value );
+				if ( ! is_array( $stored ) ) { $stored = array(); }
+				foreach ( array_keys( Settings::PARTNERS ) as $partner ) {
+					if ( 'exclude' !== ( $stored['partners'][ $partner ]['selection'] ?? '' ) ) { continue; }
+					$key = self::selection_key( $partner );
+					// Keep a newer editor choice if the canonical value changed after this batch was read.
+					$inserted = $wpdb->query( $wpdb->prepare(
+						"INSERT INTO $meta (post_id, meta_key, meta_value)
+						 SELECT src.post_id, %s, 'exclude' FROM $meta src
+						 WHERE src.meta_id=%d AND BINARY src.meta_value=%s
+						 AND NOT EXISTS (SELECT 1 FROM $meta idx WHERE idx.post_id=src.post_id AND idx.meta_key=%s)",
+						$key, $row->meta_id, $row->meta_value, $key
+					) );
+					if ( false === $inserted ) { return false; }
+					if ( $inserted ) {
+						wp_cache_delete( (int) $row->post_id, 'post_meta' );
+						$changed = true;
+					}
+				}
+				$cursor = (int) $row->meta_id;
+			}
+			$complete = count( $rows ) < $batch_size;
+			update_option( self::SELECTION_UPGRADE, $complete ? 'done' : $cursor, true );
+			return $complete;
+		} finally {
+			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
+			if ( $changed ) { wp_cache_set_posts_last_changed(); }
+			if ( 'done' !== get_option( self::SELECTION_UPGRADE ) && ! wp_next_scheduled( self::SELECTION_UPGRADE ) ) {
+				wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::SELECTION_UPGRADE );
+			}
+		}
+	}
+
 	public static function eligible( \WP_Post $post, string $partner, array $config ): bool {
 		if ( ! $config['enabled'] || 'publish' !== $post->post_status || '' !== $post->post_password
 			|| 'attachment' === $post->post_type || ! is_post_type_viewable( $post->post_type )
@@ -63,7 +117,7 @@ final class Editorial {
 			|| ( ! $config['allow_affiliate'] && self::affiliate( $post->ID ) ) ) { return false; }
 		$exclusions = array_filter( $config['excluded_terms'] );
 		if ( $exclusions && self::term_exclusion( self::post_terms( $post->ID, array_keys( $exclusions ) ), $exclusions ) ) { return false; }
-		return ! self::demo_content( $post->ID );
+		return ! self::demo_content( $post->ID ) && apply_filters( 'evolve_syndication_post_eligible', true, $post );
 	}
 
 	/** Skip posts whose own stored metadata already makes them ineligible. */

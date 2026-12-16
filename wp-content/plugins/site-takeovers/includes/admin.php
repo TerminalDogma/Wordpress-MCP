@@ -17,6 +17,7 @@ final class Admin {
             wp_enqueue_script( 'site-takeovers-admin', plugins_url( 'assets/admin.js', $plugin ), array( 'media-editor', 'jquery-ui-autocomplete' ), Plugin::VERSION, true );
             wp_localize_script( 'site-takeovers-admin', 'satAdmin', array( 'nonce' => wp_create_nonce( 'sat_lookup_' . get_current_blog_id() ) ) );
         } );
+        add_filter( 'wp_insert_post_data', array( self::class, 'guard_publication' ), 10, 2 );
         add_action( 'save_post_' . Plugin::TYPE, array( self::class, 'save' ) );
         add_action( 'wp_ajax_sat_lookup', array( self::class, 'lookup' ) );
         add_action( 'admin_notices', static function (): void {
@@ -103,12 +104,37 @@ final class Admin {
         <?php
     }
 
-    public static function save( int $id ): void {
+    private static function submitted_settings( int $id ): ?array {
         $nonce = $_POST['sat_nonce'] ?? null;
         $input = $_POST['sat'] ?? null;
-        if ( ! is_string( $nonce ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $nonce ) ), 'sat_save' ) || ! is_array( $input ) || wp_is_post_autosave( $id ) || wp_is_post_revision( $id ) || ! current_user_can( 'manage_options' ) || ! current_user_can( 'edit_post', $id ) ) { return; }
+        if ( ! is_string( $nonce ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $nonce ) ), 'sat_save' ) || ! is_array( $input ) || ! current_user_can( 'manage_options' ) ) { return null; }
+        if ( $id && ( wp_is_post_autosave( $id ) || wp_is_post_revision( $id ) || ! current_user_can( 'edit_post', $id ) ) ) { return null; }
+        return wp_unslash( $input );
+    }
+
+    public static function guard_publication( array $data, array $postarr ): array {
+        if ( Plugin::TYPE !== $data['post_type'] || ! in_array( $data['post_status'], array( 'publish', 'future' ), true ) ) { return $data; }
+        $id = (int) ( $postarr['ID'] ?? 0 );
+        $input = self::submitted_settings( $id );
+        if ( null === $input ) { return $data; }
         try {
-            Plugin::save( $id, wp_unslash( $input ) );
+            Schedule::from_input( (array) ( $input['window'] ?? array() ) );
+        } catch ( \InvalidArgumentException $error ) {
+            $previous = $id ? get_post( $id ) : null;
+            $data['post_status'] = $previous && 'auto-draft' !== $previous->post_status ? $previous->post_status : 'draft';
+            if ( $previous && 'future' === $previous->post_status ) {
+                $data['post_date'] = $previous->post_date;
+                $data['post_date_gmt'] = $previous->post_date_gmt;
+            }
+        }
+        return $data;
+    }
+
+    public static function save( int $id ): void {
+        $input = self::submitted_settings( $id );
+        if ( null === $input ) { return; }
+        try {
+            Plugin::save( $id, $input );
         } catch ( \InvalidArgumentException $error ) {
             add_filter( 'redirect_post_location', static fn( string $url ): string => add_query_arg( 'sat_period_error', '1', $url ) );
         }

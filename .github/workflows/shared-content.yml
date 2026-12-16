@@ -32,6 +32,13 @@ jobs:
         run: sh bin/shared-content.sh wp eval-file /msc-tests/takeover-schedule.php
       - name: Package release
         run: python3 tools/package-msc.py
+      - name: Rebuild the release from its source ZIP
+        run: |
+          extracted=$(mktemp -d)
+          trap 'rm -rf "$extracted"' EXIT
+          python3 -m zipfile -e dist/multisite-shared-content-source-*.zip "$extracted"
+          (cd "$extracted" && python3 tools/package-msc.py && cd dist && sha256sum --check SHA256SUMS)
+          cmp dist/SHA256SUMS "$extracted/dist/SHA256SUMS"
       - name: Install packaged plugin ZIP
         run: COMPOSE_FILE=compose.yaml:compose.shared-content.yaml docker compose run --rm -T --entrypoint /bin/sh cli /msc-tests/release.sh
       - name: Browser ACF editing workflow

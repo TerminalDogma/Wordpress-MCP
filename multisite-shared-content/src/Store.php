@@ -135,15 +135,38 @@ final class Store {
 			if ( ! in_array( $status, array( 'draft', 'publish', 'private', 'pending', 'future', 'unpublished', 'removed' ), true ) ) { throw new \InvalidArgumentException( 'Invalid local status.' ); }
 		}
 		$values = Schema::values( $r['type'], $values ); $site = get_current_blog_id();
-		Database::transaction( function () use ( $r, $values, $reset, $version, $status, $site ) {
+		$id = (int) $r['id'];
+		$publication = in_array( $status, array( 'publish', 'future' ), true );
+		$save = function () use ( $r, $values, $reset, $version, $status, $site ) {
 			global $wpdb;
 			$changed = Database::check( $wpdb->query( $wpdb->prepare( 'UPDATE ' . Database::table( 'maps' ) . ' SET local_version=local_version+1' . ( $status ? ',status=%s,suppressed=%d' : '' ) . ' WHERE record_id=%d AND site_id=%d AND local_version=%d', ...array_merge( $status ? array( $status, (int) ( 'removed' === $status ) ) : array(), array( $r['id'], $site, $version ) ) ) ) );
 			if ( 1 !== $changed ) { throw new \RuntimeException( 'Conflict: local record changed or is not materialized. Reload.' ); }
 			foreach ( $values as $key => $value ) { Database::check( $wpdb->replace( Database::table( 'overrides' ), array( 'record_id' => $r['id'], 'site_id' => $site, 'field' => $key, 'value' => wp_json_encode( $value ) ) ) ); }
 			foreach ( $reset as $key ) { Database::check( $wpdb->delete( Database::table( 'overrides' ), array( 'record_id' => $r['id'], 'site_id' => $site, 'field' => $key ) ) ); }
 			Queue::sync( (int) $r['id'], $site );
-		} );
-		Plugin::materializer()->sync( (int) $r['id'], $site );
+		};
+		if ( $publication ) {
+			Database::lock( "record:$id:$site", function () use ( $id, $site, $status, $save ) {
+				Database::transaction( function () use ( $id, $site, $status, $save ) {
+					global $wpdb;
+					$before = $this->mapping( $id, $site );
+					if ( 'future' === $status && ( empty( $before['post_id'] ) || ! Materializer::has_future_date( get_post( (int) $before['post_id'] ) ) ) ) {
+						throw new \InvalidArgumentException( 'Set a future publication date in the WordPress editor before scheduling.' );
+					}
+					$save();
+					Plugin::materializer()->sync( $id, $site );
+					$after = $this->mapping( $id, $site );
+					// Do not cache an uncommitted publication inside a larger global save.
+					$native = empty( $after['post_id'] ) ? null : $wpdb->get_var( $wpdb->prepare( "SELECT post_status FROM {$wpdb->posts} WHERE ID=%d", $after['post_id'] ) );
+					if ( $status !== ( $after['status'] ?? '' ) || $status !== $native ) {
+						throw new \RuntimeException( 'WordPress did not apply the requested publication status.' );
+					}
+				} );
+			} );
+		} else {
+			Database::transaction( $save );
+			Plugin::materializer()->sync( $id, $site );
+		}
 		return $this->resolved( $id );
 	}
 	public function clear_index( int $record, int $site ): void {
@@ -156,6 +179,16 @@ final class Store {
 			Database::check( $wpdb->delete( $table, array( 'record_id' => $record, 'site_id' => $site, 'field' => $field ) ) );
 		}
 	}
+	public function reindex_global( int $id ): void {
+		Database::transaction( function () use ( $id ) {
+			global $wpdb;
+			$table = Database::table( 'records' );
+			$found = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $table WHERE id=%d FOR UPDATE", $id ) );
+			Database::check( '' === $wpdb->last_error );
+			$record = $found ? $this->get( $id ) : null;
+			if ( $record ) { $this->index( $record, 0, $record['data'] ); }
+		} );
+	}
 	public function index( array $r, int $site, array $data, bool $replace = true, array $overrides = array() ): void {
 		global $wpdb;
 		if ( $replace ) { $this->clear_index( (int) $r['id'], $site ); }
@@ -164,7 +197,14 @@ final class Store {
 		$indexed = $local['data'];
 		foreach ( Schema::get( $r['type'] )['fields'] as $key => $field ) {
 			if ( empty( $field['indexed'] ) || ! isset( $indexed[ $key ] ) || ! is_scalar( $indexed[ $key ] ) ) { continue; }
-			Database::check( $wpdb->insert( Database::table( 'lookup' ), array( 'record_id' => $r['id'], 'site_id' => $site, 'field' => $key, 'text_value' => (string) $indexed[ $key ], 'number_value' => is_numeric( $indexed[ $key ] ) ? $indexed[ $key ] : null ) ) );
+			$value = (string) $indexed[ $key ];
+			$prefix = mb_substr( $value, 0, 191, 'UTF-8' );
+			$number = in_array( $field['type'], array( 'number', 'integer' ), true ) && is_numeric( $indexed[ $key ] );
+			Database::check( $wpdb->insert( Database::table( 'lookup' ), array(
+				'record_id' => $r['id'], 'site_id' => $site, 'field' => $key,
+				'text_value' => $prefix, 'full_text_value' => $prefix === $value ? null : $value,
+				'number_value' => $number ? $indexed[ $key ] : null,
+			) ) );
 		}
 		ReleaseCalendar::index( $r, $site, $data );
 		if ( $site ) { CatalogIndex::index( $local, $site ); }
@@ -184,7 +224,8 @@ final class Store {
 			if ( ! is_scalar( $value ) ) { throw new \InvalidArgumentException( 'Query comparison value must be scalar.' ); }
 			$number = in_array( $schema['fields'][ $field ]['type'], array( 'number', 'integer' ), true );
 			if ( $number && ! is_numeric( $value ) ) { throw new \InvalidArgumentException( 'Numeric query value required.' ); }
-			$sql .= ' AND EXISTS (SELECT 1 FROM ' . Database::table( 'lookup' ) . ' x WHERE x.record_id=r.id AND x.site_id=%d AND x.field=%s AND x.' . ( $number ? 'number_value' : 'text_value' ) . $op . ( $number ? '%f' : '%s' ) . ')';
+			$column = $number ? 'x.number_value' : 'COALESCE(x.full_text_value,x.text_value)';
+			$sql .= ' AND EXISTS (SELECT 1 FROM ' . Database::table( 'lookup' ) . ' x WHERE x.record_id=r.id AND x.site_id=%d AND x.field=%s AND ' . $column . $op . ( $number ? '%f' : '%s' ) . ')';
 			array_push( $args, $site, $field, $value );
 		}
 		$sql .= ' ORDER BY r.id LIMIT %d'; $args[] = min( 500, max( 1, $limit ) );

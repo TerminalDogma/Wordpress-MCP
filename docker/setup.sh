@@ -7,6 +7,48 @@ case "$mode" in
     *) echo 'Setup mode must be single or multisite.' >&2; exit 2 ;;
 esac
 wp_cli() { wp --url="$WORDPRESS_URL" "$@"; }
+write_rewrites() {
+    wp_cli eval '
+        require_once ABSPATH . "wp-admin/includes/misc.php";
+        $file = ABSPATH . ".htaccess";
+        $rules = preg_split("/\R/", trim(stream_get_contents(STDIN)));
+        $marker = "WordPress";
+        $lines = is_file($file) ? (array) file($file, FILE_IGNORE_NEW_LINES) : [];
+        if (is_multisite() && in_array("# BEGIN WordPress Multisite", $lines, true)) {
+            $marker = "WordPress Multisite";
+            // WordPress matches marker prefixes, so remove the exact obsolete block ourselves.
+            $stream = fopen($file, "r+");
+            if (!$stream || !flock($stream, LOCK_EX)) {
+                WP_CLI::error("Could not open .htaccess for its rewrite upgrade.");
+            }
+            try {
+                $contents = stream_get_contents($stream);
+                if (false === $contents) { WP_CLI::error("Could not read .htaccess."); }
+                $lines = preg_split("/\r?\n/", $contents);
+                $start = array_search("# BEGIN WordPress", $lines, true);
+                $end = array_search("# END WordPress", $lines, true);
+                if (false !== $start && false !== $end && $start < $end) {
+                    $block = array_slice($lines, $start + 1, $end - $start - 1);
+                    if (in_array("# BEGIN WordPress Multisite", $block, true) || in_array("# END WordPress Multisite", $block, true)) {
+                        WP_CLI::error("Separate the overlapping WordPress markers in .htaccess.");
+                    }
+                    array_splice($lines, $start, $end - $start + 1);
+                    $updated = implode("\n", $lines);
+                    rewind($stream);
+                    if (fwrite($stream, $updated) !== strlen($updated) || !ftruncate($stream, strlen($updated))) {
+                        WP_CLI::error("Could not remove the obsolete single-site rules from .htaccess.");
+                    }
+                    fflush($stream);
+                }
+            } finally {
+                fclose($stream);
+            }
+        }
+        if (!insert_with_markers($file, $marker, $rules)) {
+            WP_CLI::error("Could not update the WordPress rewrite rules in .htaccess.");
+        }
+    '
+}
 
 if wp_cli core is-installed --network >/dev/null 2>&1; then
     # A normal restart must retain an existing network and its rewrite rules.
@@ -34,8 +76,7 @@ cp -a /opt/acf/. wp-content/plugins/advanced-custom-fields/
 
 if [ "$mode" = multisite ]; then
     wp_cli plugin activate advanced-custom-fields --network
-    cat > .htaccess <<'HTACCESS'
-# BEGIN WordPress Multisite
+    write_rewrites <<'HTACCESS'
 <IfModule mod_rewrite.c>
 RewriteEngine On
 RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
@@ -49,7 +90,6 @@ RewriteRule ^([_0-9a-zA-Z-]+/)?(wp-(content|admin|includes).*) $2 [L]
 RewriteRule ^([_0-9a-zA-Z-]+/)?(.*\.php)$ $2 [L]
 RewriteRule . index.php [L]
 </IfModule>
-# END WordPress Multisite
 HTACCESS
     for slug in site-a site-b; do
         if ! wp_cli site list --field=path | grep -Fxq "/$slug/"; then
@@ -61,8 +101,7 @@ HTACCESS
 else
     wp_cli plugin activate advanced-custom-fields
     wp_cli rewrite structure '/%postname%/'
-    cat > .htaccess <<'HTACCESS'
-# BEGIN WordPress
+    write_rewrites <<'HTACCESS'
 <IfModule mod_rewrite.c>
 RewriteEngine On
 RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
@@ -72,7 +111,6 @@ RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule . /index.php [L]
 </IfModule>
-# END WordPress
 HTACCESS
 fi
 
