@@ -61,6 +61,7 @@ final class Queue {
 	}
 	public static function retry(): void {
 		if ( ! current_user_can( 'manage_network_options' ) ) { throw new \RuntimeException( 'Network permission required.' ); }
-		global $wpdb; $wpdb->query( 'UPDATE ' . Database::table( 'jobs' ) . " SET state='pending',attempts=0,available_at=UTC_TIMESTAMP() WHERE state='failed'" );
+		global $wpdb;
+		Database::check( $wpdb->query( 'UPDATE ' . Database::table( 'jobs' ) . " SET state='pending',attempts=0,available_at=UTC_TIMESTAMP() WHERE state='failed'" ) );
 	}
 }

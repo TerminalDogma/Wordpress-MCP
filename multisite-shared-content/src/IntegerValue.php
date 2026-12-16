@@ -13,7 +13,9 @@ final class IntegerValue {
 			return array( $integer, $value <=> (float) $integer, 0 );
 		}
 
-		preg_match( '/^([+-]?)([0-9]*)(?:\.([0-9]*))?(?:[eE]([+-]?[0-9]+))?$/D', trim( $value ), $matches );
+		if ( 1 !== preg_match( '/^([+-]?)([0-9]*)(?:\.([0-9]*))?(?:[eE]([+-]?[0-9]+))?$/D', trim( $value, " \t\n\r\v\f" ), $matches ) ) {
+			throw new \InvalidArgumentException( 'Invalid number.' );
+		}
 		$negative = '-' === $matches[1];
 		$sign = $negative ? -1 : 1;
 		$digits = $matches[2] . ( $matches[3] ?? '' );

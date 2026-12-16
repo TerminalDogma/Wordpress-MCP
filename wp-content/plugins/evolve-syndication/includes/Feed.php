@@ -93,10 +93,14 @@ final class Feed {
 				foreach ( $page as $row ) {
 					$seen[ hash( 'sha256', $row['guid'] ) ] = $seen[ hash( 'sha256', $row['url'] ) ] = true;
 				}
-				$state = array( 'cursor' => array( $last['date_gmt'], (int) $last['id'] ), 'slug' => $config['feed_slug'], 'seen' => $seen );
+				// A link issued anywhere in this window gets a full 30 minutes. Repeated crawls can reuse the same entry.
+				$now = time();
+				$window = 5 * MINUTE_IN_SECONDS;
+				$expires = $now - $now % $window + $window + 30 * MINUTE_IN_SECONDS;
+				$state = array( 'cursor' => array( $last['date_gmt'], (int) $last['id'] ), 'slug' => $config['feed_slug'], 'seen' => $seen, 'expires' => $expires );
 				$token = hash_hmac( 'sha256', wp_json_encode( $state ), wp_salt( 'nonce' ) );
 				$key = 'evolve_yahoo_page_' . $token;
-				if ( false === get_transient( $key ) && ! set_transient( $key, $state, 30 * MINUTE_IN_SECONDS )
+				if ( false === get_transient( $key ) && ! set_transient( $key, $state, $expires - $now )
 					&& false === get_transient( $key ) ) { self::stop( 503 ); }
 				$next = add_query_arg( array( 'start' => strtotime( $last['date_gmt'] . ' UTC' ), 'before_id' => $last['id'], 'n' => $limit,
 					'continuation' => $token ), Settings::feed_url( $partner, $config ) );

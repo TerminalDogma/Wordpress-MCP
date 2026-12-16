@@ -97,6 +97,19 @@ at_msc( $a, static function () {
 	finally { remove_filter( 'pre_schedule_event', $reject_cron, 10 ); }
 	check_msc( 'pending' === get_post_status( $post ) && 'pending' === Plugin::store()->mapping( (int) $record['id'] )['status']
 		&& ! wp_next_scheduled( 'publish_future_post', array( $post ) ), 'A failed cron enqueue restores the last accepted native and shared status.' );
+	$future_notifications = array();
+	$observe_future = static function ( int $id ) use ( $post, $record, &$future_notifications ): void {
+		if ( $post === $id ) { $future_notifications[] = array( Database::in_transaction(), Plugin::store()->mapping( (int) $record['id'] )['status'] ); }
+	};
+	add_action( 'future_msc_show', $observe_future );
+	add_filter( 'pre_schedule_event', $reject_cron, 10, 2 );
+	try { reject_msc( static fn() => local_msc( get_current_blog_id(), $record['id'], array(), array(), 'future' ), 'A rejected shared schedule reports an error.' ); }
+	finally { remove_filter( 'pre_schedule_event', $reject_cron, 10 ); }
+	check_msc( ! $future_notifications && 'pending' === get_post_status( $post ), 'A rejected shared schedule does not notify future status observers.' );
+	try { local_msc( get_current_blog_id(), $record['id'], array(), array(), 'future' ); }
+	finally { remove_action( 'future_msc_show', $observe_future ); }
+	check_msc( array( array( false, 'future' ) ) === $future_notifications && strtotime( $when . ' UTC' ) === wp_next_scheduled( 'publish_future_post', array( $post ) ), 'Future observers see the committed mapping and cron event.' );
+	local_msc( get_current_blog_id(), $record['id'], array(), array(), 'pending' );
 	$updated = wp_update_post( $schedule, true );
 	check_msc( ! is_wp_error( $updated ) && 'future' === get_post_status( $post ) && 'future' === Plugin::store()->mapping( (int) $record['id'] )['status'],
 		'Native scheduling retains the post date and publication state.' );
@@ -135,12 +148,35 @@ at_msc( $a, static function () {
 	clean_post_cache( $post );
 	local_msc( get_current_blog_id(), $record['id'], array( 'excerpt' => 'Updated before scheduled publication.' ) );
 	check_msc( 'future' === get_post_status( $post ) && 'future' === Plugin::store()->mapping( (int) $record['id'] )['status'], 'Editing a due scheduled post leaves publication to the cron callback.' );
+	$mapping = Plugin::store()->mapping( (int) $record['id'] );
+	$publish_notifications = array();
+	$observe_publish = static function ( int $id ) use ( $post, $record, &$publish_notifications ): void {
+		if ( $post === $id ) { $publish_notifications[] = array( Database::in_transaction(), Plugin::store()->mapping( (int) $record['id'] )['status'] ); }
+	};
+	$maps = Database::table( 'maps' );
+	$reject_mapping = static fn( string $sql ): string => str_starts_with( $sql, "UPDATE `$maps` SET `status` = 'publish'" ) ? '' : $sql;
 	$admin = get_current_user_id();
 	wp_set_current_user( 0 );
-	try { do_action( 'publish_future_post', $post ); }
-	finally { wp_set_current_user( $admin ); }
+	add_action( 'publish_msc_show', $observe_publish );
+	try {
+		wp_clear_scheduled_hook( 'publish_future_post', array( $post ) );
+		add_filter( 'query', $reject_mapping );
+		try { do_action( 'publish_future_post', $post ); }
+		finally { remove_filter( 'query', $reject_mapping ); }
+		$retry = wp_next_scheduled( 'publish_future_post', array( $post ) );
+		check_msc( ! $publish_notifications && 'future' === get_post_status( $post ) && $mapping === Plugin::store()->mapping( (int) $record['id'] )
+			&& $when === get_post_field( 'post_date_gmt', $post ) && $retry > time(), 'A failed due publication rolls back the post and mapping and schedules a retry without notifying observers.' );
+		Plugin::materializer()->sync( (int) $record['id'], get_current_blog_id() );
+		check_msc( $retry === wp_next_scheduled( 'publish_future_post', array( $post ) ), 'Synchronization preserves the retry for a due post.' );
+		wp_unschedule_event( $retry, 'publish_future_post', array( $post ) );
+		do_action( 'publish_future_post', $post );
+	} finally {
+		remove_action( 'publish_msc_show', $observe_publish );
+		wp_set_current_user( $admin );
+	}
 	check_msc( 'publish' === get_post_status( $post ) && 'publish' === Plugin::store()->mapping( (int) $record['id'] )['status'],
-		'WordPress cron publishes the scheduled catalog projection.' );
+		'WordPress cron publishes the scheduled catalog projection on retry.' );
+	check_msc( array( array( false, 'publish' ) ) === $publish_notifications && $when === get_post_field( 'post_date_gmt', $post ), 'A successful retry preserves the date and sends publication notifications once, after commit.' );
 } );
 foreach ( array( 'ordinary', 'archived', 'disabled' ) as $scenario ) {
 	at_msc( $a, static function () use ( $scenario ) {
@@ -209,6 +245,9 @@ check_msc( array( $integers[ PHP_INT_MAX ] ) === $s->query( 'msc_show', array( '
 	&& array( $integers[ PHP_INT_MAX ] ) === $s->query( 'msc_show', array( 'number_of_episodes' => array( 'operator' => '>', 'value' => PHP_INT_MAX - 1 ) ) ),
 	'Integer backfill preserves adjacent large values and exact range boundaries.' );
 $integer_field = $schemas['msc_show']['fields']['number_of_episodes'];
+check_msc( 42 === Schema::sanitize( $integer_field, "\f42\f" )
+	&& array( $integers[ PHP_INT_MAX ] ) === $s->query( 'msc_show', array( 'number_of_episodes' => "\f" . PHP_INT_MAX . "\f" ) ),
+	'Integer saves and lookups accept form-feed whitespace without changing the value.' );
 reject_msc( static fn() => Schema::sanitize( $integer_field, PHP_INT_MAX . '0' ), 'An out-of-range integer is rejected instead of saturating.' );
 reject_msc( static fn() => Schema::sanitize( $integer_field, '9007199254740992.1' ), 'An exact decimal string with a fractional part is not accepted as an integer.' );
 check_msc( array() === $s->query( 'msc_show', array( 'number_of_episodes' => '0.999999999999999999999999999999999999' ) )
@@ -352,7 +391,13 @@ $before = msc_local_post_id( $id, $a ); drain_msc(); check_msc( $before === msc_
 add_filter( 'query', $crash ); Queue::sync( $id, $a );
 for ( $attempt = 0; $attempt < 5; ++$attempt ) { $wpdb->query( 'UPDATE ' . Database::table( 'jobs' ) . " SET available_at=UTC_TIMESTAMP() WHERE state='pending'" ); Queue::run( 100 ); }
 check_msc( Queue::status()['failed'] === 1, 'Five failed attempts move job to failed state' );
-remove_filter( 'query', $crash ); Queue::retry(); drain_msc();
+remove_filter( 'query', $crash );
+$fail_retry = static fn( string $sql ): string => str_starts_with( $sql, "UPDATE $jobs SET state='pending'" ) ? '' : $sql;
+add_filter( 'query', $fail_retry );
+try { reject_msc( static fn() => Queue::retry(), 'Network retry reports a database write failure.' ); }
+finally { remove_filter( 'query', $fail_retry ); }
+check_msc( 1 === Queue::status()['failed'], 'A failed retry leaves the job available for a later retry.' );
+Queue::retry(); drain_msc();
 check_msc( Queue::status()['failed'] === 0, 'Network retry recovers exhausted job' );
 // Cross the 100-row seed boundary with actual native post materialization.
 $bulk = array();

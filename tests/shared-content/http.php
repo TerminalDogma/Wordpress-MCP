@@ -137,6 +137,7 @@ try {
 		}
 		unset( $dates['Older duplicate article'] );
 		$path = '/site-a/?evolve_syndication=evolve-yahoo&n=1&start=' . strtotime( '2025-11-03 18:00:00 UTC' );
+		$first_path = $path;
 		foreach ( array_reverse( array_keys( $dates ) ) as $title ) {
 			[$code, $headers, $body] = http_msc( $path );
 			$items = json_decode( $body, true )['items'] ?? array();
@@ -146,6 +147,25 @@ try {
 			if ( 'Fixture Photographer' !== ( $items[0]['media'][0]['credit'] ?? '' ) ) { throw new RuntimeException( 'Yahoo lost the imported photo credit.' ); }
 			if ( preg_match( '/^Link: <([^>]+)>; rel="next"\r?$/mi', $headers, $next ) ) {
 				$path = wp_parse_url( $next[1], PHP_URL_PATH ) . '?' . wp_parse_url( $next[1], PHP_URL_QUERY );
+				if ( 'Second shared timestamp' === $title ) {
+					parse_str( wp_parse_url( $next[1], PHP_URL_QUERY ), $query );
+					$state = get_transient( 'evolve_yahoo_page_' . $query['continuation'] );
+					$expires = (int) ( $state['expires'] ?? 0 );
+					unset( $state['expires'] );
+					$legacy = hash_hmac( 'sha256', wp_json_encode( $state ), wp_salt( 'nonce' ) );
+					set_transient( 'evolve_yahoo_page_' . $legacy, $state, MINUTE_IN_SECONDS );
+					[$status, $fresh_headers] = http_msc( $first_path );
+					if ( 200 !== $status || ! preg_match( '/^Link: <([^>]+)>; rel="next"\r?$/mi', $fresh_headers, $fresh ) ) { throw new RuntimeException( 'Yahoo returned no fresh continuation.' ); }
+					parse_str( wp_parse_url( $fresh[1], PHP_URL_QUERY ), $fresh_query );
+					$fresh_state = get_transient( 'evolve_yahoo_page_' . $fresh_query['continuation'] );
+					[$legacy_status] = http_msc( str_replace( $query['continuation'], $legacy, $path ) );
+					delete_transient( 'evolve_yahoo_page_' . $legacy );
+					if ( $legacy === $fresh_query['continuation'] || $expires <= time() + 29 * MINUTE_IN_SECONDS
+						|| ( $fresh_state['expires'] ?? 0 ) <= time() + 29 * MINUTE_IN_SECONDS || 200 !== $legacy_status ) {
+						throw new RuntimeException( 'Yahoo reused the expiring continuation or rejected an outstanding legacy link.' );
+					}
+					WP_CLI::log( 'PASS: Yahoo issues continuations with a fresh lifetime and accepts outstanding legacy links' );
+				}
 			} else { $path = ''; }
 			if ( ( 'Before the clock change' === $title ) !== ( '' === $path ) ) { throw new RuntimeException( 'Yahoo pagination returned the wrong continuation.' ); }
 		}
@@ -209,7 +229,10 @@ try {
 		foreach ( array( array( '&from=0', 10, 10 ), array( '&from=10', 12, 2 ), array( '', 12, 12 ) ) as list( $query, $index, $size ) ) {
 			[$code,,$body] = http_msc( $path . $query, $auth_headers, 'POST' );
 			$response = json_decode( $body, true );
-			if ( 200 !== $code || $index !== ( $response['index'] ?? null ) || $size !== count( $response['results'] ?? array() ) ) { throw new RuntimeException( 'HTTP bulk publication returned the wrong progress or result window.' ); }
+			if ( 200 !== $code || $index !== ( $response['index'] ?? null ) || $index !== ( $response['published'] ?? null )
+				|| 0 !== ( $response['skipped'] ?? null ) || $size !== count( $response['results'] ?? array() ) ) {
+				throw new RuntimeException( 'HTTP bulk publication returned the wrong progress, totals or result window.' );
+			}
 		}
 		$held = $posts[0];
 		wp_update_post( array( 'ID' => $held, 'post_status' => 'draft' ) );
@@ -233,6 +256,43 @@ try {
 		}
 		WP_CLI::log( 'PASS: A permalink edit invalidates a bulk publication selection' );
 
+		global $wpdb;
+		$job = \MSC\BulkPublication::start( array( $held ), 'site', 'post' );
+		$editor = new wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST );
+		$changed = false;
+		$change_before_lock = static function ( string $sql ) use ( $wpdb, $editor, $held, &$changed ): string {
+			if ( "SELECT * FROM {$wpdb->posts} WHERE ID=$held FOR UPDATE" === $sql ) {
+				$changed = 1 === $editor->update( $wpdb->posts, array( 'post_title' => 'Concurrent editor review' ), array( 'ID' => $held ) );
+			}
+			return $sql;
+		};
+		add_filter( 'query', $change_before_lock );
+		try { $report = \MSC\BulkPublication::step( $job ); }
+		finally { remove_filter( 'query', $change_before_lock ); }
+		if ( ! $changed || 'draft' !== get_post_status( $held ) || 'Concurrent editor review' !== get_the_title( $held )
+			|| ! str_starts_with( $report['results'][0]['status'], 'Skipped: Changed after selection' ) ) {
+			throw new RuntimeException( 'Bulk Publish did not validate the revision under the native row lock.' );
+		}
+		WP_CLI::log( 'PASS: A concurrent native edit is preserved and skipped under the publication lock' );
+
+		$editor->query( 'SET SESSION innodb_lock_wait_timeout=1' );
+		$editor->suppress_errors();
+		$blocked = false;
+		$during_write = static function ( array $data, array $post ) use ( $held, $editor, $wpdb, &$blocked ): array {
+			if ( $held === (int) $post['ID'] && 'publish' === $data['post_status'] ) {
+				$blocked = false === $editor->update( $wpdb->posts, array( 'post_title' => 'Concurrent edit during publication' ), array( 'ID' => $held ) );
+			}
+			return $data;
+		};
+		add_filter( 'wp_insert_post_data', $during_write, 99, 2 );
+		try { $report = \MSC\BulkPublication::step( \MSC\BulkPublication::start( array( $held ), 'site', 'post' ) ); }
+		finally { remove_filter( 'wp_insert_post_data', $during_write, 99 ); }
+		if ( ! $blocked || 'Published' !== $report['results'][0]['status'] || 'Concurrent editor review' !== get_the_title( $held ) ) {
+			throw new RuntimeException( 'Bulk Publish released its native row lock before the status write.' );
+		}
+		wp_update_post( array( 'ID' => $held, 'post_status' => 'draft' ) );
+		WP_CLI::log( 'PASS: The native row stays locked between selection validation and publication' );
+
 		$job = \MSC\BulkPublication::start( array( $held ), 'site', 'post' );
 		$table = \MSC\Database::table( 'bulk_publications' );
 		$fail_checkpoint = static fn( string $sql ): string => str_starts_with( $sql, "INSERT INTO $table " ) ? '' : $sql;
@@ -250,7 +310,6 @@ try {
 		}
 		WP_CLI::log( 'PASS: A failed bulk checkpoint rolls back publication and the same job can be retried' );
 
-		global $wpdb;
 		$second = $posts[1];
 		foreach ( array( $held, $second ) as $id ) { wp_update_post( array( 'ID' => $id, 'post_status' => 'draft' ) ); }
 		$job = \MSC\BulkPublication::start( array( $held, $second ), 'site', 'post' );
@@ -275,5 +334,5 @@ try {
 	}
 	WP_CLI::log( 'PASS: Bulk publication returns only new result rows when requested and still supports the full history' );
 	WP_Session_Tokens::get_instance( 1 )->destroy( $token ); unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
-	WP_CLI::success( '21 HTTP smoke checks passed.' );
+	WP_CLI::success( '24 HTTP smoke checks passed.' );
 } finally { restore_current_blog(); }

@@ -65,11 +65,14 @@ final class BulkPublication {
         return Database::lock( 'bulk-publish:' . $token, static fn() => Database::transaction( static function () use ( $token ) {
             global $wpdb;
             $job = self::job( $token ); $end = min( count( $job['items'] ), $job['index'] + 10 );
+            $shared_type = isset( Schema::all()[ $job['type'] ] );
             while ( $job['index'] < $end ) {
                 $item = $job['items'][ $job['index'] ]; $title = 'Post ' . $item['id'];
                 Database::check( $wpdb->query( 'SAVEPOINT msc_bulk_item' ) );
                 try {
-                    $p = get_post( $item['id'] ); if ( ! $p || $p->post_type !== $job['type'] ) { throw new \RuntimeException( 'The post was deleted or its type changed.' ); }
+                    // Shared publication takes its own record locks. Native posts need a row lock before the selection check.
+                    $p = $shared_type ? get_post( $item['id'] ) : Publication::lock_native( (int) $item['id'] );
+                    if ( ! $p || $p->post_type !== $job['type'] ) { throw new \RuntimeException( 'The post was deleted or its type changed.' ); }
                     $r = self::authorize( $p, $job['scope'] ); $title = $p->post_title;
                     if ( self::digest( $p, empty( $job['digest_version'] ) ) !== $item['digest'] || $r && ( (int) $r['id'] !== (int) $item['record'] || (int) $r['version'] !== $item['version'] ) ) { throw new \RuntimeException( 'Changed after selection; review and select it again.' ); }
                     if ( $r ) { Publication::publish( (int) $r['id'], $job['scope'], $item['local_version'], $item['version'] ); }
@@ -98,8 +101,19 @@ final class BulkPublication {
     public static function page(): void {
         try { $token = is_string( $_GET['job'] ?? null ) ? sanitize_text_field( wp_unslash( $_GET['job'] ) ) : ''; $job = self::job( $token ); }
         catch ( \Throwable $e ) { wp_die( esc_html( $e->getMessage() ), 'Bulk Publish', array( 'response' => 403 ) ); }
-        echo '<div class="wrap"><h1>Bulk publication</h1><p>Publication runs in batches of ten. Changed records and local removals are skipped for review. Existing field overrides remain intact.</p><section id="msc-bulk-publish" data-endpoint="' . esc_url( rest_url( 'msc/v1/bulk-publication/' . $token ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '" data-total="' . count( $job['items'] ) . '"><p class="msc-bulk-status" role="status">' . (int) $job['index'] . ' / ' . count( $job['items'] ) . ' processed</p><progress max="' . count( $job['items'] ) . '" value="' . (int) $job['index'] . '"></progress><p><button class="button button-primary" data-bulk-start>Start / resume publishing</button> <button class="button" data-bulk-pause>Pause</button> <a class="button" href="' . esc_url( $job['return_url'] ?? add_query_arg( 'post_type', $job['type'], admin_url( 'edit.php' ) ) ) . '">Return to post list</a></p><ul class="msc-bulk-results">';
+        $total = count( $job['items'] );
+        $done = $job['index'] >= $total;
+        $published = self::published_count( $job );
+        echo '<div class="wrap"><h1>Bulk publication</h1><p>Publication runs in batches of ten. Changed records and local removals are skipped for review. Existing field overrides remain intact.</p>';
+        echo '<section id="msc-bulk-publish" data-endpoint="' . esc_url( rest_url( 'msc/v1/bulk-publication/' . $token ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '">';
+        echo '<p class="msc-bulk-status" role="status">' . (int) $job['index'] . ' / ' . $total . ' processed · ' . $published . ' published · ' . ( $job['index'] - $published ) . ' skipped</p>';
+        echo '<progress max="' . $total . '" value="' . (int) $job['index'] . '" aria-label="Publication progress"></progress>';
+        echo '<p><button class="button button-primary" data-bulk-start' . disabled( $done, true, false ) . '>Start / resume publishing</button> <button class="button" data-bulk-pause disabled>Pause</button> <a class="button" href="' . esc_url( $job['return_url'] ?? add_query_arg( 'post_type', $job['type'], admin_url( 'edit.php' ) ) ) . '">Return to post list</a></p><ul class="msc-bulk-results">';
         foreach ( $job['results'] as $result ) { echo '<li>' . esc_html( $result['title'] . ' — ' . $result['status'] ) . '</li>'; } echo '</ul></section></div>';
+    }
+
+    private static function published_count( array $job ): int {
+        return count( array_filter( $job['results'], static fn( array $result ): bool => 'Published' === $result['status'] ) );
     }
     public static function boot(): void {
         add_action( 'init', static function () {
@@ -132,7 +146,9 @@ final class BulkPublication {
                 'callback' => static function ( $request ) {
                     try {
                         $job = self::step( $request['token'] );
-                        return array( 'index' => $job['index'], 'total' => count( $job['items'] ), 'results' => array_slice( $job['results'], $request['from'] ) );
+                        $published = self::published_count( $job );
+                        return array( 'index' => $job['index'], 'total' => count( $job['items'] ), 'published' => $published,
+                            'skipped' => $job['index'] - $published, 'results' => array_slice( $job['results'], $request['from'] ) );
                     } catch ( \Throwable $e ) {
                         return new \WP_Error( 'msc_bulk_publication', $e->getMessage(), array( 'status' => 403 ) );
                     }
