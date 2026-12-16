@@ -31,6 +31,17 @@ jobs:
         run: sh bin/start.sh "${{ matrix.mode }}"
       - name: Verify ACF and HTTP
         run: sh bin/verify.sh && python3 bin/verify-http.py "${{ matrix.mode }}"
+      - name: Verify repeat setup preserves single-site permalinks
+        if: matrix.mode == 'single'
+        run: |
+          original=$(docker compose run --rm -T cli option get permalink_structure)
+          docker compose run --rm -T cli rewrite structure '/journal/%postname%/'
+          docker compose run --rm -T setup single
+          test "$(docker compose run --rm -T cli option get permalink_structure)" = '/journal/%postname%/'
+          docker compose run --rm -T cli rewrite structure ''
+          docker compose run --rm -T setup single
+          test -z "$(docker compose run --rm -T cli option get permalink_structure)"
+          docker compose run --rm -T cli rewrite structure "$original"
       - name: Verify subsite database upgrade from inside WordPress
         if: matrix.mode == 'multisite'
         run: |

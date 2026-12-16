@@ -2,9 +2,10 @@
 namespace MSC;
 
 final class Database {
-	public const VERSION = 2;
+	public const VERSION = 3;
 	private static int $transaction_depth = 0;
 	private static array $after_commit = array();
+	private static array $after_rollback = array();
 	public static function table( string $name ): string {
 		global $wpdb;
 		return $wpdb->base_prefix . 'msc_' . get_current_network_id() . '_' . $name;
@@ -16,26 +17,38 @@ final class Database {
 	public static function transaction( callable $callback ) {
 		global $wpdb;
 		$depth = self::$transaction_depth; $savepoint = 'msc_transaction_' . $depth;
-		$checkpoint = count( self::$after_commit );
+		$commit_checkpoint = count( self::$after_commit );
+		$rollback_checkpoint = count( self::$after_rollback );
 		self::check( $wpdb->query( $depth ? 'SAVEPOINT ' . $savepoint : 'START TRANSACTION' ) );
 		++self::$transaction_depth;
 		try { $result = $callback(); self::check( $wpdb->query( $depth ? 'RELEASE SAVEPOINT ' . $savepoint : 'COMMIT' ) ); return $result; }
 		catch ( \Throwable $e ) {
-			self::$after_commit = array_slice( self::$after_commit, 0, $checkpoint );
+			self::$after_commit = array_slice( self::$after_commit, 0, $commit_checkpoint );
+			$rolled_back = array_slice( self::$after_rollback, $rollback_checkpoint );
+			self::$after_rollback = array_slice( self::$after_rollback, 0, $rollback_checkpoint );
 			$wpdb->query( $depth ? 'ROLLBACK TO SAVEPOINT ' . $savepoint : 'ROLLBACK' );
 			if ( $depth ) { $wpdb->query( 'RELEASE SAVEPOINT ' . $savepoint ); }
+			foreach ( $rolled_back as $action ) {
+				try { $action(); }
+				catch ( \Throwable $error ) { error_log( 'Shared Content: a callback failed after rollback (' . get_class( $error ) . ').' ); }
+			}
 			throw $e;
 		} finally {
 			--self::$transaction_depth;
 			if ( ! $depth ) {
 				$committed = self::$after_commit;
 				self::$after_commit = array();
+				self::$after_rollback = array();
 				foreach ( $committed as $action ) {
 					try { $action(); }
 					catch ( \Throwable $error ) { error_log( 'Shared Content: a callback failed after commit (' . get_class( $error ) . ').' ); }
 				}
 			}
 		}
+	}
+	public static function in_transaction(): bool { return self::$transaction_depth > 0; }
+	public static function after_rollback( callable $callback ): void {
+		if ( self::in_transaction() ) { self::$after_rollback[] = $callback; }
 	}
 	public static function after_commit( callable $callback ): void {
 		if ( self::$transaction_depth ) { self::$after_commit[] = $callback; }
@@ -131,10 +144,12 @@ final class Database {
  field varchar(64) NOT NULL,
  text_value varchar(191) NOT NULL DEFAULT '',
  full_text_value longtext DEFAULT NULL,
- number_value decimal(20,6) DEFAULT NULL,
+ number_value double DEFAULT NULL,
+ integer_value bigint DEFAULT NULL,
  PRIMARY KEY  (record_id,site_id,field),
  KEY text_query (site_id,field,text_value,record_id),
- KEY number_query (site_id,field,number_value,record_id)
+ KEY number_query (site_id,field,number_value,record_id),
+ KEY integer_query (site_id,field,integer_value,record_id)
 ) ENGINE=InnoDB $c;",
 		);
 		foreach ( $sql as $statement ) { dbDelta( $statement ); }
@@ -145,6 +160,11 @@ final class Database {
 		}
 		if ( 'full_text_value' !== $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM $i LIKE %s", $wpdb->esc_like( 'full_text_value' ) ) ) ) {
 			throw new \RuntimeException( 'Could not extend the shared-content lookup table.' );
+		}
+		$number = $wpdb->get_row( $wpdb->prepare( "SHOW COLUMNS FROM $i LIKE %s", $wpdb->esc_like( 'number_value' ) ), ARRAY_A );
+		$integer = $wpdb->get_row( $wpdb->prepare( "SHOW COLUMNS FROM $i LIKE %s", $wpdb->esc_like( 'integer_value' ) ), ARRAY_A );
+		if ( 'double' !== ( $number['Type'] ?? '' ) || ! str_starts_with( $integer['Type'] ?? '', 'bigint' ) ) {
+			throw new \RuntimeException( 'Could not upgrade the numeric lookup columns.' );
 		}
 		update_network_option( get_current_network_id(), 'msc_db_version', self::VERSION );
 	}

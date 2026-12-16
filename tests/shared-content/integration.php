@@ -175,17 +175,34 @@ $index_id = (int) $index_fixture['id'];
 Plugin::materializer()->sync( $index_id, $a );
 local_msc( $a, $index_id, array( 'original_title' => $prefix . ' local' ), array(), 'publish' );
 $next_index = at_msc( $a, static fn() => Plugin::store()->create( 'msc_show', array( 'title' => 'Short index fixture ' . $tag, 'original_title' => 'Short ' . $tag ) ) );
-$schemas = Schema::all();
-$previous_index = $schemas['msc_show']['fields']['original_title'];
+$integers = array();
+foreach ( array( PHP_INT_MAX - 1, PHP_INT_MAX ) as $value ) {
+	$record = at_msc( $a, static fn() => Plugin::store()->create( 'msc_show', array( 'title' => 'Integer index ' . $tag, 'number_of_episodes' => $value ) ) );
+	$integers[ $value ] = (int) $record['id'];
+}
+$decimals = array();
+foreach ( array( 0.1234561, 0.1234562 ) as $value ) {
+	$record = at_msc( $a, static fn() => Plugin::store()->create( 'msc_movie', array( 'title' => 'Decimal index ' . $tag, 'runtime' => $value ) ) );
+	$decimals[ (string) $value ] = (int) $record['id'];
+}
+$previous_schema = Schema::all();
+$schemas = $previous_schema;
 $schemas['msc_show']['fields']['original_title']['indexed'] = true;
+$schemas['msc_show']['fields']['number_of_episodes']['indexed'] = true;
+$schemas['msc_movie']['fields']['runtime']['indexed'] = true;
 Schema::save( $schemas );
 drain_msc();
 check_msc( array( $index_id ) === $s->query( 'msc_show', array( 'original_title' => $prefix . ' global' ) )
 	&& array( $index_id ) === $s->query( 'msc_show', array( 'original_title' => $prefix . ' local' ), $a )
 	&& array() === $s->query( 'msc_show', array( 'original_title' => $prefix . ' global' ), $a ), 'A backfill indexes complete long values and distinguishes equal prefixes.' );
 check_msc( array( (int) $next_index['id'] ) === $s->query( 'msc_show', array( 'original_title' => 'Short ' . $tag ) ), 'The backfill continues beyond long values.' );
-$schemas['msc_show']['fields']['original_title'] = $previous_index;
-Schema::save( $schemas );
+check_msc( array( $integers[ PHP_INT_MAX ] ) === $s->query( 'msc_show', array( 'number_of_episodes' => (string) PHP_INT_MAX ) )
+	&& array( $integers[ PHP_INT_MAX ] ) === $s->query( 'msc_show', array( 'number_of_episodes' => array( 'operator' => '>', 'value' => PHP_INT_MAX - 1 ) ) ),
+	'Integer backfill preserves adjacent large values and exact range boundaries.' );
+check_msc( array( $decimals['0.1234561'] ) === $s->query( 'msc_movie', array( 'runtime' => 0.1234561 ) )
+	&& array( $decimals['0.1234562'] ) === $s->query( 'msc_movie', array( 'runtime' => array( 'operator' => '>', 'value' => 0.1234561 ) ), 0, 50, $decimals['0.1234561'] - 1 ),
+	'Decimal backfill distinguishes values beyond six decimal places.' );
+Schema::save( $previous_schema );
 drain_msc();
 at_msc( $a, static function () use ( $uuid, $episode ) {
 	check_msc( in_array( (int) $episode['id'], msc_episodes( $uuid ), true ), 'Episode relationship resolves through network UUID' );
@@ -279,17 +296,38 @@ at_msc( $a, static fn() => Plugin::store()->restore( $id, 1, (int) Plugin::store
 check_msc( '2027-01-01' === msc_get_global( $id, 'premiere_date' ) && 'Site C description' === msc_get_field( $id, 'content', $c ), 'Revision recovery changes globals while preserving local overrides' );
 Schema::participate( $c, array( 'msc_episode' ) ); drain_msc(); check_msc( 'draft' === at_msc( $c, static fn() => get_post_status( msc_local_post_id( $id ) ) ), 'Disabling participation unpublishes local posts' );
 Schema::participate( $c, array_keys( Schema::all() ) ); drain_msc();
-// Failure/retry after a crash-like exception: mapping exists; repeat must not duplicate a post.
-$crash = static function () { throw new RuntimeException( 'Injected integration failure' ); };
-add_action( 'msc_materialized', $crash ); Queue::sync( $id, $a );
+global $wpdb;
+$jobs = Database::table( 'jobs' );
+$fanout = at_msc( $a, static fn() => Plugin::store()->create( 'msc_show', array( 'title' => 'Retry fan-out ' . $tag ) ) );
+$fail_read = static function ( string $sql ) use ( $wpdb ): string {
+	return str_starts_with( $sql, "SELECT blog_id FROM {$wpdb->blogs} WHERE" ) && str_ends_with( $sql, 'ORDER BY blog_id LIMIT 100' )
+		? 'SELECT msc_unavailable_fixture_column' : $sql;
+};
+add_filter( 'query', $fail_read );
+$suppress = $wpdb->suppress_errors( true );
+try { $result = Queue::run( 1 ); }
+finally { $wpdb->suppress_errors( $suppress ); remove_filter( 'query', $fail_read ); }
+$fanout_key = 'fanout:' . $fanout['id'];
+check_msc( 1 === $result['errors'] && 0 === $result['processed']
+	&& 'pending' === $wpdb->get_var( $wpdb->prepare( "SELECT state FROM $jobs WHERE job_key=%s", $fanout_key ) ),
+	'A failed site lookup keeps the fan-out retryable.' );
+$wpdb->query( "UPDATE $jobs SET available_at=UTC_TIMESTAMP() WHERE state='pending'" );
+drain_msc();
+check_msc( msc_local_post_id( $fanout['id'], $a ) > 0, 'Retrying fan-out creates the missing projection.' );
+// Fail the write before commit so the worker must retry the projection.
+$crash = static function ( string $sql ): string {
+	if ( str_starts_with( $sql, 'UPDATE `' . Database::table( 'maps' ) . '` SET' ) ) { throw new RuntimeException( 'Injected integration failure' ); }
+	return $sql;
+};
+add_filter( 'query', $crash ); Queue::sync( $id, $a );
 $result = Queue::run( 100 ); check_msc( $result['errors'] > 0, 'Synchronization failure recorded' );
-remove_action( 'msc_materialized', $crash );
-global $wpdb; $wpdb->query( 'UPDATE ' . Database::table( 'jobs' ) . " SET available_at=UTC_TIMESTAMP() WHERE state='pending'" );
+remove_filter( 'query', $crash );
+$wpdb->query( "UPDATE $jobs SET available_at=UTC_TIMESTAMP() WHERE state='pending'" );
 $before = msc_local_post_id( $id, $a ); drain_msc(); check_msc( $before === msc_local_post_id( $id, $a ), 'Retry recovers without duplicate local post' );
-add_action( 'msc_materialized', $crash ); Queue::sync( $id, $a );
+add_filter( 'query', $crash ); Queue::sync( $id, $a );
 for ( $attempt = 0; $attempt < 5; ++$attempt ) { $wpdb->query( 'UPDATE ' . Database::table( 'jobs' ) . " SET available_at=UTC_TIMESTAMP() WHERE state='pending'" ); Queue::run( 100 ); }
 check_msc( Queue::status()['failed'] === 1, 'Five failed attempts move job to failed state' );
-remove_action( 'msc_materialized', $crash ); Queue::retry(); drain_msc();
+remove_filter( 'query', $crash ); Queue::retry(); drain_msc();
 check_msc( Queue::status()['failed'] === 0, 'Network retry recovers exhausted job' );
 // Cross the 100-row seed boundary with actual native post materialization.
 $bulk = array();

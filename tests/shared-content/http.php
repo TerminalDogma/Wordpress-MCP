@@ -102,6 +102,52 @@ try {
 		}
 	} finally { update_option( $option, $previous_settings ); }
 	WP_CLI::log( 'PASS: Yahoo and SmartNews use featured artwork from its owning site' );
+	$previous_timezone = get_option( 'timezone_string' );
+	$dated_posts = array();
+	$feed_image = 0;
+	try {
+		update_option( 'timezone_string', 'America/New_York' );
+		update_option( $option, array( 'yahoo' => array( 'enabled' => true, 'format' => 'json' ) ) );
+		ob_start();
+		imagejpeg( imagecreatetruecolor( 1600, 900 ) );
+		$photo = wp_upload_bits( 'syndication-cursor.jpg', null, ob_get_clean() );
+		if ( $photo['error'] ) { throw new RuntimeException( $photo['error'] ); }
+		$feed_image = wp_insert_attachment( array( 'post_title' => 'Cursor fixture artwork', 'post_mime_type' => 'image/jpeg' ), $photo['file'] );
+		wp_update_attachment_metadata( $feed_image, array( 'width' => 1600, 'height' => 900 ) );
+		$dates = array(
+			'Before the clock change' => array( '2025-11-02 01:55:00', '2025-11-02 05:55:00' ),
+			'After the clock change' => array( '2025-11-02 01:05:00', '2025-11-02 06:05:00' ),
+			'First shared timestamp' => array( '2025-11-03 12:00:00', '2025-11-03 17:00:00' ),
+			'Second shared timestamp' => array( '2025-11-03 12:00:00', '2025-11-03 17:00:00' ),
+		);
+		foreach ( $dates as $title => list( $local, $gmt ) ) {
+			$id = wp_insert_post( array( 'post_title' => $title, 'post_status' => 'publish',
+				'post_date' => $local, 'post_date_gmt' => $gmt,
+				'post_content' => '<p>' . str_repeat( 'Editor prepares a detailed story. ', 35 ) . '</p>' ) );
+			$dated_posts[] = $id;
+			set_post_thumbnail( $id, $feed_image );
+			$selection = new WP_REST_Request( 'POST', '/wp/v2/posts/' . $id );
+			$selection->set_param( \Evolve\Syndication\Editorial::FIELD, array( 'partners' => array( 'yahoo' => array( 'selection' => 'include' ) ) ) );
+			if ( 200 !== rest_do_request( $selection )->get_status() ) { throw new RuntimeException( 'Could not opt in the Yahoo fixture.' ); }
+		}
+		$path = '/site-a/?evolve_syndication=evolve-yahoo&n=1&start=' . strtotime( '2025-11-03 18:00:00 UTC' );
+		foreach ( array_reverse( array_keys( $dates ) ) as $title ) {
+			[$code, $headers, $body] = http_msc( $path );
+			if ( 200 !== $code || array( $title ) !== array_column( json_decode( $body, true )['items'] ?? array(), 'title' ) ) {
+				throw new RuntimeException( 'Yahoo pagination omitted or reordered ' . $title );
+			}
+			if ( preg_match( '/^Link: <([^>]+)>; rel="next"\r?$/mi', $headers, $next ) ) {
+				$path = wp_parse_url( $next[1], PHP_URL_PATH ) . '?' . wp_parse_url( $next[1], PHP_URL_QUERY );
+			} else { $path = ''; }
+			if ( ( 'Before the clock change' === $title ) !== ( '' === $path ) ) { throw new RuntimeException( 'Yahoo pagination returned the wrong continuation.' ); }
+		}
+	} finally {
+		update_option( $option, $previous_settings );
+		update_option( 'timezone_string', $previous_timezone );
+		foreach ( $dated_posts as $id ) { wp_delete_post( $id, true ); }
+		if ( $feed_image ) { wp_delete_attachment( $feed_image, true ); }
+	}
+	WP_CLI::log( 'PASS: Yahoo JSON continuation keeps every article across UTC ordering and equal timestamps' );
 	[$code,,$body] = http_msc( '/site-a/?rest_route=/msc/v1/records&type%5B%5D=msc_show' );
 	if ( 400 !== $code || 'rest_invalid_param' !== ( json_decode( $body, true )['code'] ?? '' ) ) { throw new RuntimeException( 'HTTP REST listing must reject a non-scalar record type.' ); }
 	WP_CLI::log( 'PASS: HTTP REST rejects incorrectly typed list parameters with a JSON error' );
@@ -157,10 +203,23 @@ try {
 			$response = json_decode( $body, true );
 			if ( 200 !== $code || $index !== ( $response['index'] ?? null ) || $size !== count( $response['results'] ?? array() ) ) { throw new RuntimeException( 'HTTP bulk publication returned the wrong progress or result window.' ); }
 		}
+		$held = $posts[0];
+		wp_update_post( array( 'ID' => $held, 'post_status' => 'draft' ) );
+		$keep_draft = static function ( array $data, array $post ) use ( $held ): array {
+			if ( $held === (int) $post['ID'] ) { $data['post_status'] = 'draft'; }
+			return $data;
+		};
+		add_filter( 'wp_insert_post_data', $keep_draft, 99, 2 );
+		try { $report = \MSC\BulkPublication::step( \MSC\BulkPublication::start( array( $held ), 'site', 'post' ) ); }
+		finally { remove_filter( 'wp_insert_post_data', $keep_draft, 99 ); }
+		if ( 'draft' !== get_post_status( $held ) || ! str_starts_with( $report['results'][0]['status'], 'Skipped:' ) ) {
+			throw new RuntimeException( 'Bulk Publish reported success for a post whose status was held at draft.' );
+		}
+		WP_CLI::log( 'PASS: Bulk publication reports a post as skipped when editorial validation keeps it in draft' );
 	} finally {
 		foreach ( $posts as $post_id ) { wp_delete_post( $post_id, true ); }
 	}
 	WP_CLI::log( 'PASS: Bulk publication returns only new result rows when requested and still supports the full history' );
 	WP_Session_Tokens::get_instance( 1 )->destroy( $token ); unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
-	WP_CLI::success( '16 HTTP smoke checks passed.' );
+	WP_CLI::success( '18 HTTP smoke checks passed.' );
 } finally { restore_current_blog(); }
