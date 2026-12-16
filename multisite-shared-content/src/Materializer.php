@@ -122,7 +122,7 @@ final class Materializer {
 					$post_id = $native->ID;
 				} elseif ( ! $native ) {
 					$post['post_author'] = (int) $r['author'];
-					$post_id = wp_insert_post( wp_slash( $post ), true );
+					$post_id = Publication::write_native( $post, null );
 				} else {
 					// Merge with the native post to preserve author, dates, discussion and local protection.
 					$post['edit_date'] = true;
@@ -138,7 +138,7 @@ final class Materializer {
 						try { $post_id = wp_update_post( wp_slash( $post ), true ); }
 						finally { remove_filter( 'wp_insert_post_data', $keep_schedule, 10 ); }
 					} else {
-						$post_id = wp_update_post( wp_slash( $post ), true );
+						$post_id = Publication::write_native( $post, $native );
 					}
 				}
 				if ( is_wp_error( $post_id ) ) { throw new \RuntimeException( $post_id->get_error_message() ); }
@@ -164,7 +164,7 @@ final class Materializer {
 			} );
 		} );
 	}
-	public static function capture( int $post_id, \WP_Post $post ): void {
+	public static function capture( int $post_id, \WP_Post $post, bool $update = false, ?\WP_Post $before = null ): void {
 		if ( self::$writing || wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) || in_array( $post->post_status, array( 'auto-draft', 'inherit', 'trash' ), true ) || ! isset( Schema::all()[ $post->post_type ] ) || ! Schema::enabled( $post->post_type ) ) { return; }
 		$store = Plugin::store(); $r = $store->by_post( $post_id ); $schema = Schema::get( $post->post_type ); $values = array();
 		foreach ( $schema['fields'] as $key => $field ) { if ( isset( $field['property'] ) ) { $values[ $key ] = $post->{$field['property']}; } }
@@ -174,7 +174,18 @@ final class Materializer {
 				Plugin::materializer()->sync( (int) $r['id'], get_current_blog_id() );
 			} else {
 				$baseline = get_post_meta( $post_id, '_msc_baseline', true ) ?: array(); $changed = array();
-				foreach ( $values as $key => $value ) { if ( (string) ( $baseline[ $key ] ?? '' ) !== (string) $value ) { $changed[ $key ] = $value; } }
+				foreach ( $values as $key => $value ) {
+					$previous = (string) ( $baseline[ $key ] ?? '' );
+					if ( $previous === (string) $value ) { continue; }
+					if ( 'post_name' === $schema['fields'][ $key ]['property'] && $before ) {
+						if ( $value === $before->post_name ) { continue; }
+						if ( '' === $previous && '' === $before->post_name ) {
+							$automatic = wp_unique_post_slug( sanitize_title( $post->post_title ), $post_id, $post->post_status, $post->post_type, $post->post_parent );
+							if ( $value === $automatic ) { continue; }
+						}
+					}
+					$changed[ $key ] = $value;
+				}
 				$m = $store->mapping( (int) $r['id'] );
 				$status = $post->post_status !== ( 'unpublished' === $m['status'] ? 'draft' : $m['status'] ) ? $post->post_status : null;
 				if ( 'publish' === $status && 'future' === $m['status'] && doing_action( 'publish_future_post' ) ) {

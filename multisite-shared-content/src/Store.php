@@ -197,7 +197,14 @@ final class Store {
 		$indexed = $local['data'];
 		foreach ( Schema::get( $r['type'] )['fields'] as $key => $field ) {
 			if ( empty( $field['indexed'] ) || ! isset( $indexed[ $key ] ) || ! is_scalar( $indexed[ $key ] ) ) { continue; }
-			Database::check( $wpdb->insert( Database::table( 'lookup' ), array( 'record_id' => $r['id'], 'site_id' => $site, 'field' => $key, 'text_value' => (string) $indexed[ $key ], 'number_value' => is_numeric( $indexed[ $key ] ) ? $indexed[ $key ] : null ) ) );
+			$value = (string) $indexed[ $key ];
+			$prefix = mb_substr( $value, 0, 191, 'UTF-8' );
+			$number = in_array( $field['type'], array( 'number', 'integer' ), true ) && is_numeric( $indexed[ $key ] );
+			Database::check( $wpdb->insert( Database::table( 'lookup' ), array(
+				'record_id' => $r['id'], 'site_id' => $site, 'field' => $key,
+				'text_value' => $prefix, 'full_text_value' => $prefix === $value ? null : $value,
+				'number_value' => $number ? $indexed[ $key ] : null,
+			) ) );
 		}
 		ReleaseCalendar::index( $r, $site, $data );
 		if ( $site ) { CatalogIndex::index( $local, $site ); }
@@ -217,7 +224,8 @@ final class Store {
 			if ( ! is_scalar( $value ) ) { throw new \InvalidArgumentException( 'Query comparison value must be scalar.' ); }
 			$number = in_array( $schema['fields'][ $field ]['type'], array( 'number', 'integer' ), true );
 			if ( $number && ! is_numeric( $value ) ) { throw new \InvalidArgumentException( 'Numeric query value required.' ); }
-			$sql .= ' AND EXISTS (SELECT 1 FROM ' . Database::table( 'lookup' ) . ' x WHERE x.record_id=r.id AND x.site_id=%d AND x.field=%s AND x.' . ( $number ? 'number_value' : 'text_value' ) . $op . ( $number ? '%f' : '%s' ) . ')';
+			$column = $number ? 'x.number_value' : 'COALESCE(x.full_text_value,x.text_value)';
+			$sql .= ' AND EXISTS (SELECT 1 FROM ' . Database::table( 'lookup' ) . ' x WHERE x.record_id=r.id AND x.site_id=%d AND x.field=%s AND ' . $column . $op . ( $number ? '%f' : '%s' ) . ')';
 			array_push( $args, $site, $field, $value );
 		}
 		$sql .= ' ORDER BY r.id LIMIT %d'; $args[] = min( 500, max( 1, $limit ) );

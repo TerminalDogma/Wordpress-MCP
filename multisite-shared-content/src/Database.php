@@ -2,7 +2,9 @@
 namespace MSC;
 
 final class Database {
+	public const VERSION = 2;
 	private static int $transaction_depth = 0;
+	private static array $after_commit = array();
 	public static function table( string $name ): string {
 		global $wpdb;
 		return $wpdb->base_prefix . 'msc_' . get_current_network_id() . '_' . $name;
@@ -14,11 +16,30 @@ final class Database {
 	public static function transaction( callable $callback ) {
 		global $wpdb;
 		$depth = self::$transaction_depth; $savepoint = 'msc_transaction_' . $depth;
+		$checkpoint = count( self::$after_commit );
 		self::check( $wpdb->query( $depth ? 'SAVEPOINT ' . $savepoint : 'START TRANSACTION' ) );
 		++self::$transaction_depth;
 		try { $result = $callback(); self::check( $wpdb->query( $depth ? 'RELEASE SAVEPOINT ' . $savepoint : 'COMMIT' ) ); return $result; }
-		catch ( \Throwable $e ) { $wpdb->query( $depth ? 'ROLLBACK TO SAVEPOINT ' . $savepoint : 'ROLLBACK' ); if ( $depth ) { $wpdb->query( 'RELEASE SAVEPOINT ' . $savepoint ); } throw $e; }
-		finally { --self::$transaction_depth; }
+		catch ( \Throwable $e ) {
+			self::$after_commit = array_slice( self::$after_commit, 0, $checkpoint );
+			$wpdb->query( $depth ? 'ROLLBACK TO SAVEPOINT ' . $savepoint : 'ROLLBACK' );
+			if ( $depth ) { $wpdb->query( 'RELEASE SAVEPOINT ' . $savepoint ); }
+			throw $e;
+		} finally {
+			--self::$transaction_depth;
+			if ( ! $depth ) {
+				$committed = self::$after_commit;
+				self::$after_commit = array();
+				foreach ( $committed as $action ) {
+					try { $action(); }
+					catch ( \Throwable $error ) { error_log( 'Shared Content: a callback failed after commit (' . get_class( $error ) . ').' ); }
+				}
+			}
+		}
+	}
+	public static function after_commit( callable $callback ): void {
+		if ( self::$transaction_depth ) { self::$after_commit[] = $callback; }
+		else { $callback(); }
 	}
 	public static function lock( string $name, callable $callback ) {
 		global $wpdb;
@@ -27,6 +48,15 @@ final class Database {
 			throw new \RuntimeException( 'Resource busy; please retry.' );
 		}
 		try { return $callback(); } finally { $wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $key ) ); }
+	}
+	public static function upgrade(): void {
+		$network = get_current_network_id();
+		if ( (int) get_network_option( $network, 'msc_db_version' ) >= self::VERSION ) { return; }
+		self::lock( 'database-upgrade', static function () use ( $network ) {
+			wp_cache_delete( $network . ':msc_db_version', 'site-options' );
+			wp_cache_delete( $network . ':notoptions', 'site-options' );
+			if ( (int) get_network_option( $network, 'msc_db_version' ) < self::VERSION ) { self::migrate(); }
+		} );
 	}
 	public static function migrate(): void {
 		global $wpdb;
@@ -100,6 +130,7 @@ final class Database {
  site_id bigint unsigned NOT NULL,
  field varchar(64) NOT NULL,
  text_value varchar(191) NOT NULL DEFAULT '',
+ full_text_value longtext DEFAULT NULL,
  number_value decimal(20,6) DEFAULT NULL,
  PRIMARY KEY  (record_id,site_id,field),
  KEY text_query (site_id,field,text_value,record_id),
@@ -112,6 +143,9 @@ final class Database {
 				throw new \RuntimeException( 'Could not initialize MSC tables.' );
 			}
 		}
-		update_network_option( get_current_network_id(), 'msc_db_version', 1 );
+		if ( 'full_text_value' !== $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM $i LIKE %s", $wpdb->esc_like( 'full_text_value' ) ) ) ) {
+			throw new \RuntimeException( 'Could not extend the shared-content lookup table.' );
+		}
+		update_network_option( get_current_network_id(), 'msc_db_version', self::VERSION );
 	}
 }

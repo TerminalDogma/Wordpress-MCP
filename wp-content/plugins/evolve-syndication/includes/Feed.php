@@ -140,8 +140,9 @@ final class Feed {
 			$sql = apply_filters( 'evolve_syndication_candidates_where', $sql );
 			$sql .= $eligibility . " AND {$wpdb->posts}.post_content<>''";
 			if ( in_array( $partner, array( 'yahoo', 'smartnews' ), true ) ) {
-				$sql .= " AND EXISTS (SELECT 1 FROM {$wpdb->postmeta} photo WHERE photo.post_id={$wpdb->posts}.ID
+				$thumbnail = "EXISTS (SELECT 1 FROM {$wpdb->postmeta} photo WHERE photo.post_id={$wpdb->posts}.ID
 					AND photo.meta_key='_thumbnail_id' AND photo.meta_value NOT IN ('','0'))";
+				$sql .= ' AND (' . apply_filters( 'evolve_syndication_thumbnail_condition', $thumbnail ) . ')';
 			}
 			if ( ! $after ) { return $sql; }
 			return $sql . $wpdb->prepare(
@@ -288,7 +289,20 @@ final class Feed {
 	}
 
 	private static function thumbnail( \WP_Post $post, string $partner ): ?array {
-		$id = get_post_thumbnail_id( $post );
+		$current = get_current_blog_id();
+		$ref = apply_filters( 'evolve_syndication_thumbnail_reference', array( 'site_id' => $current, 'attachment_id' => get_post_thumbnail_id( $post ) ), $post );
+		$id = (int) ( $ref['attachment_id'] ?? 0 );
+		$owner = (int) ( $ref['site_id'] ?? 0 );
+		if ( ! $id || ! $owner ) { return null; }
+		if ( $owner === $current ) { return self::attachment_thumbnail( $id, $partner ); }
+		$site = is_multisite() ? get_site( $owner ) : null;
+		if ( ! $site || (int) $site->network_id !== get_current_network_id() || $site->archived || $site->spam || $site->deleted ) { return null; }
+		switch_to_blog( $owner );
+		try { return self::attachment_thumbnail( $id, $partner ); }
+		finally { restore_current_blog(); }
+	}
+
+	private static function attachment_thumbnail( int $id, string $partner ): ?array {
 		$art = $id ? wp_get_attachment_image_src( $id, 'full' ) : false;
 		$url = $art ? self::url( $art[0] ) : '';
 		if ( '' === $url ) { return null; }

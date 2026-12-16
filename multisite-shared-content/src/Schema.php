@@ -2,6 +2,7 @@
 namespace MSC;
 
 final class Schema {
+	private const INDEX_VERSION = 2;
 	public const BUILTIN_VERSION = 23;
 	private static array $types = array();
 	public static function all(): array {
@@ -174,15 +175,15 @@ final class Schema {
 
 	public static function upgrade_indexes(): void {
 		$network = get_current_network_id();
-		if ( get_network_option( $network, 'msc_field_indexes_version' ) ) { return; }
+		if ( (int) get_network_option( $network, 'msc_field_indexes_version' ) >= self::INDEX_VERSION ) { return; }
 		Database::lock( 'schema-index-upgrade', static function () use ( $network ) {
 			wp_cache_delete( $network . ':msc_field_indexes_version', 'site-options' );
 			wp_cache_delete( $network . ':notoptions', 'site-options' );
-			if ( get_network_option( $network, 'msc_field_indexes_version' ) ) { return; }
+			if ( (int) get_network_option( $network, 'msc_field_indexes_version' ) >= self::INDEX_VERSION ) { return; }
 			Database::transaction( static function () use ( $network ) {
 				$types = array_keys( array_filter( self::all(), array( self::class, 'indexed_fields' ) ) );
 				self::queue_indexes( array_unique( array_merge( $types, array( 'msc_game', 'msc_console' ) ) ) );
-				if ( ! update_network_option( $network, 'msc_field_indexes_version', 1 ) ) { throw new \RuntimeException( 'Could not save the index upgrade version.' ); }
+				if ( ! update_network_option( $network, 'msc_field_indexes_version', self::INDEX_VERSION ) ) { throw new \RuntimeException( 'Could not save the index upgrade version.' ); }
 			} );
 		} );
 	}

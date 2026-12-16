@@ -57,6 +57,51 @@ try {
 	WP_CLI::log( 'PASS: Archiving immediately withdraws the native page, REST item, and REST collection entry' );
 	if ( array( $native_id ) !== array_column( $before_feed, 'ID' ) || $after_feed ) { throw new RuntimeException( 'Syndication candidates did not track the editorial withdrawal.' ); }
 	WP_CLI::log( 'PASS: Syndication excludes archived shared records before applying the candidate limit' );
+	$records = \MSC\Plugin::store();
+	$publish_fixture = static function ( array $fields ) use ( $records ): array {
+		$record = $records->create( 'msc_show', $fields );
+		\MSC\Plugin::materializer()->sync( (int) $record['id'], get_current_blog_id() );
+		$mapping = $records->mapping( (int) $record['id'] );
+		$records->local( $record['id'], array(), array(), (int) $mapping['local_version'], 'publish' );
+		return $record;
+	};
+	$hidden = $publish_fixture( array( 'title' => 'Password protected listing fixture' ) );
+	wp_update_post( array( 'ID' => msc_local_post_id( $hidden['id'] ), 'post_password' => wp_generate_password() ), true );
+	$visible = $publish_fixture( array( 'title' => 'Public listing fixture' ) );
+	[$code, , $body] = http_msc( '/site-a/?rest_route=/msc/v1/records&type=msc_show&limit=1&after=' . ( (int) $hidden['id'] - 1 ) );
+	if ( 200 !== $code || array( $visible['uuid'] ) !== array_column( json_decode( $body, true ) ?? array(), 'uuid' ) ) {
+		throw new RuntimeException( 'The public listing did not fill its page with visible records.' );
+	}
+	WP_CLI::log( 'PASS: A protected record cannot consume the visible listing page' );
+
+	$owner = (int) get_site_by_path( get_site()->domain, '/site-b/' )->blog_id;
+	switch_to_blog( $owner );
+	try {
+		ob_start();
+		imagejpeg( imagecreatetruecolor( 1600, 900 ) );
+		$bits = wp_upload_bits( 'syndication-owner-art.jpg', null, ob_get_clean() );
+		if ( $bits['error'] ) { throw new RuntimeException( $bits['error'] ); }
+		$attachment = wp_insert_attachment( array( 'post_title' => 'Syndication artwork', 'post_mime_type' => 'image/jpeg' ), $bits['file'], 0, true );
+		if ( is_wp_error( $attachment ) ) { throw new RuntimeException( $attachment->get_error_message() ); }
+		wp_update_attachment_metadata( $attachment, array( 'width' => 1600, 'height' => 900 ) );
+	} finally { restore_current_blog(); }
+	$art_title = 'Multisite syndication artwork ' . wp_generate_uuid4();
+	$featured = $publish_fixture( array( 'title' => $art_title, 'content' => '<p>' . str_repeat( 'Editor prepares a detailed story. ', 35 ) . '</p>',
+		'featured_image' => array( 'site_id' => $owner, 'attachment_id' => $attachment ) ) );
+	$option = \Evolve\Syndication\Settings::OPTION;
+	$previous_settings = get_option( $option, array() );
+	$partner_settings = array( 'enabled' => true, 'default_include' => true, 'post_types' => array( 'msc_show' ), 'logo_url' => $bits['url'] );
+	update_option( $option, array( 'yahoo' => $partner_settings, 'smartnews' => $partner_settings ) );
+	try {
+		foreach ( array( 'yahoo', 'smartnews' ) as $partner ) {
+			[$code, , $body] = http_msc( '/site-a/?evolve_syndication=evolve-' . $partner );
+			if ( 200 !== $code || get_post_thumbnail_id( msc_local_post_id( $featured['id'] ) ) || ! str_contains( $body, $art_title )
+				|| ! str_contains( $body, '<media:thumbnail url="' . $bits['url'] . '" width="1600" height="900"' ) ) {
+				throw new RuntimeException( 'Syndication omitted the other site’s featured image for ' . $partner );
+			}
+		}
+	} finally { update_option( $option, $previous_settings ); }
+	WP_CLI::log( 'PASS: Yahoo and SmartNews use featured artwork from its owning site' );
 	[$code,,$body] = http_msc( '/site-a/?rest_route=/msc/v1/records&type%5B%5D=msc_show' );
 	if ( 400 !== $code || 'rest_invalid_param' !== ( json_decode( $body, true )['code'] ?? '' ) ) { throw new RuntimeException( 'HTTP REST listing must reject a non-scalar record type.' ); }
 	WP_CLI::log( 'PASS: HTTP REST rejects incorrectly typed list parameters with a JSON error' );
@@ -117,5 +162,5 @@ try {
 	}
 	WP_CLI::log( 'PASS: Bulk publication returns only new result rows when requested and still supports the full history' );
 	WP_Session_Tokens::get_instance( 1 )->destroy( $token ); unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
-	WP_CLI::success( '14 HTTP smoke checks passed.' );
+	WP_CLI::success( '16 HTTP smoke checks passed.' );
 } finally { restore_current_blog(); }

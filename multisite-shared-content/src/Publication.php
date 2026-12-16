@@ -59,6 +59,25 @@ final class Publication {
         }, 10, 2 );
         add_filter( 'evolve_syndication_candidates_where', array( self::class, 'native_where' ) );
         add_filter( 'evolve_syndication_post_eligible', static fn( bool $allowed, \WP_Post $post ): bool => $allowed && self::allows_native( $post ), 10, 2 );
+        add_filter( 'evolve_syndication_thumbnail_condition', static function ( string $condition ): string {
+            global $wpdb;
+            $types = array_keys( array_filter( Schema::all(), static fn( $schema ) => 'media' === ( $schema['fields']['featured_image']['type'] ?? '' ) ) );
+            if ( ! $types ) { return $condition; }
+            $slots = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+            return $condition . $wpdb->prepare(
+                " OR ({$wpdb->posts}.post_type IN ($slots) AND EXISTS (
+                    SELECT 1 FROM {$wpdb->postmeta} shared_photo WHERE shared_photo.post_id={$wpdb->posts}.ID
+                    AND shared_photo.meta_key='msc_featured_image' AND shared_photo.meta_value NOT IN ('','0','a:0:{}')
+                ))",
+                ...$types
+            );
+        } );
+        add_filter( 'evolve_syndication_thumbnail_reference', static function ( array $reference, \WP_Post $post ): array {
+            if ( 'media' !== ( Schema::all()[ $post->post_type ]['fields']['featured_image']['type'] ?? '' ) ) { return $reference; }
+            $store = Plugin::store();
+            $record = $store->by_post( (int) $post->ID );
+            return $record ? (array) ( $store->resolved( (int) $record['id'] )['data']['featured_image'] ?? array() ) : $reference;
+        }, 10, 2 );
     }
 
     private static function allows_native( \WP_Post $post ): bool {
@@ -96,6 +115,54 @@ final class Publication {
             ...array_merge( $enabled, array( get_current_blog_id() ) )
         );
         return $where . " AND ($unmanaged OR ($allowed))";
+    }
+
+    /** Keep WordPress validation synchronous while publishing only committed notifications. */
+    public static function write_native( array $data, ?\WP_Post $before ): int|\WP_Error {
+        $write = static fn() => $before ? wp_update_post( wp_slash( $data ), true ) : wp_insert_post( wp_slash( $data ), true );
+        if ( 'publish' !== $data['post_status'] ) { return $write(); }
+
+        global $wp_filter;
+        $type = $data['post_type'];
+        $old_status = $before->post_status ?? 'new';
+        $site = get_current_blog_id();
+        $hooks = array( 'transition_post_status', "{$old_status}_to_publish", "publish_$type",
+            "edit_post_$type", 'edit_post', 'post_updated', "save_post_$type", 'save_post', 'wp_insert_post', 'wp_after_insert_post' );
+        $listeners = array();
+        $events = array();
+        foreach ( $hooks as $hook ) {
+            $listeners[ $hook ] = $wp_filter[ $hook ] ?? null;
+            $wp_filter[ $hook ] = new \WP_Hook();
+            add_action( $hook, static function ( ...$args ) use ( $hook, &$events ): void {
+                global $wp_actions;
+                // The normal action and its count are replayed after the outermost commit.
+                --$wp_actions[ $hook ];
+                $events[] = array( $hook, $args );
+            }, 10, PHP_INT_MAX );
+        }
+        try { $result = $write(); }
+        finally {
+            foreach ( $listeners as $hook => $listener ) {
+                if ( $listener ) { $wp_filter[ $hook ] = $listener; }
+                else { unset( $wp_filter[ $hook ] ); }
+            }
+        }
+        if ( ! is_wp_error( $result ) && $result ) {
+            foreach ( $events as list( $hook, $args ) ) {
+                Database::after_commit( static function () use ( $hook, $site, $args ): void {
+                    $writing = Materializer::$writing;
+                    $switch = get_current_blog_id() !== $site;
+                    if ( $switch ) { switch_to_blog( $site ); }
+                    Materializer::$writing = true;
+                    try { do_action( $hook, ...$args ); }
+                    finally {
+                        Materializer::$writing = $writing;
+                        if ( $switch ) { restore_current_blog(); }
+                    }
+                } );
+            }
+        }
+        return $result;
     }
 
     public static function global_allowed(): bool { return current_user_can( 'manage_network_options' ) && current_user_can( 'msc_edit_global' ) && current_user_can( 'msc_publish_local' ); }

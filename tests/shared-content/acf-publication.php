@@ -28,8 +28,31 @@ try {
         pub_reject( static fn() => Acf::save( $form ), 'A stale local publication token rejects a global publish' );
         pub_check( $before === $store->get( $r['id'] ) && 'draft' === $store->mapping( (int) $r['id'], $sites['b'] )['status'], 'Rejected publication rolls back global field changes and other-site status changes' );
         $r = $make(); $before = $store->get( $r['id'] ); $fail = static function ( $data ) use ( $sites ) { if ( get_current_blog_id() === $sites['b'] && 'msc_movie' === $data['post_type'] && 'publish' === $data['post_status'] ) { throw new RuntimeException( 'Injected publication failure.' ); } return $data; };
-        add_filter( 'wp_insert_post_data', $fail, 99 ); try { pub_reject( static fn() => Acf::save( pub_form( $r, 'global', 'global', array( Acf::key( 'msc_movie', 'runtime' ) => 555 ) ) ), 'A destination failure rejects the combined save/publish action' ); } finally { remove_filter( 'wp_insert_post_data', $fail, 99 ); }
-        pub_check( $before === $store->get( $r['id'] ) && 'draft' === get_post_status( $store->mapping( (int) $r['id'] )['post_id'] ) && 'draft' === $store->mapping( (int) $r['id'], $sites['b'] )['status'], 'Publication failure rolls back fields and earlier site publications' );
+        $transitions = array(); $saved_posts = array();
+        $observe = static function ( string $status, string $before, WP_Post $post ) use ( &$transitions, $store, $r, $sites ): void {
+            if ( 'publish' === $status && 'publish' !== $before && $post->ID === msc_local_post_id( $r['id'] ) ) {
+                $transitions[ get_current_blog_id() ][] = $store->mapping( (int) $r['id'], $sites['b'] )['status'];
+            }
+        };
+        $observe_save = static function ( int $id, WP_Post $post ) use ( &$saved_posts, $r ): void {
+            if ( 'publish' === $post->post_status && $id === msc_local_post_id( $r['id'] ) ) { $saved_posts[] = get_current_blog_id(); }
+        };
+        add_action( 'transition_post_status', $observe, 10, 3 );
+        add_action( 'save_post_msc_movie', $observe_save, 10, 2 );
+        try {
+            add_filter( 'wp_insert_post_data', $fail, 99 );
+            try { pub_reject( static fn() => Acf::save( pub_form( $r, 'global', 'global', array( Acf::key( 'msc_movie', 'runtime' ) => 555 ) ) ), 'A destination failure rejects the combined save/publish action' ); }
+            finally { remove_filter( 'wp_insert_post_data', $fail, 99 ); }
+            pub_check( ! $transitions && ! $saved_posts, 'A rolled-back global publish emits no publication or published-save callbacks.' );
+            pub_check( $before === $store->get( $r['id'] ) && 'draft' === get_post_status( (int) $r['mapping']['post_id'] )
+                && 'draft' === $store->mapping( (int) $r['id'], $sites['b'] )['status'], 'The rejected publication leaves both drafts and the source fields intact.' );
+            Acf::save( pub_form( $r, 'global', 'global' ) );
+            pub_check( array( $sites['a'] => array( 'publish' ), $sites['b'] => array( 'publish' ) ) === $transitions
+                && array( $sites['a'], $sites['b'] ) === $saved_posts, 'A successful retry emits each site’s hooks once after both publications are visible.' );
+        } finally {
+            remove_action( 'transition_post_status', $observe, 10 );
+            remove_action( 'save_post_msc_movie', $observe_save, 10 );
+        }
         $r = $make(); $before = $store->get( $r['id'] ); $form = pub_form( $r, 'global', 'global' ); $form['nonce'] = 'invalid'; pub_reject( static fn() => Acf::save( $form ), 'Publication requires the ACF action nonce' ); pub_check( $before === $store->get( $r['id'] ), 'Invalid nonce preserves shared content' );
         $r = $make(); $inactive = $store->update( $r['id'], array(), (int) $r['version'], 'archived' ); pub_reject( static fn() => Acf::save( pub_form( $store->resolved( $inactive['id'] ), 'global', 'site' ) ), 'Archived records cannot be published from ACF' );
         $r = $make(); $editor = get_user_by( 'login', 'msc-acf-publisher-editor' ); $uid = $editor ? $editor->ID : wp_insert_user( array( 'user_login' => 'msc-acf-publisher-editor', 'user_pass' => wp_generate_password(), 'role' => 'editor' ) ); add_user_to_blog( get_current_blog_id(), (int) $uid, 'editor' ); wp_set_current_user( (int) $uid );

@@ -61,14 +61,23 @@ final class Rest {
 		return self::attempt( static function () use ( $q ) {
 			$type = (string) ( $q['type'] ?? 'msc_show' );
 			if ( ! Schema::enabled( $type ) ) { return array(); }
-			$ids = Plugin::store()->query( $type, (array) ( $q['filters'] ?? array() ), get_current_blog_id(), (int) ( $q['limit'] ?? 50 ), (int) ( $q['after'] ?? 0 ) );
+			$store = Plugin::store();
+			$filters = (array) ( $q['filters'] ?? array() );
+			$after = (int) ( $q['after'] ?? 0 );
+			$limit = min( 500, max( 1, (int) ( $q['limit'] ?? 50 ) ) );
+			$batch = max( 50, $limit );
 			$result = array();
-			foreach ( $ids as $id ) {
-				$r = Plugin::store()->resolved( $id );
-				if ( ! self::can_read_record( $r ) ) { continue; }
-				$r = GamePolicy::project( $r );
-				$result[] = array( 'id' => $id, 'uuid' => $r['uuid'], 'type' => $type, 'data' => $r['data'] );
-			}
+			do {
+				$ids = $store->query( $type, $filters, get_current_blog_id(), $batch, $after );
+				foreach ( $ids as $id ) {
+					$r = $store->resolved( $id );
+					if ( ! self::can_read_record( $r ) ) { continue; }
+					$r = GamePolicy::project( $r );
+					$result[] = array( 'id' => $id, 'uuid' => $r['uuid'], 'type' => $type, 'data' => $r['data'] );
+					if ( count( $result ) === $limit ) { return $result; }
+				}
+				$after = end( $ids );
+			} while ( count( $ids ) === $batch );
 			return $result;
 		} );
 	}

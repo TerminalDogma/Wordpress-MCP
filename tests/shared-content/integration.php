@@ -16,7 +16,7 @@ check_msc( is_wp_error( $internal ) && 500 === $internal->get_error_data()['stat
 $sites = array(); foreach ( get_sites( array( 'number' => 0 ) ) as $site ) { if ( in_array( $site->path, array( '/site-a/', '/site-b/', '/site-c/' ), true ) ) { $sites[] = (int) $site->blog_id; } }
 check_msc( count( $sites ) === 3, 'Three independent subsites available' );
 [$a,$b,$c] = $sites; $s = Plugin::store();
-Database::migrate(); Database::migrate(); check_msc( 1 === (int) get_network_option( get_current_network_id(), 'msc_db_version' ), 'Repeatable database migrations' );
+Database::migrate(); Database::migrate(); check_msc( Database::VERSION === (int) get_network_option( get_current_network_id(), 'msc_db_version' ), 'Repeatable database migrations' );
 foreach ( $sites as $site ) { Schema::participate( $site, array_keys( Schema::all() ) ); }
 drain_msc();
 at_msc( $a, static function () { Plugin::register_posts(); check_msc( post_type_exists( 'msc_show' ) && post_type_exists( 'msc_episode' ), 'Both native CPTs registered' ); } );
@@ -115,6 +115,12 @@ at_msc( $a, static function () {
 	check_msc( empty( get_post_meta( $target, '_msc_baseline', true )['slug'] )
 		&& '' !== $generated_slug && $generated_slug === get_post_field( 'post_name', $target )
 		&& '2020-03-03 09:00:00' === get_post_field( 'post_modified_gmt', $target ), 'Replaying a generated permalink retains the modification timestamp.' );
+	wp_update_post( array( 'ID' => $target, 'post_excerpt' => 'Site A editorial excerpt.' ), true );
+	check_msc( ! msc_is_overridden( $automatic['id'], 'slug' ) && msc_is_overridden( $automatic['id'], 'excerpt' ), 'An unrelated native edit leaves a generated permalink inheriting.' );
+	$slug = 'network-' . $generated_slug;
+	Plugin::store()->update( $automatic['id'], array( 'slug' => $slug ), (int) $automatic['version'] );
+	Plugin::materializer()->sync( (int) $automatic['id'], get_current_blog_id() );
+	check_msc( $slug === get_post_field( 'post_name', $target ), 'The native post adopts the next network slug.' );
 	$when = gmdate( 'Y-m-d H:i:s', time() - 60 );
 	$wpdb->update( $wpdb->posts, array( 'post_date_gmt' => $when, 'post_date' => get_date_from_gmt( $when ) ), array( 'ID' => $post ) );
 	clean_post_cache( $post );
@@ -163,17 +169,21 @@ foreach ( array( 'ordinary', 'archived', 'disabled' ) as $scenario ) {
 $episode = at_msc( $a, static fn() => Plugin::store()->create( 'msc_episode', array( 'title' => 'Pilot ' . $tag, 'parent_show' => $uuid, 'season_number' => 1, 'episode_number' => 1, 'release_date' => '2099-01-01', 'air_time' => '20:00', 'time_zone' => 'America/New_York' ) ) ); drain_msc();
 foreach ( $sites as $site ) { local_msc( $site, $id, array(), array(), 'publish' ); local_msc( $site, $episode['id'], array(), array(), 'publish' ); }
 drain_msc();
-$index_fixture = at_msc( $a, static fn() => Plugin::store()->create( 'msc_show', array( 'title' => 'Index fixture ' . $tag, 'original_title' => 'Global ' . $tag ) ) );
+$prefix = $tag . str_repeat( 'é', 200 );
+$index_fixture = at_msc( $a, static fn() => Plugin::store()->create( 'msc_show', array( 'title' => 'Index fixture ' . $tag, 'original_title' => $prefix . ' global' ) ) );
 $index_id = (int) $index_fixture['id'];
 Plugin::materializer()->sync( $index_id, $a );
-local_msc( $a, $index_id, array( 'original_title' => 'Local ' . $tag ), array(), 'publish' );
+local_msc( $a, $index_id, array( 'original_title' => $prefix . ' local' ), array(), 'publish' );
+$next_index = at_msc( $a, static fn() => Plugin::store()->create( 'msc_show', array( 'title' => 'Short index fixture ' . $tag, 'original_title' => 'Short ' . $tag ) ) );
 $schemas = Schema::all();
 $previous_index = $schemas['msc_show']['fields']['original_title'];
 $schemas['msc_show']['fields']['original_title']['indexed'] = true;
 Schema::save( $schemas );
 drain_msc();
-check_msc( array( $index_id ) === $s->query( 'msc_show', array( 'original_title' => 'Global ' . $tag ) )
-	&& array( $index_id ) === $s->query( 'msc_show', array( 'original_title' => 'Local ' . $tag ), $a ), 'Enabling an index rebuilds existing global values and site overrides.' );
+check_msc( array( $index_id ) === $s->query( 'msc_show', array( 'original_title' => $prefix . ' global' ) )
+	&& array( $index_id ) === $s->query( 'msc_show', array( 'original_title' => $prefix . ' local' ), $a )
+	&& array() === $s->query( 'msc_show', array( 'original_title' => $prefix . ' global' ), $a ), 'A backfill indexes complete long values and distinguishes equal prefixes.' );
+check_msc( array( (int) $next_index['id'] ) === $s->query( 'msc_show', array( 'original_title' => 'Short ' . $tag ) ), 'The backfill continues beyond long values.' );
 $schemas['msc_show']['fields']['original_title'] = $previous_index;
 Schema::save( $schemas );
 drain_msc();

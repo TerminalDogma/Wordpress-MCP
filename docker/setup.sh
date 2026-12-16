@@ -13,8 +13,36 @@ write_rewrites() {
         $file = ABSPATH . ".htaccess";
         $rules = preg_split("/\R/", trim(stream_get_contents(STDIN)));
         $marker = "WordPress";
-        if (is_multisite() && is_file($file) && in_array("# BEGIN WordPress Multisite", file($file, FILE_IGNORE_NEW_LINES), true)) {
+        $lines = is_file($file) ? (array) file($file, FILE_IGNORE_NEW_LINES) : [];
+        if (is_multisite() && in_array("# BEGIN WordPress Multisite", $lines, true)) {
             $marker = "WordPress Multisite";
+            // WordPress matches marker prefixes, so remove the exact obsolete block ourselves.
+            $stream = fopen($file, "r+");
+            if (!$stream || !flock($stream, LOCK_EX)) {
+                WP_CLI::error("Could not open .htaccess for its rewrite upgrade.");
+            }
+            try {
+                $contents = stream_get_contents($stream);
+                if (false === $contents) { WP_CLI::error("Could not read .htaccess."); }
+                $lines = preg_split("/\r?\n/", $contents);
+                $start = array_search("# BEGIN WordPress", $lines, true);
+                $end = array_search("# END WordPress", $lines, true);
+                if (false !== $start && false !== $end && $start < $end) {
+                    $block = array_slice($lines, $start + 1, $end - $start - 1);
+                    if (in_array("# BEGIN WordPress Multisite", $block, true) || in_array("# END WordPress Multisite", $block, true)) {
+                        WP_CLI::error("Separate the overlapping WordPress markers in .htaccess.");
+                    }
+                    array_splice($lines, $start, $end - $start + 1);
+                    $updated = implode("\n", $lines);
+                    rewind($stream);
+                    if (fwrite($stream, $updated) !== strlen($updated) || !ftruncate($stream, strlen($updated))) {
+                        WP_CLI::error("Could not remove the obsolete single-site rules from .htaccess.");
+                    }
+                    fflush($stream);
+                }
+            } finally {
+                fclose($stream);
+            }
         }
         if (!insert_with_markers($file, $marker, $rules)) {
             WP_CLI::error("Could not update the WordPress rewrite rules in .htaccess.");
