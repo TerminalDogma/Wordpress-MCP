@@ -50,6 +50,7 @@ write_rewrites() {
     '
 }
 
+fresh_install=0
 if wp_cli core is-installed --network >/dev/null 2>&1; then
     # A normal restart must retain an existing network and its rewrite rules.
     mode=multisite
@@ -58,6 +59,7 @@ elif wp_cli core is-installed >/dev/null 2>&1; then
         wp_cli --skip-plugins core multisite-convert --title="$WORDPRESS_TITLE" --base=/
     fi
 else
+    fresh_install=1
     command=install
     if [ "$mode" = multisite ]; then command=multisite-install; fi
     # Do not enable shell tracing or WP-CLI debug output: credentials come
@@ -100,7 +102,7 @@ HTACCESS
     wp_cli site list --fields=blog_id,url
 else
     wp_cli plugin activate advanced-custom-fields
-    wp_cli rewrite structure '/%postname%/'
+    if [ "$fresh_install" = 1 ]; then wp_cli rewrite structure '/%postname%/'; fi
     write_rewrites <<'HTACCESS'
 <IfModule mod_rewrite.c>
 RewriteEngine On

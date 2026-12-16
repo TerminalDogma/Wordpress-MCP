@@ -183,6 +183,7 @@ final class Article {
 			'path' => $path, 'temporary' => $temporary, 'filename' => $filename, 'size' => $size,
 			'title' => $attachment->post_title, 'caption' => $attachment->post_excerpt,
 			'description' => $attachment->post_content, 'alt' => get_post_meta( $id, '_wp_attachment_image_alt', true ),
+			'credit' => get_post_meta( $id, 'image_credit', true ),
 		);
 	}
 
@@ -213,6 +214,8 @@ final class Article {
 			return $id;
 		}
 		update_post_meta( $id, '_wp_attachment_image_alt', wp_slash( $image['alt'] ) );
+		$credit = $image['credit'] ?? '';
+		if ( is_string( $credit ) && '' !== $credit ) { update_post_meta( $id, 'image_credit', wp_slash( $credit ) ); }
 		wp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $upload['file'] ) );
 		if ( ! set_post_thumbnail( $post_id, $id ) ) {
 			wp_delete_attachment( $id, true );

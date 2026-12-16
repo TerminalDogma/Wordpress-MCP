@@ -20,7 +20,7 @@ x-wordpress-volumes: &wordpress-volumes
 
 services:
   db:
-    image: mariadb:11.4@sha256:d1891ede5a559f1086f55053bb8cc1569b0298338c4d72d71725a7f74f6ba620
+    image: ${MARIADB_IMAGE:-mariadb:11.4@sha256:d1891ede5a559f1086f55053bb8cc1569b0298338c4d72d71725a7f74f6ba620}
     restart: unless-stopped
     environment:
       MARIADB_DATABASE: wordpress
@@ -37,7 +37,11 @@ services:
 
   wordpress:
     image: wordpress-acf:local
-    build: .
+    build:
+      context: .
+      args:
+        - WORDPRESS_CLI_IMAGE
+        - WORDPRESS_APACHE_IMAGE
     restart: unless-stopped
     ports:
       - "127.0.0.1:${WORDPRESS_PORT:-8080}:80"

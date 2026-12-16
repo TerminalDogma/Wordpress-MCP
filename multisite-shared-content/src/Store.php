@@ -109,11 +109,15 @@ final class Store {
 		$r = $this->get( $id );
 		if ( ! $r ) { return null; }
 		$site = $site ?? get_current_blog_id(); $r['mapping'] = $this->mapping( (int) $r['id'], $site );
-		// Both edits to the shared record and edits on this site change the cache key.
-		$key = get_current_network_id() . ':' . $r['id'] . ':' . $site . ':' . $r['version'] . ':' . ( $r['mapping']['local_version'] ?? 0 );
-		$cached = wp_cache_get( $key, 'msc_resolved' );
-		$r['overrides'] = false === $cached ? $this->overrides( (int) $r['id'], $site ) : $cached;
-		if ( false === $cached ) { wp_cache_set( $key, $r['overrides'], 'msc_resolved', 300 ); }
+		// A rolled-back version can be reused by the next save.
+		if ( Database::in_transaction() ) {
+			$r['overrides'] = $this->overrides( (int) $r['id'], $site );
+		} else {
+			$key = 'committed:' . get_current_network_id() . ':' . $r['id'] . ':' . $site . ':' . $r['version'] . ':' . ( $r['mapping']['local_version'] ?? 0 );
+			$cached = wp_cache_get( $key, 'msc_resolved' );
+			$r['overrides'] = false === $cached ? $this->overrides( (int) $r['id'], $site ) : $cached;
+			if ( false === $cached ) { wp_cache_set( $key, $r['overrides'], 'msc_resolved', 300 ); }
+		}
 		$r['global'] = $r['data']; $r['data'] = array_replace( $r['data'], $r['overrides'] );
 		if ( DogBreeds::TYPE === $r['type'] ) {
 			$r['global'] = DogBreeds::with_rating_defaults( $r['global'] );
@@ -199,11 +203,11 @@ final class Store {
 			if ( empty( $field['indexed'] ) || ! isset( $indexed[ $key ] ) || ! is_scalar( $indexed[ $key ] ) ) { continue; }
 			$value = (string) $indexed[ $key ];
 			$prefix = mb_substr( $value, 0, 191, 'UTF-8' );
-			$number = in_array( $field['type'], array( 'number', 'integer' ), true ) && is_numeric( $indexed[ $key ] );
 			Database::check( $wpdb->insert( Database::table( 'lookup' ), array(
 				'record_id' => $r['id'], 'site_id' => $site, 'field' => $key,
 				'text_value' => $prefix, 'full_text_value' => $prefix === $value ? null : $value,
-				'number_value' => $number ? $indexed[ $key ] : null,
+				'number_value' => 'number' === $field['type'] && is_numeric( $value ) ? wp_json_encode( (float) $indexed[ $key ] ) : null,
+				'integer_value' => 'integer' === $field['type'] && is_numeric( $value ) ? $indexed[ $key ] : null,
 			) ) );
 		}
 		ReleaseCalendar::index( $r, $site, $data );
@@ -222,13 +226,30 @@ final class Store {
 			if ( is_array( $value ) ) { $op = $value['operator'] ?? '='; $value = $value['value'] ?? ''; }
 			if ( ! in_array( $op, array( '=', '>=', '<=', '>', '<' ), true ) ) { throw new \InvalidArgumentException( 'Unsupported comparison.' ); }
 			if ( ! is_scalar( $value ) ) { throw new \InvalidArgumentException( 'Query comparison value must be scalar.' ); }
-			$number = in_array( $schema['fields'][ $field ]['type'], array( 'number', 'integer' ), true );
-			if ( $number && ! is_numeric( $value ) ) { throw new \InvalidArgumentException( 'Numeric query value required.' ); }
-			$column = $number ? 'x.number_value' : 'COALESCE(x.full_text_value,x.text_value)';
-			$sql .= ' AND EXISTS (SELECT 1 FROM ' . Database::table( 'lookup' ) . ' x WHERE x.record_id=r.id AND x.site_id=%d AND x.field=%s AND ' . $column . $op . ( $number ? '%f' : '%s' ) . ')';
+			$field_type = $schema['fields'][ $field ]['type'];
+			$comparison = "COALESCE(x.full_text_value,x.text_value)$op%s";
+			if ( in_array( $field_type, array( 'number', 'integer' ), true ) ) {
+				if ( ! is_numeric( $value ) || ! is_finite( (float) $value ) ) { throw new \InvalidArgumentException( 'Finite numeric query value required.' ); }
+				if ( 'number' === $field_type ) {
+					$value = wp_json_encode( (float) $value );
+					$comparison = "x.number_value$op(%s+0e0)";
+				} else {
+					// A signed integer compares identically against any bound strictly between 0 and ±1.
+					$magnitude = abs( (float) $value );
+					if ( $magnitude > 0 && $magnitude < 1e-20 ) { $value = (float) $value < 0 ? '-1e-20' : '1e-20'; }
+					elseif ( is_float( $value ) ) { $value = wp_json_encode( $value ); }
+					$comparison = self::integer_index( 'x' ) . "$op CAST(%s AS DECIMAL(65,30))";
+				}
+			}
+			$sql .= ' AND EXISTS (SELECT 1 FROM ' . Database::table( 'lookup' ) . " x WHERE x.record_id=r.id AND x.site_id=%d AND x.field=%s AND $comparison)";
 			array_push( $args, $site, $field, $value );
 		}
 		$sql .= ' ORDER BY r.id LIMIT %d'; $args[] = min( 500, max( 1, $limit ) );
 		return array_map( 'intval', $wpdb->get_col( $wpdb->prepare( $sql, ...$args ) ) );
+	}
+
+	/** Integer text is exact in legacy rows until the queued backfill replaces them. */
+	public static function integer_index( string $alias ): string {
+		return "COALESCE($alias.integer_value, IF($alias.number_value IS NOT NULL, CAST($alias.text_value AS SIGNED), NULL))";
 	}
 }

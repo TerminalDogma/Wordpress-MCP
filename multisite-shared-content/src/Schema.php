@@ -2,7 +2,7 @@
 namespace MSC;
 
 final class Schema {
-	private const INDEX_VERSION = 2;
+	private const INDEX_VERSION = 3;
 	public const BUILTIN_VERSION = 23;
 	private static array $types = array();
 	public static function all(): array {

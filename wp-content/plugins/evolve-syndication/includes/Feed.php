@@ -67,11 +67,25 @@ final class Feed {
 
 		$limit = min( (int) $config['item_limit'], self::number( 'n', 100, 1, 100 ) );
 		$start = $json && 'aol' === $partner ? self::number( 'start', 0, 0, 199 ) : 0;
-		$cursor = $json && 'yahoo' === $partner ? self::number( 'start', 0, 0, time() ) : 0;
-		$rows = self::articles( $partner, $config, $json && 'aol' === $partner ? 200 : $limit, $cursor );
+		$yahoo_json = $json && 'yahoo' === $partner;
+		$cursor = null;
+		if ( $yahoo_json ) {
+			$timestamp = self::number( 'start', null, max( PHP_INT_MIN, -30610224000 ), time() );
+			$before_id = self::number( 'before_id', 0, 0, PHP_INT_MAX );
+			if ( null !== $timestamp && ( $timestamp || $before_id ) ) {
+				$cursor = array( gmdate( 'Y-m-d H:i:s', $timestamp ), $before_id );
+			}
+		}
+		$size = $json && 'aol' === $partner ? 200 : $limit + (int) $yahoo_json;
+		$rows = self::articles( $partner, $config, $size, $yahoo_json, $cursor );
 		status_header( 200 );
 		if ( $json ) {
 			$page = array_slice( $rows, $start, $limit );
+			if ( $yahoo_json && count( $rows ) > $limit ) {
+				$last = end( $page );
+				$next = add_query_arg( array( 'start' => strtotime( $last['date_gmt'] . ' UTC' ), 'before_id' => $last['id'], 'n' => $limit ), Settings::feed_url( $partner, $config ) );
+				header( 'Link: <' . esc_url_raw( $next ) . '>; rel="next"', false );
+			}
 			echo wp_json_encode( self::json( $partner, $config, $page, $start, count( $rows ) ), JSON_UNESCAPED_SLASHES );
 		} else {
 			echo self::rss( $partner, $config, $rows, $logo );
@@ -79,20 +93,20 @@ final class Feed {
 		exit;
 	}
 
-	private static function number( string $key, int $default, int $min, int $max ): int {
+	private static function number( string $key, ?int $default, int $min, int $max ): ?int {
 		$raw = $_GET[ $key ] ?? '';
 		$value = is_string( $raw ) ? filter_var( $raw, FILTER_VALIDATE_INT ) : false;
 		return false === $value ? $default : max( $min, min( $max, $value ) );
 	}
 
-	private static function articles( string $partner, array $config, int $limit, int $cursor ): array {
+	private static function articles( string $partner, array $config, int $limit, bool $by_publication, ?array $cursor ): array {
 		$types = array_values( array_intersect( $config['post_types'], array_keys( Settings::types() ) ) );
 		if ( ! $config['allow_affiliate'] ) { $types = array_values( array_diff( $types, array( 'msc_item_list' ) ) ); }
 		if ( ! $types || $limit < 1 ) { return array(); }
 		$args = array(
 			'post_type' => $types, 'post_status' => 'publish', 'has_password' => false,
 			'posts_per_page' => min( 100, max( 30, $limit ) ),
-			'orderby' => array( ( $cursor ? 'date' : 'modified' ) => 'DESC', 'ID' => 'DESC' ),
+			'orderby' => array( 'modified' => 'DESC', 'ID' => 'DESC' ),
 			'ignore_sticky_posts' => true, 'no_found_rows' => true, 'update_post_term_cache' => false,
 		);
 		foreach ( $config['excluded_terms'] as $taxonomy => $terms ) {
@@ -107,18 +121,14 @@ final class Feed {
 			$args['meta_key'] = Editorial::selection_key( $partner );
 			$args['meta_value'] = 'include';
 		}
-		if ( $cursor ) {
-			$args['date_query'] = array( array( 'column' => 'post_date_gmt', 'before' => gmdate( 'Y-m-d H:i:s', $cursor ) ) );
-		}
-
 		$rows = array();
 		$seen = array();
 		$selections_indexed = Editorial::upgrade_selections();
-		foreach ( self::candidates( $args, $cursor ? 'post_date' : 'post_modified', $partner, $selections_indexed ) as $post ) {
+		foreach ( self::candidates( $args, $by_publication ? 'post_date_gmt' : 'post_modified', $partner, $selections_indexed, $cursor ) as $post ) {
 			if ( ! Editorial::eligible( $post, $partner, $config ) ) { continue; }
 			$row = self::article( $post, $partner, $config );
 			if ( ! $row || isset( $seen[ $row['guid'] ] ) || isset( $seen[ $row['url'] ] ) ) { continue; }
-			$rows[] = $row;
+			$rows[] = $row + array( 'id' => $post->ID, 'date_gmt' => $post->post_date_gmt );
 			$seen[ $row['guid'] ] = $seen[ $row['url'] ] = true;
 			if ( count( $rows ) >= $limit ) { break; }
 		}
@@ -126,10 +136,9 @@ final class Feed {
 	}
 
 	/** Page through candidates in the same stable order used by the feed. */
-	private static function candidates( array $args, string $column, string $partner, bool $selections_indexed ): \Generator {
+	private static function candidates( array $args, string $column, string $partner, bool $selections_indexed, ?array $after = null ): \Generator {
 		global $wpdb;
 		$query = new \WP_Query();
-		$after = null;
 		$remaining = self::MAX_CANDIDATES;
 		$batch_size = $args['posts_per_page'];
 		// Visibility can change before WordPress invalidates the native post query cache.
@@ -147,14 +156,21 @@ final class Feed {
 			if ( ! $after ) { return $sql; }
 			return $sql . $wpdb->prepare(
 				" AND ({$wpdb->posts}.$column < %s OR ({$wpdb->posts}.$column = %s AND {$wpdb->posts}.ID < %d))",
-				$after->$column, $after->$column, $after->ID
+				$after[0], $after[0], $after[1]
 			);
+		};
+		$orderby = static function ( string $sql, \WP_Query $active ) use ( $query, $column, $wpdb ): string {
+			return $active === $query && 'post_date_gmt' === $column ? "{$wpdb->posts}.post_date_gmt DESC, {$wpdb->posts}.ID DESC" : $sql;
 		};
 		do {
 			$args['posts_per_page'] = $selections_indexed ? min( $batch_size, $remaining ) : $batch_size;
 			add_filter( 'posts_where', $where, 10, 2 );
+			add_filter( 'posts_orderby', $orderby, 10, 2 );
 			try { $posts = $query->query( $args ); }
-			finally { remove_filter( 'posts_where', $where, 10 ); }
+			finally {
+				remove_filter( 'posts_where', $where, 10 );
+				remove_filter( 'posts_orderby', $orderby, 10 );
+			}
 			update_meta_cache( 'post', wp_list_pluck( $posts, 'ID' ) );
 			foreach ( $posts as $post ) {
 				if ( ! $selections_indexed && 'exclude' === Editorial::selection( $post->ID, $partner ) ) { continue; }
@@ -162,7 +178,8 @@ final class Feed {
 				yield $post;
 				if ( ! $remaining ) { return; }
 			}
-			$after = end( $posts );
+			$last = end( $posts );
+			$after = $last ? array( $last->$column, $last->ID ) : null;
 			$count = count( $posts );
 		} while ( $remaining > 0 && $count === $args['posts_per_page'] );
 	}

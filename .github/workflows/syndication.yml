@@ -6,14 +6,20 @@ on:
     paths:
       - wp-content/plugins/evolve-syndication/**
       - tests/shared-content/syndication*
+      - .github/actions/prepare-docker/**
       - compose.shared-content.yaml
+      - compose.yaml
+      - Dockerfile
       - tools/package-msc.py
       - .github/workflows/syndication.yml
   pull_request:
     paths:
       - wp-content/plugins/evolve-syndication/**
       - tests/shared-content/syndication*
+      - .github/actions/prepare-docker/**
       - compose.shared-content.yaml
+      - compose.yaml
+      - Dockerfile
       - tools/package-msc.py
       - .github/workflows/syndication.yml
   workflow_dispatch:
@@ -29,6 +35,7 @@ jobs:
       MSC_DISPOSABLE_TESTS: '1'
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/prepare-docker
       - name: Install WordPress multisite and activate the standalone plugin
         run: |
           mkdir -p dist

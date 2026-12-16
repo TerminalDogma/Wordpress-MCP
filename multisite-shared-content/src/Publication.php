@@ -122,44 +122,32 @@ final class Publication {
         $write = static fn() => $before ? wp_update_post( wp_slash( $data ), true ) : wp_insert_post( wp_slash( $data ), true );
         if ( 'publish' !== $data['post_status'] ) { return $write(); }
 
-        global $wp_filter;
         $type = $data['post_type'];
-        $old_status = $before->post_status ?? 'new';
         $site = get_current_blog_id();
-        $hooks = array( 'transition_post_status', "{$old_status}_to_publish", "publish_$type",
-            "edit_post_$type", 'edit_post', 'post_updated', "save_post_$type", 'save_post', 'wp_insert_post', 'wp_after_insert_post' );
-        $listeners = array();
-        $events = array();
-        foreach ( $hooks as $hook ) {
-            $listeners[ $hook ] = $wp_filter[ $hook ] ?? null;
-            $wp_filter[ $hook ] = new \WP_Hook();
-            add_action( $hook, static function ( ...$args ) use ( $hook, &$events ): void {
-                global $wp_actions;
-                // The normal action and its count are replayed after the outermost commit.
-                --$wp_actions[ $hook ];
-                $events[] = array( $hook, $args );
-            }, 10, PHP_INT_MAX );
-        }
-        try { $result = $write(); }
-        finally {
-            foreach ( $listeners as $hook => $listener ) {
-                if ( $listener ) { $wp_filter[ $hook ] = $listener; }
-                else { unset( $wp_filter[ $hook ] ); }
+        $post_id = $before->ID ?? 0;
+        $uuid = $data['meta_input']['_msc_uuid'] ?? '';
+        $hooks = array_fill_keys( array( "edit_post_$type", 'edit_post', 'post_updated', "save_post_$type", 'save_post',
+            'wp_insert_post', 'wp_after_insert_post' ), true );
+        $matches = static function ( array $args ) use ( $type, $site, $uuid, &$post_id, &$hooks ): bool {
+            [ $hook ] = $args;
+            if ( get_current_blog_id() !== $site ) { return false; }
+            if ( 'transition_post_status' === $hook ) {
+                $post = $args[3] ?? null;
+                if ( ! $post instanceof \WP_Post || $post->post_type !== $type ) { return false; }
+                if ( $post_id ? $post_id !== $post->ID : ( '' === $uuid || $uuid !== get_post_meta( $post->ID, '_msc_uuid', true ) ) ) { return false; }
+                $post_id = $post->ID;
+                $hooks[ "{$args[2]}_to_{$args[1]}" ] = $hooks[ "{$args[1]}_$type" ] = true;
+                return true;
             }
-        }
+            if ( ! $post_id || ! isset( $hooks[ $hook ] ) ) { return false; }
+            $subject = $args[1] ?? null;
+            return $post_id === ( $subject instanceof \WP_Post ? $subject->ID : $subject );
+        };
+        $events = array();
+        $result = PublicationHooks::capture( $write, $matches, $events );
         if ( ! is_wp_error( $result ) && $result ) {
             foreach ( $events as list( $hook, $args ) ) {
-                Database::after_commit( static function () use ( $hook, $site, $args ): void {
-                    $writing = Materializer::$writing;
-                    $switch = get_current_blog_id() !== $site;
-                    if ( $switch ) { switch_to_blog( $site ); }
-                    Materializer::$writing = true;
-                    try { do_action( $hook, ...$args ); }
-                    finally {
-                        Materializer::$writing = $writing;
-                        if ( $switch ) { restore_current_blog(); }
-                    }
-                } );
+                Materializer::after_commit( $site, static fn() => do_action( $hook, ...$args ) );
             }
         }
         return $result;

@@ -7,6 +7,37 @@ final class Materializer {
 	public static bool $writing = false;
 	public static array $native_versions = array();
 
+	public static function after_commit( int $site, callable $action ): void {
+		Database::after_commit( static function () use ( $site, $action ): void {
+			$writing = self::$writing;
+			$switch = get_current_blog_id() !== $site;
+			if ( $switch ) { switch_to_blog( $site ); }
+			self::$writing = true;
+			try { $action(); }
+			finally {
+				self::$writing = $writing;
+				if ( $switch ) { restore_current_blog(); }
+			}
+		} );
+	}
+
+	private static function invalidate_after_transaction( int $site, int $post, string $type ): void {
+		$invalidate = static function () use ( $site, $post, $type ): void {
+			$switch = get_current_blog_id() !== $site;
+			if ( $switch ) { switch_to_blog( $site ); }
+			try {
+				wp_cache_delete( $post, 'posts' );
+				wp_cache_delete( $post, 'post_meta' );
+				clean_object_term_cache( $post, $type );
+				wp_cache_set_posts_last_changed();
+			} finally {
+				if ( $switch ) { restore_current_blog(); }
+			}
+		};
+		Database::after_commit( $invalidate );
+		Database::after_rollback( $invalidate );
+	}
+
 	public static function has_future_date( ?\WP_Post $post ): bool {
 		return $post && strtotime( $post->post_date_gmt . ' UTC' ) >= time() + MINUTE_IN_SECONDS;
 	}
@@ -40,7 +71,9 @@ final class Materializer {
 			return Database::transaction( function () use ( $id, $site ) {
 			global $wpdb; $store = Plugin::store(); $r = $store->get( $id ); $blog = get_site( $site );
 			if ( ! $r || ! $blog || (int) $blog->network_id !== get_current_network_id() || $blog->deleted || $blog->spam || $blog->archived ) { return; }
-			switch_to_blog( $site ); self::$writing = true;
+			switch_to_blog( $site );
+			$writing = self::$writing; self::$writing = true;
+			$suspended = wp_suspend_cache_addition(); wp_suspend_cache_addition( true );
 			try {
 				$schema = Schema::get( $r['type'] );
 				if ( ! post_type_exists( $r['type'] ) ) { Plugin::register_posts(); }
@@ -63,7 +96,10 @@ final class Materializer {
 					$m = $store->mapping( $id, $site );
 				}
 				if ( $m['suppressed'] ) {
-					if ( $m['post_id'] && get_post( (int) $m['post_id'] ) ) { if ( ! wp_delete_post( (int) $m['post_id'], true ) ) { throw new \RuntimeException( 'Local deletion was prevented by a WordPress hook.' ); } }
+					if ( $m['post_id'] && get_post( (int) $m['post_id'] ) ) {
+						self::invalidate_after_transaction( $site, (int) $m['post_id'], $r['type'] );
+						if ( ! wp_delete_post( (int) $m['post_id'], true ) ) { throw new \RuntimeException( 'Local deletion was prevented by a WordPress hook.' ); }
+					}
 					Database::check( $wpdb->update( Database::table( 'maps' ), array( 'post_id' => null, 'version' => $r['version'] ), array( 'record_id' => $id, 'site_id' => $site ) ) );
 					$store->clear_index( $id, $site );
 					return;
@@ -79,6 +115,7 @@ final class Materializer {
 					if ( $existing ) { $post['ID'] = $existing[0]; }
 				}
 				$native = ! empty( $post['ID'] ) ? get_post( (int) $post['ID'] ) : null;
+				if ( $native ) { self::invalidate_after_transaction( $site, $native->ID, $r['type'] ); }
 				$baseline = $native ? get_post_meta( $native->ID, '_msc_baseline', true ) : null;
 				$projection = array( 'version' => $r['version'] );
 				$existing_schedule = $native && 'future' === $native->post_status && 'future' === $post['post_status'];
@@ -142,8 +179,10 @@ final class Materializer {
 					}
 				}
 				if ( is_wp_error( $post_id ) ) { throw new \RuntimeException( $post_id->get_error_message() ); }
-				if ( in_array( $post['post_status'], array( 'publish', 'future' ), true ) && get_post_status( $post_id ) !== $post['post_status'] ) {
-					throw new \RuntimeException( 'WordPress did not apply the requested publication status.' );
+				if ( ! $native && $post_id ) { self::invalidate_after_transaction( $site, $post_id, $r['type'] ); }
+				if ( in_array( $post['post_status'], array( 'publish', 'future' ), true ) ) {
+					$status = $wpdb->get_var( $wpdb->prepare( "SELECT post_status FROM {$wpdb->posts} WHERE ID=%d", $post_id ) );
+					if ( $status !== $post['post_status'] ) { throw new \RuntimeException( 'WordPress did not apply the requested publication status.' ); }
 				}
 				foreach ( $schema['fields'] as $key => $field ) {
 					if ( ! isset( $field['property'] ) ) { update_post_meta( $post_id, 'msc_' . $key, wp_slash( $values[ $key ] ?? '' ) ); }
@@ -158,9 +197,12 @@ final class Materializer {
 				$projection['post_id'] = $post_id;
 				Database::check( $wpdb->update( Database::table( 'maps' ), $projection, array( 'record_id' => $id, 'site_id' => $site ) ) );
 				$store->index( $r, $site, $values, true, $overrides ); clean_post_cache( $post_id );
-				do_action( 'msc_materialized', $r['uuid'], $site, $post_id, (int) $r['version'] );
-			} catch ( \Throwable $e ) { if ( ! empty( $post_id ) ) { clean_post_cache( $post_id ); } throw $e; }
-			finally { self::$writing = false; restore_current_blog(); }
+				self::after_commit( $site, static fn() => do_action( 'msc_materialized', $r['uuid'], $site, $post_id, (int) $r['version'] ) );
+			} finally {
+				wp_suspend_cache_addition( $suspended );
+				self::$writing = $writing;
+				restore_current_blog();
+			}
 			} );
 		} );
 	}

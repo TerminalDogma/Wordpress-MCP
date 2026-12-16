@@ -15,6 +15,7 @@ jobs:
       COMPOSE_PROJECT_NAME: msc-ci
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/prepare-docker
       - name: Install ACF and the shared-content test network
         run: sh bin/shared-content.sh setup
       - name: PHP syntax
@@ -119,6 +120,7 @@ jobs:
       COMPOSE_PROJECT_NAME: msc-seo-ci
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/prepare-docker
       - name: Install the test network and Yoast
         run: |
           sh bin/shared-content.sh setup
@@ -164,6 +166,7 @@ jobs:
       MSC_BROWSER_ENGINE: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/prepare-docker
       - name: Install all six sample sites
         run: |
           sh bin/shared-content.sh setup

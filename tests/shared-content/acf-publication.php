@@ -53,6 +53,46 @@ try {
             remove_action( 'transition_post_status', $observe, 10 );
             remove_action( 'save_post_msc_movie', $observe_save, 10 );
         }
+        $r = $make();
+        $post_id = (int) $r['mapping']['post_id'];
+        $events = array( 'late' => 0, 'all' => 0, 'materialized' => 0 );
+        $late = static function ( int $id ) use ( $post_id, $sites, &$events ): void {
+            if ( $post_id === $id && $sites['a'] === get_current_blog_id() ) { ++$events['late']; }
+        };
+        $all = static function ( string $hook, $id = null ) use ( $post_id, $sites, &$events ): void {
+            if ( 'publish_msc_movie' === $hook && $post_id === $id && $sites['a'] === get_current_blog_id() ) { ++$events['all']; }
+        };
+        $materialized = static function ( string $uuid ) use ( $r, &$events ): void {
+            if ( $r['uuid'] === $uuid ) { ++$events['materialized']; }
+        };
+        $fail_local = static function ( array $data, array $post ) use ( $post_id, $sites, $late ): array {
+            if ( 'msc_movie' !== $data['post_type'] || 'publish' !== $data['post_status'] ) { return $data; }
+            if ( $sites['a'] === get_current_blog_id() && $post_id === (int) $post['ID'] ) { add_action( 'publish_msc_movie', $late ); }
+            if ( $sites['b'] === get_current_blog_id() ) {
+                pub_at( $sites['a'], static fn() => get_post_status( $post_id ) );
+                throw new RuntimeException( 'Injected local-override publication failure.' );
+            }
+            return $data;
+        };
+        add_action( 'all', $all );
+        add_action( 'msc_materialized', $materialized );
+        try {
+            add_filter( 'wp_insert_post_data', $fail_local, 99, 2 );
+            try {
+                $field = Acf::key( 'msc_movie', 'runtime' );
+                pub_reject( static fn() => Acf::save( pub_form( $r, 'local', 'global', array( $field => 555 ), array( 'runtime' => 1 ) ) ), 'A destination failure rolls back a combined local override and global publish.' );
+            } finally { remove_filter( 'wp_insert_post_data', $fail_local, 99 ); }
+            pub_check( ! array_filter( $events ) && has_action( 'publish_msc_movie', $late ), 'Rollback suppresses late, all, and materialized callbacks and preserves hook registrations.' );
+            pub_check( 'draft' === get_post_status( $post_id ) && ! $store->overrides( (int) $r['id'] ), 'Rollback clears native caches and restores the original local overrides.' );
+            $saved = Acf::save( pub_form( $r, 'local', '', array( $field => 222 ), array( 'runtime' => 1 ) ) );
+            pub_check( 222 === $saved['data']['runtime'] && 222 === $store->resolved( $r['id'] )['data']['runtime'], 'A retry reads the committed override for the reused version.' );
+            Acf::save( pub_form( $saved, 'local', 'global' ) );
+            pub_check( 1 === $events['late'] && 1 === $events['all'] && $events['materialized'] > 0, 'The successful retry delivers all observers after commit.' );
+        } finally {
+            remove_action( 'publish_msc_movie', $late );
+            remove_action( 'all', $all );
+            remove_action( 'msc_materialized', $materialized );
+        }
         $r = $make(); $before = $store->get( $r['id'] ); $form = pub_form( $r, 'global', 'global' ); $form['nonce'] = 'invalid'; pub_reject( static fn() => Acf::save( $form ), 'Publication requires the ACF action nonce' ); pub_check( $before === $store->get( $r['id'] ), 'Invalid nonce preserves shared content' );
         $r = $make(); $inactive = $store->update( $r['id'], array(), (int) $r['version'], 'archived' ); pub_reject( static fn() => Acf::save( pub_form( $store->resolved( $inactive['id'] ), 'global', 'site' ) ), 'Archived records cannot be published from ACF' );
         $r = $make(); $editor = get_user_by( 'login', 'msc-acf-publisher-editor' ); $uid = $editor ? $editor->ID : wp_insert_user( array( 'user_login' => 'msc-acf-publisher-editor', 'user_pass' => wp_generate_password(), 'role' => 'editor' ) ); add_user_to_blog( get_current_blog_id(), (int) $uid, 'editor' ); wp_set_current_user( (int) $uid );

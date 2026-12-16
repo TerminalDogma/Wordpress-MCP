@@ -43,7 +43,13 @@ final class BulkPublication {
                     $r = self::authorize( $p, $job['scope'] ); $title = $p->post_title;
                     if ( self::digest( $p ) !== $item['digest'] || $r && ( (int) $r['id'] !== (int) $item['record'] || (int) $r['version'] !== $item['version'] ) ) { throw new \RuntimeException( 'Changed after selection; review and select it again.' ); }
                     if ( $r ) { Publication::publish( (int) $r['id'], $job['scope'], $item['local_version'], $item['version'] ); }
-                    else { $changes = array( 'ID' => $p->ID, 'post_status' => 'publish' ); if ( 'future' === $p->post_status ) { $changes['post_date'] = current_time( 'mysql' ); $changes['post_date_gmt'] = current_time( 'mysql', true ); } $result = wp_update_post( $changes, true ); if ( is_wp_error( $result ) ) { throw new \RuntimeException( $result->get_error_message() ); } }
+                    else {
+                        $changes = array( 'ID' => $p->ID, 'post_status' => 'publish' );
+                        if ( 'future' === $p->post_status ) { $changes['post_date'] = current_time( 'mysql' ); $changes['post_date_gmt'] = current_time( 'mysql', true ); }
+                        $result = wp_update_post( $changes, true );
+                        if ( is_wp_error( $result ) ) { throw new \RuntimeException( $result->get_error_message() ); }
+                        if ( ! $result || 'publish' !== get_post_status( $p->ID ) ) { throw new \RuntimeException( 'WordPress did not publish this post.' ); }
+                    }
                     $status = 'Published';
                 } catch ( \Throwable $e ) { $status = 'Skipped: ' . $e->getMessage(); }
                 $job['results'][] = array( 'id' => $item['id'], 'title' => $title, 'status' => $status ); ++$job['index'];

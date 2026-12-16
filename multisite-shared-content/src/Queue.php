@@ -15,6 +15,7 @@ final class Queue {
 			global $wpdb; $ok = 0; $failed = 0; $table = Database::table( 'jobs' ); $start = microtime( true );
 			for ( $n = 0; $n < min( 5000, $limit ) && microtime( true ) - $start < 20; ++$n ) {
 				$j = $wpdb->get_row( "SELECT * FROM $table WHERE state='pending' AND available_at<=UTC_TIMESTAMP() ORDER BY id LIMIT 1", ARRAY_A );
+				Database::check( '' === $wpdb->last_error );
 				if ( ! $j ) { break; }
 				try {
 					$scan_after = self::execute( $j );
@@ -36,6 +37,7 @@ final class Queue {
 		if ( 'sync' === $j['kind'] ) { Plugin::materializer()->sync( (int) $j['record_id'], (int) $j['site_id'] ); return null; }
 		if ( 'fanout' === $j['kind'] ) {
 			$sites = $wpdb->get_col( $wpdb->prepare( "SELECT blog_id FROM {$wpdb->blogs} WHERE site_id=%d AND blog_id>%d AND deleted=0 AND archived=0 AND spam=0 ORDER BY blog_id LIMIT 100", get_current_network_id(), $j['scan_after'] ) );
+			Database::check( '' === $wpdb->last_error );
 			foreach ( $sites as $site ) { self::sync( (int) $j['record_id'], (int) $site ); }
 			return count( $sites ) === 100 ? (int) end( $sites ) : null;
 		}
