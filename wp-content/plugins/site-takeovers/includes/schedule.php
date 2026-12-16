@@ -15,11 +15,21 @@ final class Schedule {
         if ( '' === $value ) { return null; }
         $format = 'Y-m-d\TH:i';
         $valid = is_string( $value ) && preg_match( '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/D', $value );
-        $date = $valid ? \DateTimeImmutable::createFromFormat( '!' . $format, $value, wp_timezone() ) : false;
+        $zone = wp_timezone();
+        $date = $valid ? \DateTimeImmutable::createFromFormat( '!' . $format, $value, $zone ) : false;
         if ( ! $date || $date->format( $format ) !== $value ) {
             throw new \InvalidArgumentException( 'Enter a valid date and time in the site timezone.' );
         }
-        return $date->getTimestamp();
+        $timestamp = $date->getTimestamp();
+        $wall_time = $timestamp + $date->getOffset();
+        $transitions = $zone->getTransitions( $timestamp - DAY_IN_SECONDS, $timestamp + DAY_IN_SECONDS ) ?: array();
+        for ( $i = 1; $i < count( $transitions ); ++$i ) {
+            $transition = $transitions[ $i ];
+            if ( $wall_time >= $transition['ts'] + $transition['offset'] && $wall_time < $transition['ts'] + $transitions[ $i - 1 ]['offset'] ) {
+                throw new \InvalidArgumentException( 'This time occurs twice when the clocks go back. Choose a time outside the repeated interval.' );
+            }
+        }
+        return $timestamp;
     }
 
     public static function format( ?int $timestamp, string $format = 'Y-m-d\TH:i' ): string {

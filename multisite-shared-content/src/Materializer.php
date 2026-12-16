@@ -42,36 +42,65 @@ final class Materializer {
 		return $post && strtotime( $post->post_date_gmt . ' UTC' ) >= time() + MINUTE_IN_SECONDS;
 	}
 
-	private static function ensure_publish_event( int $post ): void {
-		$timestamp = strtotime( get_post_field( 'post_date_gmt', $post, 'raw' ) . ' UTC' );
-		$args = array( $post );
-		$hook = 'publish_future_post';
-		$existing = wp_next_scheduled( $hook, $args );
-		if ( $timestamp > 0 && ( $timestamp === $existing || ( $timestamp <= time() && $existing >= time() ) ) ) { return; }
+	/** WordPress stores a site's events in one option. Read the current row under its write lock. */
+	private static function with_cron_lock( callable $callback ) {
+		return Database::transaction( static function () use ( $callback ) {
+			global $wpdb;
+			$site = get_current_blog_id();
+			$read = static function ( $value ) use ( $wpdb, $site ) {
+				if ( get_current_blog_id() !== $site ) { return $value; }
+				$row = $wpdb->get_var( "SELECT option_value FROM {$wpdb->options} WHERE option_name='cron' FOR UPDATE" );
+				Database::check( '' === $wpdb->last_error );
+				return null === $row ? $value : maybe_unserialize( $row );
+			};
+			$invalidate = static function () use ( $site ): void {
+				$switch = get_current_blog_id() !== $site;
+				if ( $switch ) { switch_to_blog( $site ); }
+				try { foreach ( array( 'cron', 'alloptions', 'notoptions' ) as $key ) { wp_cache_delete( $key, 'options' ); } }
+				finally { if ( $switch ) { restore_current_blog(); } }
+			};
+			Database::after_commit( $invalidate );
+			Database::after_rollback( $invalidate );
+			add_filter( 'pre_option_cron', $read, PHP_INT_MAX );
+			try { return $callback(); }
+			finally { remove_filter( 'pre_option_cron', $read, PHP_INT_MAX ); }
+		} );
+	}
 
-		$cleared = $existing ? wp_clear_scheduled_hook( $hook, $args, true ) : 0;
-		if ( $timestamp <= 0 || false === $cleared || is_wp_error( $cleared )
-			|| true !== wp_schedule_single_event( $timestamp, $hook, $args, true )
-			|| $timestamp !== wp_next_scheduled( $hook, $args ) ) {
-			throw new \RuntimeException( 'WordPress could not schedule this post for publication.' );
-		}
+	private static function ensure_publish_event( int $post ): int {
+		$timestamp = strtotime( get_post_field( 'post_date_gmt', $post, 'raw' ) . ' UTC' );
+		return self::with_cron_lock( static function () use ( $post, $timestamp ): int {
+			$args = array( $post );
+			$hook = 'publish_future_post';
+			$existing = wp_next_scheduled( $hook, $args );
+			$now = time();
+			if ( $timestamp > 0 && ( $timestamp === $existing || ( $timestamp <= $now && $existing >= $now && $existing <= $now + MINUTE_IN_SECONDS ) ) ) { return $existing; }
+			$cleared = $existing ? wp_clear_scheduled_hook( $hook, $args, true ) : 0;
+			if ( $timestamp <= 0 || false === $cleared || is_wp_error( $cleared )
+				|| true !== wp_schedule_single_event( $timestamp, $hook, $args, true )
+				|| $timestamp !== wp_next_scheduled( $hook, $args ) ) {
+				throw new \RuntimeException( 'WordPress could not schedule this post for publication.' );
+			}
+			return $timestamp;
+		} );
 	}
 
 	/** Publish the shared mapping and its native post together when WordPress runs the due event. */
-	public static function publish_scheduled( int $post_id ): void {
-		$post = get_post( $post_id );
-		if ( ! $post || 'future' !== $post->post_status ) { return; }
-		if ( ! isset( Schema::all()[ $post->post_type ] ) ) {
-			check_and_publish_future_post( $post_id );
-			return;
-		}
-
-		$store = Plugin::store();
-		$shared = $store->by_post( $post_id );
-		if ( ! $shared ) { return; }
-		$id = (int) $shared['id'];
+	public static function publish_scheduled( int $post_id, bool $worker = false ): void {
+		global $wpdb;
 		$site = get_current_blog_id();
 		try {
+			$post = get_post( $post_id );
+			if ( ! $post ) { Database::check( '' === $wpdb->last_error ); return; }
+			if ( 'future' !== $post->post_status ) { return; }
+			if ( ! isset( Schema::all()[ $post->post_type ] ) ) {
+				check_and_publish_future_post( $post_id );
+				return;
+			}
+			$store = Plugin::store();
+			$shared = $store->by_post( $post_id );
+			if ( ! $shared ) { return; }
+			$id = (int) $shared['id'];
 			Database::transaction( static function () use ( $store, $id, $site, $post_id ): void {
 				global $wpdb;
 				$records = Database::table( 'records' );
@@ -90,53 +119,43 @@ final class Materializer {
 					$post = Publication::lock_native( $post_id );
 					if ( ! $post || 'future' !== $post->post_status || $record['type'] !== $post->post_type ) { return; }
 					if ( strtotime( $post->post_date_gmt . ' UTC' ) > time() ) {
-						self::invalidate_cron_after_rollback( $site );
-						self::ensure_publish_event( $post_id );
+						Queue::schedule( $post_id, $site, self::ensure_publish_event( $post_id ) );
 						return;
 					}
-					self::invalidate_after_transaction( $site, $post_id, $post->post_type );
-					Publication::publish_due( $post );
-					$status = $wpdb->get_var( $wpdb->prepare( "SELECT post_status FROM {$wpdb->posts} WHERE ID=%d", $post_id ) );
-					if ( 'publish' !== $status ) { throw new \RuntimeException( 'WordPress did not publish the scheduled post.' ); }
 					$updated = $wpdb->update( Database::table( 'maps' ),
 						array( 'status' => 'publish', 'local_version' => (int) $mapping['local_version'] + 1 ),
 						array( 'record_id' => $id, 'site_id' => $site, 'status' => 'future', 'local_version' => $mapping['local_version'], 'suppressed' => 0 )
 					);
 					if ( 1 !== $updated ) { throw new \RuntimeException( 'The shared publication status could not be committed.' ); }
-					Queue::sync( $id, $site );
+					Plugin::materializer()->sync( $id, $site, true );
 				} );
 			} );
 		} catch ( \Throwable $error ) {
+			if ( $worker ) { throw $error; }
 			error_log( 'Shared Content: scheduled publication failed for post ' . $post_id . '.' );
-			self::retry_scheduled( $id, $site, $post_id );
+			self::retry_scheduled( $site, $post_id );
 		}
 	}
 
-	private static function retry_scheduled( int $id, int $site, int $post_id ): void {
+	private static function retry_scheduled( int $site, int $post_id ): void {
 		// WP-Cron removes the due event before calling us. Retry without changing the post's date.
-		try {
-			$post = get_post( $post_id );
-			$args = array( $post_id );
-			if ( ! $post || 'future' !== $post->post_status || wp_next_scheduled( 'publish_future_post', $args ) ) { return; }
-			$retry_at = max( time() + MINUTE_IN_SECONDS, strtotime( $post->post_date_gmt . ' UTC' ) );
-			if ( true === wp_schedule_single_event( $retry_at, 'publish_future_post', $args, true ) ) { return; }
-		} catch ( \Throwable $error ) { /* Reconciliation can repair the event when cron is available again. */ }
-		try { Queue::sync( $id, $site ); }
+		$retry_at = time() + MINUTE_IN_SECONDS;
+		try { Queue::schedule( $post_id, $site, $retry_at ); }
 		catch ( \Throwable $error ) { error_log( 'Shared Content: could not queue a publication retry for post ' . $post_id . '.' ); }
+		try {
+			self::with_cron_lock( static function () use ( $post_id, $retry_at ): void {
+				$args = array( $post_id );
+				if ( ! wp_next_scheduled( 'publish_future_post', $args ) && true !== wp_schedule_single_event( $retry_at, 'publish_future_post', $args, true ) ) {
+					throw new \RuntimeException( 'WordPress could not reschedule the event.' );
+				}
+			} );
+		}
+		catch ( \Throwable $error ) { error_log( 'Shared Content: could not restore the cron event for post ' . $post_id . '.' ); }
 	}
 
-	private static function invalidate_cron_after_rollback( int $site ): void {
-		Database::after_rollback( static function () use ( $site ): void {
-			$switch = get_current_blog_id() !== $site;
-			if ( $switch ) { switch_to_blog( $site ); }
-			foreach ( array( 'cron', 'alloptions', 'notoptions' ) as $key ) { wp_cache_delete( $key, 'options' ); }
-			if ( $switch ) { restore_current_blog(); }
-		} );
-	}
-
-	public function sync( int $id, int $site ): void {
-		Database::lock( "record:$id:$site", function () use ( $id, $site ) {
-			return Database::transaction( function () use ( $id, $site ) {
+	public function sync( int $id, int $site, bool $due = false ): void {
+		Database::lock( "record:$id:$site", function () use ( $id, $site, $due ) {
+			return Database::transaction( function () use ( $id, $site, $due ) {
 			global $wpdb; $store = Plugin::store(); $r = $store->get( $id ); $blog = get_site( $site );
 			if ( ! $r || ! $blog || (int) $blog->network_id !== get_current_network_id() || $blog->deleted || $blog->spam || $blog->archived ) { return; }
 			switch_to_blog( $site );
@@ -191,8 +210,7 @@ final class Materializer {
 					// A schedule that expired while its projection was withdrawn needs an editorial decision.
 					$post['post_status'] = $projection['status'] = 'draft';
 				}
-				if ( 'future' === $post['post_status'] ) { self::invalidate_cron_after_rollback( $site ); }
-				if ( $native && 'publish' === $post['post_status'] && ( 'future' === $native->post_status || self::has_future_date( $native ) ) ) {
+				if ( ! $due && $native && 'publish' === $post['post_status'] && ( 'future' === $native->post_status || self::has_future_date( $native ) ) ) {
 					$post['post_date_gmt'] = current_time( 'mysql', true );
 					$post['post_date'] = get_date_from_gmt( $post['post_date_gmt'] );
 				}
@@ -253,7 +271,8 @@ final class Materializer {
 					$status = $wpdb->get_var( $wpdb->prepare( "SELECT post_status FROM {$wpdb->posts} WHERE ID=%d", $post_id ) );
 					if ( $status !== $post['post_status'] ) { throw new \RuntimeException( 'WordPress did not apply the requested publication status.' ); }
 				}
-				if ( 'future' === $post['post_status'] ) { self::ensure_publish_event( $post_id ); }
+				if ( 'future' === $post['post_status'] ) { Queue::schedule( $post_id, $site, self::ensure_publish_event( $post_id ) ); }
+				elseif ( $native && 'future' === $native->post_status ) { Queue::cancel_schedule( $post_id, $site ); }
 				foreach ( $schema['fields'] as $key => $field ) {
 					if ( ! isset( $field['property'] ) ) { update_post_meta( $post_id, 'msc_' . $key, wp_slash( $values[ $key ] ?? '' ) ); }
 				}
@@ -301,8 +320,10 @@ final class Materializer {
 				$m = $store->mapping( (int) $r['id'] );
 				$status = $post->post_status !== ( 'unpublished' === $m['status'] ? 'draft' : $m['status'] ) ? $post->post_status : null;
 				if ( $changed || $status ) { $store->local( $r['id'], $changed, array(), self::$native_versions[ $post_id ] ?? (int) $m['local_version'], $status ); }
+				elseif ( 'future' === $post->post_status ) { Plugin::materializer()->sync( (int) $r['id'], get_current_blog_id() ); }
 			}
 		} catch ( \Throwable $e ) {
+			if ( Publication::native_scheduling( $post->post_type, $post_id ) ) { throw $e; }
 			Admin::notice( $e->getMessage(), 'error' );
 			if ( $r ) {
 				$id = (int) $r['id'];

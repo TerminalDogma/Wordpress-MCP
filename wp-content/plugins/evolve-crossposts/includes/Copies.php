@@ -158,6 +158,10 @@ final class Copies {
 			if ( is_wp_error( $category ) ) { return $category; }
 			$id = wp_insert_post( $fields + array( 'post_category' => array( $category ) ), true );
 			if ( is_wp_error( $id ) ) { return $id; }
+			if ( $origin !== get_post_meta( $id, self::ORIGIN, true ) ) {
+				wp_delete_post( $id, true );
+				return new \WP_Error( 'crossposts_origin', 'Could not link the draft to its original. Try sending it again.' );
+			}
 			if ( $image && is_wp_error( $attached = Article::attach_image( $id, $image ) ) ) {
 				wp_delete_post( $id, true );
 				return $attached;

@@ -48,7 +48,7 @@ jobs:
         run: |
           docker compose exec -T wordpress sh -c 'find wp-content/plugins/evolve-crossposts -name "*.php" -print0 | xargs -0 -n1 php -l'
           python3 tools/package-msc.py
-          python3 -m zipfile -t dist/evolve-crossposts-1.0.0.zip
+          python3 -m zipfile -t dist/evolve-crossposts-*.zip
       - name: Verify draft creation, permissions, media, and duplicate protection
         run: |
           docker compose run --rm -T cli --url=http://localhost:8080/site-a/ --user=1 eval-file /msc-tests/crossposts.php > /tmp/evolve-crossposts.log 2>&1 || { cat /tmp/evolve-crossposts.log; exit 1; }

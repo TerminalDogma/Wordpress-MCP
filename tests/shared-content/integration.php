@@ -103,7 +103,13 @@ at_msc( $a, static function () {
 	};
 	add_action( 'future_msc_show', $observe_future );
 	add_filter( 'pre_schedule_event', $reject_cron, 10, 2 );
-	try { reject_msc( static fn() => local_msc( get_current_blog_id(), $record['id'], array(), array(), 'future' ), 'A rejected shared schedule reports an error.' ); }
+	try {
+		$mapping = Plugin::store()->mapping( (int) $record['id'] );
+		$response = request_msc( 'POST', '/wp/v2/msc_show/' . $post, array( 'status' => 'future', 'date_gmt' => str_replace( ' ', 'T', $when ), 'msc_expected_version' => (int) $mapping['local_version'] ) );
+		check_msc( 503 === $response->get_status() && ! $future_notifications && 'pending' === get_post_status( $post )
+			&& $mapping === Plugin::store()->mapping( (int) $record['id'] ), 'A rejected REST schedule returns an error and preserves the post, version and notifications.' );
+		reject_msc( static fn() => local_msc( get_current_blog_id(), $record['id'], array(), array(), 'future' ), 'A rejected shared schedule reports an error.' );
+	}
 	finally { remove_filter( 'pre_schedule_event', $reject_cron, 10 ); }
 	check_msc( ! $future_notifications && 'pending' === get_post_status( $post ), 'A rejected shared schedule does not notify future status observers.' );
 	try { local_msc( get_current_blog_id(), $record['id'], array(), array(), 'future' ); }
@@ -148,16 +154,17 @@ at_msc( $a, static function () {
 	clean_post_cache( $post );
 	local_msc( get_current_blog_id(), $record['id'], array( 'excerpt' => 'Updated before scheduled publication.' ) );
 	check_msc( 'future' === get_post_status( $post ) && 'future' === Plugin::store()->mapping( (int) $record['id'] )['status'], 'Editing a due scheduled post leaves publication to the cron callback.' );
+	Plugin::store()->update( $record['id'], array( 'title' => 'Current headline at publication' ), (int) Plugin::store()->get( $record['id'] )['version'] );
 	$mapping = Plugin::store()->mapping( (int) $record['id'] );
 	$publish_notifications = array();
-	$observe_publish = static function ( int $id ) use ( $post, $record, &$publish_notifications ): void {
-		if ( $post === $id ) { $publish_notifications[] = array( Database::in_transaction(), Plugin::store()->mapping( (int) $record['id'] )['status'] ); }
+	$observe_publish = static function ( int $id, WP_Post $native ) use ( $post, $record, &$publish_notifications ): void {
+		if ( $post === $id ) { $publish_notifications[] = array( Database::in_transaction(), Plugin::store()->mapping( (int) $record['id'] )['status'], $native->post_title ); }
 	};
 	$maps = Database::table( 'maps' );
 	$reject_mapping = static fn( string $sql ): string => str_starts_with( $sql, "UPDATE `$maps` SET `status` = 'publish'" ) ? '' : $sql;
 	$admin = get_current_user_id();
 	wp_set_current_user( 0 );
-	add_action( 'publish_msc_show', $observe_publish );
+	add_action( 'publish_msc_show', $observe_publish, 10, 2 );
 	try {
 		wp_clear_scheduled_hook( 'publish_future_post', array( $post ) );
 		add_filter( 'query', $reject_mapping );
@@ -169,14 +176,26 @@ at_msc( $a, static function () {
 		Plugin::materializer()->sync( (int) $record['id'], get_current_blog_id() );
 		check_msc( $retry === wp_next_scheduled( 'publish_future_post', array( $post ) ), 'Synchronization preserves the retry for a due post.' );
 		wp_unschedule_event( $retry, 'publish_future_post', array( $post ) );
-		do_action( 'publish_future_post', $post );
+		$lookup = $wpdb->prepare( "SELECT record_id FROM $maps WHERE site_id=%d AND post_id=%d", get_current_blog_id(), $post );
+		$fail_lookup = static fn( string $sql ): string => $lookup === $sql ? 'SELECT id FROM msc_missing_audit_table' : $sql;
+		$suppress = $wpdb->suppress_errors();
+		add_filter( 'query', $fail_lookup );
+		try { do_action( 'publish_future_post', $post ); }
+		finally { remove_filter( 'query', $fail_lookup ); $wpdb->suppress_errors( $suppress ); }
+		$retry = wp_next_scheduled( 'publish_future_post', array( $post ) );
+		$jobs = Database::table( 'jobs' );
+		$key = 'publish:' . $post . ':' . get_current_blog_id();
+		check_msc( $retry > time() && (bool) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $jobs WHERE job_key=%s", $key ) ), 'An initial lookup failure creates both a cron retry and a durable publication job.' );
+		wp_unschedule_event( $retry, 'publish_future_post', array( $post ) );
+		$wpdb->update( $jobs, array( 'available_at' => gmdate( 'Y-m-d H:i:s' ) ), array( 'job_key' => $key ) );
+		drain_msc();
 	} finally {
 		remove_action( 'publish_msc_show', $observe_publish );
 		wp_set_current_user( $admin );
 	}
 	check_msc( 'publish' === get_post_status( $post ) && 'publish' === Plugin::store()->mapping( (int) $record['id'] )['status'],
-		'WordPress cron publishes the scheduled catalog projection on retry.' );
-	check_msc( array( array( false, 'publish' ) ) === $publish_notifications && $when === get_post_field( 'post_date_gmt', $post ), 'A successful retry preserves the date and sends publication notifications once, after commit.' );
+		'The durable publication job publishes even if the cron event disappears.' );
+	check_msc( array( array( false, 'publish', 'Current headline at publication' ) ) === $publish_notifications && $when === get_post_field( 'post_date_gmt', $post ), 'A successful retry preserves the date and sends the current headline exactly once, after commit.' );
 } );
 foreach ( array( 'ordinary', 'archived', 'disabled' ) as $scenario ) {
 	at_msc( $a, static function () use ( $scenario ) {
@@ -210,6 +229,15 @@ foreach ( array( 'ordinary', 'archived', 'disabled' ) as $scenario ) {
 		check_msc( $ordinary === $published && $ordinary === ( 'publish' === get_post_status( $post ) ), "The $scenario fixture follows its expected native publication behavior." );
 	} );
 }
+$global_bulk = at_msc( $a, static fn() => Plugin::store()->create( 'msc_show', array( 'title' => 'Global bulk destination withdrawal ' . $tag ) ) );
+Plugin::materializer()->sync( (int) $global_bulk['id'], $a );
+Plugin::materializer()->sync( (int) $global_bulk['id'], $b );
+local_msc( $b, $global_bulk['id'], array(), array(), 'publish' );
+$publication_job = at_msc( $a, static fn() => \MSC\BulkPublication::start( array( (int) Plugin::store()->mapping( (int) $global_bulk['id'] )['post_id'] ), 'global', 'msc_show' ) );
+local_msc( $b, $global_bulk['id'], array(), array(), 'unpublished' );
+$publication_report = at_msc( $a, static fn() => \MSC\BulkPublication::step( $publication_job ) );
+check_msc( 'Published' === $publication_report['results'][0]['status'] && 'publish' === $s->mapping( (int) $global_bulk['id'], $a )['status']
+	&& 'unpublished' === $s->mapping( (int) $global_bulk['id'], $b )['status'], 'Global bulk publication preserves a destination withdrawal made after selection.' );
 // Indexed relationship and release-date access.
 $episode = at_msc( $a, static fn() => Plugin::store()->create( 'msc_episode', array( 'title' => 'Pilot ' . $tag, 'parent_show' => $uuid, 'season_number' => 1, 'episode_number' => 1, 'release_date' => '2099-01-01', 'air_time' => '20:00', 'time_zone' => 'America/New_York' ) ) ); drain_msc();
 foreach ( $sites as $site ) { local_msc( $site, $id, array(), array(), 'publish' ); local_msc( $site, $episode['id'], array(), array(), 'publish' ); }

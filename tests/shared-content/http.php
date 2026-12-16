@@ -294,6 +294,26 @@ try {
 		WP_CLI::log( 'PASS: The native row stays locked between selection validation and publication' );
 
 		$job = \MSC\BulkPublication::start( array( $held ), 'site', 'post' );
+		$editor->query( 'START TRANSACTION' );
+		$editor->get_var( $editor->prepare( "SELECT ID FROM {$wpdb->posts} WHERE ID=%d FOR UPDATE", $held ) );
+		$old_timeout = (int) $wpdb->get_var( 'SELECT @@innodb_lock_wait_timeout' );
+		$wpdb->query( 'SET SESSION innodb_lock_wait_timeout=1' );
+		$suppress = $wpdb->suppress_errors();
+		$busy = false;
+		try { \MSC\BulkPublication::step( $job ); }
+		catch ( \MSC\DatabaseFailure $error ) { $busy = true; }
+		finally {
+			$editor->query( 'ROLLBACK' );
+			$wpdb->query( 'SET SESSION innodb_lock_wait_timeout=' . $old_timeout );
+			$wpdb->suppress_errors( $suppress );
+		}
+		if ( ! $busy || 0 !== \MSC\BulkPublication::job( $job )['index'] || 'Published' !== \MSC\BulkPublication::step( $job )['results'][0]['status'] ) {
+			throw new RuntimeException( 'Bulk Publish did not leave a temporarily locked post retryable.' );
+		}
+		wp_update_post( array( 'ID' => $held, 'post_status' => 'draft' ) );
+		WP_CLI::log( 'PASS: A temporary row lock leaves the same bulk job retryable' );
+
+		$job = \MSC\BulkPublication::start( array( $held ), 'site', 'post' );
 		$table = \MSC\Database::table( 'bulk_publications' );
 		$fail_checkpoint = static fn( string $sql ): string => str_starts_with( $sql, "INSERT INTO $table " ) ? '' : $sql;
 		add_filter( 'query', $fail_checkpoint );
@@ -334,5 +354,5 @@ try {
 	}
 	WP_CLI::log( 'PASS: Bulk publication returns only new result rows when requested and still supports the full history' );
 	WP_Session_Tokens::get_instance( 1 )->destroy( $token ); unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
-	WP_CLI::success( '24 HTTP smoke checks passed.' );
+	WP_CLI::success( '25 HTTP smoke checks passed.' );
 } finally { restore_current_blog(); }

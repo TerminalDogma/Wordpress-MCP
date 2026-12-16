@@ -10,7 +10,7 @@ permissions:
 jobs:
   plugin:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       COMPOSE_PROJECT_NAME: msc-ci
     steps:
@@ -32,7 +32,11 @@ jobs:
       - name: Advertising schedule boundaries and timezone checks
         run: sh bin/shared-content.sh wp eval-file /msc-tests/takeover-schedule.php
       - name: Package release
-        run: python3 tools/package-msc.py
+        id: release
+        run: |
+          python3 tools/package-msc.py
+          source=$(basename dist/multisite-shared-content-source-*.zip .zip)
+          printf 'artifact=%s\n' "${source/-source/}" >> "$GITHUB_OUTPUT"
       - name: Rebuild the release from its source ZIP
         run: |
           extracted=$(mktemp -d)
@@ -108,7 +112,7 @@ jobs:
       - name: Upload plugin and source packages
         uses: actions/upload-artifact@v4
         with:
-          name: multisite-shared-content-2.12.0
+          name: ${{ steps.release.outputs.artifact }}
           path: dist/
       - name: Stop services
         if: always()

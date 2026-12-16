@@ -69,6 +69,15 @@ crosspost_check( 403 === crosspost_request( $original, $target_site )->get_statu
 wp_set_current_user( $editor );
 crosspost_check( 400 === crosspost_request( $original, $target_site )->get_status(), 'A source editor cannot send to a site without destination permission.' );
 add_user_to_blog( $target_site, $editor, 'editor' );
+$reject_origin = static fn( $check, $id, $key ) => get_current_blog_id() === $target_site && Copies::ORIGIN === $key ? false : $check;
+add_filter( 'add_post_metadata', $reject_origin, 10, 3 );
+try { $failed_delivery = crosspost_request( $original, $target_site )->get_data()[0] ?? array(); }
+finally { remove_filter( 'add_post_metadata', $reject_origin, 10 ); }
+$original_title = get_the_title( $original );
+switch_to_blog( $target_site );
+try { $orphan = get_posts( array( 'post_type' => 'post', 'post_status' => 'draft', 'title' => $original_title, 'numberposts' => 1 ) ); }
+finally { restore_current_blog(); }
+crosspost_check( ! empty( $failed_delivery['error'] ) && ! $orphan, 'A delivery with missing origin metadata reports an error and removes its incomplete draft.' );
 $response = crosspost_request( $original, $target_site );
 $delivery = $response->get_data()[0] ?? array();
 crosspost_check( 200 === $response->get_status() && ! empty( $delivery['id'] ) && 'draft' === $delivery['status'], 'A permitted editor can send a draft. ' . ( $delivery['error'] ?? '' ) );

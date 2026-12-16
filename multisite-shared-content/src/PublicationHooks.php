@@ -7,7 +7,7 @@ final class PublicationHooks {
 
 	private function __construct( private \WP_Hook|self $all, private \Closure $matches ) {}
 
-	public static function capture( callable $write, \Closure $matches, array &$events ): int|\WP_Error {
+	public static function capture( callable $write, \Closure $matches, array &$events ) {
 		global $wp_filter, $wp_current_filter;
 		$all = $wp_filter['all'] ?? new \WP_Hook();
 		$gate = new self( $all, $matches );
