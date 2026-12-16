@@ -1,6 +1,7 @@
-# syntax=docker/dockerfile:1
-FROM wordpress:cli-php8.3@sha256:6bcc7bb91f5157c4b915e74ee131873e99c1c1ff48f602e4a6f6cd17827305cb AS cli
-FROM wordpress:php8.3-apache@sha256:848b03bb7b4b160e3a670454e8e928e309c9aaeb1c2584e917f42ab5197662e2
+ARG WORDPRESS_CLI_IMAGE=wordpress:cli-php8.3@sha256:6bcc7bb91f5157c4b915e74ee131873e99c1c1ff48f602e4a6f6cd17827305cb
+ARG WORDPRESS_APACHE_IMAGE=wordpress:php8.3-apache@sha256:848b03bb7b4b160e3a670454e8e928e309c9aaeb1c2584e917f42ab5197662e2
+FROM ${WORDPRESS_CLI_IMAGE} AS cli
+FROM ${WORDPRESS_APACHE_IMAGE}
 
 COPY --from=cli /usr/local/bin/wp /usr/local/bin/wp
 

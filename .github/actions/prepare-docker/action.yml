@@ -1,0 +1,7 @@
+name: Select pinned Docker images
+description: Find a reachable public registry for the pinned CI images
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: bash "$GITHUB_ACTION_PATH/prepare.sh"

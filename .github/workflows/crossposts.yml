@@ -6,7 +6,10 @@ on:
     paths:
       - wp-content/plugins/evolve-crossposts/**
       - tests/shared-content/crossposts*
+      - .github/actions/prepare-docker/**
       - compose.shared-content.yaml
+      - compose.yaml
+      - Dockerfile
       - bin/shared-content.sh
       - tools/package-msc.py
       - .github/workflows/crossposts.yml
@@ -14,7 +17,10 @@ on:
     paths:
       - wp-content/plugins/evolve-crossposts/**
       - tests/shared-content/crossposts*
+      - .github/actions/prepare-docker/**
       - compose.shared-content.yaml
+      - compose.yaml
+      - Dockerfile
       - bin/shared-content.sh
       - tools/package-msc.py
       - .github/workflows/crossposts.yml
@@ -31,6 +37,7 @@ jobs:
       MSC_DISPOSABLE_TESTS: '1'
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/prepare-docker
       - name: Install the standalone plugin and Yoast
         run: |
           mkdir -p dist
