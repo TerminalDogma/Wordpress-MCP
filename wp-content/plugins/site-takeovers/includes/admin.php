@@ -118,7 +118,7 @@ final class Admin {
         $input = self::submitted_settings( $id );
         if ( null === $input ) { return $data; }
         try {
-            Schedule::from_input( (array) ( $input['window'] ?? array() ) );
+            Schedule::from_input( (array) ( $input['window'] ?? array() ), Plugin::read( $id )['window'] ?? array() );
         } catch ( \InvalidArgumentException $error ) {
             $previous = $id ? get_post( $id ) : null;
             $data['post_status'] = $previous && 'auto-draft' !== $previous->post_status ? $previous->post_status : 'draft';

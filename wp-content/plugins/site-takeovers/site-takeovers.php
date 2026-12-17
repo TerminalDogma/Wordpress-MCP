@@ -102,7 +102,7 @@ final class Plugin {
         $settings = array(
             'scope' => in_array( $scope, array( 'off', 'site', 'pages', 'tags' ), true ) ? $scope : 'off',
             'targets' => array(), 'tags' => array(), 'colors' => array(), 'art' => array(), 'links' => array(),
-            'window' => Schedule::from_input( (array) ( $input['window'] ?? array() ) ),
+            'window' => Schedule::from_input( (array) ( $input['window'] ?? array() ), self::read( $id )['window'] ?? array() ),
         );
         $targets = $input['targets'] ?? '';
         $manual = is_scalar( $targets ) ? preg_split( '/\R/u', (string) $targets ) : $targets;

@@ -27,17 +27,22 @@ final class PublicationHooks {
 			if ( $this->all->has_filters() ) { $this->all->do_all_hook( $args ); }
 			return;
 		}
+		self::intercept( $args[0], function ( string $hook, array $args ): void {
+			$this->events[] = array( $hook, $args );
+		} );
+	}
+
+	public static function intercept( string $hook, ?callable $accept = null ): void {
 		global $wp_filter;
-		$hook = $args[0];
 		$listeners = $wp_filter[ $hook ] ?? null;
 		$wp_filter[ $hook ] = new \WP_Hook();
-		add_action( $hook, function ( ...$args ) use ( $hook, $listeners ): void {
+		add_action( $hook, static function ( ...$args ) use ( $hook, $listeners, $accept ): void {
 			global $wp_actions, $wp_filter;
 			if ( $listeners ) { $wp_filter[ $hook ] = $listeners; }
 			else { unset( $wp_filter[ $hook ] ); }
 			// Core counted the action before calling 'all'. Count it only when it is replayed.
 			--$wp_actions[ $hook ];
-			$this->events[] = array( $hook, $args );
+			if ( $accept ) { $accept( $hook, $args ); }
 		}, 10, PHP_INT_MAX );
 	}
 

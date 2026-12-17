@@ -40,12 +40,16 @@ final class Copies {
 		return get_current_blog_id() . ':' . $source;
 	}
 
-	private static function existing( string $origin ): ?\WP_Post {
-		return get_posts( array(
+	private static function existing( string $origin ): \WP_Post|\WP_Error|null {
+		global $wpdb;
+		$matches = get_posts( array(
 			'post_type' => 'post', 'post_status' => array( 'draft', 'pending', 'future', 'private', 'publish', 'trash' ),
 			'numberposts' => 1, 'orderby' => 'ID', 'order' => 'ASC', 'cache_results' => false,
+			'update_post_meta_cache' => false, 'update_post_term_cache' => false,
 			'meta_key' => self::ORIGIN, 'meta_value' => $origin,
-		) )[0] ?? null;
+		) );
+		if ( $wpdb->last_error ) { return new \WP_Error( 'crossposts_lookup', 'Could not check for an existing draft. Try again shortly.' ); }
+		return $matches[0] ?? null;
 	}
 
 	public static function category(): int|\WP_Error {
@@ -73,7 +77,7 @@ final class Copies {
 			switch_to_blog( $id );
 			try {
 				$copy = self::existing( $origin );
-				if ( $copy ) { $result[ $id ] = self::delivery( $copy ); }
+				if ( $copy instanceof \WP_Post ) { $result[ $id ] = self::delivery( $copy ); }
 			} finally {
 				restore_current_blog();
 			}
@@ -149,6 +153,7 @@ final class Copies {
 		switch_to_blog( $site );
 		try {
 			$existing = self::existing( $origin );
+			if ( is_wp_error( $existing ) ) { return $existing; }
 			if ( $existing ) { return self::delivery( $existing ) + array( 'existing' => true ); }
 			if ( is_wp_error( $image ) ) { return $image; }
 			if ( $image && ! current_user_can( 'upload_files' ) ) {

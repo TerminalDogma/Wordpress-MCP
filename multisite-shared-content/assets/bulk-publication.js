@@ -24,7 +24,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!response.ok) throw new Error(data.message || 'Publication could not continue.');
             progress.value = data.index;
             status.textContent = `${data.index} / ${data.total} processed · ${data.published} published · ${data.skipped} skipped`;
-            results.append(...data.results.map(result => { const li = document.createElement('li'); li.textContent = `${result.title} — ${result.status}`; return li; }));
+            results.append(...data.results.map(result => {
+                const li = document.createElement('li');
+                li.textContent = `${result.title} — ${result.status}${result.detail ? `. ${result.detail}` : ''}`;
+                return li;
+            }));
             if (complete()) running = false;
         } catch (error) { running = false; status.textContent = error.message; }
         finally { active = false; updateControls(); if (running) setTimeout(step, 100); }

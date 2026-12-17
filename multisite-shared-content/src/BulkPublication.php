@@ -67,7 +67,7 @@ final class BulkPublication {
             $job = self::job( $token ); $end = min( count( $job['items'] ), $job['index'] + 10 );
             $shared_type = isset( Schema::all()[ $job['type'] ] );
             while ( $job['index'] < $end ) {
-                $item = $job['items'][ $job['index'] ]; $title = 'Post ' . $item['id'];
+                $item = $job['items'][ $job['index'] ]; $title = 'Post ' . $item['id']; $detail = '';
                 Database::check( $wpdb->query( 'SAVEPOINT msc_bulk_item' ) );
                 try {
                     // Shared publication takes its own record locks. Native posts need a row lock before the selection check.
@@ -75,7 +75,13 @@ final class BulkPublication {
                     if ( ! $p || $p->post_type !== $job['type'] ) { throw new \RuntimeException( 'The post was deleted or its type changed.' ); }
                     $r = self::authorize( $p, $job['scope'] ); $title = $p->post_title;
                     if ( self::digest( $p, empty( $job['digest_version'] ) ) !== $item['digest'] || $r && ( (int) $r['id'] !== (int) $item['record'] || (int) $r['version'] !== $item['version'] ) ) { throw new \RuntimeException( 'Changed after selection; review and select it again.' ); }
-                    if ( $r ) { Publication::publish( (int) $r['id'], $job['scope'], $item['local_version'], $item['version'] ); }
+                    if ( $r ) {
+                        $publication = Publication::publish( (int) $r['id'], $job['scope'], $item['local_version'], $item['version'] );
+                        if ( $publication['skipped_sites'] ) {
+                            $names = array_map( static fn( int $site ): string => (string) ( get_blog_details( $site )->blogname ?? "Site $site" ), $publication['skipped_sites'] );
+                            $detail = 'Skipped ' . implode( ', ', $names ) . ' because of a local withdrawal or removal.';
+                        }
+                    }
                     else {
                         Database::transaction( static function () use ( $p ): void {
                             global $wpdb;
@@ -93,7 +99,7 @@ final class BulkPublication {
                 catch ( \Throwable $e ) { $status = 'Skipped: ' . $e->getMessage(); }
                 // A deadlock can roll back the entire batch and discard this savepoint.
                 Database::check( $wpdb->query( 'RELEASE SAVEPOINT msc_bulk_item' ) );
-                $job['results'][] = array( 'id' => $item['id'], 'title' => $title, 'status' => $status ); ++$job['index'];
+                $job['results'][] = array( 'id' => $item['id'], 'title' => $title, 'status' => $status, 'detail' => $detail ); ++$job['index'];
             }
             self::checkpoint( $token, $job );
             return $job;
@@ -110,7 +116,12 @@ final class BulkPublication {
         echo '<p class="msc-bulk-status" role="status">' . (int) $job['index'] . ' / ' . $total . ' processed · ' . $published . ' published · ' . ( $job['index'] - $published ) . ' skipped</p>';
         echo '<progress max="' . $total . '" value="' . (int) $job['index'] . '" aria-label="Publication progress"></progress>';
         echo '<p><button class="button button-primary" data-bulk-start' . disabled( $done, true, false ) . '>Start / resume publishing</button> <button class="button" data-bulk-pause disabled>Pause</button> <a class="button" href="' . esc_url( $job['return_url'] ?? add_query_arg( 'post_type', $job['type'], admin_url( 'edit.php' ) ) ) . '">Return to post list</a></p><ul class="msc-bulk-results">';
-        foreach ( $job['results'] as $result ) { echo '<li>' . esc_html( $result['title'] . ' — ' . $result['status'] ) . '</li>'; } echo '</ul></section></div>';
+        foreach ( $job['results'] as $result ) {
+            $text = $result['title'] . ' — ' . $result['status'];
+            if ( ! empty( $result['detail'] ) ) { $text .= '. ' . $result['detail']; }
+            echo '<li>' . esc_html( $text ) . '</li>';
+        }
+        echo '</ul></section></div>';
     }
 
     private static function published_count( array $job ): int {
