@@ -85,11 +85,15 @@ final class Feed {
 			}
 		}
 		$size = $json && 'aol' === $partner ? 200 : $limit + (int) $yahoo_json;
-		$rows = self::articles( $partner, $config, $size, $yahoo_json, $cursor, $seen );
+		$scanned_cursor = null;
+		$rows = self::articles( $partner, $config, $size, $yahoo_json, $cursor, $seen, $scanned_cursor );
 		if ( $json ) {
 			$page = array_slice( $rows, $start, $limit );
 			if ( $yahoo_json && count( $rows ) > $limit ) {
 				$last = end( $page );
+				$scanned_cursor = array( $last['date_gmt'], (int) $last['id'] );
+			}
+			if ( $yahoo_json && $scanned_cursor ) {
 				foreach ( $page as $row ) {
 					$seen[ hash( 'sha256', $row['guid'] ) ] = $seen[ hash( 'sha256', $row['url'] ) ] = true;
 				}
@@ -97,12 +101,12 @@ final class Feed {
 				$now = time();
 				$window = 5 * MINUTE_IN_SECONDS;
 				$expires = $now - $now % $window + $window + 30 * MINUTE_IN_SECONDS;
-				$state = array( 'cursor' => array( $last['date_gmt'], (int) $last['id'] ), 'slug' => $config['feed_slug'], 'seen' => $seen, 'expires' => $expires );
+				$state = array( 'cursor' => $scanned_cursor, 'slug' => $config['feed_slug'], 'seen' => $seen, 'expires' => $expires );
 				$token = hash_hmac( 'sha256', wp_json_encode( $state ), wp_salt( 'nonce' ) );
 				$key = 'evolve_yahoo_page_' . $token;
 				if ( false === get_transient( $key ) && ! set_transient( $key, $state, $expires - $now )
 					&& false === get_transient( $key ) ) { self::stop( 503 ); }
-				$next = add_query_arg( array( 'start' => strtotime( $last['date_gmt'] . ' UTC' ), 'before_id' => $last['id'], 'n' => $limit,
+				$next = add_query_arg( array( 'start' => strtotime( $scanned_cursor[0] . ' UTC' ), 'before_id' => $scanned_cursor[1], 'n' => $limit,
 					'continuation' => $token ), Settings::feed_url( $partner, $config ) );
 				header( 'Link: <' . esc_url_raw( $next ) . '>; rel="next"', false );
 			}
@@ -121,7 +125,7 @@ final class Feed {
 		return false === $value ? $default : max( $min, min( $max, $value ) );
 	}
 
-	private static function articles( string $partner, array $config, int $limit, bool $by_publication, ?array $cursor, array $seen = array() ): array {
+	private static function articles( string $partner, array $config, int $limit, bool $by_publication, ?array $cursor, array $seen = array(), ?array &$scanned_cursor = null ): array {
 		$types = array_values( array_intersect( $config['post_types'], array_keys( Settings::types() ) ) );
 		if ( ! $config['allow_affiliate'] ) { $types = array_values( array_diff( $types, array( 'msc_item_list' ) ) ); }
 		if ( ! $types || $limit < 1 ) { return array(); }
@@ -145,7 +149,8 @@ final class Feed {
 		}
 		$rows = array();
 		$selections_indexed = Editorial::upgrade_selections();
-		foreach ( self::candidates( $args, $by_publication ? 'post_date_gmt' : 'post_modified', $partner, $selections_indexed, $cursor ) as $post ) {
+		$candidates = self::candidates( $args, $by_publication ? 'post_date_gmt' : 'post_modified', $partner, $selections_indexed, $cursor );
+		foreach ( $candidates as $post ) {
 			if ( ! Editorial::eligible( $post, $partner, $config ) ) { continue; }
 			$row = self::article( $post, $partner, $config );
 			if ( ! $row ) { continue; }
@@ -156,6 +161,8 @@ final class Feed {
 			$seen[ $guid ] = $seen[ $url ] = true;
 			if ( count( $rows ) >= $limit ) { break; }
 		}
+		// A page may use its entire scan budget without finding a full page of unique eligible articles.
+		if ( ! $candidates->valid() ) { $scanned_cursor = $candidates->getReturn(); }
 		return $rows;
 	}
 
@@ -200,7 +207,7 @@ final class Feed {
 				if ( ! $selections_indexed && 'exclude' === Editorial::selection( $post->ID, $partner ) ) { continue; }
 				--$remaining;
 				yield $post;
-				if ( ! $remaining ) { return; }
+				if ( ! $remaining ) { return array( $post->$column, (int) $post->ID ); }
 			}
 			$last = end( $posts );
 			$after = $last ? array( $last->$column, $last->ID ) : null;

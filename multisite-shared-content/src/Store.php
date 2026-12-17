@@ -8,6 +8,7 @@ final class Store {
 		// Fresh authoritative reads avoid persistent object-cache races after CAS updates.
 		$numeric = is_int( $id ) || ctype_digit( (string) $id );
 		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . Database::table( 'records' ) . ' WHERE ' . ( $numeric ? 'id=%d' : 'uuid=%s' ), $id ), ARRAY_A );
+		Database::check( '' === $wpdb->last_error );
 		if ( ! $row ) { return null; }
 		$row['data'] = json_decode( $row['data'], true, 64, JSON_THROW_ON_ERROR );
 		return $row;
@@ -78,13 +79,16 @@ final class Store {
 		$fields = array_intersect_key( $snapshot['data'], Schema::get( $r['type'] )['fields'] );
 		return $this->save_global( $id, $fields, $expected, null, true );
 	}
-	public function mapping( int $id, ?int $site = null ): ?array {
+	public function mapping( int $id, ?int $site = null, bool $lock = false ): ?array {
 		global $wpdb;
-		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . Database::table( 'maps' ) . ' WHERE record_id=%d AND site_id=%d', $id, $site ?? get_current_blog_id() ), ARRAY_A );
+		$mapping = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . Database::table( 'maps' ) . ' WHERE record_id=%d AND site_id=%d' . ( $lock ? ' FOR UPDATE' : '' ), $id, $site ?? get_current_blog_id() ), ARRAY_A );
+		Database::check( '' === $wpdb->last_error );
+		return $mapping;
 	}
 	public function by_post( int $post, ?int $site = null ): ?array {
 		global $wpdb;
 		$id = $wpdb->get_var( $wpdb->prepare( 'SELECT record_id FROM ' . Database::table( 'maps' ) . ' WHERE site_id=%d AND post_id=%d', $site ?? get_current_blog_id(), $post ) );
+		Database::check( '' === $wpdb->last_error );
 		return $id ? $this->get( (int) $id ) : null;
 	}
 	/** Look up native post mappings together when rendering a list of public posts. */

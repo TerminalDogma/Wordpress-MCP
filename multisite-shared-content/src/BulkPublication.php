@@ -89,7 +89,8 @@ final class BulkPublication {
                         } );
                     }
                     $status = 'Published';
-                } catch ( \Throwable $e ) { $status = 'Skipped: ' . $e->getMessage(); }
+                } catch ( DatabaseFailure $e ) { throw $e; }
+                catch ( \Throwable $e ) { $status = 'Skipped: ' . $e->getMessage(); }
                 // A deadlock can roll back the entire batch and discard this savepoint.
                 Database::check( $wpdb->query( 'RELEASE SAVEPOINT msc_bulk_item' ) );
                 $job['results'][] = array( 'id' => $item['id'], 'title' => $title, 'status' => $status ); ++$job['index'];
@@ -149,6 +150,8 @@ final class BulkPublication {
                         $published = self::published_count( $job );
                         return array( 'index' => $job['index'], 'total' => count( $job['items'] ), 'published' => $published,
                             'skipped' => $job['index'] - $published, 'results' => array_slice( $job['results'], $request['from'] ) );
+                    } catch ( DatabaseFailure $e ) {
+                        return new \WP_Error( 'msc_bulk_retry', $e->getMessage(), array( 'status' => 503 ) );
                     } catch ( \Throwable $e ) {
                         return new \WP_Error( 'msc_bulk_publication', $e->getMessage(), array( 'status' => 403 ) );
                     }

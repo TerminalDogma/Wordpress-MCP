@@ -2,7 +2,7 @@
 namespace MSC;
 
 final class Database {
-	public const VERSION = 4;
+	public const VERSION = 5;
 	private static int $transaction_depth = 0;
 	private static array $after_commit = array();
 	private static array $after_rollback = array();
@@ -11,7 +11,7 @@ final class Database {
 		return $wpdb->base_prefix . 'msc_' . get_current_network_id() . '_' . $name;
 	}
 	public static function check( $result ) {
-		if ( false === $result ) { throw new \RuntimeException( 'A shared-content database operation failed.' ); }
+		if ( false === $result ) { throw new DatabaseFailure( 'A shared-content database operation failed.' ); }
 		return $result;
 	}
 	public static function transaction( callable $callback ) {
@@ -58,7 +58,7 @@ final class Database {
 		global $wpdb;
 		$key = 'msc:' . md5( self::table( $name ) );
 		if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 5)', $key ) ) ) {
-			throw new \RuntimeException( 'Resource busy; please retry.' );
+			throw new DatabaseFailure( 'This record is busy. Try again shortly.' );
 		}
 		try { return $callback(); } finally { $wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $key ) ); }
 	}
@@ -73,6 +73,8 @@ final class Database {
 	}
 	public static function migrate(): void {
 		global $wpdb;
+		$network = get_current_network_id();
+		$installed = (int) get_network_option( $network, 'msc_db_version' );
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		$c = $wpdb->get_charset_collate();
 		$r = self::table( 'records' ); $o = self::table( 'overrides' ); $m = self::table( 'maps' );
@@ -174,6 +176,7 @@ final class Database {
 		if ( 'double' !== ( $number['Type'] ?? '' ) || ! str_starts_with( $integer['Type'] ?? '', 'bigint' ) ) {
 			throw new \RuntimeException( 'Could not upgrade the numeric lookup columns.' );
 		}
-		update_network_option( get_current_network_id(), 'msc_db_version', self::VERSION );
+		if ( $installed > 0 && $installed < 5 ) { Queue::backfill_schedules(); }
+		update_network_option( $network, 'msc_db_version', self::VERSION );
 	}
 }
