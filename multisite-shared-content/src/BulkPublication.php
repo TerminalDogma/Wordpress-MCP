@@ -79,7 +79,7 @@ final class BulkPublication {
                         $publication = Publication::publish( (int) $r['id'], $job['scope'], $item['local_version'], $item['version'] );
                         if ( $publication['skipped_sites'] ) {
                             $names = array_map( static fn( int $site ): string => (string) ( get_blog_details( $site )->blogname ?? "Site $site" ), $publication['skipped_sites'] );
-                            $detail = 'Skipped ' . implode( ', ', $names ) . ' because of a local withdrawal or removal.';
+                            $detail = 'Skipped ' . implode( ', ', $names ) . ' because the local copies are private, withdrawn, or removed.';
                         }
                     }
                     else {

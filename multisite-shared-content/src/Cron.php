@@ -7,9 +7,22 @@ final class Cron {
 
 	public static function boot(): void {
 		add_filter( 'pre_schedule_event', static function ( $result, object $event, bool $wp_error ) {
-			return self::mutate( $result, $wp_error, static fn() => $event->schedule
-				? wp_schedule_event( $event->timestamp, $event->schedule, $event->hook, $event->args, $wp_error )
-				: wp_schedule_single_event( $event->timestamp, $event->hook, $event->args, $wp_error ) );
+			return self::mutate( $result, $wp_error, static function () use ( $event, $wp_error ) {
+				// Core rebuilds the event when re-entered. Pass the original, filtered event to its scheduling filters.
+				$preserve = static function ( $candidate ) use ( $event, &$preserve ) {
+					if ( is_object( $candidate ) && $candidate->hook === $event->hook && $candidate->timestamp === $event->timestamp
+						&& $candidate->args === $event->args && $candidate->schedule === $event->schedule ) {
+						remove_filter( 'schedule_event', $preserve, PHP_INT_MIN );
+						return $event;
+					}
+					return $candidate;
+				};
+				add_filter( 'schedule_event', $preserve, PHP_INT_MIN );
+				try {
+					return $event->schedule ? wp_schedule_event( $event->timestamp, $event->schedule, $event->hook, $event->args, $wp_error )
+						: wp_schedule_single_event( $event->timestamp, $event->hook, $event->args, $wp_error );
+				} finally { remove_filter( 'schedule_event', $preserve, PHP_INT_MIN ); }
+			} );
 		}, PHP_INT_MAX, 3 );
 		add_filter( 'pre_unschedule_event', static fn( $result, $timestamp, $hook, $args, $wp_error ) =>
 			self::mutate( $result, $wp_error, static fn() => wp_unschedule_event( $timestamp, $hook, $args, $wp_error ) ), PHP_INT_MAX, 5 );

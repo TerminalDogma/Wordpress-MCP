@@ -22,3 +22,15 @@ wait "$shared_pid" || failed=1
 cat "$coordination/wordpress.log" "$coordination/shared.log"
 test "$failed" = 0
 run inspect
+
+run seed
+run reject-save > "$coordination/rejected.log" 2>&1 &
+rejected_pid=$!
+run accept-edit > "$coordination/accepted.log" 2>&1 &
+accepted_pid=$!
+failed=0
+wait "$rejected_pid" || failed=1
+wait "$accepted_pid" || failed=1
+cat "$coordination/rejected.log" "$coordination/accepted.log"
+test "$failed" = 0
+run inspect-recovery

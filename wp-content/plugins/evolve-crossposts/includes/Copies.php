@@ -161,16 +161,25 @@ final class Copies {
 			}
 			$category = self::category();
 			if ( is_wp_error( $category ) ) { return $category; }
-			$id = wp_insert_post( $fields + array( 'post_category' => array( $category ) ), true );
+			// Keep incomplete deliveries out of the draft list and give a retry a stable way to find them.
+			$slug = 'crosspost-staging-' . substr( hash( 'sha256', $origin ), 0, 32 );
+			$pending = get_posts( array( 'post_type' => 'post', 'post_status' => 'auto-draft', 'name' => $slug,
+				'fields' => 'ids', 'numberposts' => 1, 'cache_results' => false ) );
+			if ( $wpdb->last_error ) { return new \WP_Error( 'crossposts_lookup', 'Could not check for an incomplete delivery. Try again shortly.' ); }
+			$staging = array( 'post_status' => 'auto-draft', 'post_name' => $slug, 'post_category' => array( $category ) ) + $fields;
+			$id = $pending ? wp_update_post( array( 'ID' => $pending[0] ) + $staging, true ) : wp_insert_post( $staging, true );
 			if ( is_wp_error( $id ) ) { return $id; }
 			if ( $origin !== get_post_meta( $id, self::ORIGIN, true ) ) {
 				wp_delete_post( $id, true );
 				return new \WP_Error( 'crossposts_origin', 'Could not link the draft to its original. Try sending it again.' );
 			}
-			if ( $image && is_wp_error( $attached = Article::attach_image( $id, $image ) ) ) {
+			if ( $image && ! get_post_thumbnail_id( $id ) && is_wp_error( $attached = Article::attach_image( $id, $image ) ) ) {
 				wp_delete_post( $id, true );
 				return $attached;
 			}
+			$draft = wp_update_post( array( 'ID' => $id, 'post_status' => 'draft', 'post_name' => $fields['post_name'] ), true );
+			if ( is_wp_error( $draft ) ) { return $draft; }
+			if ( 'draft' !== get_post_status( $id ) ) { return new \WP_Error( 'crossposts_draft', 'Could not finish the draft. Try sending it again.' ); }
 			self::sync_yoast_canonical( $id );
 			return self::delivery( get_post( $id ) ) + array( 'existing' => false );
 		} finally {

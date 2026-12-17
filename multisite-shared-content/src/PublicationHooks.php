@@ -46,6 +46,21 @@ final class PublicationHooks {
 		}, 10, PHP_INT_MAX );
 	}
 
+	public static function post_metadata_action( array $args, int $post, array &$deletions ): bool {
+		$hook = $args[0];
+		if ( 'add_post_meta' === $hook ) { return $post === ( $args[1] ?? null ); }
+		if ( in_array( $hook, array( 'delete_postmeta', 'deleted_postmeta' ), true ) ) {
+			$key = serialize( array_values( (array) $args[1] ) );
+			$matches = isset( $deletions[ $key ] );
+			if ( 'deleted_postmeta' === $hook ) { unset( $deletions[ $key ] ); }
+			return $matches;
+		}
+		if ( $post !== ( $args[2] ?? null ) ) { return false; }
+		if ( 'delete_post_meta' === $hook ) { $deletions[ serialize( array_values( (array) $args[1] ) ) ] = true; }
+		return in_array( $hook, array( 'added_post_meta', 'update_post_meta', 'updated_post_meta', 'update_postmeta', 'updated_postmeta',
+			'delete_post_meta', 'deleted_post_meta' ), true );
+	}
+
 	// Keep the dispatcher installed if validation removes the last 'all' callback.
 	public function has_filters(): bool { return true; }
 	public function __get( string $name ): array {

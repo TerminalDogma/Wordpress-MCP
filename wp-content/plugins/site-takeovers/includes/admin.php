@@ -2,6 +2,8 @@
 namespace SiteTakeovers;
 
 final class Admin {
+    private static array $settings_saved = array();
+    private static array $new_publications = array();
     public static function boot(): void {
         add_action( 'add_meta_boxes_' . Plugin::TYPE, static function (): void {
             add_meta_box( 'sat-placement', 'Placement and palette', array( self::class, 'placement' ), Plugin::TYPE, 'normal', 'high' );
@@ -18,11 +20,14 @@ final class Admin {
             wp_localize_script( 'site-takeovers-admin', 'satAdmin', array( 'nonce' => wp_create_nonce( 'sat_lookup_' . get_current_blog_id() ) ) );
         } );
         add_filter( 'wp_insert_post_data', array( self::class, 'guard_publication' ), 10, 2 );
-        add_action( 'save_post_' . Plugin::TYPE, array( self::class, 'save' ) );
+        add_action( 'save_post_' . Plugin::TYPE, array( self::class, 'save' ), 10, 3 );
         add_action( 'wp_ajax_sat_lookup', array( self::class, 'lookup' ) );
         add_action( 'admin_notices', static function (): void {
             if ( Plugin::TYPE === ( get_current_screen()->post_type ?? '' ) && isset( $_GET['sat_period_error'] ) ) {
-                wp_admin_notice( 'Enter valid dates and times with the end later than the start. The previous campaign settings are still in effect.', array( 'type' => 'error' ) );
+                $message = 'storage' === $_GET['sat_period_error']
+                    ? 'WordPress could not save the campaign settings. The previous settings are still in effect.'
+                    : 'Enter valid dates and times with the end later than the start. The previous campaign settings are still in effect.';
+                wp_admin_notice( $message, array( 'type' => 'error' ) );
             }
         } );
         add_filter( 'manage_' . Plugin::TYPE . '_posts_columns', static function ( array $columns ): array {
@@ -115,29 +120,54 @@ final class Admin {
     public static function guard_publication( array $data, array $postarr ): array {
         if ( Plugin::TYPE !== $data['post_type'] || ! in_array( $data['post_status'], array( 'publish', 'future' ), true ) ) { return $data; }
         $id = (int) ( $postarr['ID'] ?? 0 );
+        $site = get_current_blog_id();
+        if ( isset( self::$settings_saved[ $site ][ $id ] ) ) { return $data; }
         $input = self::submitted_settings( $id );
         if ( null === $input ) { return $data; }
+        if ( ! $id ) {
+            $title = wp_unslash( $data['post_title'] );
+            self::$new_publications[ $site ][ $title ] = array_intersect_key( $data, array_flip( array( 'post_status', 'post_date', 'post_date_gmt' ) ) );
+            $data['post_status'] = 'draft';
+            return $data;
+        }
         try {
-            Schedule::from_input( (array) ( $input['window'] ?? array() ), Plugin::read( $id )['window'] ?? array() );
-        } catch ( \InvalidArgumentException $error ) {
-            $previous = $id ? get_post( $id ) : null;
+            Plugin::save( $id, $input );
+        } catch ( \RuntimeException|\InvalidArgumentException $error ) {
+            self::show_save_error( $error );
+            $previous = get_post( $id );
             $data['post_status'] = $previous && 'auto-draft' !== $previous->post_status ? $previous->post_status : 'draft';
             if ( $previous && 'future' === $previous->post_status ) {
                 $data['post_date'] = $previous->post_date;
                 $data['post_date_gmt'] = $previous->post_date_gmt;
             }
         }
+        self::$settings_saved[ $site ][ $id ] = true;
         return $data;
     }
 
-    public static function save( int $id ): void {
+    public static function save( int $id, \WP_Post $post, bool $update ): void {
+        $site = get_current_blog_id();
+        if ( isset( self::$settings_saved[ $site ][ $id ] ) ) { unset( self::$settings_saved[ $site ][ $id ] ); return; }
+        $title = $post->post_title;
+        $publication = ! $update && 'draft' === $post->post_status ? ( self::$new_publications[ $site ][ $title ] ?? null ) : null;
+        if ( $publication ) { unset( self::$new_publications[ $site ][ $title ] ); }
         $input = self::submitted_settings( $id );
         if ( null === $input ) { return; }
         try {
             Plugin::save( $id, $input );
-        } catch ( \InvalidArgumentException $error ) {
-            add_filter( 'redirect_post_location', static fn( string $url ): string => add_query_arg( 'sat_period_error', '1', $url ) );
-        }
+            if ( $publication ) {
+                self::$settings_saved[ $site ][ $id ] = true;
+                try {
+                    $published = wp_update_post( array( 'ID' => $id, 'edit_date' => true ) + $publication, true );
+                    if ( ! $published || is_wp_error( $published ) ) { throw new \RuntimeException( 'Could not update the campaign status.' ); }
+                } finally { unset( self::$settings_saved[ $site ][ $id ] ); }
+            }
+        } catch ( \RuntimeException|\InvalidArgumentException $error ) { self::show_save_error( $error ); }
+    }
+
+    private static function show_save_error( \RuntimeException|\InvalidArgumentException $error ): void {
+        $code = $error instanceof \InvalidArgumentException ? '1' : 'storage';
+        add_filter( 'redirect_post_location', static fn( string $url ): string => add_query_arg( 'sat_period_error', $code, remove_query_arg( 'message', $url ) ) );
     }
 
     public static function schedule( \WP_Post $post ): void {
