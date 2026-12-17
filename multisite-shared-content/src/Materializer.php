@@ -42,34 +42,9 @@ final class Materializer {
 		return $post && strtotime( $post->post_date_gmt . ' UTC' ) >= time() + MINUTE_IN_SECONDS;
 	}
 
-	/** WordPress stores a site's events in one option. Read the current row under its write lock. */
-	private static function with_cron_lock( callable $callback ) {
-		return Database::transaction( static function () use ( $callback ) {
-			global $wpdb;
-			$site = get_current_blog_id();
-			$read = static function ( $value ) use ( $wpdb, $site ) {
-				if ( get_current_blog_id() !== $site ) { return $value; }
-				$row = $wpdb->get_var( "SELECT option_value FROM {$wpdb->options} WHERE option_name='cron' FOR UPDATE" );
-				Database::check( '' === $wpdb->last_error );
-				return null === $row ? $value : maybe_unserialize( $row );
-			};
-			$invalidate = static function () use ( $site ): void {
-				$switch = get_current_blog_id() !== $site;
-				if ( $switch ) { switch_to_blog( $site ); }
-				try { foreach ( array( 'cron', 'alloptions', 'notoptions' ) as $key ) { wp_cache_delete( $key, 'options' ); } }
-				finally { if ( $switch ) { restore_current_blog(); } }
-			};
-			Database::after_commit( $invalidate );
-			Database::after_rollback( $invalidate );
-			add_filter( 'pre_option_cron', $read, PHP_INT_MAX );
-			try { return $callback(); }
-			finally { remove_filter( 'pre_option_cron', $read, PHP_INT_MAX ); }
-		} );
-	}
-
 	private static function ensure_publish_event( int $post ): int {
 		$timestamp = strtotime( get_post_field( 'post_date_gmt', $post, 'raw' ) . ' UTC' );
-		return self::with_cron_lock( static function () use ( $post, $timestamp ): int {
+		return Cron::with_lock( static function () use ( $post, $timestamp ): int {
 			$args = array( $post );
 			$hook = 'publish_future_post';
 			$existing = wp_next_scheduled( $hook, $args );
@@ -143,7 +118,7 @@ final class Materializer {
 		try { Queue::schedule( $post_id, $site, $retry_at ); }
 		catch ( \Throwable $error ) { error_log( 'Shared Content: could not queue a publication retry for post ' . $post_id . '.' ); }
 		try {
-			self::with_cron_lock( static function () use ( $post_id, $retry_at ): void {
+			Cron::with_lock( static function () use ( $post_id, $retry_at ): void {
 				$args = array( $post_id );
 				if ( ! wp_next_scheduled( 'publish_future_post', $args ) && true !== wp_schedule_single_event( $retry_at, 'publish_future_post', $args, true ) ) {
 					throw new \RuntimeException( 'WordPress could not reschedule the event.' );
@@ -296,7 +271,7 @@ final class Materializer {
 		} );
 	}
 	public static function capture( int $post_id, \WP_Post $post, bool $update = false, ?\WP_Post $before = null ): void {
-		if ( self::$writing || wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) || in_array( $post->post_status, array( 'auto-draft', 'inherit', 'trash' ), true ) || ! isset( Schema::all()[ $post->post_type ] ) || ! Schema::enabled( $post->post_type ) ) { return; }
+		if ( self::$writing || Publication::captured_native_schedule( $post ) || wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) || in_array( $post->post_status, array( 'auto-draft', 'inherit', 'trash' ), true ) || ! isset( Schema::all()[ $post->post_type ] ) || ! Schema::enabled( $post->post_type ) ) { return; }
 		$store = Plugin::store(); $r = $store->by_post( $post_id ); $schema = Schema::get( $post->post_type ); $values = array();
 		foreach ( $schema['fields'] as $key => $field ) { if ( isset( $field['property'] ) ) { $values[ $key ] = $post->{$field['property']}; } }
 		try {
@@ -323,7 +298,7 @@ final class Materializer {
 				elseif ( 'future' === $post->post_status ) { Plugin::materializer()->sync( (int) $r['id'], get_current_blog_id() ); }
 			}
 		} catch ( \Throwable $e ) {
-			if ( Publication::native_scheduling( $post->post_type, $post_id ) ) { throw $e; }
+			if ( Publication::managed_native_write( $post->post_type, $post_id ) ) { throw $e; }
 			Admin::notice( $e->getMessage(), 'error' );
 			if ( $r ) {
 				$id = (int) $r['id'];

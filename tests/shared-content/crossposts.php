@@ -124,6 +124,20 @@ try {
 }
 $again = crosspost_request( $original, $target_site )->get_data()[0];
 crosspost_check( $again['existing'] && $id === $again['id'], 'A repeated send returns the existing destination.' );
+global $wpdb;
+$destination_posts = $wpdb->get_blog_prefix( $target_site ) . 'posts';
+$fail_lookup = static fn( string $sql ): string => get_current_blog_id() === $target_site && str_contains( $sql, Copies::ORIGIN ) && str_starts_with( ltrim( $sql ), 'SELECT' )
+	? "SELECT missing_column FROM $destination_posts" : $sql;
+$suppressed = $wpdb->suppress_errors( true );
+add_filter( 'query', $fail_lookup );
+try { $unavailable = crosspost_request( $original, $target_site )->get_data()[0]; }
+finally { remove_filter( 'query', $fail_lookup ); $wpdb->suppress_errors( $suppressed ); }
+switch_to_blog( $target_site );
+try {
+	$linked = get_posts( array( 'post_status' => array( 'draft', 'publish' ), 'meta_key' => Copies::ORIGIN,
+		'meta_value' => "$original_site:$original", 'fields' => 'ids' ) );
+} finally { restore_current_blog(); }
+crosspost_check( ! empty( $unavailable['error'] ) && array( $id ) === $linked, 'A failed duplicate lookup reports a retryable error without creating another draft.' );
 crosspost_check( $original_site === get_current_blog_id() && 'Network fashion headline' === get_the_title( $original ), 'Crossposting leaves the original and current site intact.' );
 switch_to_blog( $target_site );
 try {

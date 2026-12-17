@@ -2,17 +2,19 @@
 namespace SiteTakeovers;
 
 final class Schedule {
-    public static function from_input( array $input ): array {
-        $start = self::parse( $input['start'] ?? '' );
-        $end = self::parse( $input['end'] ?? '' );
+    public static function from_input( array $input, array $saved = array() ): array {
+        $start = self::parse( $input['start'] ?? '', $saved['start'] ?? null );
+        $end = self::parse( $input['end'] ?? '', $saved['end'] ?? null );
         if ( null !== $start && null !== $end && $start >= $end ) {
             throw new \InvalidArgumentException( 'The end must be later than the start.' );
         }
         return array( 'start' => $start, 'end' => $end );
     }
 
-    private static function parse( $value ): ?int {
+    private static function parse( $value, ?int $saved ): ?int {
         if ( '' === $value ) { return null; }
+        // A saved timestamp identifies the exact instant even if its local display time repeats.
+        if ( null !== $saved && self::format( $saved ) === $value ) { return $saved; }
         $format = 'Y-m-d\TH:i';
         $valid = is_string( $value ) && preg_match( '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/D', $value );
         $zone = wp_timezone();

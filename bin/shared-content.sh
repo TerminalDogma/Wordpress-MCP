@@ -156,6 +156,7 @@ case "${1:-setup}" in
     wp eval-file /msc-tests/legacy-participation.php
     wp eval-file /msc-tests/integration.php "${MSC_TEST_RECORDS:-205}"
     site_a_url="$(wp site list --field=url | grep '/site-a/$')"
+    sh tests/shared-content/cron-concurrency.sh "$site_a_url"
     wp --url="$site_a_url" eval-file /msc-tests/http.php
     wp eval-file /msc-tests/media.php
     wp eval-file /msc-tests/acf.php

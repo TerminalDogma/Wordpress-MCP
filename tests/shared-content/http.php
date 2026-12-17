@@ -5,6 +5,7 @@ function http_msc( string $path, array $headers = array(), string $method = 'GET
 	curl_setopt_array( $ch, array( CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_CONNECT_TO => array( ( wp_parse_url( getenv( 'WORDPRESS_URL' ) ?: 'http://localhost:8080', PHP_URL_HOST ) ) . ':' . ( wp_parse_url( getenv( 'WORDPRESS_URL' ) ?: 'http://localhost:8080', PHP_URL_PORT ) ?: 80 ) . ':wordpress:80' ), CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3, CURLOPT_PROXY => '', CURLOPT_TIMEOUT => 20 ) );
 	if ( $data ) { $headers[] = 'Content-Type: application/json'; curl_setopt( $ch, CURLOPT_POSTFIELDS, wp_json_encode( $data ) ); }
 	curl_setopt( $ch, CURLOPT_CUSTOMREQUEST, $method ); curl_setopt( $ch, CURLOPT_HTTPHEADER, $headers );
+	if ( 'HEAD' === $method ) { curl_setopt( $ch, CURLOPT_NOBODY, true ); }
 	$raw = curl_exec( $ch );
 	if ( false === $raw ) { throw new RuntimeException( curl_error( $ch ) ); }
 	$code = curl_getinfo( $ch, CURLINFO_RESPONSE_CODE ); $size = curl_getinfo( $ch, CURLINFO_HEADER_SIZE ); curl_close( $ch );
@@ -165,6 +166,14 @@ try {
 						throw new RuntimeException( 'Yahoo reused the expiring continuation or rejected an outstanding legacy link.' );
 					}
 					WP_CLI::log( 'PASS: Yahoo issues continuations with a fresh lifetime and accepts outstanding legacy links' );
+					$unknown = str_replace( $query['continuation'], str_repeat( '0', 64 ), $path );
+					$malformed = str_replace( $query['continuation'], 'invalid', $path );
+					foreach ( array( array( $path, 200 ), array( $unknown, 410 ), array( $malformed, 400 ) ) as list( $url, $expected ) ) {
+						if ( $expected !== http_msc( $url )[0] || $expected !== http_msc( $url, array(), 'HEAD' )[0] ) {
+							throw new RuntimeException( 'Yahoo HEAD and GET disagreed about a continuation.' );
+						}
+					}
+					WP_CLI::log( 'PASS: Yahoo HEAD and GET agree for valid, unknown and malformed continuations' );
 				}
 			} else { $path = ''; }
 			if ( ( 'Before the clock change' === $title ) !== ( '' === $path ) ) { throw new RuntimeException( 'Yahoo pagination returned the wrong continuation.' ); }

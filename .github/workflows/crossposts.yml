@@ -10,6 +10,9 @@ on:
       - compose.shared-content.yaml
       - compose.yaml
       - Dockerfile
+      - docker/**
+      - bin/configure.py
+      - bin/start.sh
       - bin/shared-content.sh
       - tools/package-msc.py
       - .github/workflows/crossposts.yml
@@ -21,6 +24,9 @@ on:
       - compose.shared-content.yaml
       - compose.yaml
       - Dockerfile
+      - docker/**
+      - bin/configure.py
+      - bin/start.sh
       - bin/shared-content.sh
       - tools/package-msc.py
       - .github/workflows/crossposts.yml

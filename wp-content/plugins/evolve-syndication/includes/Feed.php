@@ -63,7 +63,6 @@ final class Feed {
 
 		$json = 'json' === $config['format'] && in_array( $partner, array( 'yahoo', 'aol' ), true );
 		header( 'Content-Type: ' . ( $json ? 'application/json' : 'application/rss+xml' ) . '; charset=UTF-8' );
-		if ( 'HEAD' === $method ) { self::stop( 200 ); }
 
 		$limit = min( (int) $config['item_limit'], self::number( 'n', 100, 1, 100 ) );
 		$start = $json && 'aol' === $partner ? self::number( 'start', 0, 0, 199 ) : 0;
@@ -84,6 +83,7 @@ final class Feed {
 				$seen = $previous['seen'];
 			}
 		}
+		if ( 'HEAD' === $method ) { self::stop( 200 ); }
 		$size = $json && 'aol' === $partner ? 200 : $limit + (int) $yahoo_json;
 		$scanned_cursor = null;
 		$rows = self::articles( $partner, $config, $size, $yahoo_json, $cursor, $seen, $scanned_cursor );

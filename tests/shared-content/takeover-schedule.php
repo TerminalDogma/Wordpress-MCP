@@ -49,6 +49,18 @@ try {
     $_POST['sat']['window'] = array();
     wp_update_post( array( 'ID' => $id, 'post_status' => 'publish' ), true );
     $check( 'publish' === get_post_status( $id ) && 'off' === Plugin::read( $id )['scope'], 'A valid submission publishes the campaign with the new settings.' );
+    add_filter( 'pre_option_timezone_string', $timezone );
+    try {
+        $legacy = Plugin::read( $id );
+        $start = strtotime( '2027-11-07T06:30:00Z' );
+        $legacy['window'] = array( 'start' => $start, 'end' => null );
+        update_post_meta( $id, Plugin::META, $legacy );
+        $_POST['sat']['window'] = array( 'start' => Schedule::format( $start ), 'end' => '' );
+        $_POST['sat']['headline'] = 'Replacement creative';
+        wp_update_post( array( 'ID' => $id, 'post_status' => 'publish' ), true );
+        $saved = Plugin::read( $id );
+        $check( $legacy['window'] === $saved['window'] && 'Replacement creative' === $saved['headline'], 'A legacy repeated local time retains its exact timestamp during a creative update.' );
+    } finally { remove_filter( 'pre_option_timezone_string', $timezone ); }
 } finally {
     unset( $_POST['sat_nonce'], $_POST['sat'] );
     wp_delete_post( $id, true );
