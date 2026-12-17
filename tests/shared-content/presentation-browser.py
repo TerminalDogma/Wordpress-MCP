@@ -5,8 +5,8 @@ import os
 from pathlib import Path
 import subprocess
 import traceback
-from urllib.parse import urlparse
-from playwright.async_api import async_playwright
+from urllib.parse import urljoin, urlparse
+from playwright.async_api import async_playwright, expect
 
 root = Path(__file__).resolve().parents[2]
 if os.environ.get('MSC_DISPOSABLE_TESTS') != '1':
@@ -78,9 +78,16 @@ async def main():
         assert all(accents) and len(set(accents)) == 3, 'Site palettes must be distinct.'
         # Category chips lead to a working native taxonomy archive.
         await page.goto(data['sites']['/site-a/']['show'])
-        await page.locator('.chips a').first.click()
-        assert await page.locator('.catalog-card').count() >= 1, "Browser assertion at line 72: await page.locator('.catalog-card').count() >= 1"
-        assert await page.locator('.archive-heading h1').count() == 1, "Browser assertion at line 73: await page.locator('.archive-heading h1').count() == 1"
+        show_title = await page.locator('.screen-title-hero h1').inner_text()
+        chip = page.locator('.chips a').first
+        href = await chip.get_attribute('href')
+        assert href, 'The show genre chip must link to its archive.'
+        archive_url = urljoin(page.url, href)
+        await chip.click()
+        await page.wait_for_url(archive_url, wait_until='domcontentloaded')
+        await expect(page.locator('.archive-heading h1')).to_be_visible()
+        show_card = page.locator('.catalog-card').filter(has=page.get_by_role('heading', name=show_title, exact=True))
+        await expect(show_card.first).to_be_visible()
         # Admin controls show inherited images instead of JSON, including inside ACF.
         await page.goto(base + '/wp-login.php')
         await page.fill('#user_login', config['WORDPRESS_ADMIN_USER'])
