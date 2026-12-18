@@ -2,7 +2,20 @@
 set -eu
 cd "$(dirname "$0")/.."
 export COMPOSE_FILE="$PWD/compose.yaml:$PWD/compose.shared-content.yaml"
+if [ -z "${MSC_DEV_CA_BUNDLE:-}" ] && [ -n "${CODEX_PROXY_CERT:-}" ] && [ -r /etc/ssl/certs/ca-certificates.crt ]; then
+  export MSC_DEV_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
+fi
+if [ -n "${MSC_DEV_CA_BUNDLE:-}" ]; then
+  [ -f "$MSC_DEV_CA_BUNDLE" ] && [ -r "$MSC_DEV_CA_BUNDLE" ] || { echo "Unreadable MSC_DEV_CA_BUNDLE." >&2; exit 1; }
+  export COMPOSE_FILE="$COMPOSE_FILE:$PWD/docker/compose.trust.yaml"
+fi
 wp() { docker compose run --rm -T cli "$@"; }
+ensure_dogtime() {
+  paths="$(wp site list --field=path)"
+  if ! printf '%s\n' "$paths" | grep -Fxq /site-e/; then
+    wp site create --slug=site-e --title="DogTime" --private
+  fi
+}
 network_homepages() {
   if ! wp site list --field=path | grep -Fxq /site-f/; then
     wp site create --slug=site-f --title="Reality Tea" --private
@@ -15,9 +28,10 @@ case "${1:-setup}" in
     sh bin/start.sh multisite
     if ! wp site list --field=path | grep -Fxq /site-c/; then wp site create --slug=site-c --title="Test Site C" --private; fi
     if ! wp site list --field=path | grep -Fxq /site-d/; then wp site create --slug=site-d --title="Test Site D" --private; fi
+    ensure_dogtime
     wp plugin activate multisite-shared-content site-takeovers evolve-syndication evolve-crossposts --network
     wp --user=1 msc sites
-    wp eval 'for($i=0;$i<100 && \MSC\Queue::status()["pending"];$i++){$r=\MSC\Queue::run(1000);if($r["errors"]||!$r["processed"]){throw new RuntimeException("Queue needs recovery");}}if(array_sum(\MSC\Queue::status())){throw new RuntimeException("Queue did not drain");}echo "Shared content ready on Sites A, B, C and D.\n";'
+    wp eval 'for($i=0;$i<100 && \MSC\Queue::status()["pending"];$i++){$r=\MSC\Queue::run(1000);if($r["errors"]||!$r["processed"]){throw new RuntimeException("Queue needs recovery");}}if(array_sum(\MSC\Queue::status())){throw new RuntimeException("Queue did not drain");}echo "Initial shared content synchronized.\n";'
     wp --user=1 msc reconcile
     wp eval 'for($i=0;$i<100 && \MSC\Queue::status()["pending"];$i++){$r=\MSC\Queue::run(1000);if($r["errors"]||!$r["processed"]){throw new RuntimeException("Site A catch-up queue needs recovery");}}if(array_sum(\MSC\Queue::status())){throw new RuntimeException("Site A catch-up is incomplete");}'
     wp eval-file /msc-examples/network-demo.php
@@ -25,14 +39,13 @@ case "${1:-setup}" in
     wp --user=1 eval-file /msc-examples/franchise-demo.php
     network_homepages
     wp --user=1 eval-file /msc-examples/comingsoon-weekly-demo.php
+    wp eval-file /msc-tests/network-sites.php
     docker compose up -d shared-worker
     ;;
   dogtime-demo)
     docker compose up -d --wait db wordpress
     wp plugin activate multisite-shared-content --network
-    if ! wp site list --field=path | grep -Fxq /site-e/; then
-      wp site create --slug=site-e --title="DogTime" --private
-    fi
+    ensure_dogtime
     site_e_url="$(wp site list --field=url | grep '/site-e/$')"
     wp --url="$site_e_url" --user=1 eval-file /msc-examples/dogtime-demo.php
     ;;

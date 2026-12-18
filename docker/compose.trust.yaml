@@ -1,0 +1,21 @@
+# Optional local proxy trust for both the ACF build and WordPress HTTP API.
+secrets:
+  proxy_ca:
+    file: ${MSC_DEV_CA_BUNDLE:?Set a readable combined CA bundle}
+services:
+  wordpress:
+    build:
+      secrets: [proxy_ca]
+    volumes: &trust
+      - type: bind
+        source: ${MSC_DEV_CA_BUNDLE}
+        target: /run/msc-trust.pem
+        read_only: true
+        bind:
+          create_host_path: false
+  setup:
+    volumes: *trust
+  cli:
+    volumes: *trust
+  shared-worker:
+    volumes: *trust

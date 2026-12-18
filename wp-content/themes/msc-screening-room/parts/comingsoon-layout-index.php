@@ -14,14 +14,14 @@ $featured = array( 'iron-man', 'the-last-meridian', 'harbor-nine', 'northstar-st
 $fallback = array( 'the-last-meridian' => array( 'last-meridian', 'meridian-effects' ), 'harbor-nine' => array( 'harbor-nine', 'harbor-nine-the-mooring-line' ) );
 $samples = array_column( $args['stories'], null, 'post_name' );
 $is_search = '' !== $title_query || 'all' !== $type;
-$posts = match ( true ) {
+$catalog_posts = match ( true ) {
 	'' !== $title_query => get_posts( $base + array( 's' => $title_query, 'search_columns' => array( 'post_title' ), 'suppress_filters' => false ) ),
 	$is_search => get_posts( $base ),
 	default => get_posts( $base + array( 'post_name__in' => $featured, 'orderby' => 'post_name__in' ) ) ?: get_posts( $base ),
 };
-$truncated = count( $posts ) > 12;
+$truncated = count( $catalog_posts ) > 12;
 $records = array();
-foreach ( array_slice( $posts, 0, 12 ) as $title_post ) {
+foreach ( array_slice( $catalog_posts, 0, 12 ) as $title_post ) {
 	$shared = msc_from_post( $title_post->ID );
 	$record = $shared ? Presentation::record( $shared['id'] ) : null;
 	if ( $record ) { $records[] = array( $title_post, $record ); }

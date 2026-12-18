@@ -18,6 +18,12 @@ jobs:
       - uses: ./.github/actions/prepare-docker
       - name: Install ACF and the shared-content test network
         run: sh bin/shared-content.sh setup
+      - name: All seven shared network sites and dashboards
+        run: python3 bin/verify-http.py shared
+      - name: Local TLS and browser compatibility settings
+        run: sh bin/shared-content.sh wp eval-file /msc-tests/runtime.php
+      - name: Movie coverage preserves the main WordPress loop
+        run: sh bin/shared-content.sh wp --url=http://localhost:8080/site-a/ eval-file /msc-tests/coverage-loop.php
       - name: PHP syntax
         run: |
           COMPOSE_FILE=compose.yaml:compose.shared-content.yaml docker compose exec -T wordpress sh -c 'find wp-content/plugins/multisite-shared-content wp-content/plugins/site-takeovers wp-content/themes/msc-screening-room -name "*.php" -print0 | xargs -0 -n1 php -l'
@@ -131,9 +137,7 @@ jobs:
           sh bin/shared-content.sh wp plugin install wordpress-seo --activate-network
       - name: Verify live-style test-site URLs and crosspost canonicals
         run: |
-          if ! sh bin/shared-content.sh wp site list --field=path | grep -Fxq /site-e/; then
-            sh bin/shared-content.sh wp site create --slug=site-e --title=DogTime --private
-          fi
+          sh bin/shared-content.sh wp eval-file /msc-tests/network-sites.php
           MSC_DISPOSABLE_TESTS=1 sh bin/shared-content.sh wp --url=http://localhost:8080/site-a/ --user=1 eval-file /msc-tests/test-site-permalinks.php > /tmp/msc-permalinks.log 2>&1 || { cat /tmp/msc-permalinks.log; exit 1; }
           python3 tests/shared-content/test-site-permalinks-http.py /tmp/msc-permalinks.log
       - name: Verify the Yoast graph and editor permissions
@@ -171,7 +175,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/prepare-docker
-      - name: Install all six sample sites
+      - name: Install the seven-site network and DogTime samples
         run: |
           sh bin/shared-content.sh setup
           sh bin/shared-content.sh dogtime-demo

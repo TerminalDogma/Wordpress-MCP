@@ -1,4 +1,4 @@
-# Test the four-site network on your Mac
+# Test the seven-site network on your Mac
 
 Follow [the 2.0 setup and update guide](update-2.0.md) for full instructions, site URLs, content types, IGDB authentication, publishing, calendars and saving Docker data. First-time users can install Docker and clone the repository using [the Mac multisite guide](mac-multisite.md).
 
@@ -14,14 +14,23 @@ git pull --ff-only
 sh bin/shared-content.sh setup
 ```
 
-Preserve your `.env` and Docker volumes. Setup adds the fourth site, configures the four network brands once, and seeds fictional news and catalog examples without replacing saved content. It also creates one Release Calendar page per site. Later changes to the content-type matrix are retained on subsequent setup runs.
+Preserve your `.env` and Docker volumes. Shared-content setup checks the main site and six branded sites. It creates missing sites by path and configures their initial profiles. It leaves existing site IDs and editorial settings in place. Running setup on a new database creates a demonstration network. Recovering historical content requires the corresponding database and uploads backup.
 
-- A: ComingSoon — Movies, TV Shows, People; Episodes under TV Shows.
-- B: SuperHeroHype — Movies, TV Shows; Episodes under TV Shows.
-- C: GameRevolution — Video Games on all platforms.
-- D: PlayStation LifeStyle — Video Games on Sony consoles and handhelds.
+| Path | Site | Content |
+|---|---|---|
+| `/` | Main site | Network administration |
+| `/site-a/` | ComingSoon | Film, television and people |
+| `/site-b/` | SuperHeroHype | Film, television and comics |
+| `/site-c/` | GameRevolution | Games across platforms |
+| `/site-d/` | PlayStation LifeStyle | Sony games and consoles |
+| `/site-e/` | DogTime | Dog breeds, news and health |
+| `/site-f/` | Reality Tea | Reality shows, episodes and people |
 
-Open `http://localhost:8080/site-a/`, `/site-b/`, `/site-c/`, `/site-d/` using your configured port. Each site's navigation includes its catalog and Release Calendar. Append `wp-admin/` for its editor. Use the existing administrator credentials from your private `.env`.
+Open the paths above on your configured local WordPress URL. Append `wp-admin/` for the dashboard. The optional `sh bin/shared-content.sh dogtime-demo` command adds sample DogTime content. Setup verifies the site itself without requiring the demo.
+
+Run `python3 bin/verify-http.py shared` for the seven public pages, asset rewrites, administrator dashboards and Network Admin. Run `sh bin/shared-content.sh wp eval-file /msc-tests/installation.php` after the queue settles to check local database consistency, media and publication.
+
+For a managed proxy, export `MSC_DEV_CA_BUNDLE` with the absolute path of a readable combined PEM trust bundle before setup. The Cloud runtime uses its system bundle when CODEX_PROXY_CERT is present. The overlay supplies the bundle to the build and to WordPress for the official API and download hosts. Keep TLS verification enabled. To verify live access, allow `api.wordpress.org` and `downloads.wordpress.org`, then run `sh bin/shared-content.sh wp eval-file /msc-tests/connectivity.php`. This command checks metadata and headers without installing updates.
 
 Configure types at **Network Admin → Shared Content → Sites and Content Types** and private API credentials at **IGDB API**. Imports and edits default to global scope; local overrides remain explicit. New catalog entries follow the type's publication default, normally draft. ACF provides **Save and publish on this site** and a network-administrator **Save and publish globally** button. The full editor also has per-site publication controls.
 

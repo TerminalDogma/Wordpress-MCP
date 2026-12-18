@@ -1,0 +1,29 @@
+<?php
+/** Check the shared-content installation without assuming numeric site IDs. */
+if ( ! defined( 'WP_CLI' ) || ! is_multisite() ) {
+    throw new RuntimeException( 'The shared-content check requires a Multisite network.' );
+}
+$expected = array( '/' => '', '/site-a/' => 'a', '/site-b/' => 'b', '/site-c/' => 'c',
+    '/site-d/' => 'd', '/site-e/' => 'e', '/site-f/' => 'f' );
+$found = array();
+foreach ( get_sites( array( 'network_id' => get_current_network_id(), 'number' => 0 ) ) as $site ) {
+    $path = $site->path;
+    if ( ! isset( $expected[ $path ] ) ) {
+        continue; // Other user-created sites should be preserved.
+    }
+    if ( $site->archived || $site->spam || $site->deleted || isset( $found[ $path ] ) ) {
+        WP_CLI::error( "Expected one active site at $path." );
+    }
+    $id = (int) $site->blog_id;
+    $key = $expected[ $path ];
+    if ( '' === $key ? ! is_main_site( $id ) : $key !== get_blog_option( $id, 'msc_site_identity' ) ) {
+        WP_CLI::error( "Wrong network identity at $path." );
+    }
+    $found[ $path ] = true;
+    WP_CLI::log( "PASS site $id $path " . get_blog_option( $id, 'blogname' ) );
+}
+$missing = array_diff_key( $expected, $found );
+if ( $missing ) {
+    WP_CLI::error( 'Missing sites ' . implode( ', ', array_keys( $missing ) ) );
+}
+WP_CLI::success( 'Main site and six branded sites verified.' );

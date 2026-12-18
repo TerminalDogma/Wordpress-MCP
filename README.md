@@ -14,11 +14,11 @@ Version 2.5.0 added live upcoming-release guides, streaming-service logos/profil
 
 Version 2.4.1 added GCD cover imports and direct Comic Book arc assignments, with fixes from the comic audit. Version 2.4.0 introduced Comic Books, Comic Issues and Story Arcs on Site B. Series pages list their issues; arcs provide a reading order across series. Search and batch-import metadata from the free Grand Comics Database API, then set arc membership and part numbers in the editor. Exact on-sale dates feed the release calendar. See [the comic workflow](docs/comic-books.md) and [audit findings](docs/comic-audit.md).
 
-## Four branded sites with shared catalogs
+## Seven-site network with six branded catalogs
 
 The **Multisite Shared Content** plugin provides distinct TV Show, Episode and Movie schemas, with authoritative network records, native posts on each participating site, per-field overrides, relationships, noindex, and supported ACF controls. Follow [the Mac shared-content quickstart](docs/shared-content-quickstart.md). Catalog detail pages show one overview, and TV season links load episodes without a full page refresh.
 
-Movie editors can set original synopses, viewing links, FAQs, additional crew, score context and release history in Shared Content or ACF. Use **Production budget source URL** to cite the budget figure. Tag news posts with the movie title or slug and with a coverage type such as **Interviews**, **Features**, **Reviews** or **News**. On the local four-site network, `sh bin/shared-content.sh movie-preview` applies the Iron Man example as Site A overrides and adds sample coverage. The optional positional arguments are Site A attachment IDs for the backdrop, poster and gallery image.
+Movie editors can set original synopses, viewing links, FAQs, additional crew, score context and release history in Shared Content or ACF. Use **Production budget source URL** to cite the budget figure. Tag news posts with the movie title or slug and with a coverage type such as **Interviews**, **Features**, **Reviews** or **News**. On the local shared-content network, `sh bin/shared-content.sh movie-preview` applies the Iron Man example as Site A overrides and adds sample coverage. The optional positional arguments are Site A attachment IDs for the backdrop, poster and gallery image.
 
 When the same movie record is published on ComingSoon and SuperHeroHype, its **Coverage** feed includes published articles from both sites. Choose the movie in **Media Mentioned** or use its title tag. Articles from the other site display its logo and open on that site's own URL. Run `sh bin/shared-content.sh iron-man-coverage` on the local network to publish two sample stories per site for the shared Iron Man record.
 
@@ -65,7 +65,7 @@ sh bin/shared-content.sh setup
 sh bin/shared-content.sh demo
 ```
 
-This creates ComingSoon, SuperHeroHype, GameRevolution, PlayStation LifeStyle, and Reality Tea with fictional news, Video Games via IGDB, per-site content-type controls, Sony filtering and dynamic release calendars. Follow [the 2.0 update guide](docs/update-2.0.md) for Mac update commands and private IGDB configuration. It runs a local synchronization worker. See [the ACF guide](multisite-shared-content/docs/acf.md) and [verification/limits](VERIFICATION.md). Build the installable ZIP with `python3 tools/package-msc.py`. See [the TV/Movie field lists and upgrade instructions](multisite-shared-content/docs/content-fields.md).
+This creates the main site plus ComingSoon, SuperHeroHype, GameRevolution, PlayStation LifeStyle, DogTime, and Reality Tea with fictional news, Video Games via IGDB, per-site content-type controls, Sony filtering and dynamic release calendars. Follow [the 2.0 update guide](docs/update-2.0.md) for Mac update commands and private IGDB configuration. It runs a local synchronization worker. See [the ACF guide](multisite-shared-content/docs/acf.md) and [verification/limits](VERIFICATION.md). Build the installable ZIP with `python3 tools/package-msc.py`. See [the TV/Movie field lists and upgrade instructions](multisite-shared-content/docs/content-fields.md).
 
 ### Import the existing GameRevolution catalog
 
@@ -205,7 +205,7 @@ export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
 sh bin/shared-content.sh dogtime-demo
 ```
 
-Open [Site E](http://localhost:8080/site-e/) using the port in your local WordPress URL. The installer creates the site if needed and seeds 20 Dog Breed profiles, 36 fictional Dog News posts and 24 Health Guides. Repeat the command to add missing samples and upgrade previous seed profiles to the current DogTime layout and breed information. The upgrade preserves editorial edits and local overrides. The catalog uses bundled breed photos and requires no external API calls.
+Open [Site E](http://localhost:8080/site-e/) using the port in your local WordPress URL. Setup creates DogTime. The optional demo seeds 20 Dog Breed profiles, 36 fictional Dog News posts and 24 Health Guides. Repeat the command to add missing samples and upgrade previous seed profiles to the current DogTime layout and breed information. The upgrade preserves editorial edits and local overrides. The catalog uses bundled breed photos and requires no external API calls.
 
 Edit profiles from **Dog Breeds** in the Site E dashboard. Breed fields use the same Shared Content and ACF workflow as the other catalogs. Manage site participation in **Network Admin → Shared Content → Sites and Content Types**. News and health guides are ordinary WordPress posts with breed tags.
 

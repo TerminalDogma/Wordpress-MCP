@@ -15,7 +15,11 @@ base = config.get('WORDPRESS_URL', 'http://localhost:8080').rstrip('/')
 if urlparse(base).hostname not in ('localhost', '127.0.0.1'):
     raise SystemExit('This test is limited to the local loopback installation.')
 mode = sys.argv[1] if len(sys.argv) > 1 else 'multisite'
-paths = ['', '/site-a', '/site-b'] if mode == 'multisite' else ['']
+if mode not in ('single', 'multisite', 'shared'):
+    raise SystemExit('Usage: python3 bin/verify-http.py [single|multisite|shared]')
+paths = ['']
+if mode != 'single':
+    paths += ['/site-' + key for key in ('abcdef' if mode == 'shared' else 'ab')]
 # Local loopback requests should not pass through a corporate HTTP proxy.
 opener = build_opener(ProxyHandler({}), HTTPCookieProcessor(CookieJar()))
 
@@ -49,7 +53,8 @@ for path in paths:
     response, data = get(path + '/wp-admin/')
     if urlparse(response.url).path != path + '/wp-admin/' or b'id="wpadminbar"' not in data:
         raise RuntimeError('Authenticated dashboard failed: ' + path)
-if mode == 'multisite':
+    print('PASS public page, assets and authenticated dashboard', path or '/')
+if mode != 'single':
     response, data = get('/wp-admin/network/')
     if urlparse(response.url).path != '/wp-admin/network/' or b'id="wpadminbar"' not in data:
         raise RuntimeError('Network Admin is unavailable.')

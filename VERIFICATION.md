@@ -1,3 +1,38 @@
+# Shared Content 2.12.0 seven-site audit
+
+This audit used a fresh local network built from main at `046002d` with the changes in this branch. The older four-site 1.0.3 workspace was kept separate. No production database or uploads were supplied. These results describe the local demonstration content, including the optional DogTime fixtures.
+
+## Site inventory
+
+| Site | Path | Published rows | Attachments |
+|---|---|---:|---:|
+| WordPress with ACF | `/` | 3 | 0 |
+| ComingSoon.net | `/site-a/` | 82 | 17 |
+| SuperHeroHype | `/site-b/` | 58 | 0 |
+| GameRevolution | `/site-c/` | 23 | 2 |
+| PlayStation LifeStyle | `/site-d/` | 22 | 0 |
+| DogTime | `/site-e/` | 83 | 20 |
+| Reality Tea | `/site-f/` | 50 | 20 |
+
+Published rows include navigation entries. WordPress 7.1.4 ran on PHP 8.3.36 and MariaDB 11.4.13. Network plugins included ACF 6.8.10, Shared Content 2.12.0, Site Takeovers 1.3.1, Evolve Syndication 1.1.0 and Evolve Crossposts 1.0.0. Akismet and Hello Dolly were inactive. Twenty Twenty-Five ran on the main site and Screening Room 2.12.0 on the six branded sites. All four installed themes loaded without errors. The demo has one administrator and no persistent cache drop-in.
+
+## Repairs and verification
+
+- Setup now creates DogTime before configuring the profiles. The site check failed as expected with one brand missing and passed with seven active paths and identities. Existing extra sites are preserved.
+- The movie coverage template overwrote WordPress loop globals, causing PHP warnings on two movie URLs despite successful HTTP responses. The regression test failed before the change and passed after isolating template variables. After repair, 447 distinct local URLs returned HTTP 200 without PHP warnings. The crawl included homepages, public post and page permalinks, post type archives, original attachments, REST indexes and login pages.
+- ACF write/read checks passed on all sites. Cron spawning, all seven dashboards, Network Admin and static rewrites passed. All 85 tables passed quick checks. The worker drained with zero failed jobs. All 110 records, 269 mappings, 116 revisions and 59 original media files passed the applicable consistency checks. No orphan mappings, stale versions, missing eligible copies or incorrect publication states were found.
+- Chromium passed all seven homepages at 390 and 1440 pixels. The DogTime menu button now has a 32-pixel minimum target. The local main site's navigation wraps the default page list in a list item. Automated axe checks for WCAG A and AA tags returned zero violations across those 14 views. Manual assistive technology testing remains outside these results.
+- Firefox and Linux WebKitGTK loaded the homepages and navigated from each brand dashboard to Posts and into Shared Content on Site A. WebKitGTK completed without a crash with the targeted admin transition workaround. Native Apple Safari and physical phones remain unverified.
+- Yoast 29.1 passed 22 structured data and editorial checks on a temporary seven-site database copy. Yoast was removed with that copy. The running demo retains its original network plugin set.
+- Conditional requests for static CSS returned 304 and login pages returned no-store on every site.
+- A two-minute local run scheduled seven homepage requests per second with up to five concurrent clients. All 840 requests passed. Median latency was 110 ms, p95 was 302 ms and the slowest response took 824 ms. These figures describe the local demo only.
+
+## WordPress.org remains blocked
+
+The Cloud access confirmation did not complete. Both the standard and escalated checks returned proxy HTTP 403 during CONNECT on the version, checksum, plugin, theme and package requests. Neither host was in the effective allowlist. The managed CA bundle passed an HTTPS control on a permitted host. Automated checks confirmed the WordPress filter keeps certificate validation enabled and respects explicit certificate paths.
+
+The pinned container image provided a local comparison for 3,783 files. Only the generated Multisite rewrite file differed. ACF also matched its pinned image copy. These checks cannot establish upstream update availability or verify WordPress.org checksums. Allow `api.wordpress.org` and `downloads.wordpress.org` in Cloud Internet access and apply the change to this chat. Run the [quickstart checks](docs/shared-content-quickstart.md) again after approval.
+
 # Shared Content 2.11.4 verification
 
 Chromium checked the single Overview or Biography control in both editors, including a global movie edit and an excerpt-only TV show with a local override and reset. WordPress checks confirmed that previously saved alternative prose and retired fields survive saves, short text comes from the overview, and paragraphs remain intact. The paragraph, open-source import, and OMDb suites passed. The OMDb run used unique fixture IDs and enabled film and TV types for Site C within the test process.

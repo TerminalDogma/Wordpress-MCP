@@ -4,21 +4,21 @@ use MSC\{CatalogArticles, NetworkSites};
 $record = $args['record'];
 $key = 'recent_articles_page';
 $page = msc_collection_page( $key );
-$id = 'recent-articles';
+$collection_id = 'recent-articles';
 $kinds = CatalogArticles::COVERAGE;
 $requested = $_GET['coverage_type'] ?? '';
 $kind = is_string( $requested ) && isset( $kinds[ $requested ] ) ? $requested : '';
 $oldest = 'oldest' === ( $_GET['coverage_order'] ?? '' );
 $coverage = CatalogArticles::movie_coverage( $record, $page, $kind, $oldest );
-$posts = $coverage['posts'];
-if ( ! $kind && 1 === $page && ! $posts ) { return; }
+$coverage_posts = $coverage['posts'];
+if ( ! $kind && 1 === $page && ! $coverage_posts ) { return; }
 $source_logo_url = get_template_directory_uri() . '/assets/network/logo-';
 $profiles = NetworkSites::profiles();
-$filters = static function ( array $values ) use ( $key, $id ): string {
-    return esc_url( add_query_arg( $values, remove_query_arg( $key ) ) . '#' . $id );
+$filters = static function ( array $values ) use ( $key, $collection_id ): string {
+    return esc_url( add_query_arg( $values, remove_query_arg( $key ) ) . '#' . $collection_id );
 };
 ?>
-<section class="movie-section movie-coverage" id="<?php echo esc_attr( $id ); ?>" data-catalog-collection data-movie-coverage>
+<section class="movie-section movie-coverage" id="<?php echo esc_attr( $collection_id ); ?>" data-catalog-collection data-movie-coverage>
     <h2>Coverage</h2>
     <div class="movie-coverage-controls">
         <nav aria-label="Coverage type">
@@ -32,9 +32,9 @@ $filters = static function ( array $values ) use ( $key, $id ): string {
         </nav>
     </div>
     <p class="movie-coverage-status" role="status"></p>
-    <?php if ( $posts ) { ?>
+    <?php if ( $coverage_posts ) { ?>
         <ul class="movie-coverage-list" data-collection-items>
-            <?php foreach ( $posts as $entry ) {
+            <?php foreach ( $coverage_posts as $entry ) {
                 $article = $entry['post'];
                 $source = $entry['source'];
                 $source_id = $source ? 'movie-article-source-' . $entry['site_id'] . '-' . $article->ID : '';
@@ -67,5 +67,5 @@ $filters = static function ( array $values ) use ( $key, $id ): string {
             } ?>
         </ul>
     <?php } else { ?><p>No <?php echo esc_html( $kind ? strtolower( $kinds[ $kind ] ) : 'articles' ); ?> yet.</p><?php } ?>
-    <?php get_template_part( 'parts/collection-pagination', null, array( 'id' => $id, 'key' => $key, 'page' => $page, 'pages' => $coverage['pages'], 'label' => 'articles' ) ); ?>
+    <?php get_template_part( 'parts/collection-pagination', null, array( 'id' => $collection_id, 'key' => $key, 'page' => $page, 'pages' => $coverage['pages'], 'label' => 'articles' ) ); ?>
 </section>

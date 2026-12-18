@@ -5,18 +5,18 @@ $headings = new WP_HTML_Tag_Processor( $content );
 $stops = array( 'view-chapter-1' => array( 'label' => 'The Story' ) );
 $i = 1;
 while ( $headings->next_tag( 'H2' ) ) {
-	$id = $headings->get_attribute( 'id' );
+	$heading_id = $headings->get_attribute( 'id' );
 	++$i;
-	if ( ! is_string( $id ) || '' === $id ) {
-		$id = 'view-chapter-' . $i;
-		$headings->set_attribute( 'id', $id );
+	if ( ! is_string( $heading_id ) || '' === $heading_id ) {
+		$heading_id = 'view-chapter-' . $i;
+		$headings->set_attribute( 'id', $heading_id );
 	}
 	$label = '';
 	while ( $headings->next_token() ) {
 		if ( 'H2' === $headings->get_tag() && $headings->is_tag_closer() ) { break; }
 		if ( '#text' === $headings->get_token_type() ) { $label .= $headings->get_modifiable_text(); }
 	}
-	$stops[ $id ] = array( 'label' => trim( $label ) ?: 'Section ' . $i );
+	$stops[ $heading_id ] = array( 'label' => trim( $label ) ?: 'Section ' . $i );
 }
 
 $related = array();

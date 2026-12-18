@@ -3,14 +3,14 @@ use MSC\CatalogArticles;
 
 $record = $args['record'];
 $is_franchise = 'msc_franchise' === $record['type'];
-$id = $is_franchise ? 'franchise-articles' : 'recent-articles';
+$collection_id = $is_franchise ? 'franchise-articles' : 'recent-articles';
 $key = $is_franchise ? 'franchise_articles_page' : 'recent_articles_page';
 $page = msc_collection_page( $key );
 $articles = CatalogArticles::query( $record, $page );
 if ( ! $articles->posts && 1 === $page ) { return; }
 ?>
-<section class="recent-articles" id="<?php echo esc_attr( $id ); ?>" data-catalog-collection aria-labelledby="<?php echo esc_attr( $id . '-heading' ); ?>">
-    <div class="section-heading"><h2 id="<?php echo esc_attr( $id . '-heading' ); ?>">Recent Articles</h2></div>
+<section class="recent-articles" id="<?php echo esc_attr( $collection_id ); ?>" data-catalog-collection aria-labelledby="<?php echo esc_attr( $collection_id . '-heading' ); ?>">
+    <div class="section-heading"><h2 id="<?php echo esc_attr( $collection_id . '-heading' ); ?>">Recent Articles</h2></div>
     <?php if ( $articles->posts ) { ?>
         <ul class="recent-articles-grid" data-collection-items>
             <?php foreach ( $articles->posts as $article ) { ?>
@@ -27,6 +27,6 @@ if ( ! $articles->posts && 1 === $page ) { return; }
         </ul>
     <?php } else { ?><p>No articles on this page.</p><?php } ?>
     <?php get_template_part( 'parts/collection-pagination', null, array(
-        'id' => $id, 'key' => $key, 'page' => $page, 'pages' => $articles->max_num_pages, 'label' => 'articles',
+        'id' => $collection_id, 'key' => $key, 'page' => $page, 'pages' => $articles->max_num_pages, 'label' => 'articles',
     ) ); ?>
 </section>

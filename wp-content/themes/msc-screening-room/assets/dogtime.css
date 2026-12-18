@@ -30,6 +30,7 @@
 
 .dogtime-site #primary { min-height: 55vh; }
 .dogtime-site .xe-site-header__logo { object-fit: contain; }
+.dogtime-site .xe-header-main-nav__toggle { min-width: 32px; min-height: 32px; }
 .dogtime-site .xe-site-header__search-icon,
 .dogtime-site .xe-site-header__search-form--icon { width: 24px; height: 24px; }
 .dogtime-site .xe-header-main-nav__toggle[aria-expanded="true"] + .xe-header-main-nav__menu,
