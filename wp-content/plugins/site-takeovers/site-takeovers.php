@@ -134,7 +134,9 @@ final class Plugin {
             $text = $input[ $key ] ?? '';
             $settings[ $key ] = is_string( $text ) ? mb_substr( sanitize_text_field( $text ), 0, $length ) : '';
         }
-        update_post_meta( $id, self::META, wp_slash( $settings ) );
+        if ( ! update_post_meta( $id, self::META, wp_slash( $settings ) ) && self::read( $id ) !== $settings ) {
+            throw new \RuntimeException( 'WordPress could not save the campaign settings. Try again shortly.' );
+        }
     }
 
     private static function matches( array $data, int $target ): bool {

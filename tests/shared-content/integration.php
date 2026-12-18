@@ -83,6 +83,49 @@ at_msc( $a, static function () use ( $id ) {
 // Native WordPress editor update creates an override, never a global edit.
 at_msc( $b, static function () use ( $id ) { $post = msc_local_post_id( $id ); wp_update_post( array( 'ID' => $post, 'post_title' => 'Native local title' ) ); check_msc( 'Native local title' === msc_get_field( $id, 'title' ), 'Native post edit creates local override' ); } );
 check_msc( 'Integration Show ' . $tag === msc_get_global( $id, 'title' ), 'Native local editing does not change global title' );
+at_msc( $a, static function (): void {
+	$store = Plugin::store();
+	$source = (int) $store->create( 'msc_show', array( 'title' => 'REST hook source fixture' ) )['id'];
+	$related = (int) $store->create( 'msc_show', array( 'title' => 'REST hook related fixture' ) )['id'];
+	foreach ( array( $source, $related ) as $record ) { Plugin::materializer()->sync( $record, get_current_blog_id() ); }
+	$post = (int) $store->mapping( $source )['post_id'];
+	$other = (int) $store->mapping( $related )['post_id'];
+	register_rest_field( 'msc_show', 'editorial_fixture_label', array( 'get_callback' => static fn( array $item ) => get_post_meta( (int) $item['id'], 'editorial_fixture_label', true ) ) );
+	$observer = static function ( WP_Post $item ) use ( $post, $other ): void {
+		if ( $item->ID !== $post ) { return; }
+		update_post_meta( $post, 'editorial_fixture_label', 'Committed editor label' );
+		wp_update_post( array( 'ID' => $other, 'post_title' => 'Related title from an editor hook' ), true );
+	};
+	add_action( 'rest_after_insert_msc_show', $observer );
+	try {
+		$response = request_msc( 'POST', '/wp/v2/msc_show/' . $post, array( 'title' => 'Edited source',
+			'msc_expected_version' => (int) $store->mapping( $source )['local_version'] ) );
+	} finally { remove_action( 'rest_after_insert_msc_show', $observer ); }
+	Plugin::materializer()->sync( $related, get_current_blog_id() );
+	check_msc( 200 === $response->get_status() && 'Committed editor label' === $response->get_data()['editorial_fixture_label'], 'The REST response includes the save hook’s updated field.' );
+	check_msc( 'Related title from an editor hook' === get_the_title( $other ), 'A post-commit REST observer can make a durable edit to a related post.' );
+	$mapping = $store->mapping( $source );
+	$observe_projection = static function ( int $subject ) use ( $post, $other ): void {
+		if ( $post === $subject ) {
+			wp_update_post( array( 'ID' => $other, 'post_title' => 'Related title from a projection hook' ), true );
+		}
+	};
+	$reject_meta = static fn( $check, $subject, $key ) => $post === $subject && 'msc_premiere_date' === $key ? false : $check;
+	add_action( 'save_post_msc_show', $observe_projection );
+	add_filter( 'update_post_metadata', $reject_meta, 10, 3 );
+	try {
+		reject_msc( static fn() => local_msc( get_current_blog_id(), $source, array( 'title' => 'Rejected projection', 'premiere_date' => '2099-01-02' ), array(), 'publish' ),
+			'A rejected materialized field fails the entire publication.' );
+	} finally { remove_filter( 'update_post_metadata', $reject_meta, 10 ); }
+	try {
+		check_msc( $mapping === $store->mapping( $source ) && 'Edited source' === get_the_title( $post )
+			&& 'Related title from an editor hook' === get_the_title( $other ), 'Projection failure rolls back the native post, mapping and save notification.' );
+		local_msc( get_current_blog_id(), $source, array( 'title' => 'Accepted projection', 'premiere_date' => '2099-01-02' ), array(), 'publish' );
+	} finally { remove_action( 'save_post_msc_show', $observe_projection ); }
+	Plugin::materializer()->sync( $related, get_current_blog_id() );
+	check_msc( 'publish' === get_post_status( $post ) && '2099-01-02' === get_post_meta( $post, 'msc_premiere_date', true )
+		&& 'Related title from a projection hook' === get_the_title( $other ), 'A successful retry commits the full projection and its observer can edit a related post.' );
+} );
 at_msc( $a, static function () {
 	global $wpdb;
 	$post = wp_insert_post( array( 'post_type' => 'msc_show', 'post_status' => 'pending', 'post_title' => 'Native pending catalog fixture' ), true );
@@ -98,20 +141,40 @@ at_msc( $a, static function () {
 	finally { remove_filter( 'query', $fail_override ); }
 	check_msc( 503 === $failed->get_status() && 'Native pending catalog fixture' === get_the_title( $post )
 		&& $mapping === Plugin::store()->mapping( (int) $record['id'] ), 'A rejected REST headline edit rolls back both the native post and the shared version.' );
+	add_filter( 'query', $fail_override );
+	try { wp_update_post( array( 'ID' => $post, 'post_title' => 'Rejected classic edit' ), true ); }
+	finally { remove_filter( 'query', $fail_override ); }
+	check_msc( 'Native pending catalog fixture' === get_the_title( $post ) && $mapping === Plugin::store()->mapping( (int) $record['id'] ),
+		'A failed classic override restores the title and preserves the version immediately.' );
 	$retried = request_msc( 'POST', '/wp/v2/msc_show/' . $post, $edit );
 	check_msc( 200 === $retried->get_status() && $edit['title'] === msc_get_field( $record['id'], 'title' ), 'Retrying the same REST save commits the shared headline.' );
 	local_msc( get_current_blog_id(), $record['id'], array(), array( 'title' ) );
 	$when = gmdate( 'Y-m-d H:i:s', time() + 600 );
 	$schedule = array( 'ID' => $post, 'post_status' => 'future', 'post_date_gmt' => $when, 'post_date' => get_date_from_gmt( $when ), 'edit_date' => true );
 	$reject_cron = static fn( $result, $event ) => 'publish_future_post' === $event->hook && array( $post ) === $event->args ? false : $result;
+	register_post_meta( 'msc_show', 'editorial_fixture_note', array( 'type' => 'string', 'single' => true, 'show_in_rest' => true ) );
+	register_post_meta( 'msc_show', 'editorial_fixture_new_note', array( 'type' => 'string', 'single' => true, 'show_in_rest' => true ) );
+	update_post_meta( $post, 'editorial_fixture_note', 'Accepted editorial note' );
+	$before_schedule = Plugin::store()->mapping( (int) $record['id'] );
+	$meta_notifications = 0;
+	$observe_meta = static function ( int $meta, int $subject, string $key ) use ( $post, &$meta_notifications ): void {
+		if ( $post === $subject && 'editorial_fixture_note' === $key ) { ++$meta_notifications; }
+	};
+	add_action( 'updated_post_meta', $observe_meta, 10, 3 );
+	$observe_add = static function ( int $subject, string $key ) use ( $post, &$meta_notifications ): void {
+		if ( $post === $subject && 'editorial_fixture_new_note' === $key ) { ++$meta_notifications; }
+	};
+	add_action( 'add_post_meta', $observe_add, 10, 2 );
 	$native_notifications = 0;
 	$observe_native = static function ( int $id ) use ( $post, &$native_notifications ): void { if ( $id === $post ) { ++$native_notifications; } };
 	add_action( 'future_msc_show', $observe_native );
 	add_filter( 'pre_schedule_event', $reject_cron, 10, 2 );
-	try { wp_update_post( $schedule, true ); }
+	try { wp_update_post( $schedule + array( 'meta_input' => array( 'editorial_fixture_note' => 'Rejected editorial note' ) ), true ); }
 	finally { remove_filter( 'pre_schedule_event', $reject_cron, 10 ); remove_action( 'future_msc_show', $observe_native ); }
 	check_msc( 'pending' === get_post_status( $post ) && 'pending' === Plugin::store()->mapping( (int) $record['id'] )['status']
 		&& ! $native_notifications && ! wp_next_scheduled( 'publish_future_post', array( $post ) ), 'A failed native schedule restores the previous status without notifying scheduling observers.' );
+	check_msc( ! $meta_notifications && 'Accepted editorial note' === get_post_meta( $post, 'editorial_fixture_note', true )
+		&& $before_schedule === Plugin::store()->mapping( (int) $record['id'] ), 'A failed classic schedule preserves its metadata and version.' );
 	$future_notifications = array();
 	$observe_future = static function ( int $id ) use ( $post, $record, &$future_notifications ): void {
 		if ( $post === $id ) { $future_notifications[] = array( Database::in_transaction(), Plugin::store()->mapping( (int) $record['id'] )['status'] ); }
@@ -124,9 +187,37 @@ at_msc( $a, static function () {
 	add_filter( 'pre_schedule_event', $reject_cron, 10, 2 );
 	try {
 		$mapping = Plugin::store()->mapping( (int) $record['id'] );
-		$response = request_msc( 'POST', '/wp/v2/msc_show/' . $post, array( 'status' => 'future', 'date_gmt' => str_replace( ' ', 'T', $when ), 'msc_expected_version' => (int) $mapping['local_version'] ) );
+		$response = request_msc( 'POST', '/wp/v2/msc_show/' . $post, array( 'status' => 'future', 'date_gmt' => str_replace( ' ', 'T', $when ),
+			'meta' => array( 'editorial_fixture_note' => 'Rejected editorial note', 'editorial_fixture_new_note' => 'Rejected new note' ),
+			'msc_expected_version' => (int) $mapping['local_version'] ) );
 		check_msc( 503 === $response->get_status() && ! $future_notifications && ! $rest_notifications && 'pending' === get_post_status( $post )
 			&& $mapping === Plugin::store()->mapping( (int) $record['id'] ), 'A rejected REST schedule returns an error and preserves the post, version and notifications.' );
+		check_msc( ! $meta_notifications && 'Accepted editorial note' === get_post_meta( $post, 'editorial_fixture_note', true )
+			&& ! metadata_exists( 'post', $post, 'editorial_fixture_new_note' ), 'A rolled-back REST schedule emits no metadata notifications.' );
+		require_once ABSPATH . 'wp-admin/includes/post.php';
+		$local_date = get_date_from_gmt( $when );
+		$date_fields = array_combine( array( 'aa', 'mm', 'jj', 'hh', 'mn', 'ss' ), preg_split( '/[- :]/', $local_date ) );
+		$meta_id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT meta_id FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s", $post, 'editorial_fixture_note' ) );
+		$form = $date_fields + array( 'post_ID' => $post, 'post_title' => 'Uncommitted classic title', 'post_status' => 'future', 'edit_date' => '1',
+			'meta' => array( $meta_id => array( 'key' => 'editorial_fixture_note', 'value' => 'Uncommitted classic note' ) ),
+			'msc_expected_version' => (int) $mapping['local_version'] );
+		$reader = new wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST );
+		$public_states = array();
+		$observe_schedule = static function ( $result, $event ) use ( $reader, $wpdb, $post, &$public_states ) {
+			if ( 'publish_future_post' === $event->hook && array( $post ) === $event->args ) {
+				$public_states[] = array(
+					$reader->get_var( $reader->prepare( "SELECT post_status FROM {$wpdb->posts} WHERE ID=%d", $post ) ),
+					$reader->get_var( $reader->prepare( "SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s", $post, 'editorial_fixture_note' ) ),
+				);
+			}
+			return $result;
+		};
+		add_filter( 'pre_schedule_event', $observe_schedule, 9, 2 );
+		try { reject_msc( static fn() => \MSC\Publication::save_classic( get_post( $post ), $form ), 'The classic form reports a rejected schedule.' ); }
+		finally { remove_filter( 'pre_schedule_event', $observe_schedule, 9 ); }
+		check_msc( array( array( 'pending', 'Accepted editorial note' ) ) === $public_states && ! $meta_notifications
+			&& 'Accepted editorial note' === get_post_meta( $post, 'editorial_fixture_note', true )
+			&& $mapping === Plugin::store()->mapping( (int) $record['id'] ), 'A rejected classic form keeps its draft and early metadata writes private and rolls them back.' );
 		wp_update_post( array( 'post_status' => 'pending' ) + $schedule, true );
 		reject_msc( static fn() => local_msc( get_current_blog_id(), $record['id'], array(), array(), 'future' ), 'A rejected shared schedule reports an error.' );
 	}
@@ -134,6 +225,8 @@ at_msc( $a, static function () {
 		remove_filter( 'pre_schedule_event', $reject_cron, 10 );
 		remove_action( 'rest_insert_msc_show', $observe_rest );
 		remove_action( 'rest_after_insert_msc_show', $observe_rest );
+		remove_action( 'updated_post_meta', $observe_meta, 10 );
+		remove_action( 'add_post_meta', $observe_add, 10 );
 	}
 	check_msc( ! $future_notifications && 'pending' === get_post_status( $post ), 'A rejected shared schedule does not notify future status observers.' );
 	try { local_msc( get_current_blog_id(), $record['id'], array(), array(), 'future' ); }
@@ -147,6 +240,23 @@ at_msc( $a, static function () {
 	wp_clear_scheduled_hook( 'publish_future_post', array( $post ) );
 	Plugin::materializer()->sync( (int) $record['id'], get_current_blog_id() );
 	check_msc( strtotime( $when . ' UTC' ) === wp_next_scheduled( 'publish_future_post', array( $post ) ), 'Synchronization repairs a missing schedule for an existing future post.' );
+	$deny_clear = static fn( $result, $hook, $args ) => 'publish_future_post' === $hook && array( $post ) === $args ? false : $result;
+	add_filter( 'pre_clear_scheduled_hook', $deny_clear, 10, 3 );
+	try { reject_msc( static fn() => local_msc( get_current_blog_id(), $record['id'], array(), array(), 'pending' ), 'A failed cron cancellation rejects the change of status.' ); }
+	finally { remove_filter( 'pre_clear_scheduled_hook', $deny_clear, 10 ); }
+	check_msc( 'future' === get_post_status( $post ) && 'future' === Plugin::store()->mapping( (int) $record['id'] )['status']
+		&& strtotime( $when . ' UTC' ) === wp_next_scheduled( 'publish_future_post', array( $post ) ), 'A rejected cancellation preserves the post, shared status, and cron event.' );
+	$later = gmdate( 'Y-m-d H:i:s', time() + 1200 );
+	$reschedule = static function ( string $next, string $previous, WP_Post $subject ) use ( $post, $schedule, $later ): void {
+		if ( $subject->ID === $post && 'pending' === $next && 'future' === $previous ) {
+			wp_update_post( array( 'post_date_gmt' => $later, 'post_date' => get_date_from_gmt( $later ) ) + $schedule, true );
+		}
+	};
+	add_action( 'transition_post_status', $reschedule, 1, 3 );
+	try { local_msc( get_current_blog_id(), $record['id'], array(), array(), 'pending' ); }
+	finally { remove_action( 'transition_post_status', $reschedule, 1 ); }
+	check_msc( 'future' === get_post_status( $post ) && 'future' === Plugin::store()->mapping( (int) $record['id'] )['status']
+		&& strtotime( $later . ' UTC' ) === wp_next_scheduled( 'publish_future_post', array( $post ) ), 'An earlier post-commit transition cannot erase a newer accepted cron event.' );
 	$publish_now = Plugin::store()->create( 'msc_show', array( 'title' => 'Publish now ' . wp_generate_uuid4() ) );
 	Plugin::materializer()->sync( (int) $publish_now['id'], get_current_blog_id() );
 	$target = (int) Plugin::store()->mapping( (int) $publish_now['id'] )['post_id'];
@@ -192,12 +302,15 @@ at_msc( $a, static function () {
 	add_action( 'publish_msc_show', $observe_publish, 10, 2 );
 	try {
 		wp_clear_scheduled_hook( 'publish_future_post', array( $post ) );
+		$stale = get_post( $post, OBJECT, 'raw' );
+		$stale->post_status = 'pending';
+		wp_cache_set( $post, $stale, 'posts' );
 		add_filter( 'query', $reject_mapping );
 		try { do_action( 'publish_future_post', $post ); }
 		finally { remove_filter( 'query', $reject_mapping ); }
 		$retry = wp_next_scheduled( 'publish_future_post', array( $post ) );
 		check_msc( ! $publish_notifications && 'future' === get_post_status( $post ) && $mapping === Plugin::store()->mapping( (int) $record['id'] )
-			&& $when === get_post_field( 'post_date_gmt', $post ) && $retry > time(), 'A failed due publication rolls back the post and mapping and schedules a retry without notifying observers.' );
+			&& $when === get_post_field( 'post_date_gmt', $post ) && $retry > time(), 'Due publication bypasses a stale cached status and retries a failed write without notifying observers.' );
 		Plugin::materializer()->sync( (int) $record['id'], get_current_blog_id() );
 		check_msc( $retry === wp_next_scheduled( 'publish_future_post', array( $post ) ), 'Synchronization preserves the retry for a due post.' );
 		wp_unschedule_event( $retry, 'publish_future_post', array( $post ) );
@@ -264,6 +377,13 @@ $publication_report = at_msc( $a, static fn() => \MSC\BulkPublication::step( $pu
 check_msc( 'Published' === $publication_report['results'][0]['status'] && 'publish' === $s->mapping( (int) $global_bulk['id'], $a )['status']
 	&& 'unpublished' === $s->mapping( (int) $global_bulk['id'], $b )['status']
 	&& str_contains( $publication_report['results'][0]['detail'], get_blog_details( $b )->blogname ), 'Global bulk publication preserves and reports a destination withdrawal made after selection.' );
+local_msc( $b, $global_bulk['id'], array(), array(), 'publish' );
+$privacy_job = at_msc( $a, static fn() => \MSC\BulkPublication::start( array( (int) Plugin::store()->mapping( (int) $global_bulk['id'] )['post_id'] ), 'global', 'msc_show' ) );
+local_msc( $b, $global_bulk['id'], array(), array(), 'private' );
+$privacy_report = at_msc( $a, static fn() => \MSC\BulkPublication::step( $privacy_job ) );
+check_msc( 'private' === $s->mapping( (int) $global_bulk['id'], $b )['status']
+	&& 'private' === at_msc( $b, static fn() => get_post_status( msc_local_post_id( $global_bulk['id'] ) ) )
+	&& str_contains( $privacy_report['results'][0]['detail'], get_blog_details( $b )->blogname ), 'A newly private destination stays private and appears in the bulk report.' );
 at_msc( $a, static function () use ( $tag ): void {
 	global $wpdb;
 	$store = Plugin::store();
@@ -279,8 +399,15 @@ at_msc( $a, static function () use ( $tag ): void {
 	try { $failed = request_msc( 'POST', '/msc/v1/bulk-publication/' . $token ); }
 	finally { remove_filter( 'query', $fail_version ); $wpdb->suppress_errors( $suppressed ); }
 	check_msc( 503 === $failed->get_status() && 0 === \MSC\BulkPublication::job( $token )['index'], 'A failed global version read leaves the bulk item available for retry.' );
+	$site_lookup = "SELECT blog_id FROM {$wpdb->blogs} WHERE site_id=" . get_current_network_id() . ' AND deleted=0 AND spam=0 AND archived=0 ORDER BY blog_id';
+	$fail_sites = static fn( string $sql ): string => $site_lookup === $sql ? 'SELECT blog_id FROM msc_missing_sites_fixture' : $sql;
+	$suppressed = $wpdb->suppress_errors( true );
+	add_filter( 'query', $fail_sites );
+	try { $failed = request_msc( 'POST', '/msc/v1/bulk-publication/' . $token ); }
+	finally { remove_filter( 'query', $fail_sites ); $wpdb->suppress_errors( $suppressed ); }
+	check_msc( 503 === $failed->get_status() && 0 === \MSC\BulkPublication::job( $token )['index'], 'A failed destination lookup leaves the bulk item available for retry.' );
 	$retried = \MSC\BulkPublication::step( $token );
-	check_msc( 'Published' === $retried['results'][0]['status'] && 'publish' === get_post_status( $post ), 'A bulk retry publishes the item after the version lookup recovers.' );
+	check_msc( 'Published' === $retried['results'][0]['status'] && 'publish' === get_post_status( $post ), 'A bulk retry publishes the item after the database recovers.' );
 } );
 at_msc( $a, static function () use ( $tag ): void {
 	global $wpdb;

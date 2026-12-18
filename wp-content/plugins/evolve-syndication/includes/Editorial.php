@@ -195,18 +195,39 @@ final class Editorial {
 		if ( array_key_exists( 'affiliate', $input ) ) {
 			$value['affiliate'] = (bool) $input['affiliate'];
 		}
-		update_post_meta( $post_id, self::META, wp_slash( $value ) );
-		if ( self::stored( $post_id ) !== $value ) {
-			return new \WP_Error( 'evolve_syndication_storage', 'WordPress could not save the syndication choices. Try again.', array( 'status' => 500 ) );
-		}
-		foreach ( array_keys( Settings::PARTNERS ) as $key ) {
-			$index = self::selection_key( $key );
-			$selection = $value['partners'][ $key ]['selection'] ?? 'inherit';
-			if ( 'inherit' !== $selection ) {
-				update_post_meta( $post_id, $index, $selection );
-			} else {
-				delete_post_meta( $post_id, $index );
+		$write = static function () use ( $post_id, $value ): void {
+			update_post_meta( $post_id, self::META, wp_slash( $value ) );
+			if ( self::stored( $post_id ) !== $value ) { throw new \RuntimeException( 'Syndication choices were not stored.' ); }
+			foreach ( array_keys( Settings::PARTNERS ) as $partner ) {
+				$key = self::selection_key( $partner );
+				$selection = $value['partners'][ $partner ]['selection'] ?? 'inherit';
+				if ( 'inherit' === $selection ) {
+					delete_post_meta( $post_id, $key );
+					$saved = ! metadata_exists( 'post', $post_id, $key );
+				} else {
+					update_post_meta( $post_id, $key, $selection );
+					$saved = $selection === get_post_meta( $post_id, $key, true );
+				}
+				if ( ! $saved ) { throw new \RuntimeException( 'The syndication index was not updated.' ); }
 			}
+		};
+		global $wpdb;
+		try {
+			if ( class_exists( '\\MSC\\Database' ) ) {
+				\MSC\Database::transaction( $write );
+			} else {
+				if ( false === $wpdb->query( 'START TRANSACTION' ) ) { throw new \RuntimeException( 'The syndication transaction could not start.' ); }
+				try {
+					$write();
+					if ( false === $wpdb->query( 'COMMIT' ) ) { throw new \RuntimeException( 'The syndication transaction could not commit.' ); }
+				} catch ( \Throwable $error ) {
+					$wpdb->query( 'ROLLBACK' );
+					throw $error;
+				}
+			}
+		} catch ( \Throwable $error ) {
+			wp_cache_delete( $post_id, 'post_meta' );
+			return new \WP_Error( 'evolve_syndication_storage', 'WordPress could not save the syndication choices. Try again.', array( 'status' => 500 ) );
 		}
 		return true;
 	}

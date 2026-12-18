@@ -41,14 +41,23 @@ $id = wp_insert_post( array( 'post_type' => Plugin::TYPE, 'post_status' => 'draf
 if ( is_wp_error( $id ) ) { throw new RuntimeException( $id->get_error_message() ); }
 Plugin::save( $id, array( 'scope' => 'site' ) );
 $settings = Plugin::read( $id );
+$new_campaign = 0;
 try {
     $_POST['sat_nonce'] = wp_create_nonce( 'sat_save' );
     $_POST['sat'] = array( 'scope' => 'off', 'window' => array( 'start' => '2027-02-22T00:00', 'end' => '2027-02-12T00:00' ) );
     wp_update_post( array( 'ID' => $id, 'post_status' => 'publish' ), true );
     $check( 'draft' === get_post_status( $id ) && $settings === Plugin::read( $id ), 'An invalid publishing period keeps a previously configured campaign in draft.' );
     $_POST['sat']['window'] = array();
+    $reject_settings = static fn( $check, $post, $key ) => $post === $id && Plugin::META === $key ? false : $check;
+    add_filter( 'update_post_metadata', $reject_settings, 10, 3 );
+    try { wp_update_post( array( 'ID' => $id, 'post_status' => 'publish' ), true ); }
+    finally { remove_filter( 'update_post_metadata', $reject_settings, 10 ); }
+    $check( 'draft' === get_post_status( $id ) && $settings === Plugin::read( $id ), 'A failed settings write keeps the old creative from going live.' );
     wp_update_post( array( 'ID' => $id, 'post_status' => 'publish' ), true );
     $check( 'publish' === get_post_status( $id ) && 'off' === Plugin::read( $id )['scope'], 'A valid submission publishes the campaign with the new settings.' );
+    $new_campaign = wp_insert_post( array( 'post_type' => Plugin::TYPE, 'post_status' => 'publish', 'post_title' => 'New campaign settings' ), true );
+    $check( ! is_wp_error( $new_campaign ) && 'publish' === get_post_status( $new_campaign ) && 'off' === Plugin::read( $new_campaign )['scope'],
+        'A new campaign without an existing post ID publishes after its settings are stored.' );
     add_filter( 'pre_option_timezone_string', $timezone );
     try {
         $legacy = Plugin::read( $id );
@@ -64,4 +73,5 @@ try {
 } finally {
     unset( $_POST['sat_nonce'], $_POST['sat'] );
     wp_delete_post( $id, true );
+    if ( is_int( $new_campaign ) && $new_campaign ) { wp_delete_post( $new_campaign, true ); }
 }

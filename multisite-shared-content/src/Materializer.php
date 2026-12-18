@@ -9,15 +9,10 @@ final class Materializer {
 
 	public static function after_commit( int $site, callable $action ): void {
 		Database::after_commit( static function () use ( $site, $action ): void {
-			$writing = self::$writing;
 			$switch = get_current_blog_id() !== $site;
 			if ( $switch ) { switch_to_blog( $site ); }
-			self::$writing = true;
 			try { $action(); }
-			finally {
-				self::$writing = $writing;
-				if ( $switch ) { restore_current_blog(); }
-			}
+			finally { if ( $switch ) { restore_current_blog(); } }
 		} );
 	}
 
@@ -60,50 +55,54 @@ final class Materializer {
 		} );
 	}
 
+	private static function cancel_publication( int $post, int $site ): void {
+		Cron::with_lock( static function () use ( $post ): void {
+			$args = array( $post );
+			if ( ! wp_next_scheduled( 'publish_future_post', $args ) ) { return; }
+			$result = wp_clear_scheduled_hook( 'publish_future_post', $args, true );
+			if ( false === $result || is_wp_error( $result ) || wp_next_scheduled( 'publish_future_post', $args ) ) {
+				throw new DatabaseFailure( 'WordPress could not clear the scheduled publication.' );
+			}
+		} );
+		Queue::cancel_schedule( $post, $site );
+	}
+
 	/** Publish the shared mapping and its native post together when WordPress runs the due event. */
 	public static function publish_scheduled( int $post_id, bool $worker = false ): void {
 		global $wpdb;
 		$site = get_current_blog_id();
 		try {
 			$post = get_post( $post_id );
-			if ( ! $post ) { Database::check( '' === $wpdb->last_error ); return; }
-			if ( 'future' !== $post->post_status ) { return; }
-			if ( ! isset( Schema::all()[ $post->post_type ] ) ) {
-				check_and_publish_future_post( $post_id );
+			if ( $post && ! isset( Schema::all()[ $post->post_type ] ) ) {
+				if ( 'future' === $post->post_status ) { check_and_publish_future_post( $post_id ); }
 				return;
 			}
 			$store = Plugin::store();
 			$shared = $store->by_post( $post_id );
 			if ( ! $shared ) { return; }
 			$id = (int) $shared['id'];
-			Database::transaction( static function () use ( $store, $id, $site, $post_id ): void {
+			Database::record( $id, static function () use ( $store, $id, $site, $post_id ): void {
 				global $wpdb;
-				$records = Database::table( 'records' );
-				$record_id = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $records WHERE id=%d FOR UPDATE", $id ) );
-				Database::check( '' === $wpdb->last_error );
-				if ( ! $record_id ) { return; }
-				Database::lock( "record:$id:$site", static function () use ( $store, $id, $site, $post_id, $wpdb ): void {
-					$record = $store->resolved( $id, $site );
-					$mapping = $record['mapping'] ?? array();
-					if ( 'future' !== ( $mapping['status'] ?? '' ) || (int) $mapping['post_id'] !== $post_id ) { return; }
-					if ( 'active' !== $record['state'] || ! empty( $mapping['suppressed'] )
-						|| ! Schema::enabled( $record['type'] ) || ! GamePolicy::accepts( $record ) ) {
-						Queue::sync( $id, $site );
-						return;
-					}
-					$post = Publication::lock_native( $post_id );
-					if ( ! $post || 'future' !== $post->post_status || $record['type'] !== $post->post_type ) { return; }
-					if ( strtotime( $post->post_date_gmt . ' UTC' ) > time() ) {
-						Queue::schedule( $post_id, $site, self::ensure_publish_event( $post_id ) );
-						return;
-					}
-					$updated = $wpdb->update( Database::table( 'maps' ),
-						array( 'status' => 'publish', 'local_version' => (int) $mapping['local_version'] + 1 ),
-						array( 'record_id' => $id, 'site_id' => $site, 'status' => 'future', 'local_version' => $mapping['local_version'], 'suppressed' => 0 )
-					);
-					if ( 1 !== $updated ) { throw new \RuntimeException( 'The shared publication status could not be committed.' ); }
-					Plugin::materializer()->sync( $id, $site, true );
-				} );
+				$record = $store->resolved( $id, $site );
+				$mapping = $record['mapping'] ?? array();
+				if ( 'future' !== ( $mapping['status'] ?? '' ) || (int) $mapping['post_id'] !== $post_id ) { return; }
+				if ( 'active' !== $record['state'] || ! empty( $mapping['suppressed'] )
+					|| ! Schema::enabled( $record['type'] ) || ! GamePolicy::accepts( $record ) ) {
+					Queue::sync( $id, $site );
+					return;
+				}
+				$post = Publication::lock_native( $post_id );
+				if ( ! $post || 'future' !== $post->post_status || $record['type'] !== $post->post_type ) { return; }
+				if ( strtotime( $post->post_date_gmt . ' UTC' ) > time() ) {
+					Queue::schedule( $post_id, $site, self::ensure_publish_event( $post_id ) );
+					return;
+				}
+				$updated = $wpdb->update( Database::table( 'maps' ),
+					array( 'status' => 'publish', 'local_version' => (int) $mapping['local_version'] + 1 ),
+					array( 'record_id' => $id, 'site_id' => $site, 'status' => 'future', 'local_version' => $mapping['local_version'], 'suppressed' => 0 )
+				);
+				if ( 1 !== $updated ) { throw new \RuntimeException( 'The shared publication status could not be committed.' ); }
+				Plugin::materializer()->sync( $id, $site, true );
 			} );
 		} catch ( \Throwable $error ) {
 			if ( $worker ) { throw $error; }
@@ -129,8 +128,7 @@ final class Materializer {
 	}
 
 	public function sync( int $id, int $site, bool $due = false ): void {
-		Database::lock( "record:$id:$site", function () use ( $id, $site, $due ) {
-			return Database::transaction( function () use ( $id, $site, $due ) {
+		Database::record( $id, function () use ( $id, $site, $due ) {
 			global $wpdb; $store = Plugin::store(); $r = $store->get( $id ); $blog = get_site( $site );
 			if ( ! $r || ! $blog || (int) $blog->network_id !== get_current_network_id() || $blog->deleted || $blog->spam || $blog->archived ) { return; }
 			switch_to_blog( $site );
@@ -176,7 +174,7 @@ final class Materializer {
 					$existing = get_posts( array( 'post_type' => $r['type'], 'post_status' => 'any', 'meta_key' => '_msc_uuid', 'meta_value' => $r['uuid'], 'numberposts' => 1, 'fields' => 'ids' ) );
 					if ( $existing ) { $post['ID'] = $existing[0]; }
 				}
-				$native = ! empty( $post['ID'] ) ? get_post( (int) $post['ID'] ) : null;
+				$native = ! empty( $post['ID'] ) ? Publication::lock_native( (int) $post['ID'] ) : null;
 				if ( $native ) { self::invalidate_after_transaction( $site, $native->ID, $r['type'] ); }
 				$baseline = $native ? get_post_meta( $native->ID, '_msc_baseline', true ) : null;
 				$projection = array( 'version' => $r['version'] );
@@ -242,39 +240,65 @@ final class Materializer {
 				}
 				if ( is_wp_error( $post_id ) ) { throw new \RuntimeException( $post_id->get_error_message() ); }
 				if ( ! $native && $post_id ) { self::invalidate_after_transaction( $site, $post_id, $r['type'] ); }
-				if ( in_array( $post['post_status'], array( 'publish', 'future' ), true ) ) {
-					$status = $wpdb->get_var( $wpdb->prepare( "SELECT post_status FROM {$wpdb->posts} WHERE ID=%d", $post_id ) );
-					if ( $status !== $post['post_status'] ) { throw new \RuntimeException( 'WordPress did not apply the requested publication status.' ); }
-				}
+				$status = $wpdb->get_var( $wpdb->prepare( "SELECT post_status FROM {$wpdb->posts} WHERE ID=%d", $post_id ) );
+				Database::check( '' === $wpdb->last_error );
+				if ( $status !== $post['post_status'] ) { throw new \RuntimeException( 'WordPress did not apply the requested publication status.' ); }
 				if ( 'future' === $post['post_status'] ) { Queue::schedule( $post_id, $site, self::ensure_publish_event( $post_id ) ); }
-				elseif ( $native && 'future' === $native->post_status ) { Queue::cancel_schedule( $post_id, $site ); }
-				foreach ( $schema['fields'] as $key => $field ) {
-					if ( ! isset( $field['property'] ) ) { update_post_meta( $post_id, 'msc_' . $key, wp_slash( $values[ $key ] ?? '' ) ); }
-				}
-				Taxonomies::sync( $post_id, $schema, $values );
-				$media = $values['featured_image'] ?? array();
-				if ( ! empty( $media['attachment_id'] ) && (int) $media['site_id'] === $site ) { set_post_thumbnail( $post_id, $media['attachment_id'] ); }
-				else { delete_post_meta( $post_id, '_thumbnail_id' ); }
-				update_post_meta( $post_id, '_msc_override_count', count( $overrides ) );
-				if ( in_array( $r['type'], array( 'msc_game', 'msc_console' ), true ) ) { update_post_meta( $post_id, '_msc_game_eligible', $enabled ? '1' : '0' ); }
-				update_post_meta( $post_id, '_msc_baseline', wp_slash( $values ) );
+				elseif ( $native && 'future' === $native->post_status ) { self::cancel_publication( $post_id, $site ); }
+				$events = array();
+				$deletions = array();
+				PublicationHooks::capture( static function () use ( $post_id, $site, $r, $schema, $values, $overrides, $enabled ): void {
+					self::project_metadata( $post_id, $site, $r, $schema, $values, count( $overrides ), $enabled );
+					Taxonomies::sync( $post_id, $schema, $values );
+				}, static function ( array $args ) use ( $post_id, &$deletions ): bool {
+					return PublicationHooks::post_data_action( $args, $post_id, $deletions );
+				}, $events );
 				$projection['post_id'] = $post_id;
 				Database::check( $wpdb->update( Database::table( 'maps' ), $projection, array( 'record_id' => $id, 'site_id' => $site ) ) );
 				$store->index( $r, $site, $values, true, $overrides ); clean_post_cache( $post_id );
+				Publication::dispatch_editor_events( $site, $r['type'], $post_id, $events );
 				self::after_commit( $site, static fn() => do_action( 'msc_materialized', $r['uuid'], $site, $post_id, (int) $r['version'] ) );
 			} finally {
 				wp_suspend_cache_addition( $suspended );
 				self::$writing = $writing;
 				restore_current_blog();
 			}
-			} );
 		} );
 	}
+	private static function project_metadata( int $post, int $site, array $record, array $schema, array $values, int $overrides, bool $enabled ): void {
+		global $wpdb;
+		$expected = array( '_msc_uuid' => $record['uuid'], '_msc_override_count' => $overrides, '_msc_baseline' => $values );
+		foreach ( $schema['fields'] as $key => $field ) {
+			if ( ! isset( $field['property'] ) ) { $expected[ 'msc_' . $key ] = $values[ $key ] ?? ''; }
+		}
+		if ( in_array( $record['type'], array( 'msc_game', 'msc_console' ), true ) ) { $expected['_msc_game_eligible'] = $enabled ? '1' : '0'; }
+		foreach ( $expected as $key => $value ) {
+			if ( '_msc_uuid' !== $key ) { update_post_meta( $post, $key, wp_slash( $value ) ); }
+		}
+		$media = $values['featured_image'] ?? array();
+		$thumbnail = ! empty( $media['attachment_id'] ) && (int) $media['site_id'] === $site && wp_get_attachment_image( (int) $media['attachment_id'], 'thumbnail' )
+			? (int) $media['attachment_id'] : null;
+		if ( $thumbnail ) { set_post_thumbnail( $post, $thumbnail ); }
+		else { delete_post_meta( $post, '_thumbnail_id' ); }
+		$expected['_thumbnail_id'] = $thumbnail;
+		$stored = array();
+		foreach ( $wpdb->get_results( $wpdb->prepare( "SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id=%d", $post ) ) as $row ) {
+			$stored[ $row->meta_key ][] = $row->meta_value;
+		}
+		Database::check( '' === $wpdb->last_error );
+		foreach ( $expected as $key => $value ) {
+			$actual = array_unique( $stored[ $key ] ?? array() );
+			Database::check( ( null === $value ? array() : array( (string) maybe_serialize( $value ) ) ) === $actual );
+		}
+	}
 	public static function capture( int $post_id, \WP_Post $post, bool $update = false, ?\WP_Post $before = null ): void {
-		if ( self::$writing || Publication::captured_native_schedule( $post ) || wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) || in_array( $post->post_status, array( 'auto-draft', 'inherit', 'trash' ), true ) || ! isset( Schema::all()[ $post->post_type ] ) || ! Schema::enabled( $post->post_type ) ) { return; }
+		if ( self::$writing || NativeSave::captured( $post ) || wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) || in_array( $post->post_status, array( 'auto-draft', 'inherit', 'trash' ), true ) || ! isset( Schema::all()[ $post->post_type ] ) || ! Schema::enabled( $post->post_type ) ) { return; }
 		$store = Plugin::store(); $r = $store->by_post( $post_id ); $schema = Schema::get( $post->post_type ); $values = array();
 		foreach ( $schema['fields'] as $key => $field ) { if ( isset( $field['property'] ) ) { $values[ $key ] = $post->{$field['property']}; } }
 		try {
+			if ( $before && 'future' === $before->post_status && 'future' !== $post->post_status ) {
+				self::cancel_publication( $post_id, get_current_blog_id() );
+			}
 			if ( ! $r ) {
 				$r = $store->create( $post->post_type, $values, $post );
 				Plugin::materializer()->sync( (int) $r['id'], get_current_blog_id() );

@@ -4,6 +4,7 @@ namespace MSC;
 final class Database {
 	public const VERSION = 5;
 	private static int $transaction_depth = 0;
+	private static bool $rollback_only = false;
 	private static array $after_commit = array();
 	private static array $after_rollback = array();
 	public static function table( string $name ): string {
@@ -19,15 +20,25 @@ final class Database {
 		$depth = self::$transaction_depth; $savepoint = 'msc_transaction_' . $depth;
 		$commit_checkpoint = count( self::$after_commit );
 		$rollback_checkpoint = count( self::$after_rollback );
+		self::check( ! self::$rollback_only );
+		// A read before a row lock must not freeze the view of a later, serialized edit.
+		if ( ! $depth ) { self::check( $wpdb->query( 'SET TRANSACTION ISOLATION LEVEL READ COMMITTED' ) ); }
 		self::check( $wpdb->query( $depth ? 'SAVEPOINT ' . $savepoint : 'START TRANSACTION' ) );
 		++self::$transaction_depth;
-		try { $result = $callback(); self::check( $wpdb->query( $depth ? 'RELEASE SAVEPOINT ' . $savepoint : 'COMMIT' ) ); return $result; }
+		try {
+			$result = $callback();
+			self::check( ! self::$rollback_only );
+			self::check( $wpdb->query( $depth ? 'RELEASE SAVEPOINT ' . $savepoint : 'COMMIT' ) );
+			return $result;
+		}
 		catch ( \Throwable $e ) {
 			self::$after_commit = array_slice( self::$after_commit, 0, $commit_checkpoint );
 			$rolled_back = array_slice( self::$after_rollback, $rollback_checkpoint );
 			self::$after_rollback = array_slice( self::$after_rollback, 0, $rollback_checkpoint );
-			$wpdb->query( $depth ? 'ROLLBACK TO SAVEPOINT ' . $savepoint : 'ROLLBACK' );
-			if ( $depth ) { $wpdb->query( 'RELEASE SAVEPOINT ' . $savepoint ); }
+			$rollback = $wpdb->query( $depth ? 'ROLLBACK TO SAVEPOINT ' . $savepoint : 'ROLLBACK' );
+			if ( $depth && ( false === $rollback || false === $wpdb->query( 'RELEASE SAVEPOINT ' . $savepoint ) ) ) {
+				self::$rollback_only = true;
+			}
 			foreach ( $rolled_back as $action ) {
 				try { $action(); }
 				catch ( \Throwable $error ) { error_log( 'Shared Content: a callback failed after rollback (' . get_class( $error ) . ').' ); }
@@ -36,6 +47,7 @@ final class Database {
 		} finally {
 			--self::$transaction_depth;
 			if ( ! $depth ) {
+				self::$rollback_only = false;
 				$committed = self::$after_commit;
 				self::$after_commit = array();
 				self::$after_rollback = array();
@@ -45,6 +57,26 @@ final class Database {
 				}
 			}
 		}
+	}
+	/** Lock shared records before taking site, post, index, or cron row locks. */
+	public static function lock_records( array $ids ): void {
+		global $wpdb;
+		self::assert_transaction();
+		sort( $ids, SORT_NUMERIC );
+		$table = self::table( 'records' );
+		foreach ( array_unique( $ids ) as $id ) {
+			$wpdb->get_var( $wpdb->prepare( "SELECT id FROM $table WHERE id=%d FOR UPDATE", $id ) );
+			self::check( '' === $wpdb->last_error );
+		}
+	}
+	public static function assert_transaction(): void {
+		self::check( self::in_transaction() && ! self::$rollback_only );
+	}
+	public static function record( int $id, callable $callback ) {
+		return self::transaction( static function () use ( $id, $callback ) {
+			self::lock_records( array( $id ) );
+			return $callback();
+		} );
 	}
 	public static function in_transaction(): bool { return self::$transaction_depth > 0; }
 	public static function after_rollback( callable $callback ): void {

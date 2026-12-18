@@ -155,7 +155,7 @@ final class Acf {
 		}
 		$save = static function () use ( $r, $values, $reset, $request, $scope ) { return 'global' === $scope ? Plugin::store()->update( $r['id'], $values, (int) ( $request['version'] ?? 0 ) ) : Plugin::store()->local( $r['id'], $values, $reset, (int) ( $request['local_version'] ?? 0 ) ); };
 		if ( ! $publication ) { return $save(); }
-		return Database::transaction( static function () use ( $save, $scope, $request, $publication, $r ) {
+		return Database::record( (int) $r['id'], static function () use ( $save, $scope, $request, $publication, $r ) {
 			$saved = $save(); $version = 'local' === $scope ? (int) $saved['mapping']['local_version'] : (int) ( $request['local_version'] ?? 0 );
 			$result = Publication::publish( (int) $r['id'], $publication, $version );
 			$saved = 'global' === $scope ? Plugin::store()->get( $r['id'] ) : Plugin::store()->resolved( $r['id'] ); $saved['publication'] = $result; return $saved;

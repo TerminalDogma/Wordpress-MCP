@@ -97,6 +97,20 @@ $excluded['partners']['yahoo']['selection'] = 'exclude';
 $excluded['partners']['aol']['selection'] = 'exclude';
 $excluded['partners']['newsbreak']['selection'] = 'exclude';
 syndication_check( 200 === syndication_request( $excluded_id, $excluded )->get_status(), 'An Editor can opt a post out of a destination.' );
+$index = Editorial::selection_key( 'newsbreak' );
+global $wpdb;
+$fail_index = static function ( string $sql ) use ( $wpdb, $excluded_id, $index ): string {
+	return str_starts_with( $sql, "UPDATE `{$wpdb->postmeta}`") && str_contains( $sql, "`post_id` = $excluded_id" )
+		&& str_contains( $sql, "`meta_key` = '$index'" ) ? 'UPDATE syndication_missing_index_fixture SET meta_value=1' : $sql;
+};
+$errors = $wpdb->suppress_errors( true );
+add_filter( 'query', $fail_index );
+try { $failed = syndication_request( $excluded_id, $control ); }
+finally { remove_filter( 'query', $fail_index ); $wpdb->suppress_errors( $errors ); }
+syndication_check( 500 === $failed->get_status() && 'exclude' === Editorial::selection( $excluded_id, 'newsbreak' )
+	&& 'exclude' === get_post_meta( $excluded_id, $index, true ), 'A failed index update rolls back the editorial choice.' );
+syndication_check( 200 === syndication_request( $excluded_id, $control )->get_status() && 'include' === get_post_meta( $excluded_id, $index, true ), 'The same syndication save succeeds after the index recovers.' );
+syndication_request( $excluded_id, $excluded );
 $commerce = $control;
 $commerce['affiliate'] = true;
 syndication_check( 200 === syndication_request( $affiliate_id, $commerce )->get_status(), 'An Editor can flag an affiliate article.' );

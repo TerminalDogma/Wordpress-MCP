@@ -134,7 +134,7 @@ final class Plugin {
 		if ( ! self::claim_native( $id, (int) $m['local_version'] ) ) { return new \WP_Error( 'msc_conflict', 'Local record changed. Reload before saving.', array( 'status' => 409 ) ); }
 		return $prepared;
 	}
-	private static function claim_native( int $post, int $expected ): bool {
+	public static function claim_native( int $post, int $expected ): bool {
 		global $wpdb; $r = self::store()->by_post( $post );
 		if ( ! $r ) { return false; }
 		$changed = Database::check( $wpdb->query( $wpdb->prepare( 'UPDATE ' . Database::table( 'maps' ) . ' SET local_version=local_version+1 WHERE record_id=%d AND site_id=%d AND local_version=%d', $r['id'], get_current_blog_id(), $expected ) ) );
@@ -145,8 +145,9 @@ final class Plugin {
 		if ( Materializer::$writing || ! isset( Schema::all()[ $data['post_type'] ] ) || empty( $input['ID'] ) ) { return $data; }
 		$r = self::store()->by_post( (int) $input['ID'] ); if ( ! $r ) { return $data; }
 		$old = get_post( (int) $input['ID'] ); $schema = Schema::get( $r['type'] );
-		$expected = isset( $_POST['msc_expected_version'] ) ? (int) $_POST['msc_expected_version'] : (int) self::store()->mapping( (int) $r['id'] )['local_version'];
-		$conflict = ! isset( Materializer::$native_versions[ (int) $input['ID'] ] ) && ! self::claim_native( (int) $input['ID'], $expected );
+		$current = (int) self::store()->mapping( (int) $r['id'] )['local_version'];
+		$expected = (int) ( $_POST['msc_expected_version'] ?? $current );
+		$conflict = ! isset( Materializer::$native_versions[ (int) $input['ID'] ] ) && $expected !== $current;
 		foreach ( self::changing( $data, $old, $schema ) as $key ) {
 			if ( $conflict || ! current_user_can( 'msc_override_local' ) || false === ( $schema['fields'][ $key ]['override'] ?? true ) ) {
 				$data[ $schema['fields'][ $key ]['property'] ] = wp_slash( $old->{$schema['fields'][ $key ]['property']} );

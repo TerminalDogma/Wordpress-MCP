@@ -78,10 +78,20 @@ switch_to_blog( $target_site );
 try { $orphan = get_posts( array( 'post_type' => 'post', 'post_status' => 'draft', 'title' => $original_title, 'numberposts' => 1 ) ); }
 finally { restore_current_blog(); }
 crosspost_check( ! empty( $failed_delivery['error'] ) && ! $orphan, 'A delivery with missing origin metadata reports an error and removes its incomplete draft.' );
+$veto_cleanup = static fn( $delete, WP_Post $post ) => get_current_blog_id() === $target_site && $original_title === $post->post_title ? false : $delete;
+add_filter( 'add_post_metadata', $reject_origin, 10, 3 );
+add_filter( 'pre_delete_post', $veto_cleanup, 10, 2 );
+try { $vetoed = crosspost_request( $original, $target_site )->get_data()[0] ?? array(); }
+finally { remove_filter( 'pre_delete_post', $veto_cleanup, 10 ); remove_filter( 'add_post_metadata', $reject_origin, 10 ); }
+switch_to_blog( $target_site );
+try { $staged = get_posts( array( 'title' => $original_title, 'post_status' => 'auto-draft', 'fields' => 'ids' ) ); }
+finally { restore_current_blog(); }
+crosspost_check( ! empty( $vetoed['error'] ) && count( $staged ) === 1, 'Blocked cleanup keeps the incomplete delivery staged.' );
 $response = crosspost_request( $original, $target_site );
 $delivery = $response->get_data()[0] ?? array();
 crosspost_check( 200 === $response->get_status() && ! empty( $delivery['id'] ) && 'draft' === $delivery['status'], 'A permitted editor can send a draft. ' . ( $delivery['error'] ?? '' ) );
 $id = $delivery['id'];
+crosspost_check( $id === (int) $staged[0], 'The delivery retry reuses the staged post.' );
 switch_to_blog( $target_site );
 try {
 	$post = get_post( $id );
