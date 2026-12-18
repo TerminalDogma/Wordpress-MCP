@@ -75,6 +75,7 @@ final class Taxonomies {
 		} );
 	}
 	public static function sync( int $post, array $schema, array $values ): void {
+		global $wpdb;
 		self::register(); $groups = array();
 		foreach ( $schema['fields'] as $key => $field ) {
 			if ( ! empty( $field['taxonomy'] ) ) { $groups[ $field['taxonomy'] ] = array_merge( $groups[ $field['taxonomy'] ] ?? array(), (array) ( $values[ $key ] ?? array() ) ); }
@@ -89,6 +90,12 @@ final class Taxonomies {
 			$names = array_values( array_unique( array_filter( array_map( 'sanitize_text_field', $names ), 'strlen' ) ) );
 			$result = wp_set_object_terms( $post, $names, $taxonomy, false );
 			if ( is_wp_error( $result ) ) { throw new \RuntimeException( $result->get_error_message() ); }
+			$stored = $wpdb->get_col( $wpdb->prepare(
+				"SELECT r.term_taxonomy_id FROM {$wpdb->term_relationships} r JOIN {$wpdb->term_taxonomy} t ON t.term_taxonomy_id=r.term_taxonomy_id WHERE r.object_id=%d AND t.taxonomy=%s",
+				$post, $taxonomy
+			) );
+			Database::check( '' === $wpdb->last_error );
+			Database::check( ! array_diff( $result, $stored ) && ! array_diff( $stored, $result ) );
 		}
 	}
 }

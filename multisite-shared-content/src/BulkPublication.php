@@ -66,25 +66,25 @@ final class BulkPublication {
             global $wpdb;
             $job = self::job( $token ); $end = min( count( $job['items'] ), $job['index'] + 10 );
             $shared_type = isset( Schema::all()[ $job['type'] ] );
+            if ( $shared_type ) {
+                $records = array_column( array_slice( $job['items'], $job['index'], $end - $job['index'] ), 'record' );
+                Database::lock_records( array_filter( $records ) );
+            }
             while ( $job['index'] < $end ) {
                 $item = $job['items'][ $job['index'] ]; $title = 'Post ' . $item['id']; $detail = '';
-                Database::check( $wpdb->query( 'SAVEPOINT msc_bulk_item' ) );
                 try {
-                    // Shared publication takes its own record locks. Native posts need a row lock before the selection check.
-                    $p = $shared_type ? get_post( $item['id'] ) : Publication::lock_native( (int) $item['id'] );
-                    if ( ! $p || $p->post_type !== $job['type'] ) { throw new \RuntimeException( 'The post was deleted or its type changed.' ); }
-                    $r = self::authorize( $p, $job['scope'] ); $title = $p->post_title;
-                    if ( self::digest( $p, empty( $job['digest_version'] ) ) !== $item['digest'] || $r && ( (int) $r['id'] !== (int) $item['record'] || (int) $r['version'] !== $item['version'] ) ) { throw new \RuntimeException( 'Changed after selection; review and select it again.' ); }
-                    if ( $r ) {
-                        $publication = Publication::publish( (int) $r['id'], $job['scope'], $item['local_version'], $item['version'] );
-                        if ( $publication['skipped_sites'] ) {
-                            $names = array_map( static fn( int $site ): string => (string) ( get_blog_details( $site )->blogname ?? "Site $site" ), $publication['skipped_sites'] );
-                            $detail = 'Skipped ' . implode( ', ', $names ) . ' because the local copies are private, withdrawn, or removed.';
-                        }
-                    }
-                    else {
-                        Database::transaction( static function () use ( $p ): void {
-                            global $wpdb;
+                    Database::transaction( static function () use ( $job, $item, $wpdb, &$title, &$detail ): void {
+                        $p = Publication::lock_native( (int) $item['id'] );
+                        if ( ! $p || $p->post_type !== $job['type'] ) { throw new \RuntimeException( 'The post was deleted or its type changed.' ); }
+                        $r = self::authorize( $p, $job['scope'] ); $title = $p->post_title;
+                        if ( self::digest( $p, empty( $job['digest_version'] ) ) !== $item['digest'] || $r && ( (int) $r['id'] !== (int) $item['record'] || (int) $r['version'] !== $item['version'] ) ) { throw new \RuntimeException( 'Changed after selection; review and select it again.' ); }
+                        if ( $r ) {
+                            $publication = Publication::publish( (int) $r['id'], $job['scope'], $item['local_version'], $item['version'] );
+                            if ( $publication['skipped_sites'] ) {
+                                $names = array_map( static fn( int $site ): string => (string) ( get_blog_details( $site )->blogname ?? "Site $site" ), $publication['skipped_sites'] );
+                                $detail = 'Skipped ' . implode( ', ', $names ) . ' because the local copies are private, withdrawn, or removed.';
+                            }
+                        } else {
                             Materializer::invalidate_after_transaction( get_current_blog_id(), $p->ID, $p->post_type );
                             $changes = array( 'ID' => $p->ID, 'post_type' => $p->post_type, 'post_status' => 'publish' );
                             if ( 'future' === $p->post_status ) { $changes['post_date'] = current_time( 'mysql' ); $changes['post_date_gmt'] = current_time( 'mysql', true ); }
@@ -92,13 +92,12 @@ final class BulkPublication {
                             if ( is_wp_error( $result ) ) { throw new \RuntimeException( $result->get_error_message() ); }
                             $status = $wpdb->get_var( $wpdb->prepare( "SELECT post_status FROM {$wpdb->posts} WHERE ID=%d", $p->ID ) );
                             if ( ! $result || 'publish' !== $status ) { throw new \RuntimeException( 'WordPress did not publish this post.' ); }
-                        } );
-                    }
+                        }
+                    } );
                     $status = 'Published';
                 } catch ( DatabaseFailure $e ) { throw $e; }
                 catch ( \Throwable $e ) { $status = 'Skipped: ' . $e->getMessage(); }
-                // A deadlock can roll back the entire batch and discard this savepoint.
-                Database::check( $wpdb->query( 'RELEASE SAVEPOINT msc_bulk_item' ) );
+                Database::assert_transaction();
                 $job['results'][] = array( 'id' => $item['id'], 'title' => $title, 'status' => $status, 'detail' => $detail ); ++$job['index'];
             }
             self::checkpoint( $token, $job );

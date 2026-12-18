@@ -1,9 +1,13 @@
 <?php
 /** Requests traverse Apache and WordPress. No authorization is bypassed. */
-function http_msc( string $path, array $headers = array(), string $method = 'GET', ?array $data = null ): array {
+function http_msc( string $path, array $headers = array(), string $method = 'GET', ?array $data = null, bool $form = false ): array {
 	$ch = curl_init( rtrim( getenv( 'WORDPRESS_URL' ) ?: 'http://localhost:8080', '/' ) . $path );
 	curl_setopt_array( $ch, array( CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_CONNECT_TO => array( ( wp_parse_url( getenv( 'WORDPRESS_URL' ) ?: 'http://localhost:8080', PHP_URL_HOST ) ) . ':' . ( wp_parse_url( getenv( 'WORDPRESS_URL' ) ?: 'http://localhost:8080', PHP_URL_PORT ) ?: 80 ) . ':wordpress:80' ), CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3, CURLOPT_PROXY => '', CURLOPT_TIMEOUT => 20 ) );
-	if ( $data ) { $headers[] = 'Content-Type: application/json'; curl_setopt( $ch, CURLOPT_POSTFIELDS, wp_json_encode( $data ) ); }
+	if ( $data ) {
+		$headers[] = $form ? 'Content-Type: application/x-www-form-urlencoded' : 'Content-Type: application/json';
+		curl_setopt( $ch, CURLOPT_POSTFIELDS, $form ? http_build_query( $data ) : wp_json_encode( $data ) );
+	}
+	if ( $form ) { curl_setopt( $ch, CURLOPT_FOLLOWLOCATION, false ); }
 	curl_setopt( $ch, CURLOPT_CUSTOMREQUEST, $method ); curl_setopt( $ch, CURLOPT_HTTPHEADER, $headers );
 	if ( 'HEAD' === $method ) { curl_setopt( $ch, CURLOPT_NOBODY, true ); }
 	$raw = curl_exec( $ch );
@@ -214,6 +218,20 @@ try {
 	[$code,,$body] = http_msc( '/wp-admin/network/admin.php?page=msc-network', array( $cookie_header ) );
 	if ( 200 !== $code || ! str_contains( $body, 'Set content types by site ID' ) || ! str_contains( $body, 'Advanced type and field schemas' ) ) { throw new RuntimeException( 'Network settings page failed: ' . $code ); }
 	WP_CLI::log( 'PASS: HTTP network participation, schema, and queue settings render' );
+	$classic = \MSC\Plugin::store()->mapping( (int) $r['id'] );
+	$classic_id = (int) $classic['post_id'];
+	$form = array( 'action' => 'editpost', '_wpnonce' => wp_create_nonce( 'update-post_' . $classic_id ), 'post_ID' => $classic_id,
+		'post_type' => 'msc_show', 'post_status' => 'draft', 'post_title' => 'Classic HTTP edit', 'save' => 'Save Draft',
+		'msc_expected_version' => (int) $classic['local_version'] );
+	[$code, $headers] = http_msc( '/site-a/wp-admin/post.php', array( $cookie_header ), 'POST', $form, true );
+	if ( 302 !== $code || ! str_contains( $headers, 'message=10' ) || 'Classic HTTP edit' !== msc_get_field( $r['id'], 'title' ) ) {
+		throw new RuntimeException( 'The classic WordPress form did not commit the edit and redirect with the native success message.' );
+	}
+	[$code, $headers] = http_msc( '/site-a/wp-admin/post.php', array( $cookie_header ), 'POST', array( 'post_title' => 'Stale classic HTTP edit' ) + $form, true );
+	if ( 302 !== $code || str_contains( $headers, 'message=' ) || 'Classic HTTP edit' !== msc_get_field( $r['id'], 'title' ) ) {
+		throw new RuntimeException( 'A stale classic WordPress form committed or reported success.' );
+	}
+	WP_CLI::log( 'PASS: A real classic WordPress form commits once and rejects stale retries.' );
 	// Two actual Apache workers compete for the same native revision token.
 	$m = \MSC\Plugin::store()->mapping( (int) $r['id'] );
 	$bodies = array( array( 'title' => 'Concurrent editor A', 'msc_expected_version' => (int) $m['local_version'] ), array( 'title' => 'Concurrent editor B', 'msc_expected_version' => (int) $m['local_version'] ) );
@@ -363,5 +381,5 @@ try {
 	}
 	WP_CLI::log( 'PASS: Bulk publication returns only new result rows when requested and still supports the full history' );
 	WP_Session_Tokens::get_instance( 1 )->destroy( $token ); unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
-	WP_CLI::success( '25 HTTP smoke checks passed.' );
+	WP_CLI::success( '26 HTTP smoke checks passed.' );
 } finally { restore_current_blog(); }

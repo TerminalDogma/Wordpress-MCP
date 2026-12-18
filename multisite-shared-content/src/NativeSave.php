@@ -58,9 +58,11 @@ final class NativeSave {
 		$entry = isset( self::$pending[ $site ][ $post ] ) ? $post : 0;
 		$pending = self::$pending[ $site ][ $entry ] ?? null;
 		if ( ! $pending || ! in_array( $key, $pending['meta_input'], true ) ) { return $result; }
-		global $wpdb;
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->posts} WHERE ID=%d", $post ) );
-		if ( ! $row || ! self::matches( new \WP_Post( $row ), $pending['fields'] ) ) { return $result; }
+		if ( ! $entry ) {
+			global $wpdb;
+			$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->posts} WHERE ID=%d", $post ) );
+			if ( ! $row || ! self::matches( new \WP_Post( $row ), $pending['fields'] ) ) { return $result; }
+		}
 		self::$pending[ $site ][ $entry ]['metadata'][] = array( $operation, $key, wp_slash( $value ), $extra );
 		return true;
 	}
@@ -119,43 +121,42 @@ final class NativeSave {
 			$store = Plugin::store();
 			$record = $store->by_post( $id );
 			$save = static function () use ( $store, $record, $post, $id, $pending, $before, $site, $wpdb, &$events ): bool {
-				return Database::transaction( static function () use ( $store, $record, $post, $id, $pending, $before, $site, $wpdb, &$events ): bool {
-					$mapping = $record ? $store->mapping( (int) $record['id'], $site, true ) : null;
-					$current = Publication::lock_native( $id );
-					Materializer::invalidate_after_transaction( $site, $id, $post->post_type );
-					// A different writer already replaced Core's row. Its saved values take precedence.
-					if ( ! $current || ! self::matches( $current, $pending['fields'] ) ) { return false; }
-					if ( $mapping && isset( $pending['version'] ) && (int) $mapping['local_version'] !== $pending['version'] ) {
-						Plugin::materializer()->sync( (int) $record['id'], $site );
-						return false;
-					}
-					try {
-						Database::transaction( static function () use ( $mapping, $pending, $post, $id, $before, $wpdb, &$events ): void {
-							if ( $mapping && ! Plugin::claim_native( $id, (int) $mapping['local_version'] ) ) {
-								throw new DatabaseFailure( 'The post changed while it was being saved.' );
+				$mapping = $record ? $store->mapping( (int) $record['id'], $site, true ) : null;
+				$current = Publication::lock_native( $id );
+				Materializer::invalidate_after_transaction( $site, $id, $post->post_type );
+				// A different writer already replaced Core's row. Its saved values take precedence.
+				if ( ! $current || ! self::matches( $current, $pending['fields'] ) ) { return false; }
+				if ( $mapping && isset( $pending['version'] ) && (int) $mapping['local_version'] !== $pending['version'] ) {
+					Plugin::materializer()->sync( (int) $record['id'], $site );
+					return false;
+				}
+				try {
+					Database::transaction( static function () use ( $mapping, $pending, $post, $id, $before, $wpdb, &$events ): void {
+						if ( $mapping && ! Plugin::claim_native( $id, (int) $mapping['local_version'] ) ) {
+							throw new DatabaseFailure( 'The post changed while it was being saved.' );
+						}
+						$deletions = array();
+						PublicationHooks::capture( static function () use ( $pending, $post, $id, $before, $wpdb ): void {
+							foreach ( $pending['metadata'] as list( $operation, $key, $value, $extra ) ) {
+								$write = $operation . '_metadata';
+								$write( 'post', $id, $key, $value, $extra );
+								Database::check( '' === $wpdb->last_error );
 							}
-							$deletions = array();
-							PublicationHooks::capture( static function () use ( $pending, $post, $id, $before, $wpdb ): void {
-								foreach ( $pending['metadata'] as list( $operation, $key, $value, $extra ) ) {
-									$write = $operation . '_metadata';
-									$write( 'post', $id, $key, $value, $extra );
-									Database::check( '' === $wpdb->last_error );
-								}
-								Materializer::capture( $id, $post, null !== $before, $before );
-							}, static function ( array $args ) use ( $id, &$deletions ): bool {
-								return PublicationHooks::post_metadata_action( $args, $id, $deletions );
-							}, $events );
-						} );
-						return true;
-					} catch ( \Throwable $error ) {
-						// The row lock spans the rollback and restoration, so a newer save cannot be overwritten.
-						$restore = $before ? array_intersect_key( get_object_vars( $before ), $pending['fields'] ) : array( 'post_status' => 'draft' );
-						Database::check( $wpdb->update( $wpdb->posts, $restore, array( 'ID' => $id ) ) );
-						return false;
-					}
-				} );
+							Materializer::capture( $id, $post, null !== $before, $before );
+						}, static function ( array $args ) use ( $id, &$deletions ): bool {
+							return PublicationHooks::post_metadata_action( $args, $id, $deletions );
+						}, $events );
+					} );
+					return true;
+				} catch ( \Throwable $error ) {
+					// The row lock spans the rollback and restoration, so a newer save cannot be overwritten.
+					Database::assert_transaction();
+					$restore = $before ? array_intersect_key( get_object_vars( $before ), $pending['fields'] ) : array( 'post_status' => 'draft' );
+					Database::check( $wpdb->update( $wpdb->posts, $restore, array( 'ID' => $id ) ) );
+					return false;
+				}
 			};
-			$accepted = $record ? Database::lock( "record:{$record['id']}:$site", $save ) : $save();
+			$accepted = $record ? Database::record( (int) $record['id'], $save ) : Database::transaction( $save );
 		} catch ( \Throwable $error ) {
 			// If a writer is holding the record, let synchronization reconcile from the accepted record.
 			if ( ! empty( $record ) ) { Queue::sync( (int) $record['id'], $site ); }
@@ -178,7 +179,7 @@ final class NativeSave {
 			$previous = self::$replaying;
 			self::$replaying = $post;
 			try {
-				if ( $future ) { Publication::notify_future( $hook, $args, $post->ID ); }
+				if ( $future || 'transition_post_status' === $hook ) { Publication::notify_transition( $hook, $args, $post->ID ); }
 				else { do_action( $hook, ...$args ); }
 			} finally { self::$replaying = $previous; }
 		} );

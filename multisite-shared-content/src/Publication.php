@@ -8,6 +8,7 @@ final class Publication {
     /** Keep public reads in step with editorial decisions while WordPress posts catch up. */
     public static function boot(): void {
         add_filter( 'rest_dispatch_request', array( self::class, 'rest_save' ), 10, 4 );
+        add_action( 'admin_action_editpost', array( self::class, 'handle_classic_save' ), PHP_INT_MAX );
         NativeSave::boot();
         add_action( 'template_redirect', static function () {
             if ( ! is_singular() ) { return; }
@@ -128,7 +129,7 @@ final class Publication {
         Database::check( '' === $wpdb->last_error );
         if ( ! $row ) { return null; }
         $row = sanitize_post( $row, 'raw' );
-        wp_cache_set( $post_id, $row, 'posts' );
+        wp_cache_delete( $post_id, 'posts' );
         return new \WP_Post( $row );
     }
 
@@ -157,32 +158,15 @@ final class Publication {
         $post = (int) ( $path[2] ?? 0 );
         $scheduling = 'future' === $request['status'] || ( null === $request['status'] && $post && 'future' === get_post_status( $post ) );
 
-        $site = get_current_blog_id();
-        $previous = self::$native_write;
-        self::$native_write = array( 'type' => $type, 'post' => $post, 'site' => $site );
         $response = null;
-        $events = array();
         try {
-            $save = static function () use ( $callback, $request, $type, $post, $scheduling, &$response, &$events ) {
-                return Database::transaction( static function () use ( $callback, $request, $type, $post, $scheduling, &$response, &$events ) {
-                    if ( $post ) { Materializer::invalidate_after_transaction( get_current_blog_id(), $post, $type ); }
-                    $suspended = wp_suspend_cache_addition();
-                    wp_suspend_cache_addition( true );
-                    try {
-                        return self::defer_native_hooks( static function () use ( $callback, $request, &$response ) {
-                            $response = $callback( $request );
-                            if ( is_wp_error( $response ) || ( $response instanceof \WP_REST_Response && $response->get_status() >= 400 ) ) {
-                                throw new \RuntimeException( 'WordPress rejected the edit.' );
-                            }
-                            return $response;
-                        }, $type, $post, '', true, $scheduling, $events );
-                    } finally { wp_suspend_cache_addition( $suspended ); }
-                } );
-            };
-            $record = $post ? Plugin::store()->by_post( $post ) : null;
-            $response = $record ? Database::lock( "record:{$record['id']}:$site", $save ) : $save();
-            $saved_id = self::$native_write['post'];
-            self::dispatch_editor_events( $site, $type, $saved_id, $events );
+            [ $response, $saved_id ] = self::save_editor( static function () use ( $callback, $request, &$response ) {
+                $response = $callback( $request );
+                if ( is_wp_error( $response ) || ( $response instanceof \WP_REST_Response && $response->get_status() >= 400 ) ) {
+                    throw new \RuntimeException( 'WordPress rejected the edit.' );
+                }
+                return $response;
+            }, $type, $post, $scheduling );
             $saved = $saved_id ? get_post( $saved_id ) : null;
             if ( $saved && $response instanceof \WP_REST_Response ) {
                 // Core prepared its first response before the commit callbacks ran.
@@ -197,10 +181,72 @@ final class Publication {
             return $scheduling
                 ? new \WP_Error( 'msc_schedule_failed', 'WordPress could not save this schedule. Reload the post and try again.', array( 'status' => 503 ) )
                 : new \WP_Error( 'msc_save_failed', 'WordPress could not save this edit. You can try saving again.', array( 'status' => 503 ) );
+        }
+    }
+
+    /** Run the core editor from before its first database write. */
+    private static function save_editor( callable $write, string $type, int $post, bool $scheduling = false, ?int $expected = null ): array {
+        $site = get_current_blog_id();
+        $record = $post ? Plugin::store()->by_post( $post ) : null;
+        $previous = self::$native_write;
+        self::$native_write = array( 'type' => $type, 'post' => $post, 'site' => $site, 'captured' => false );
+        $events = array();
+        $save = static function () use ( $write, $type, $post, $site, $record, $scheduling, $expected, &$events ) {
+            if ( $expected !== null && $record && ! Plugin::claim_native( $post, $expected ) ) {
+                throw new \RuntimeException( 'Conflict: local post changed. Reload before saving.' );
+            }
+            $suspended = wp_suspend_cache_addition();
+            wp_suspend_cache_addition( true );
+            try {
+                if ( $post ) {
+                    Materializer::invalidate_after_transaction( $site, $post, $type );
+                    if ( ! self::lock_native( $post ) ) { throw new \RuntimeException( 'This post is no longer available.' ); }
+                }
+                $result = self::defer_native_hooks( $write, $type, $post, '', true, $scheduling, $events );
+                if ( ! self::$native_write['captured'] ) { throw new \RuntimeException( 'WordPress rejected the edit.' ); }
+                return $result;
+            } finally { wp_suspend_cache_addition( $suspended ); }
+        };
+        try {
+            $result = $record ? Database::record( (int) $record['id'], $save ) : Database::transaction( $save );
+            $saved = self::$native_write['post'];
         } finally {
             unset( Materializer::$native_versions[ self::$native_write['post'] ] );
             self::$native_write = $previous;
         }
+        self::dispatch_editor_events( $site, $type, $saved, $events );
+        return array( $result, $saved );
+    }
+
+    public static function save_classic( \WP_Post $post, array $input ): int {
+        if ( (int) ( $input['post_ID'] ?? 0 ) !== $post->ID || ! current_user_can( 'edit_post', $post->ID ) ) {
+            throw new AccessDenied( 'You do not have permission to edit this post.' );
+        }
+        $expected = isset( $input['msc_expected_version'] ) ? (int) $input['msc_expected_version'] : null;
+        [ , $saved ] = self::save_editor( static fn() => edit_post( $input ), $post->post_type, $post->ID, 'future' === ( $input['post_status'] ?? '' ), $expected );
+        return $saved;
+    }
+
+    public static function handle_classic_save(): void {
+        global $pagenow;
+        $id = (int) ( $_POST['post_ID'] ?? 0 );
+        if ( 'post.php' !== $pagenow || ! $id || isset( $_POST['deletepost'] ) || 'dopreview' === ( $_POST['wp-preview'] ?? '' )
+            || ( isset( $_GET['post'] ) && $id !== (int) $_GET['post'] ) ) { return; }
+        $post = get_post( $id );
+        if ( ! $post || ! Schema::enabled( $post->post_type ) || ( $_POST['post_type'] ?? $post->post_type ) !== $post->post_type ) { return; }
+        check_admin_referer( 'update-post_' . $id );
+        if ( ! current_user_can( 'edit_post', $id ) ) { return; }
+        try { $id = self::save_classic( $post, $_POST ); }
+        catch ( \Throwable $error ) {
+            Admin::notice( 'WordPress could not save this edit. Reload the post and try again.', 'error' );
+            wp_safe_redirect( get_edit_post_link( $id, 'raw' ) );
+            exit;
+        }
+        if ( ( $_COOKIE['wp-saving-post'] ?? '' ) === $id . '-check' ) {
+            setcookie( 'wp-saving-post', $id . '-saved', time() + DAY_IN_SECONDS, ADMIN_COOKIE_PATH, COOKIE_DOMAIN, is_ssl() );
+        }
+        redirect_post( $id );
+        exit;
     }
 
     private static function defer_native_hooks( callable $write, string $type, int $post_id, string $uuid = '', bool $native_request = false, bool $scheduling = false, ?array &$native_events = null ) {
@@ -229,14 +275,16 @@ final class Publication {
                 return true;
             }
             if ( ! $post_id ) { return false; }
-            if ( $native_request && PublicationHooks::post_metadata_action( $args, $post_id, $deletions ) ) { return true; }
+            if ( PublicationHooks::post_data_action( $args, $post_id, $deletions ) ) { return true; }
             if ( ! isset( $hooks[ $hook ] ) ) { return false; }
             $subject = $args[1] ?? null;
             if ( $post_id !== ( $subject instanceof \WP_Post ? $subject->ID : $subject ) ) { return false; }
-            if ( $native_request && 'wp_after_insert_post' === $hook ) {
-                // Update the shared record before core prepares the REST response. Other observers wait for commit.
-                Materializer::capture( ...array_slice( $args, 1 ) );
-                NativeSave::remember_committed( $subject instanceof \WP_Post ? $subject : $args[2] );
+            if ( 'wp_after_insert_post' === $hook ) {
+                if ( $native_request ) {
+                    Materializer::capture( ...array_slice( $args, 1 ) );
+                    self::$native_write['captured'] = true;
+                }
+                NativeSave::remember_committed( $args[2] );
             }
             return true;
         };
@@ -244,15 +292,7 @@ final class Publication {
         $result = PublicationHooks::capture( $write, $matches, $events );
         if ( ! $already_captured && ! is_wp_error( $result ) && $result ) {
             if ( $native_request ) { $native_events = $events; }
-            else {
-                foreach ( $events as list( $hook, $args ) ) {
-                    $future = "future_$type" === $hook || ( 'transition_post_status' === $hook && 'future' === $args[0] );
-                    Materializer::after_commit( $site, static function () use ( $hook, $args, $future, $post_id ): void {
-                        if ( $future ) { self::notify_future( $hook, $args, $post_id ); }
-                        else { do_action( $hook, ...$args ); }
-                    } );
-                }
-            }
+            else { self::dispatch_editor_events( $site, $type, $post_id, $events ); }
         }
         return $result;
     }
@@ -268,8 +308,8 @@ final class Publication {
             try {
                 foreach ( $events as list( $hook, $args ) ) {
                     try {
-                        $future = "future_$type" === $hook || ( 'transition_post_status' === $hook && 'future' === $args[0] );
-                        if ( $future ) { self::notify_future( $hook, $args, $post ); }
+                        $transition = ( 'transition_post_status' === $hook || "future_$type" === $hook ) && isset( Schema::all()[ $type ] );
+                        if ( $transition ) { self::notify_transition( $hook, $args, $post ); }
                         else { do_action( $hook, ...$args ); }
                     } catch ( \Throwable $error ) { error_log( 'Shared Content: a callback failed after saving post ' . $post ); }
                 }
@@ -280,11 +320,22 @@ final class Publication {
         } );
     }
 
-    /** WordPress's transition callbacks can reuse the cron event already verified by the save. */
-    public static function notify_future( string $hook, array $args, int $post ): void {
+    /** Core's replayed transition must leave the schedule owned by the committed save. */
+    public static function notify_transition( string $hook, array $args, int $post ): void {
         Database::after_commit( static function () use ( $hook, $args, $post ): void {
-            $clear = static fn( $result, string $name, array $arguments ) => 'publish_future_post' === $name && array( $post ) === $arguments ? 0 : $result;
-            $schedule = static fn( $result, $event ) => 'publish_future_post' === $event->hook && array( $post ) === $event->args ? true : $result;
+            $called_by = static function ( string $function, array $callers ): bool {
+                $stack = debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 10 );
+                foreach ( $stack as $index => $frame ) {
+                    if ( $function === $frame['function'] ) {
+                        return in_array( $stack[ $index + 1 ]['function'] ?? '', $callers, true );
+                    }
+                }
+                return false;
+            };
+            $clear = static fn( $result, string $name, array $arguments ) => 'publish_future_post' === $name && array( $post ) === $arguments
+                && $called_by( 'wp_clear_scheduled_hook', array( '_transition_post_status', '_future_post_hook' ) ) ? 0 : $result;
+            $schedule = static fn( $result, $event ) => 'publish_future_post' === $event->hook && array( $post ) === $event->args
+                && $called_by( 'wp_schedule_single_event', array( '_future_post_hook' ) ) ? true : $result;
             $priority = PHP_INT_MAX - 1;
             add_filter( 'pre_clear_scheduled_hook', $clear, $priority, 3 );
             add_filter( 'pre_schedule_event', $schedule, $priority, 2 );
@@ -304,8 +355,11 @@ final class Publication {
         if ( 'active' !== $record['state'] ) { throw new \InvalidArgumentException( 'Restore the shared record before publishing it.' ); }
     }
     public static function publish( int $id, string $scope, int $local_version, ?int $global_version = null ): array {
-        $store = Plugin::store(); $r = $store->get( $id ); if ( ! $r ) { throw new \InvalidArgumentException( 'Record not found.' ); } self::require( $scope, $r );
-        return Database::transaction( static function () use ( $store, $r, $id, $scope, $local_version, $global_version ) {
+        return Database::record( $id, static function () use ( $id, $scope, $local_version, $global_version ) {
+            $store = Plugin::store();
+            $r = $store->get( $id );
+            if ( ! $r ) { throw new \InvalidArgumentException( 'Record not found.' ); }
+            self::require( $scope, $r );
             if ( null !== $global_version ) {
                 global $wpdb;
                 $actual = $wpdb->get_var( $wpdb->prepare( 'SELECT version FROM ' . Database::table( 'records' ) . ' WHERE id=%d FOR UPDATE', $id ) );
@@ -332,27 +386,25 @@ final class Publication {
             if ( ! $targets ) { throw new \InvalidArgumentException( 'No participating sites can publish this record. Check content types, platform rules and local removals.' ); }
             $published = array();
             foreach ( $targets as $site_id ) {
-                $applied = Database::lock( "record:$id:$site_id", static function () use ( $store, $id, $site_id, $current, $local_version, $bulk_global ): bool {
-                    $m = $store->mapping( $id, $site_id, true );
-                    if ( $site_id === $current && (int) ( $m['local_version'] ?? 0 ) !== $local_version ) {
-                        throw new \RuntimeException( 'Conflict: local publication changed. Reload before publishing.' );
+                $m = $store->mapping( $id, $site_id, true );
+                if ( ! empty( $m['suppressed'] ) || ( $bulk_global && in_array( $m['status'] ?? '', array( 'private', 'unpublished' ), true ) ) ) {
+                    $skipped[] = $site_id;
+                    continue;
+                }
+                switch_to_blog( $site_id );
+                try {
+                    // A direct Core write can save privacy before its shared mapping has caught up.
+                    if ( $bulk_global && ! empty( $m['post_id'] ) && 'private' === ( self::lock_native( (int) $m['post_id'] )->post_status ?? '' ) ) {
+                        $skipped[] = $site_id;
+                        continue;
                     }
-                    if ( ! empty( $m['suppressed'] ) || ( $bulk_global && in_array( $m['status'] ?? '', array( 'private', 'unpublished' ), true ) ) ) { return false; }
-                    // Core can have saved a private post just before its shared mapping catches up.
-                    if ( $bulk_global && ! empty( $m['post_id'] ) ) {
-                        switch_to_blog( $site_id );
-                        try { $native = self::lock_native( (int) $m['post_id'] ); }
-                        finally { restore_current_blog(); }
-                        if ( 'private' === ( $native->post_status ?? '' ) ) { return false; }
+                    if ( ! $m || empty( $m['post_id'] ) ) {
+                        Plugin::materializer()->sync( $id, $site_id );
+                        $m = $store->mapping( $id, $site_id, true );
                     }
-                    Plugin::materializer()->sync( $id, $site_id );
-                    switch_to_blog( $site_id );
-                    try { $m = $store->mapping( $id, $site_id, true ); $store->local( $id, array(), array(), (int) $m['local_version'], 'publish' ); }
-                    finally { restore_current_blog(); }
-                    return true;
-                } );
-                if ( $applied ) { $published[] = $site_id; }
-                else { $skipped[] = $site_id; }
+                    $store->local( $id, array(), array(), (int) $m['local_version'], 'publish' );
+                    $published[] = $site_id;
+                } finally { restore_current_blog(); }
             }
             if ( ! $published ) { throw new \InvalidArgumentException( 'No eligible sites accepted publication.' ); }
             return array( 'scope' => $scope, 'sites' => $published, 'skipped_sites' => $skipped );

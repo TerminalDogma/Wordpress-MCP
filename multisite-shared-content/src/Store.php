@@ -51,8 +51,12 @@ final class Store {
 				$clean['additional_metadata'] = $metadata;
 			}
 		}
-		return Database::transaction( function () use ( $r, $clean, $version, $state, $replace ) {
+		return Database::record( (int) $r['id'], function () use ( $r, $clean, $version, $state, $replace ) {
 			global $wpdb;
+			$current = $this->get( (int) $r['id'] );
+			if ( ! $current || (int) $current['version'] !== (int) $r['version'] ) {
+				throw new \RuntimeException( 'Conflict: global record changed. Reload before saving.' );
+			}
 			$r['data'] = $replace ? $clean : array_replace( $r['data'], $clean );
 			$result = Database::check( $wpdb->query( $wpdb->prepare( 'UPDATE ' . Database::table( 'records' ) . ' SET data=%s, state=%s, version=version+1, updated_at=%s WHERE id=%d AND version=%d', wp_json_encode( $r['data'] ), $state ?? $r['state'], current_time( 'mysql', true ), $r['id'], $version ) ) );
 			if ( 1 !== $result ) { throw new \RuntimeException( 'Conflict: global record changed. Reload before saving.' ); }
@@ -153,26 +157,24 @@ final class Store {
 			foreach ( $reset as $key ) { Database::check( $wpdb->delete( Database::table( 'overrides' ), array( 'record_id' => $r['id'], 'site_id' => $site, 'field' => $key ) ) ); }
 			Queue::sync( (int) $r['id'], $site );
 		};
-		Database::lock( "record:$id:$site", function () use ( $id, $site, $status, $save, $publication ) {
-			Database::transaction( function () use ( $id, $site, $status, $save, $publication ) {
-				global $wpdb;
-				if ( 'future' === $status ) {
-					$before = $this->mapping( $id, $site );
-					if ( empty( $before['post_id'] ) || ! Materializer::has_future_date( get_post( (int) $before['post_id'] ) ) ) {
-						throw new \InvalidArgumentException( 'Set a future publication date in the WordPress editor before scheduling.' );
-					}
+		Database::record( $id, function () use ( $id, $site, $status, $save, $publication ) {
+			global $wpdb;
+			if ( 'future' === $status ) {
+				$before = $this->mapping( $id, $site );
+				if ( empty( $before['post_id'] ) || ! Materializer::has_future_date( Publication::lock_native( (int) $before['post_id'] ) ) ) {
+					throw new \InvalidArgumentException( 'Set a future publication date in the WordPress editor before scheduling.' );
 				}
-				$save();
-				Plugin::materializer()->sync( $id, $site );
-				if ( $publication ) {
-					$after = $this->mapping( $id, $site );
-					// Do not cache an uncommitted publication inside a larger global save.
-					$native = empty( $after['post_id'] ) ? null : $wpdb->get_var( $wpdb->prepare( "SELECT post_status FROM {$wpdb->posts} WHERE ID=%d", $after['post_id'] ) );
-					if ( $status !== ( $after['status'] ?? '' ) || $status !== $native ) {
-						throw new \RuntimeException( 'WordPress did not apply the requested publication status.' );
-					}
+			}
+			$save();
+			Plugin::materializer()->sync( $id, $site );
+			if ( $publication ) {
+				$after = $this->mapping( $id, $site );
+				// Do not cache an uncommitted publication inside a larger global save.
+				$native = empty( $after['post_id'] ) ? null : $wpdb->get_var( $wpdb->prepare( "SELECT post_status FROM {$wpdb->posts} WHERE ID=%d", $after['post_id'] ) );
+				if ( $status !== ( $after['status'] ?? '' ) || $status !== $native ) {
+					throw new \RuntimeException( 'WordPress did not apply the requested publication status.' );
 				}
-			} );
+			}
 		} );
 		return $this->resolved( $id );
 	}
@@ -187,12 +189,8 @@ final class Store {
 		}
 	}
 	public function reindex_global( int $id ): void {
-		Database::transaction( function () use ( $id ) {
-			global $wpdb;
-			$table = Database::table( 'records' );
-			$found = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $table WHERE id=%d FOR UPDATE", $id ) );
-			Database::check( '' === $wpdb->last_error );
-			$record = $found ? $this->get( $id ) : null;
+		Database::record( $id, function () use ( $id ) {
+			$record = $this->get( $id );
 			if ( $record ) { $this->index( $record, 0, $record['data'] ); }
 		} );
 	}
