@@ -29,6 +29,23 @@ foreach ( array(
     $check( msc_needs_webkit_admin_compat( $agent ) === $affected, "Admin navigation settings for $agent" );
 }
 
+// Fresh 7.2 networks and upgraded networks can use different main-site themes.
+if ( is_multisite() && is_main_site() && 'local' === wp_get_environment_type() ) {
+    foreach ( array( 'ipsum', 'twentytwentyfive' ) as $theme ) {
+        $stylesheet = static fn() => $theme;
+        add_filter( 'stylesheet', $stylesheet );
+        try {
+            $nav = do_blocks( '<!-- wp:navigation {"overlayMenu":"never"} --><!-- wp:page-list /--><!-- /wp:navigation -->' );
+        } finally {
+            remove_filter( 'stylesheet', $stylesheet );
+        }
+        $check(
+            preg_match( '/<ul\b[^>]*>\s*<li\b[^>]*>\s*<ul\b/i', $nav ) && ! preg_match( '/<ul\b[^>]*>\s*<ul\b/i', $nav ),
+            "$theme wraps the navigation Page List in a list item"
+        );
+    }
+}
+
 // MySQL named locks are shared by every database on the same server.
 global $wpdb;
 $resource = 'audit-' . wp_generate_uuid4();
