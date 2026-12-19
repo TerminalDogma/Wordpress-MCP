@@ -8,8 +8,17 @@ $fresh = OpenSources::wikipedia_paragraphs( $text );
 paragraph_check( 3 === substr_count( $fresh, '<p>' ) && ! str_contains( $fresh, '<br' ), 'Wikipedia single-newline paragraphs become separate paragraph elements' );
 paragraph_check( $fresh === OpenSources::wikipedia_paragraphs( str_replace( "\n", "\r\n\r\n", $text ) ), 'Single/blank Windows and Unix paragraph separators produce the same markup' );
 $legacy = wpautop( esc_html( $text ) ); $record = Plugin::store()->create( 'msc_person', array( 'title' => 'Biography paragraph spacing ' . substr( wp_generate_uuid4(), 0, 8 ), 'content' => $legacy, 'additional_metadata' => array( 'open_import' => array( 'fields' => array( 'content' => array( 'hash' => OpenImport::hash( $legacy ), 'source' => OpenSources::source( 'wikipedia', 'https://en.wikipedia.org/wiki/Alfred_Hitchcock' ) ) ) ) ) ) );
+$stored = $record['data']['content'];
+$fingerprint = $record['data']['additional_metadata']['open_import']['fields']['content']['hash'];
+paragraph_check( wp_kses_post( $legacy ) === $stored && OpenImport::hash( $stored ) === $fingerprint, 'Import attribution matches the sanitized text stored by WordPress' );
 $html = msc_screen_overview( $record ); paragraph_check( 3 === substr_count( $html, '<p>' ) && ! str_contains( $html, '<br' ), 'Previously imported biographies gain real paragraphs without reimporting' );
-paragraph_check( Plugin::store()->get( $record['id'] )['data']['content'] === $legacy, 'Display repair preserves stored content and source hashes' );
+paragraph_check( Plugin::store()->get( $record['id'] )['data'] === $record['data'], 'Display repair preserves stored content and source hashes' );
+$manual = \MSC\Schema::values( 'msc_person', array(
+    'content' => str_replace( 'Alfred Hitchcock', 'New description', $legacy ),
+    'additional_metadata' => $record['data']['additional_metadata'],
+) );
+paragraph_check( $fingerprint === $manual['additional_metadata']['open_import']['fields']['content']['hash']
+    && OpenImport::hash( $manual['content'] ) !== $fingerprint, 'Manual edits never inherit an updated source fingerprint' );
 $edited = $record; $edited['data']['content'] = str_replace( 'Alfred Hitchcock', 'Edited biography', $legacy ); paragraph_check( str_contains( msc_screen_overview( $edited ), 'catalog-paragraph-break' ), 'Edited overviews retain visible breaks without matching import metadata' );
 paragraph_check( ! str_contains( OpenSources::wikipedia_paragraphs( "<script>alert(1)</script>\nSecond paragraph." ), '<script>' ), 'Source paragraph conversion still escapes plaintext markup' );
 $cases = array(

@@ -1,3 +1,26 @@
+# Shared Content and Screening Room 2.12.1 verification
+
+This local patch is based on the seven-site audit branch at `00a30c9`. The GitHub main branch still pointed to `046002d` during the audit. The original network stays on WordPress 7.1.5. The latest release reported by WordPress.org was 7.2. A separate copy of the seven-site network upgraded all seven database schemas from 61833 to 64486. Its 3,538 core files matched the official checksums.
+
+## Findings and corrections
+
+- WordPress 7.2 normalized rich text during import. Rewriting line breaks and apostrophes left the source fingerprint out of sync with the saved biography, which broke paragraph formatting. Fingerprints now follow sanitized rich text only when the incoming value matches its source. Tests cover manual edits, display without mutation and compatibility with 7.1.5.
+- Independent installations on one MariaDB server blocked each other when their table prefixes and network IDs matched. Locks now include the database name. A two-connection test confirmed overlap between independent installations and mutual exclusion within one installation.
+- Heavy imports held the worker lock long enough to cause two WP-Cron HTTP 500 responses. Cron and background polls now yield when another worker owns the queue. The repeat HTTP test returned 200 and consumed its scheduled event. An independent callback ran, and polling resumed after release.
+- ComingSoon and SuperHeroHype franchise cards now use a single keyboard stop with a clickable poster and visible title. DogTime article links have a visible underline. The repeated browser checks covered clickable targets, including placeholders, and the inline link style.
+
+## Coverage
+
+- On 7.1.5 the expanded crawl visited 1,061 local URLs. It found 1,060 successful responses and one redirect, with no broken destinations. A sample of 81 article, page, catalog and archive views passed the repeated 390-pixel automated accessibility checks. Each was also checked for horizontal overflow at 320, 390 and 1440 pixels.
+- On 7.2 all 447 baseline URLs, seven dashboards, Network Admin, seven cache checks and five WordPress.org probes passed. Chromium checked mobile and desktop layouts. Firefox and Linux WebKitGTK checked public pages and admin navigation.
+- The disposable test suite covered 175 integration assertions, 205-record synchronization, concurrent edits and cron writes, ACF publication, import fixtures, game policies, archive filters, comics, timelines, recovery and takeover scheduling. Failed cases were rerun individually after correction. The full sequence was not repeated from scratch.
+- Chromium exercised ACF field saves and resets, native editing, media selection, publication controls, schema editing and affiliate lists. The presentation test passed after regenerating fixtures with the correct site profiles. The affiliate image test used local fixture DNS and a mocked photo response. Live commerce and media providers were not tested.
+- Yoast 29.1 passed 22 schema assertions and its browser workflow. Cloud DNS prevented native remote installation despite working HTTPS connectivity. The test used a downloaded ZIP whose 2,014 files matched WordPress.org SHA-256 checksums. The new CI download helper also rejected an altered checksum. Native remote installation still depends on DNS.
+- The packaged plugin, theme and Site Takeovers installed on a disposable copy. Core checksums, background lock contention, paragraph formatting and the movie loop regression passed on the packaged installation.
+- The 7.2 copy served all 840 homepage requests during a two-minute load run. Median latency was 122 ms, p95 was 486 ms and the maximum was 1,524 ms. There were no PHP warnings, fatal errors or database errors in the web log during that run. This is a local measurement.
+
+The test copies were removed. There was no production deployment or production data audit. The results do not cover physical devices, native Apple Safari, every possible editing sequence or external service availability.
+
 # Seven-site audit after the WordPress 7.1.5 maintenance update
 
 This run used the existing local network from commit `3e6daa9`. The previous access blocker is resolved for this chat. The production environment and the separate four-site installation were outside the scope of this run.

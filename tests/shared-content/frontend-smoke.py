@@ -43,6 +43,34 @@ async def main():
                             assert await toggle.get_attribute("aria-expanded") == expanded, url
                     assert not errors, (engine, width, url, errors)
                     print(f"PASS {engine} {width}px {url}")
+                for key in ("a", "b"):
+                    url = f"{base}/site-{key}/franchises/marvel-cinematic-universe/"
+                    response = await page.goto(url, wait_until="load")
+                    assert response and response.ok, url
+                    cards = page.locator(".franchise-title")
+                    assert await cards.count(), url
+                    for card in await cards.all():
+                        title = await card.locator("h3").inner_text()
+                        assert await card.locator("a").count() == 1, (url, title)
+                        assert await card.get_by_role("link", name=title, exact=True).count() == 1, title
+                    # The title link also covers the poster, including a placeholder.
+                    poster = cards.first.locator(".franchise-title-art")
+                    await poster.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
+                    assert await poster.evaluate("""el => {
+                        const r = el.getBoundingClientRect();
+                        return document.elementFromPoint(r.x + r.width/2, r.y + r.height/2)?.closest('a')
+                            === el.parentElement.querySelector('h3 a');
+                    }"""), url
+                    print(f"PASS {engine} {width}px single poster and title link {url}")
+                response = await page.goto(base + "/site-e/sample-page/", wait_until="load")
+                assert response and response.ok, "DogTime sample page"
+                inline = page.locator("#primary article p a")
+                assert await inline.count(), "Missing inline link fixture"
+                assert await inline.evaluate_all("""links => links.every(
+                    el => getComputedStyle(el).textDecorationLine.includes('underline')
+                )"""), "DogTime inline links must be distinguishable without color"
+                assert not errors, (engine, width, errors)
+                print(f"PASS {engine} {width}px DogTime inline links")
                 await page.close()
         finally:
             await browser.close()

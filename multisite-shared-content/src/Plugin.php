@@ -45,7 +45,7 @@ final class Plugin {
 			if ( (int) get_current_blog_id() === (int) get_main_site_id() ) { self::schedule(); }
 			self::block();
 		}, 20 );
-		add_action( 'msc_tick', static function () { Queue::run( 100 ); } );
+		add_action( 'msc_tick', static function () { Queue::run( 100, true ); } );
 		add_action( 'wp_initialize_site', static function ( $site ) { switch_to_blog( (int) $site->blog_id ); try { Permissions::install_roles(); } finally { restore_current_blog(); } }, 20 );
 		remove_action( 'publish_future_post', 'check_and_publish_future_post' );
 		add_action( 'publish_future_post', array( Materializer::class, 'publish_scheduled' ) );

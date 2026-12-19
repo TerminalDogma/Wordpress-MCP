@@ -134,7 +134,7 @@ jobs:
       - name: Install the test network and Yoast
         run: |
           sh bin/shared-content.sh setup
-          sh bin/shared-content.sh wp plugin install wordpress-seo --activate-network
+          MSC_DISPOSABLE_TESTS=1 python3 tests/shared-content/yoast-install.py
       - name: Verify live-style test-site URLs and crosspost canonicals
         run: |
           sh bin/shared-content.sh wp eval-file /msc-tests/network-sites.php

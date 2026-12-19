@@ -166,6 +166,7 @@ case "${1:-setup}" in
   test)
     [ "${MSC_DISPOSABLE_TESTS:-}" = 1 ] || { echo 'Tests create fixtures. Use MSC_DISPOSABLE_TESTS=1 only in a disposable test network.' >&2; exit 2; }
     docker compose stop shared-worker
+    wp eval-file /msc-tests/worker-contention.php
     wp eval-file /msc-tests/legacy-participation.php
     wp eval-file /msc-tests/integration.php "${MSC_TEST_RECORDS:-205}"
     site_a_url="$(wp site list --field=url | grep '/site-a/$')"

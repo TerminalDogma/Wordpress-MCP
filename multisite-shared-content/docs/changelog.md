@@ -1,5 +1,11 @@
 # Changelog and release boundaries
 
+## 2.12.1
+
+- Separate database installations on a shared server now use independent worker locks. Cron and background polling yield to an active worker.
+- Rich text normalized by WordPress 7.2 keeps a matching import fingerprint. Editing a biography still removes the match.
+- The companion theme uses one link per franchise card and underlines DogTime article links.
+
 ## 2.10.3
 
 The Iron Man preview can install bundled, credited portraits and publish its linked People drafts on Site A. Cinematographer, editor and composer credits link back to the movie from People filmographies.

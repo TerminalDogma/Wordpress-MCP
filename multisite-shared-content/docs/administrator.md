@@ -2,7 +2,9 @@
 
 ## Install
 
-Use WordPress Multisite, PHP 8.2+, and MySQL/MariaDB with InnoDB and advisory `GET_LOCK` support. WordPress 6.9+ is declared; this build is tested on the current official image, WordPress 7.1.4 and PHP 8.3. Minimum-version combinations have not been separately tested. Transactions require posts, metadata, and MSC tables on one transactional database connection. Sharded database drop-ins need a custom adapter.
+Use WordPress Multisite, PHP 8.2+, and MySQL/MariaDB with InnoDB and advisory `GET_LOCK` support. WordPress 6.9+ is declared; this build was tested on WordPress 7.1.5 and an isolated WordPress 7.2 upgrade with PHP 8.3. Minimum-version combinations have not been separately tested. Transactions require posts, metadata, and MSC tables on one transactional database connection. Sharded database drop-ins need a custom adapter.
+
+For the 2.12.1 upgrade, pause the old background workers and let active jobs finish before replacing the plugin. Restart the workers on the new version. The lock names now include the database name, so mixed versions would use separate locks.
 
 Back up database and uploads. Upload the ZIP, choose **Network Activate**, and open **Network Admin → Shared Content**. Activation initializes six per-network tables. Migration reruns are safe; single-site activation is rejected.
 

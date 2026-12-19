@@ -316,6 +316,17 @@ final class Schema {
 			if ( ! isset( $schema['fields'][ $key ] ) ) { throw new \InvalidArgumentException( 'Unknown field: ' . $key ); }
 			$clean[ $key ] = 'msc_game' === $type && 'release_dates' === $key ? GameFields::sanitize( $value ) : self::sanitize( $schema['fields'][ $key ], $value );
 		}
+		// Core may normalize entities and line breaks when storing rich text.
+		// Only adjust a source fingerprint supplied with the exact imported value.
+		$imports = $clean['additional_metadata']['open_import']['fields'] ?? array();
+		foreach ( $clean as $key => $value ) {
+			if ( 'richtext' !== $schema['fields'][ $key ]['type'] || $value === $values[ $key ] || ! isset( $imports[ $key ]['hash'] ) ) {
+				continue;
+			}
+			if ( $imports[ $key ]['hash'] === OpenImport::hash( $values[ $key ] ) ) {
+				$clean['additional_metadata']['open_import']['fields'][ $key ]['hash'] = OpenImport::hash( $value );
+			}
+		}
 		return $clean;
 	}
 	public static function enabled( string $type, ?int $site = null ): bool {

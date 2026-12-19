@@ -28,3 +28,13 @@ foreach ( array(
 ) as $agent => $affected ) {
     $check( msc_needs_webkit_admin_compat( $agent ) === $affected, "Admin navigation settings for $agent" );
 }
+
+// MySQL named locks are shared by every database on the same server.
+global $wpdb;
+$resource = 'audit-' . wp_generate_uuid4();
+$key = 'msc:' . md5( DB_NAME . ':' . MSC\Database::table( $resource ) );
+$owner = static fn() => $wpdb->get_var( $wpdb->prepare( 'SELECT IS_USED_LOCK(%s)', $key ) );
+MSC\Database::lock( $resource, static function () use ( $check, $owner, $wpdb ) {
+    $check( (int) $owner() === (int) $wpdb->get_var( 'SELECT CONNECTION_ID()' ), 'Named locks include the database and network' );
+} );
+$check( null === $owner(), 'The lock is released after the callback' );

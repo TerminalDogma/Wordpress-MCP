@@ -86,10 +86,14 @@ final class Database {
 		if ( self::$transaction_depth ) { self::$after_commit[] = $callback; }
 		else { $callback(); }
 	}
-	public static function lock( string $name, callable $callback ) {
+	public static function lock( string $name, callable $callback, bool $skip_if_busy = false ) {
 		global $wpdb;
-		$key = 'msc:' . md5( self::table( $name ) );
-		if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 5)', $key ) ) ) {
+		// GET_LOCK is server-wide. Separate installations can share a prefix and network ID.
+		$key = 'msc:' . md5( DB_NAME . ':' . self::table( $name ) );
+		$acquired = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $key, $skip_if_busy ? 0 : 5 ) );
+		// Only a timeout means another worker owns the lock. SQL errors must still surface.
+		if ( $skip_if_busy && '0' === (string) $acquired ) { return null; }
+		if ( '1' !== (string) $acquired ) {
 			throw new DatabaseFailure( 'This record is busy. Try again shortly.' );
 		}
 		try { return $callback(); } finally { $wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $key ) ); }

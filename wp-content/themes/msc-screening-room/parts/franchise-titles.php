@@ -16,10 +16,10 @@ $title_offset = ( $title_page - 1 ) * $titles_per_page;
                 $url = Presentation::url( $member );
                 ?>
                 <li><article class="franchise-title">
-                    <a class="franchise-title-art" href="<?php echo esc_url( $url ); ?>" aria-label="<?php echo esc_attr( $member['data']['title'] ); ?>">
+                    <div class="franchise-title-art">
                         <?php echo Presentation::image( $member, '', 'medium_large' ); echo ReviewScores::badge( $member ); ?>
                         <span class="franchise-position" aria-hidden="true"><?php echo esc_html( str_pad( $index + 1, 2, '0', STR_PAD_LEFT ) ); ?></span>
-                    </a>
+                    </div>
                     <div class="franchise-title-copy">
                         <p class="eyebrow"><?php echo 'msc_movie' === $member['type'] ? 'Movie' : 'TV Show'; ?><?php if ( $date ) { ?> · <time datetime="<?php echo esc_attr( $date ); ?>"><?php echo esc_html( substr( $date, 0, 4 ) ); ?></time><?php } ?></p>
                         <h3><a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $member['data']['title'] ); ?></a></h3>

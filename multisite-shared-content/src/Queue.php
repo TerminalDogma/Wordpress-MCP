@@ -16,7 +16,7 @@ final class Queue {
 		global $wpdb;
 		Database::check( $wpdb->delete( Database::table( 'jobs' ), array( 'job_key' => "publish:$post:$site" ) ) );
 	}
-	public static function run( int $limit = 20 ): array {
+	public static function run( int $limit = 20, bool $skip_if_busy = false ): array {
 		return Database::lock( 'worker', static function () use ( $limit ) {
 			global $wpdb; $ok = 0; $failed = 0; $table = Database::table( 'jobs' ); $start = microtime( true );
 			$after = 0;
@@ -39,7 +39,7 @@ final class Queue {
 				}
 			}
 			return array( 'processed' => $ok, 'errors' => $failed, 'status' => self::status() );
-		} );
+		}, $skip_if_busy ) ?? array( 'processed' => 0, 'errors' => 0, 'busy' => true, 'status' => self::status() );
 	}
 	private static function execute( array $j ): ?int {
 		global $wpdb;

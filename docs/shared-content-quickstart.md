@@ -43,3 +43,9 @@ sh bin/shared-content.sh stop   # stop containers while preserving volumes
 ```
 
 For previous features, see the [1.8 catch-up/recovery guide](update-1.8.md), [ACF guide](../multisite-shared-content/docs/acf.md), [field reference](../multisite-shared-content/docs/content-fields.md), and [verification](../VERIFICATION.md). Build installable plugin, theme and source ZIPs with `python3 tools/package-msc.py`.
+
+## Test Yoast in a disposable environment
+
+A managed HTTP proxy can serve WordPress.org requests while the container lacks local DNS. In that case WordPress may report “A valid URL was not provided” before its installer starts. The five connectivity checks cover the HTTP API and archive headers. They do not exercise the installer.
+
+For the compatibility suite, run `MSC_DISPOSABLE_TESTS=1 python3 tests/shared-content/yoast-install.py` from the repository root on a disposable local copy. The script downloads Yoast 29.1 and its official checksum manifest over HTTPS, verifies each file, then installs the temporary ZIP and network-activates the plugin. It leaves core URL validation enabled. Native remote installations still require working DNS.
