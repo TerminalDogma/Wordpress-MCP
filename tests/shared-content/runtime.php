@@ -38,3 +38,23 @@ MSC\Database::lock( $resource, static function () use ( $check, $owner, $wpdb ) 
     $check( (int) $owner() === (int) $wpdb->get_var( 'SELECT CONNECTION_ID()' ), 'Named locks include the database and network' );
 } );
 $check( null === $owner(), 'The lock is released after the callback' );
+
+// Only fixed-origin, versioned release paths qualify for proxy resolution.
+$origin = 'https://downloads.wordpress.org/';
+foreach ( array(
+    'plugin/wordpress-seo.29.1.zip', 'theme/twentytwentyfive.1.5.zip',
+    'release/wordpress-7.2.zip', 'release/wordpress-7.2-no-content.zip',
+    'release/wordpress-7.2.1-partial-7.2.zip',
+) as $path ) {
+    $check( $origin . $path === msc_dev_package_url( $origin . $path ), "Official archive $path" );
+}
+$path = 'plugin/wordpress-seo.29.1.zip';
+foreach ( array(
+    "http://downloads.wordpress.org/$path", "https://example.org/$path",
+    "https://downloads.wordpress.org:443/$path", "https://downloads.wordpress.org.example.org/$path",
+    $origin . $path . '?other=1', $origin . $path . "#fragment", $origin . $path . "\n",
+    $origin . 'plugin/latest.zip', $origin . 'theme/example.1.2.php',
+    $origin . 'plugin/../' . $path, $origin . 'plugin/example%2ftest.1.2.zip',
+) as $index => $url ) {
+    $check( '' === msc_dev_package_url( $url ), "Unrelated or noncanonical URL $index stays on the default path" );
+}

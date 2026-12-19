@@ -1,6 +1,6 @@
 # WordPress with Advanced Custom Fields
 
-A Docker Compose installation of **WordPress 7.1.5**, MariaDB, and **Advanced Custom Fields Free 6.8.10**. This repository contains the configuration and setup automation; a running site needs Docker or a PHP/database hosting service. GitHub Pages cannot run this installation.
+A Docker Compose installation of **WordPress 7.2**, MariaDB, and **Advanced Custom Fields Free 6.8.10**. This repository contains the configuration and setup automation; a running site needs Docker or a PHP/database hosting service. GitHub Pages cannot run this installation.
 
 Start with the [maintainer guide](docs/maintainer-guide.md) for the code map, data flow, homepage layout, and verification commands.
 

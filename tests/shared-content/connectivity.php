@@ -36,6 +36,36 @@ foreach ( $urls as $name => $url ) {
 		WP_CLI::log( "PASS $name HTTPS $status" );
 	}
 }
+// A HEAD request alone misses DNS errors in the native installer.
+require_once ABSPATH . 'wp-admin/includes/file.php';
+require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+$installer = new Plugin_Upgrader( new Automatic_Upgrader_Skin() );
+$installer->init();
+$installer->install_strings();
+$package = $installer->download_package( 'https://downloads.wordpress.org/plugin/akismet.5.7.2.zip' );
+if ( is_wp_error( $package ) ) {
+	$detail = $package->get_error_data();
+	WP_CLI::warning( 'Installer download failed. ' . ( is_string( $detail ) ? $detail : $package->get_error_message() ) );
+	++$failed;
+} else {
+	try {
+		$zip = new ZipArchive();
+		if ( true !== $zip->open( $package ) ) {
+			WP_CLI::warning( 'Installer returned an invalid ZIP.' );
+			++$failed;
+		} else {
+			if ( false === $zip->locateName( 'akismet/akismet.php' ) ) {
+				WP_CLI::warning( 'Installer returned an unexpected package.' );
+				++$failed;
+			} else {
+				WP_CLI::log( 'PASS native plugin installer downloaded the expected ZIP' );
+			}
+			$zip->close();
+		}
+	} finally {
+		wp_delete_file( $package );
+	}
+}
 if ( $failed ) {
 	WP_CLI::error( "$failed WordPress.org checks failed." );
 }

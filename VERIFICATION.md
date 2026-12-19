@@ -1,6 +1,30 @@
+# WordPress 7.2 upgrade of the original seven-site network
+
+The local network now runs WordPress 7.2 on PHP 8.3.36 and MariaDB 11.4.13. All seven database schemas moved from 61833 to 64486. The rollback backup contains the original web tree and an 85-table SQL dump. Both compressed archives passed integrity checks. A restore was not rehearsed.
+
+## Upgrade findings
+
+- The core-only upgrade left older bundled theme files, the Hello Dolly plugin and the Akismet readme in place. I verified the full WordPress.org ZIP, compared local files to both release manifests and synchronized 168 stock files, including the new inactive Ipsum theme. All 4,127 release files matched afterward. Akismet and Hello Dolly also passed strict plugin checks. The extra Docker configuration matched its image copy, and ACF matched its pinned source in the container.
+- The Cloud proxy can resolve both approved WordPress.org hosts. Local DNS failed before WordPress could pass an installer request to the proxy. The local must-use plugin now gives the proxy only canonical, versioned core, plugin and theme ZIP downloads with verified TLS and no redirects. The Cloud resolver, proxy settings and core files remain unchanged. Other destinations that need local DNS may still fail.
+- Five live WordPress.org metadata and header tests passed. The new installer check downloaded, inspected and removed a temporary Akismet ZIP. Native downloads for core, Yoast and Twenty Twenty-Five also succeeded. The downloaded core archive matched the original verified package byte for byte.
+- The Dockerfile pins the official 7.2 PHP 8.3 Apache image by digest. Docker validated the build definition and copied all four bootstrap files in a separate build check. The running network uses its upgraded persistent WordPress volume. A full new image build was not run.
+
+## Results
+
+- All seven site inventories retained their names, themes, publication counts, roles and media counts. All 85 database tables passed. The audit checked 110 shared records, 269 site mappings, 59 original media files and 157 image sizes. Both queue counts were zero. Previously overdue cleanup events cleared after traffic resumed. WP-Cron, the worker and ACF write/read tests succeeded.
+- The local crawl returned 1,060 HTTP 200 responses and one redirect. Public pages, asset rewrites, the seven dashboards, Network Admin, conditional static requests and login cache headers passed. All 2,246 installed PHP files passed syntax checks.
+- Chromium checked mobile and desktop navigation and layouts. Firefox and Linux WebKitGTK exercised public pages, admin navigation and Shared Content. Automated accessibility scans flagged no violations in 81 representative views at 390 pixels or the seven homepages at 390 and 1440 pixels. The 81 views also passed horizontal overflow checks at 320, 390 and 1440 pixels.
+- The final two-minute run sent 840 homepage requests across the seven sites while the crawl, browser and isolated integration tests were active. All succeeded. Median latency was 391 ms, p95 was 908 ms and the maximum was 1,500 ms. These local timings include competing test activity. The web log showed no PHP warnings, fatal errors, database errors or HTTP 5xx responses.
+- The isolated database and file copy passed 175 integration checks including 205-record synchronization, 22 Yoast 29.1 schema checks, 21 Crossposts checks, 15 paragraph formatting checks, six article title checks and 16 takeover scheduling checks. Yoast was installed and network-activated only on the copy.
+- The isolated network also passed 29 ACF publication checks and 32 standalone Syndication checks. I removed the test database and temporary copy, then checked the original seven-site inventory and queue again.
+
+This audit covers the local installation. It does not establish production readiness, native Safari behavior, physical device coverage or a guarantee against every possible defect.
+
+---
+
 # Shared Content and Screening Room 2.12.1 verification
 
-This local patch is based on the seven-site audit branch at `00a30c9`. The GitHub main branch still pointed to `046002d` during the audit. The original network stays on WordPress 7.1.5. The latest release reported by WordPress.org was 7.2. A separate copy of the seven-site network upgraded all seven database schemas from 61833 to 64486. Its 3,538 core files matched the official checksums.
+This local patch is based on the seven-site audit branch at `00a30c9`. The GitHub main branch still pointed to `046002d` during the audit. At the time of this earlier test, the original network ran WordPress 7.1.5. The latest release reported by WordPress.org was 7.2. A separate copy of the seven-site network upgraded all seven database schemas from 61833 to 64486. Its 3,538 core files matched the official checksums.
 
 ## Findings and corrections
 
@@ -15,7 +39,7 @@ This local patch is based on the seven-site audit branch at `00a30c9`. The GitHu
 - On 7.2 all 447 baseline URLs, seven dashboards, Network Admin, seven cache checks and five WordPress.org probes passed. Chromium checked mobile and desktop layouts. Firefox and Linux WebKitGTK checked public pages and admin navigation.
 - The disposable test suite covered 175 integration assertions, 205-record synchronization, concurrent edits and cron writes, ACF publication, import fixtures, game policies, archive filters, comics, timelines, recovery and takeover scheduling. Failed cases were rerun individually after correction. The full sequence was not repeated from scratch.
 - Chromium exercised ACF field saves and resets, native editing, media selection, publication controls, schema editing and affiliate lists. The presentation test passed after regenerating fixtures with the correct site profiles. The affiliate image test used local fixture DNS and a mocked photo response. Live commerce and media providers were not tested.
-- Yoast 29.1 passed 22 schema assertions and its browser workflow. Cloud DNS prevented native remote installation despite working HTTPS connectivity. The test used a downloaded ZIP whose 2,014 files matched WordPress.org SHA-256 checksums. The new CI download helper also rejected an altered checksum. Native remote installation still depends on DNS.
+- Yoast 29.1 passed 22 schema assertions and its browser workflow. Cloud DNS prevented native remote installation despite working HTTPS connectivity. The test used a downloaded ZIP whose 2,014 files matched WordPress.org SHA-256 checksums. The new CI download helper also rejected an altered checksum. The subsequent WordPress 7.2 audit above addresses the installer failure.
 - The packaged plugin, theme and Site Takeovers installed on a disposable copy. Core checksums, background lock contention, paragraph formatting and the movie loop regression passed on the packaged installation.
 - The 7.2 copy served all 840 homepage requests during a two-minute load run. Median latency was 122 ms, p95 was 486 ms and the maximum was 1,524 ms. There were no PHP warnings, fatal errors or database errors in the web log during that run. This is a local measurement.
 
