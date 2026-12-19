@@ -28,4 +28,5 @@ $active = array_filter( array_intersect_key( $f, array_fill_keys( array( 'catalo
         <div class="catalog-grid archive-grid"><?php while ( have_posts() ) { the_post(); if ( isset( $by_post[ get_the_ID() ] ) ) { msc_archive_card( $by_post[ get_the_ID() ] ); } } if ( ! $count ) { ?><div class="catalog-empty"><h2><?php echo $active ? 'No matching results' : 'No published entries'; ?></h2><p><?php echo $active ? 'Try another search or change the filters.' : 'Published entries will appear in this catalog.'; ?></p><?php if ( $active ) { ?><a class="catalog-filter-link" href="<?php echo esc_url( $spec['url'] ); ?>">Reset filters <?php echo msc_archive_arrow(); ?></a><?php } ?></div><?php } ?></div>
         <div class="archive-pagination"><?php the_posts_pagination( array( 'mid_size' => 1, 'prev_text' => 'Previous', 'next_text' => 'Next' ) ); ?></div>
     </div>
+    <?php if ( did_action( 'wp_head' ) ) { MSC_ComingSoon_Ads::render( 'rail_a' ); } ?>
 </section>

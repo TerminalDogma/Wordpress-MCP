@@ -1,0 +1,82 @@
+/* The explicit ratios reserve space before a dimension image or provider loads. */
+.cs-placement {
+    --slot-width: 300px;
+    --slot-height: 250px;
+    box-sizing: border-box;
+    width: min(100%, var(--slot-width));
+    min-height: calc(var(--slot-height) + 20px);
+    margin-inline: auto;
+    text-align: center;
+    line-height: 1;
+    align-self: start;
+}
+.cs-placement-label {
+    display: block;
+    height: 20px;
+    font: 600 10px/20px Arial, sans-serif;
+    color: #546374;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+}
+.cs-placement picture,
+.cs-placement picture img { display: block; width: 100%; height: auto; margin: 0; }
+.cs-placement iframe { max-width: 100%; }
+.cs-placement--top, .cs-placement--bottom {
+    --slot-width: 970px;
+    margin-block: 12px 24px;
+}
+.cs-placement--bottom { margin-block: 20px 36px; }
+.cs-placement--skin { width: auto; min-height: 0; }
+.cs-size-300x600 { --slot-height: 600px; }
+.cs-latest-layout > div, .cs-news-body, .cs-title-rail { min-width: 0; }
+.cs-latest-layout #csd-latest-title { margin-bottom: .85rem; }
+.cs-news-rail, .cs-title-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    align-self: stretch;
+}
+.cs-news-rail { margin-block: 24px 44px; }
+.cs-rail-news { border-top: 3px solid var(--accent); }
+.cs-rail-news h2 { margin: 1rem 0 .5rem; font-size: 1.3rem; }
+.cs-rail-news a { display: block; padding: .8rem 0; border-top: 1px solid var(--line); font-size: 1rem; line-height: 1.35; font-weight: 700; }
+.cs-rail-news a:hover { text-decoration: underline; }
+.cs-title-rail .movie-rail { position: static; }
+.cs-latest-layout > .cs-placement { margin-top: 24px; }
+@media (min-width: 970px) {
+    .cs-news-layout, .csd-home #latest:not(.csd-home-panel *) .cs-latest-layout {
+        display: grid;
+        grid-template-columns: minmax(0,1fr) 300px;
+        column-gap: clamp(24px, 3vw, 42px);
+    }
+    .cs-latest-layout .csd-story-grid, .cs-news-body .catalog-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .cs-news-rail .cs-placement:last-child, .cs-latest-layout > .cs-placement {
+        position: sticky;
+        top: calc(35px + var(--wp-admin--admin-bar--height, 0px));
+    }
+    .cs-latest-layout > .cs-placement { margin-top: 0; }
+}
+@media (max-width: 969px) {
+    .cs-placement--top { --slot-width: 320px; --slot-height: 150px; margin-block: 8px 16px; }
+    .cs-size-300x600 { --slot-height: 250px; }
+    .cs-wide-only { display: none; }
+}
+/* Keep full-width filters and the title hero. Collapse custom rails before the main content gets crowded. */
+@media (min-width: 1100px) {
+    .movie-body.has-rail.cs-title-layout { grid-template-columns: minmax(0,1fr) 300px; }
+    .cs-title-rail .cs-placement:last-child { position: sticky; top: calc(var(--movie-sticky, 0px) + 4.25rem); }
+    .catalog-archive:has(> .cs-placement) {
+        display: grid;
+        grid-template-columns: minmax(0,1fr) 300px;
+        column-gap: 32px;
+    }
+    .catalog-archive:has(> .cs-placement) > :not(.catalog-results,.cs-placement) { grid-column: 1/-1; min-width: 0; }
+    .catalog-archive:has(> .cs-placement) .catalog-results { min-width: 0; }
+    .catalog-archive > .cs-placement { position: sticky; top: calc(35px + var(--wp-admin--admin-bar--height, 0px)); margin-top: 32px; }
+    .catalog-archive.archive-layout-movies:has(> .cs-placement) .archive-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+    .catalog-archive.archive-layout-shows:has(> .cs-placement) .archive-card-link { grid-template-columns: 30% minmax(0,1fr); gap: 14px; }
+}
+@media (max-width: 1099px) {
+    .cs-title-rail .cs-placement, .catalog-archive > .cs-placement, .cs-title-rail:not(:has(.movie-rail)) { display: none; }
+    .movie-body.cs-title-layout:not(:has(.movie-rail)) { grid-template-columns: minmax(0, 1fr); }
+}

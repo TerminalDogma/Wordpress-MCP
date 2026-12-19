@@ -48,6 +48,21 @@ For commercial score display, Rotten Tomatoes® provides licensing and attributi
 
 `sh bin/shared-content.sh movie-portraits` adds the bundled Wikimedia Commons portraits to linked Iron Man People profiles on Site A and publishes their drafts. Existing portraits take precedence. Each bundled portrait has source, author and license details in the movie and profile footers.
 
+### ComingSoon ad placements
+
+On the ComingSoon dashboard, open **Settings → Ad placements** as a network super admin. The theme checks both `manage_options` and `unfiltered_html`. Each fixed-size slot starts with a local SVG showing its dimensions. Choose **Ad code** and paste a trusted HTML or JavaScript tag to enable it, or choose **Off** to remove the space. Save the form once for all slots. The other six sites are unaffected.
+
+| Placement | Desktop default | Narrow screens |
+| --- | --- | --- |
+| Below navigation | 970 × 250 | 320 × 150 below 970 px |
+| Right rail A beside Latest, above article and archive headlines, beside catalog results and above title facts | 300 × 250 | 300 × 250 below the feed or article |
+| Right rail B after headlines or title facts | 300 × 600 | 300 × 250 below the headlines |
+| Homepage above the footer | 970 × 250 | Hidden below 970 px |
+
+These positions follow the [ComingSoon homepage](https://www.comingsoon.net/), [TV archive](https://www.comingsoon.net/tv) and [article layout](https://www.comingsoon.net/movies/news/2248459-avengers-doomsday-kang-jonathan-majors-what-happened). Both rails support either desktop size. Catalogs and Movie and TV Show details keep their top banner and hide rails below 1100 px. With no facts panel, titles show at most one rail ad. Catalog filtering preserves the existing ad.
+
+Use responsive tags for slots that change size. **Shared provider code** goes in the page head once when a placement on that page uses ad code. Desktop-only tags must support dynamic insertion. The optional desktop **Page skin** has no fixed dimensions and starts off. A scheduled takeover overrides the skin and its banner replaces the top ad when present.
+
 ### Advertising takeovers
 
 In the site's dashboard, open **Ad Takeovers → Add Ad Takeover**. Choose **Entire site**, **Selected pages**, or **Tagged pages**. For selected pages, type a few letters of a published title and choose it from the dropdown. For tagged pages, choose one or more WordPress tags. A published article or page qualifies when it has any of those tags. Individual page selections take precedence over tags, followed by entire-site campaigns.

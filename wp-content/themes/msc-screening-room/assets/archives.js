@@ -15,7 +15,16 @@ document.addEventListener('DOMContentLoaded', () => {
             const next = doc.querySelector('#catalog-archive[data-catalog-key]');
             if (!next || next.dataset.catalogKey !== archive.dataset.catalogKey) throw new Error();
             if (request !== controller || controller.signal.aborted) return;
-            archive.replaceChildren(...next.childNodes);
+            // Leave the live ad and any iframe in place when replacing just the catalog.
+            const placement = archive.querySelector(':scope > [data-placement]');
+            if (placement) {
+                for (const node of Array.from(archive.childNodes)) {
+                    if (node !== placement) node.remove();
+                }
+                placement.before(...next.childNodes);
+            } else {
+                archive.replaceChildren(...next.childNodes);
+            }
             const footer = document.querySelector('#msc-source-footer'), nextFooter = doc.querySelector('#msc-source-footer');
             if (footer && nextFooter) footer.replaceChildren(...nextFooter.childNodes);
             if (push) history.pushState({}, '', url);

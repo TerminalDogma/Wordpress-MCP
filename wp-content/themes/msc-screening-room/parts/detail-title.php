@@ -132,14 +132,23 @@ $hero_scores = $research ? array_filter( $scores, static fn( $row ) => 'editoria
         </nav>
     <?php } ?>
 
-    <div class="movie-body<?php echo $side_facts || $website ? ' has-rail' : ''; ?>">
+    <?php $ad_rail = MSC_ComingSoon_Ads::enabled( 'rail_a' ) || MSC_ComingSoon_Ads::enabled( 'rail_b' ); ?>
+    <div class="movie-body<?php echo $side_facts || $website || $ad_rail ? ' has-rail' : ''; ?><?php echo $ad_rail ? ' cs-title-layout' : ''; ?>">
         <div class="movie-main"><?php foreach ( $sections as $row ) { echo $row[1]; } ?></div>
+        <?php if ( $ad_rail ) { ?><div class="cs-title-rail"><?php MSC_ComingSoon_Ads::render( 'rail_a' ); } ?>
         <?php if ( $side_facts || $website ) { ?>
             <section class="movie-rail" aria-labelledby="title-facts-heading"><div class="details-panel">
                 <h2 id="title-facts-heading"><?php echo $show ? 'Series facts' : 'Film facts'; ?></h2>
                 <?php echo $side_facts; ?>
                 <?php if ( $website ) { ?><p><a class="text-link" href="<?php echo esc_url( $website ); ?>"><?php echo $show ? 'Official series site' : 'Official film site'; ?> ↗</a></p><?php } ?>
             </div></section>
+        <?php } ?>
+        <?php if ( $ad_rail ) {
+            // Avoid two consecutive ads when a title has no fact panel.
+            if ( $side_facts || $website || ! MSC_ComingSoon_Ads::enabled( 'rail_a' ) ) {
+                MSC_ComingSoon_Ads::render( 'rail_b' );
+            }
+            ?></div>
         <?php } ?>
     </div>
 </article>

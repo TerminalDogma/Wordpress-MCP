@@ -234,6 +234,7 @@ $sections['latest'] = static function () use ( $latest, $story_card, $grid_sizes
 	}
 	?>
 	<section id="latest" class="csd-frame csd-editorial" aria-labelledby="csd-latest-title">
+		<?php if ( MSC_ComingSoon_Ads::enabled( 'rail_a' ) ) { ?><div class="cs-latest-layout"><div><?php } ?>
 		<h2 id="csd-latest-title">Latest</h2>
 		<div class="csd-story-grid">
 			<?php foreach ( array_slice( $latest, 0, 6 ) as $post ) { $story_card( $post, 'grid', $grid_sizes ); } ?>
@@ -244,6 +245,7 @@ $sections['latest'] = static function () use ( $latest, $story_card, $grid_sizes
 			<?php foreach ( array_slice( $latest, 6 ) as $post ) { $story_card( $post, 'list', $list_sizes ); } ?>
 		</section>
 		<?php } ?>
+		<?php if ( MSC_ComingSoon_Ads::enabled( 'rail_a' ) ) { ?></div><?php MSC_ComingSoon_Ads::render( 'rail_a' ); ?></div><?php } ?>
 	</section>
 	<?php
 };
@@ -334,6 +336,7 @@ if ( $spotlight_preview ) {
 	<h1 class="screen-reader-text"><?php echo esc_html( $brand ); ?></h1>
 	<?php
 	$render_rows();
+	MSC_ComingSoon_Ads::render( 'bottom' );
 	?>
 </main>
 <footer class="csd-footer">

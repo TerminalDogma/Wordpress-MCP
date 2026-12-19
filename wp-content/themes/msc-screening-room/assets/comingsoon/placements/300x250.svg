@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="250" viewBox="0 0 300 250">
+  <title>300 × 250 advertising space</title>
+  <defs>
+    <pattern id="lines" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path d="M-1 1 1-1M0 12 12 0M11 13 13 11" stroke="#e4e9ed" fill="none"/>
+    </pattern>
+  </defs>
+  <rect width="100%" height="100%" fill="#f3f6f8"/>
+  <rect width="100%" height="100%" fill="url(#lines)"/>
+  <path d="M12 30V12H30M270 12H288V30M12 220V238H30M270 238H288V220" fill="none" stroke="#9aabb7" stroke-width="1.5"/>
+  <rect x="50" y="98" width="200" height="54" fill="#f3f6f8" rx="5"/>
+  <text x="50%" y="50%" dy=".35em" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" font-weight="700" letter-spacing="1" fill="#445767">300 × 250</text>
+</svg>
