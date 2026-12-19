@@ -159,10 +159,14 @@ function msc_tv_demo_import( array $fixture, array $sites ): void {
     foreach ( $sites as $site ) { msc_tv_demo_publish( $records, $site ); }
 }
 
-switch_to_blog( $sites['a'] );
 try {
-    PersonIdentity::locked( static fn() => Database::transaction( static fn() => msc_tv_demo_import( $fixture, $sites ) ) );
-} finally { restore_current_blog(); }
+    switch_to_blog( $sites['a'] );
+    try {
+        PersonIdentity::locked( static fn() => Database::transaction( static fn() => msc_tv_demo_import( $fixture, $sites ) ) );
+    } finally { restore_current_blog(); }
+} catch ( Throwable $error ) {
+    WP_CLI::error( 'TV demo import stopped. ' . $error->getMessage() );
+}
 // The CLI booted on the network root, whose rewrite prefix can differ from the subsites.
 foreach ( $sites as $site ) {
     $path = get_blog_option( $site, 'permalink_structure' ) ? '/' . Schema::get( 'msc_show' )['slug'] . '/' : '/?post_type=msc_show';
