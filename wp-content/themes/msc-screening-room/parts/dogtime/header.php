@@ -1,36 +1,5 @@
 <?php
-$breed_url = get_post_type_archive_link( \MSC\DogBreeds::TYPE ) ?: 'https://dogtime.com/dog-breeds';
-$training_url = add_query_arg( 's', 'training', home_url( '/' ) );
-$health_url = msc_news_category_url( 'Health Guides' );
-$nav = array(
-    'Breeds & Groups' => array( $breed_url, array(
-        'Breed Groups' => $breed_url . '#breed-filters',
-        'Breed Characteristics' => 'https://dogtime.com/dog-breeds/characteristics/',
-        'Reference' => 'https://dogtime.com/reference',
-        'Puppies!' => 'https://dogtime.com/puppies',
-    ) ),
-    'Dog Training' => array( $training_url, array(
-        'Behavior' => 'https://dogtime.com/dog-health/dog-behavior',
-        'Pet Safety' => 'https://dogtime.com/how-to/pet-safety',
-    ) ),
-    'Health & Nutrition' => array( $health_url, array(
-        'Grooming' => 'https://dogtime.com/tag/dog-grooming',
-        'Dental Care' => 'https://dogtime.com/dog-health/dog-dental-care',
-        'Food & Nutrition' => 'https://dogtime.com/dog-health/dog-food-dog-nutrition',
-        'Dog Medical Conditions' => $health_url,
-        'Canine Cancer' => 'https://dogtime.com/dog-health/canine-cancer',
-        'Dog Medications' => 'https://dogtime.com/tag/medication',
-        'Flea & Tick' => 'https://dogtime.com/flea-control',
-        'Ages & Dog Stages' => 'https://dogtime.com/dog-health/dog-ages-and-dog-stages',
-        'Spay & Neuter' => 'https://dogtime.com/dog-health/spay-neuter',
-    ) ),
-    'Lifestyle' => array( msc_news_category_url( 'Dog News' ), array(
-        'Activities' => 'https://dogtime.com/lifestyle/dog-activities',
-        'Dog Names' => 'https://dogtime.com/dog-names',
-        'Travel' => 'https://dogtime.com/reference/dog-travel',
-        'Parties' => 'https://dogtime.com/dog-parties',
-    ) ),
-);
+$nav = msc_dogtime_header_links();
 $social = array(
     'Pinterest' => 'https://www.pinterest.com/dogtime/',
     'Instagram' => 'https://www.instagram.com/dogtime_com/',
@@ -70,6 +39,7 @@ $social = array(
                     <img class="xe-site-header__logo xe-site-header__logo--dogtime" src="<?php echo esc_url( msc_dogtime_logo() ); ?>" alt="DogTime" width="564" height="108">
                 </a>
                 <nav class="xe-site-header__nav" aria-label="Main navigation">
+                    <?php if ( \MSC\TopMenu::custom() ) { \MSC\TopMenu::render(); } else { ?>
                     <div class="xe-header-main-nav">
                         <button type="button" class="xe-header-main-nav__toggle" aria-label="Menu" aria-controls="xe-header-main-nav" aria-expanded="false" data-dogtime-menu><span class="xe-header-main-nav__toggle-label">Menu</span><span class="xe-hamburger" aria-hidden="true"><span></span><span></span><span></span></span></button>
                         <ul id="xe-header-main-nav" class="xe-header-main-nav__menu xe-header-main-nav__menu--inverted-colors">
@@ -85,6 +55,7 @@ $social = array(
                             <?php endforeach; ?>
                         </ul>
                     </div>
+                    <?php } ?>
                 </nav>
                 <div class="xe-site-header__search-form" id="dogtime-search-form">
                     <form action="<?php echo esc_url( home_url( '/' ) ); ?>" role="search" method="get">

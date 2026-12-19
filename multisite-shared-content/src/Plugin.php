@@ -43,7 +43,7 @@ final class Plugin {
 		ArticleMentions::boot();
 		ScoreImport::boot();
 		CatalogArchive::boot();
-		EditorialCoverage::boot(); HomepageLayout::boot(); ArticleSidebar::boot(); AdPlacements::boot(); TopicSpotlight::boot();
+		EditorialCoverage::boot(); HomepageLayout::boot(); ArticleSidebar::boot(); TopMenu::boot(); AdPlacements::boot(); TopicSpotlight::boot();
 		Cron::boot();
 		add_filter( 'cron_schedules', static function ( $s ) { $s['msc_minute'] = array( 'interval' => 60, 'display' => 'Every minute (MSC)' ); return $s; } );
 		add_action( 'init', static function () { Database::upgrade(); Schema::upgrade_indexes(); NetworkSites::upgrade_current_site(); CatalogIndex::upgrade(); DogBreeds::upgrade_article_rails(); self::register_posts(); }, 8 );

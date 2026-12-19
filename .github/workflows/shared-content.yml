@@ -196,6 +196,9 @@ jobs:
       - name: Verify layouts and independent ad placements across seven sites
         if: matrix.browser == 'chromium'
         run: MSC_DISPOSABLE_TESTS=1 /tmp/msc-smoke/bin/python tests/shared-content/layouts.py
+      - name: Verify nested top menus and homepage navigation modes
+        if: matrix.browser == 'chromium'
+        run: MSC_DISPOSABLE_TESTS=1 /tmp/msc-smoke/bin/python tests/shared-content/top-menu.py
       - name: Stop services
         if: always()
         run: COMPOSE_FILE=compose.yaml:compose.shared-content.yaml docker compose down --volumes

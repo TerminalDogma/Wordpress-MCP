@@ -319,9 +319,10 @@ if ( $spotlight_preview ) {
 			<img src="<?php echo esc_url( get_template_directory_uri() . '/assets/network/logo-' . $identity . '.svg' ); ?>" alt="<?php echo esc_attr( $brand ); ?>">
 		</a>
 		<nav aria-label="Editorial">
+			<?php if ( ! $preview && \MSC\TopMenu::custom() ) { \MSC\TopMenu::render(); } else { ?>
 			<?php foreach ( array_filter( $nav ) as $label => $url ) { ?>
 				<a href="<?php echo esc_url( $url ); ?>"<?php if ( 'News' === $label ) { ?> class="csd-nav-news"<?php } ?>><?php echo esc_html( $label ); ?></a>
-			<?php } ?>
+			<?php } } ?>
 		</nav>
 		<div class="csd-masthead-actions">
 			<?php $primary = true; foreach ( $catalog as $label => $url ) { ?>

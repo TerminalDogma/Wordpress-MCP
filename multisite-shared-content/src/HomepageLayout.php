@@ -128,6 +128,7 @@ final class HomepageLayout {
 				$screen = add_submenu_page( $parent, 'Homepage Layout', 'Homepage Layout', 'edit_others_posts', self::PAGE, array( self::class, 'screen' ) );
 			}
 			ArticleSidebar::menu( $parent );
+			TopMenu::menu( $parent );
 			AdPlacements::menu( $parent );
 			if ( ! $home ) { return; }
 			add_action( 'admin_enqueue_scripts', static function ( string $hook ) use ( $screen ): void {

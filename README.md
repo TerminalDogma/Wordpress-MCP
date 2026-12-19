@@ -54,9 +54,18 @@ Each dashboard has its own **Layouts** menu. Changes stay on the current site.
 
 - **Homepage Layout** keeps the existing homepage builder on ComingSoon, SuperHeroHype, GameRevolution, PlayStation LifeStyle and Reality Tea. The main site and DogTime keep their own homepages.
 - **Article Sidebar** is available to editors on all seven sites. Choose modules from the library and drag the handles or use the arrows to set the order. Open **Edit** to set a heading, choose one to six items, or switch between thumbnail cards and headlines. Category feeds can be added multiple times. Related Stories uses the current article’s categories. Other feeds depend on the site’s existing editorial and catalog features.
+- **Top Menu** controls the primary navigation on each site. Choose **Match main menu** to use the main links on the homepage too, or **Separate menu** to edit the homepage independently. Switching to a shared menu keeps your separate homepage links for later. The database buttons and catalog strip stay independent.
 - **Ads** manages each site’s ad code and sizes. The dashboard checks both `manage_options` and `unfiltered_html`. On multisite this requires a network super admin.
 
 The default article sidebar places Movie News on ComingSoon and Latest News elsewhere between right rails A and B. Each ad can appear once. Empty feeds, disabled placements, password-protected stories and the current article are skipped. Use **Save sidebar** to apply edits or an empty sidebar. **Restore defaults** loads the starting order for review before saving. The sidebar appears below the article on narrow screens. Article settings do not rearrange archives, catalogs or homepages.
+
+#### Editing the top menu
+
+Open **Layouts → Top Menu** and choose the menu you want to edit. Select a link type and a destination, customize the label and choose **Add item**. **Section with submenu** creates a heading. Choose it as the parent of other items to build a dropdown. Any link can also have children. Drag to reorder within a level, use the arrows to change levels, or select a different parent under **Edit**. Removing a parent moves its children up one level.
+
+Choose a category or tag, a published post, page or individual catalog entry, a post type archive, the homepage, an available homepage section or a custom URL. WordPress destinations follow permalink changes. A withdrawn link disappears from the public navigation. If it has visible children, the label remains as a section.
+
+**Save menu** applies changes to both tabs on this site. **Restore defaults** resets only the selected tab when saved. The original theme navigation stays in place until you customize it. Each menu supports up to 60 items and four levels.
 
 #### Ad placements
 
