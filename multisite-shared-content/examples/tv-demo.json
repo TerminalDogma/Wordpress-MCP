@@ -1,0 +1,389 @@
+{
+  "attribution": "TVmaze contributors, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Selected and formatted series, episode and cast data. Source links accompany the records. Synopses are original.",
+  "people": [
+    {"title": "Elizabeth Olsen", "professions": ["Actor"], "external_ids": {"tvmaze": "63986"}, "birth_date": "1989-02-16", "source": "https://www.tvmaze.com/people/63986/elizabeth-olsen"},
+    {"title": "Paul Bettany", "professions": ["Actor"], "external_ids": {"tvmaze": "69586"}, "birth_date": "1971-05-27", "source": "https://www.tvmaze.com/people/69586/paul-bettany"},
+    {"title": "Kathryn Hahn", "professions": ["Actor"], "external_ids": {"tvmaze": "21315"}, "birth_date": "1973-07-23", "source": "https://www.tvmaze.com/people/21315/kathryn-hahn"},
+    {"title": "Teyonah Parris", "professions": ["Actor"], "external_ids": {"tvmaze": "20156"}, "birth_date": "1987-09-22", "source": "https://www.tvmaze.com/people/20156/teyonah-parris"},
+    {"title": "Randall Park", "professions": ["Actor"], "external_ids": {"tvmaze": "7828"}, "birth_date": "1974-03-23", "source": "https://www.tvmaze.com/people/7828/randall-park"},
+    {"title": "Kat Dennings", "professions": ["Actor"], "external_ids": {"tvmaze": "22066"}, "birth_date": "1986-06-13", "source": "https://www.tvmaze.com/people/22066/kat-dennings"},
+    {"title": "Debra Jo Rupp", "professions": ["Actor"], "external_ids": {"tvmaze": "23064"}, "birth_date": "1951-02-24", "source": "https://www.tvmaze.com/people/23064/debra-jo-rupp"},
+    {"title": "Evan Peters", "professions": ["Actor"], "external_ids": {"tvmaze": "5858"}, "birth_date": "1987-01-20", "source": "https://www.tvmaze.com/people/5858/evan-peters"},
+    {"title": "Fred Melamed", "professions": ["Actor"], "external_ids": {"tvmaze": "20464"}, "birth_date": "1956-05-13", "source": "https://www.tvmaze.com/people/20464/fred-melamed"},
+    {"title": "Jac Schaeffer", "professions": ["Creator", "Writer", "Producer"], "external_ids": {"tvmaze": "301598"}, "birth_date": "1978-10-26", "source": "https://www.tvmaze.com/people/301598/jac-schaeffer"},
+    {"title": "Gretchen Enders", "professions": ["Writer"], "external_ids": {"tvmaze": "128104"}, "source": "https://www.tvmaze.com/people/128104/gretchen-enders"},
+    {"title": "Megan McDonnell", "professions": ["Writer"]},
+    {"title": "Bobak Esfarjani", "professions": ["Writer"], "external_ids": {"tvmaze": "69254"}, "source": "https://www.tvmaze.com/people/69254/bobak-esfarjani"},
+    {"title": "Peter Cameron", "professions": ["Writer"], "external_ids": {"tvmaze": "244490"}, "source": "https://www.tvmaze.com/people/244490/peter-cameron"},
+    {"title": "Mackenzie Dohr", "professions": ["Writer"], "external_ids": {"tvmaze": "193648"}, "source": "https://www.tvmaze.com/people/193648/mackenzie-dohr"},
+    {"title": "Chuck Hayward", "professions": ["Writer"], "external_ids": {"tvmaze": "208188"}, "source": "https://www.tvmaze.com/people/208188/chuck-hayward"},
+    {"title": "Cameron Squires", "professions": ["Writer"]},
+    {"title": "Laura Donney", "professions": ["Writer"]},
+    {"title": "Matt Shakman", "professions": ["Director", "Producer"], "external_ids": {"tvmaze": "1241"}, "birth_date": "1975-08-08", "source": "https://www.tvmaze.com/people/1241/matt-shakman"},
+    {"title": "Kevin Feige", "professions": ["Producer"], "external_ids": {"tvmaze": "56832"}, "birth_date": "1973-06-02", "source": "https://www.tvmaze.com/people/56832/kevin-feige"},
+    {"title": "Louis D'Esposito", "professions": ["Producer"], "external_ids": {"tvmaze": "53440"}, "source": "https://www.tvmaze.com/people/53440/louis-desposito"},
+    {"title": "Victoria Alonso", "professions": ["Producer"], "external_ids": {"tvmaze": "301852"}, "birth_date": "1965-12-22", "source": "https://www.tvmaze.com/people/301852/victoria-alonso"},
+    {"title": "Christophe Beck", "professions": ["Composer"], "external_ids": {"tvmaze": "152054"}, "source": "https://www.tvmaze.com/people/152054/christophe-beck"},
+    {"title": "Tim Roche", "professions": ["Editor"], "external_ids": {"tvmaze": "172516"}, "source": "https://www.tvmaze.com/people/172516/tim-roche"},
+    {"title": "Zene Baker", "professions": ["Editor"], "external_ids": {"tvmaze": "301879"}, "source": "https://www.tvmaze.com/people/301879/zene-baker"},
+    {"title": "Nona Khodai", "professions": ["Editor"], "external_ids": {"tvmaze": "144618"}, "source": "https://www.tvmaze.com/people/144618/nona-khodai"},
+    {"title": "Michael A. Webber", "professions": ["Editor"]},
+    {"title": "Jess Hall", "professions": ["Cinematographer"], "external_ids": {"tvmaze": "301857"}, "source": "https://www.tvmaze.com/people/301857/jess-hall"},
+    {"title": "Charlie Cox", "professions": ["Actor"], "external_ids": {"tvmaze": "18173"}, "birth_date": "1982-12-15", "source": "https://www.tvmaze.com/people/18173/charlie-cox"},
+    {"title": "Vincent D'Onofrio", "professions": ["Actor"], "external_ids": {"tvmaze": "50510"}, "birth_date": "1959-06-30", "source": "https://www.tvmaze.com/people/50510/vincent-donofrio"},
+    {"title": "Genneya Walton", "professions": ["Actor"], "external_ids": {"tvmaze": "81152"}, "birth_date": "1999-02-22", "source": "https://www.tvmaze.com/people/81152/genneya-walton"},
+    {"title": "Arty Froushan", "professions": ["Actor"], "external_ids": {"tvmaze": "233091"}, "birth_date": "1993-04-16", "source": "https://www.tvmaze.com/people/233091/arty-froushan"},
+    {"title": "Michael Gandolfini", "professions": ["Actor"], "external_ids": {"tvmaze": "217467"}, "birth_date": "2000-05-11", "source": "https://www.tvmaze.com/people/217467/michael-gandolfini"},
+    {"title": "Zabryna Guevara", "professions": ["Actor"], "external_ids": {"tvmaze": "2184"}, "birth_date": "1972-01-12", "source": "https://www.tvmaze.com/people/2184/zabryna-guevara"},
+    {"title": "Margarita Levieva", "professions": ["Actor"], "external_ids": {"tvmaze": "1260"}, "birth_date": "1980-02-09", "source": "https://www.tvmaze.com/people/1260/margarita-levieva"},
+    {"title": "Nikki M. James", "professions": ["Actor"], "external_ids": {"tvmaze": "24929"}, "birth_date": "1981-06-03", "source": "https://www.tvmaze.com/people/24929/nikki-m-james"},
+    {"title": "Ayelet Zurer", "professions": ["Actor"], "external_ids": {"tvmaze": "36273"}, "birth_date": "1969-06-28", "source": "https://www.tvmaze.com/people/36273/ayelet-zurer"},
+    {"title": "Deborah Ann Woll", "professions": ["Actor"], "external_ids": {"tvmaze": "4937"}, "birth_date": "1985-02-07", "source": "https://www.tvmaze.com/people/4937/deborah-ann-woll"},
+    {"title": "Clark Johnson", "professions": ["Actor"], "external_ids": {"tvmaze": "951"}, "birth_date": "1954-09-10", "source": "https://www.tvmaze.com/people/951/clark-johnson"},
+    {"title": "Wilson Bethel", "professions": ["Actor"], "external_ids": {"tvmaze": "8768"}, "birth_date": "1984-02-24", "source": "https://www.tvmaze.com/people/8768/wilson-bethel"},
+    {"title": "Tony Dalton", "professions": ["Actor"], "external_ids": {"tvmaze": "135796"}, "birth_date": "1975-02-13", "source": "https://www.tvmaze.com/people/135796/tony-dalton"},
+    {"title": "Matthew Lillard", "professions": ["Actor"], "external_ids": {"tvmaze": "13675"}, "birth_date": "1970-01-24", "source": "https://www.tvmaze.com/people/13675/matthew-lillard"},
+    {"title": "Lili Taylor", "professions": ["Actor"], "external_ids": {"tvmaze": "2228"}, "birth_date": "1967-02-20", "source": "https://www.tvmaze.com/people/2228/lili-taylor"},
+    {"title": "Elden Henson", "professions": ["Actor"], "external_ids": {"tvmaze": "20037"}, "birth_date": "1977-08-30", "source": "https://www.tvmaze.com/people/20037/elden-henson"},
+    {"title": "Kamar de los Reyes", "professions": ["Actor"], "external_ids": {"tvmaze": "17894"}, "birth_date": "1967-11-08", "source": "https://www.tvmaze.com/people/17894/kamar-de-los-reyes"},
+    {"title": "Jon Bernthal", "professions": ["Actor"], "external_ids": {"tvmaze": "10265"}, "birth_date": "1977-09-20", "source": "https://www.tvmaze.com/people/10265/jon-bernthal"},
+    {"title": "Toby Leonard Moore", "professions": ["Actor"], "external_ids": {"tvmaze": "17389"}, "birth_date": "1981-04-27", "source": "https://www.tvmaze.com/people/17389/toby-leonard-moore"},
+    {"title": "Mohan Kapur", "professions": ["Actor"], "external_ids": {"tvmaze": "319492"}, "source": "https://www.tvmaze.com/people/319492/mohan-kapur"},
+    {"title": "Krysten Ritter", "professions": ["Actor"]},
+    {"title": "Dario Scardapane", "professions": ["Creator", "Writer", "Producer"], "external_ids": {"tvmaze": "15024"}, "birth_date": "1966-05-20", "source": "https://www.tvmaze.com/people/15024/dario-scardapane"},
+    {"title": "Matt Corman", "professions": ["Creator", "Writer", "Producer"], "external_ids": {"tvmaze": "40988"}, "source": "https://www.tvmaze.com/people/40988/matt-corman"},
+    {"title": "Chris Ord", "professions": ["Creator", "Writer", "Producer"], "external_ids": {"tvmaze": "40987"}, "source": "https://www.tvmaze.com/people/40987/chris-ord"},
+    {"title": "Jill Blankenship", "professions": ["Writer"], "external_ids": {"tvmaze": "4923"}, "source": "https://www.tvmaze.com/people/4923/jill-blankenship"},
+    {"title": "David Feige", "professions": ["Writer"], "external_ids": {"tvmaze": "49757"}, "source": "https://www.tvmaze.com/people/49757/david-feige"},
+    {"title": "Jesse Wigutow", "professions": ["Writer"], "external_ids": {"tvmaze": "449135"}, "source": "https://www.tvmaze.com/people/449135/jesse-wigutow"},
+    {"title": "Grainne Godfree", "professions": ["Writer"], "external_ids": {"tvmaze": "33814"}, "source": "https://www.tvmaze.com/people/33814/grainne-godfree"},
+    {"title": "Thomas Wong", "professions": ["Writer"], "external_ids": {"tvmaze": "161763"}, "source": "https://www.tvmaze.com/people/161763/thomas-wong"},
+    {"title": "Heather Bellson", "professions": ["Writer"], "external_ids": {"tvmaze": "15549"}, "source": "https://www.tvmaze.com/people/15549/heather-bellson"},
+    {"title": "Chantelle M. Wells", "professions": ["Writer"]},
+    {"title": "Devon Kliger", "professions": ["Writer"], "external_ids": {"tvmaze": "451270"}, "source": "https://www.tvmaze.com/people/451270/devon-kliger"},
+    {"title": "Justin Benson", "professions": ["Director", "Producer"], "external_ids": {"tvmaze": "35288"}, "source": "https://www.tvmaze.com/people/35288/justin-benson"},
+    {"title": "Aaron Moorhead", "professions": ["Director", "Producer"], "external_ids": {"tvmaze": "269156"}, "source": "https://www.tvmaze.com/people/269156/aaron-moorhead"},
+    {"title": "Michael Cuesta", "professions": ["Director"]},
+    {"title": "Jeffrey Nachmanoff", "professions": ["Director"]},
+    {"title": "David Boyd", "professions": ["Director"]},
+    {"title": "Solvan \"Slick\" Naim", "professions": ["Director"]},
+    {"title": "Angela Barnes", "professions": ["Director"]},
+    {"title": "Iain B. MacDonald", "professions": ["Director"]},
+    {"title": "Brad Winderbaum", "professions": ["Producer"], "external_ids": {"tvmaze": "308181"}, "source": "https://www.tvmaze.com/people/308181/brad-winderbaum"},
+    {"title": "Sana Amanat", "professions": ["Producer"], "external_ids": {"tvmaze": "63927"}, "birth_date": "1982-06-22", "source": "https://www.tvmaze.com/people/63927/sana-amanat"},
+    {"title": "John Andrew Grush", "professions": ["Composer"]},
+    {"title": "Taylor Newton Stewart", "professions": ["Composer"]},
+    {"title": "Cedric Nairn-Smith", "professions": ["Editor"], "external_ids": {"tvmaze": "194914"}, "source": "https://www.tvmaze.com/people/194914/cedric-nairn-smith"},
+    {"title": "Melissa Lawson Cheung", "professions": ["Editor"], "external_ids": {"tvmaze": "253882"}, "source": "https://www.tvmaze.com/people/253882/melissa-lawson-cheung"},
+    {"title": "Stephanie Filo", "professions": ["Editor"]},
+    {"title": "Lyric Ramsey", "professions": ["Editor"]},
+    {"title": "Yoni Rusnak", "professions": ["Editor"]},
+    {"title": "Amelia Allwarden", "professions": ["Editor"]},
+    {"title": "Hillary Spera", "professions": ["Cinematographer"], "external_ids": {"tvmaze": "299798"}, "source": "https://www.tvmaze.com/people/299798/hillary-spera"},
+    {"title": "Pedro Gómez Millán", "professions": ["Cinematographer"]},
+    {"title": "Jeffrey Waldron", "professions": ["Cinematographer"]}
+  ],
+  "shows": [
+    {
+      "fields": {
+        "title": "WandaVision",
+        "content": "<p>A newly married couple moves into Westview, New Jersey. Wanda Maximoff can change the contents of a room with a gesture, and Vision can walk through its walls. Their immediate concern is making a good impression on the neighbors.</p><p>Each turn of the television dial brings a different decade of American sitcoms. A voice on the radio and a splash of color in a black-and-white street hint at a second story unfolding outside the frame.</p>",
+        "excerpt": "Two Avengers try to pass for an ordinary couple in a New Jersey town where the television decade keeps changing.",
+        "film_logline": "Two Avengers try to pass for an ordinary couple in a New Jersey town where the television decade keeps changing.",
+        "editorial_synopsis": "<p>A newly married couple moves into Westview, New Jersey. Wanda Maximoff can change the contents of a room with a gesture, and Vision can walk through its walls. Their immediate concern is making a good impression on the neighbors.</p><p>Each turn of the television dial brings a different decade of American sitcoms. A voice on the radio and a splash of color in a black-and-white street hint at a second story unfolding outside the frame.</p>",
+        "seo_title": "WandaVision (2021) – Cast, Story and All 9 Episodes",
+        "seo_description": "Explore all nine episodes of Marvel’s WandaVision, with release dates, runtimes, cast, credits and Disney+ viewing information.",
+        "network": "Disney+",
+        "streaming_service": "Disney+",
+        "country": "United States",
+        "language": "English",
+        "original_title": "WandaVision",
+        "genres": [
+          "Drama",
+          "Comedy",
+          "Science Fiction",
+          "Fantasy",
+          "Mystery",
+          "Superhero"
+        ],
+        "status": "Ended",
+        "content_rating": "TV-14",
+        "rating_reason": "Fantasy violence, threats to children and intense scenes involving grief and loss.",
+        "premiere_date": "2021-01-15",
+        "streaming_release_date": "2021-01-15",
+        "air_time": "00:00",
+        "time_zone": "America/Los_Angeles",
+        "official_website": "https://www.marvel.com/tv-shows/wandavision/1",
+        "number_of_seasons": 1,
+        "number_of_episodes": 9,
+        "runtime": 36,
+        "external_ids": {
+          "imdb": "tt9140560",
+          "tvdb": 362392,
+          "tvmaze": 41748
+        },
+        "production_companies": "Marvel Studios",
+        "distributor": "Disney Platform Distribution",
+        "cast_roles": "Elizabeth Olsen | Wanda Maximoff / The Scarlet Witch\nPaul Bettany | Vision / The Vision\nKathryn Hahn | Agatha Harkness / Agnes\nTeyonah Parris | Monica Rambeau / Geraldine\nRandall Park | Agent James E. Woo\nKat Dennings | Dr. Darcy Lewis\nDebra Jo Rupp | Sharon Davis / Mrs. Hart\nEvan Peters | Pietro Maximoff / Quicksilver\nFred Melamed | Todd Davis / Arthur Hart",
+        "franchise_context": "The first Disney+ series in Phase Four of the Marvel Cinematic Universe follows Wanda after Avengers: Endgame. Her story continues in Doctor Strange in the Multiverse of Madness, and Agatha returns in Agatha All Along.",
+        "movie_faq": [
+          {
+            "question": "Is WandaVision a limited series?",
+            "answer": "Yes. All nine episodes aired between January 15 and March 5, 2021."
+          },
+          {
+            "question": "What should I watch first?",
+            "answer": "Avengers: Age of Ultron introduces Wanda and Vision. Avengers: Infinity War and Avengers: Endgame explain what happened immediately before the series."
+          },
+          {
+            "question": "Which episodes have scenes during or after the credits?",
+            "answer": "Stay through the credits for episodes 7, 8 and 9. The finale has two extra scenes."
+          }
+        ],
+        "watch_options": [
+          {
+            "service": "Disney+",
+            "kind": "Subscription",
+            "region": "US",
+            "url": "https://www.disneyplus.com/series/wandavision/4SrN28ZjDLwH"
+          }
+        ],
+        "trailer_source_url": "https://www.marvel.com/articles/tv-shows/first-official-trailer-series-marvel-studios-wandavision",
+        "trailers": "https://www.youtube.com/watch?v=sj9J2ecsSpo",
+        "score_imdb_id": "tt9140560",
+        "rotten_tomatoes_url": "https://www.rottentomatoes.com/tv/wandavision",
+        "rotten_tomatoes_score": 92,
+        "rotten_tomatoes_audience_score": 88,
+        "metacritic_score": 77,
+        "metacritic_review_count": 43,
+        "metacritic_positive_count": 35,
+        "metacritic_mixed_count": 8,
+        "metacritic_url": "https://www.metacritic.com/tv/wandavision/",
+        "score_updated_at": "2026-12-19",
+        "finale_date": "2021-03-05",
+        "physical_release_date": "2023-11-28",
+        "release_history": [
+          {
+            "date": "2021-01-15",
+            "label": "Series premiere",
+            "region": "US",
+            "url": "https://www.marvel.com/tv-shows/wandavision/1"
+          },
+          {
+            "date": "2021-03-05",
+            "label": "Series finale",
+            "region": "US",
+            "url": "https://www.tvmaze.com/shows/41748/wandavision"
+          },
+          {
+            "date": "2023-11-28",
+            "label": "4K UHD and Blu-ray",
+            "region": "US",
+            "url": "https://deadline.com/2023/08/wandavision-the-mandalorian-loki-4k-uhd-blu-ray-release-date-1235524366/"
+          }
+        ],
+        "director": "Matt Shakman",
+        "writers": "Jac Schaeffer, Gretchen Enders, Megan McDonnell, Bobak Esfarjani, Peter Cameron, Mackenzie Dohr, Chuck Hayward, Cameron Squires, Laura Donney",
+        "cast": "<p>Elizabeth Olsen as Wanda Maximoff / The Scarlet Witch<br>Paul Bettany as Vision / The Vision<br>Kathryn Hahn as Agatha Harkness / Agnes<br>Teyonah Parris as Monica Rambeau / Geraldine<br>Randall Park as Agent James E. Woo<br>Kat Dennings as Dr. Darcy Lewis<br>Debra Jo Rupp as Sharon Davis / Mrs. Hart<br>Evan Peters as Pietro Maximoff / Quicksilver<br>Fred Melamed as Todd Davis / Arthur Hart</p>",
+        "additional_metadata": {
+          "seasons": [
+            {
+              "id": 95589,
+              "url": "https://www.tvmaze.com/seasons/95589/wandavision-season-1",
+              "number": 1,
+              "episodeOrder": 9,
+              "premiereDate": "2021-01-15",
+              "endDate": "2021-03-05",
+              "overview": "Wanda and Vision build a family in a series of changing sitcom settings. Outside Westview, investigators try to discover who controls the broadcast."
+            }
+          ],
+          "sources": [
+            "https://www.tvmaze.com/shows/41748/wandavision",
+            "https://en.wikipedia.org/wiki/WandaVision",
+            "https://www.marvel.com/tv-shows/wandavision/1",
+            "https://www.rottentomatoes.com/tv/wandavision",
+            "https://www.metacritic.com/tv/wandavision/"
+          ]
+        }
+      },
+      "credits": {"actors": ["Elizabeth Olsen", "Paul Bettany", "Kathryn Hahn", "Teyonah Parris", "Randall Park", "Kat Dennings", "Debra Jo Rupp", "Evan Peters", "Fred Melamed"], "creators": ["Jac Schaeffer"], "screenwriters": ["Jac Schaeffer", "Gretchen Enders", "Megan McDonnell", "Bobak Esfarjani", "Peter Cameron", "Mackenzie Dohr", "Chuck Hayward", "Cameron Squires", "Laura Donney"], "directors": ["Matt Shakman"], "producers": ["Kevin Feige", "Louis D'Esposito", "Victoria Alonso", "Jac Schaeffer", "Matt Shakman"], "composers": ["Christophe Beck"], "film_editors": ["Tim Roche", "Zene Baker", "Nona Khodai", "Michael A. Webber"], "cinematographers": ["Jess Hall"]},
+      "episodes": [
+        {"fields": {"title": "Filmed Before a Live Studio Audience", "season_number": 1, "episode_number": 1, "overall_episode_number": 1, "runtime": 27, "release_date": "2021-01-15", "excerpt": "A heart on the calendar leaves Wanda and Vision planning two very different evenings. When Vision brings his boss home for dinner, Wanda must conjure a meal without giving away how she did it.", "external_ids": {"tvmaze": "1969172"}, "additional_metadata": {"season_tvmaze_id": 95589, "sources": ["https://www.tvmaze.com/episodes/1969172/wandavision-1x01-filmed-before-a-live-studio-audience", "https://en.wikipedia.org/wiki/WandaVision"]}}, "credits": {"actors": ["Elizabeth Olsen", "Paul Bettany", "Kathryn Hahn", "Debra Jo Rupp", "Fred Melamed"], "directors": ["Matt Shakman"], "screenwriters": ["Jac Schaeffer"]}},
+        {"fields": {"title": "Don't Touch That Dial", "season_number": 1, "episode_number": 2, "overall_episode_number": 2, "runtime": 34, "release_date": "2021-01-15", "excerpt": "Wanda joins the neighborhood planning committee while Vision meets the local watch. Their charity magic act takes an unexpected turn when a piece of chewing gum interferes with Vision’s systems.", "external_ids": {"tvmaze": "2001015"}, "additional_metadata": {"season_tvmaze_id": 95589, "sources": ["https://www.tvmaze.com/episodes/2001015/wandavision-1x02-dont-touch-that-dial", "https://en.wikipedia.org/wiki/WandaVision"]}}, "credits": {"actors": ["Elizabeth Olsen", "Paul Bettany", "Kathryn Hahn", "Teyonah Parris"], "directors": ["Matt Shakman"], "screenwriters": ["Gretchen Enders"]}},
+        {"fields": {"title": "Now in Color", "season_number": 1, "episode_number": 3, "overall_episode_number": 3, "runtime": 30, "release_date": "2021-01-22", "excerpt": "A burst of color brings a pregnancy that seems to advance by the hour. Geraldine helps Wanda through the delivery, then makes a remark that has no place in Westview’s sitcom world.", "external_ids": {"tvmaze": "2004701"}, "additional_metadata": {"season_tvmaze_id": 95589, "sources": ["https://www.tvmaze.com/episodes/2004701/wandavision-1x03-now-in-color", "https://en.wikipedia.org/wiki/WandaVision"]}}, "credits": {"actors": ["Elizabeth Olsen", "Paul Bettany", "Kathryn Hahn", "Teyonah Parris"], "directors": ["Matt Shakman"], "screenwriters": ["Megan McDonnell"]}},
+        {"fields": {"title": "We Interrupt This Program", "season_number": 1, "episode_number": 4, "overall_episode_number": 4, "runtime": 33, "release_date": "2021-01-29", "excerpt": "Monica Rambeau returns to work at S.W.O.R.D. and joins Jimmy Woo on a missing-person case in New Jersey. Darcy Lewis finds a television signal coming from inside the town they cannot enter.", "external_ids": {"tvmaze": "2008161"}, "additional_metadata": {"season_tvmaze_id": 95589, "sources": ["https://www.tvmaze.com/episodes/2008161/wandavision-1x04-we-interrupt-this-program", "https://en.wikipedia.org/wiki/WandaVision"]}}, "credits": {"actors": ["Teyonah Parris", "Randall Park", "Kat Dennings", "Elizabeth Olsen", "Paul Bettany"], "directors": ["Matt Shakman"], "screenwriters": ["Bobak Esfarjani", "Megan McDonnell"]}},
+        {"fields": {"title": "On a Very Special Episode…", "season_number": 1, "episode_number": 5, "overall_episode_number": 5, "runtime": 38, "release_date": "2021-02-05", "excerpt": "Wanda and Vision struggle to keep pace with their growing twins. A message at the office gives Vision a reason to question the neighbors’ behavior, and an unexpected visitor arrives at the front door.", "external_ids": {"tvmaze": "2008163"}, "additional_metadata": {"season_tvmaze_id": 95589, "sources": ["https://www.tvmaze.com/episodes/2008163/wandavision-1x05-on-a-very-special-episode", "https://en.wikipedia.org/wiki/WandaVision"]}}, "credits": {"actors": ["Elizabeth Olsen", "Paul Bettany", "Kathryn Hahn", "Teyonah Parris", "Randall Park", "Kat Dennings", "Evan Peters"], "directors": ["Matt Shakman"], "screenwriters": ["Peter Cameron", "Mackenzie Dohr"]}},
+        {"fields": {"title": "All-New Halloween Spooktacular!", "season_number": 1, "episode_number": 6, "overall_episode_number": 6, "runtime": 35, "release_date": "2021-02-12", "excerpt": "Wanda takes the twins trick-or-treating with their uncle. Vision heads toward the outskirts of Westview, where the Halloween festivities give way to an unsettling stillness.", "external_ids": {"tvmaze": "2008164"}, "additional_metadata": {"season_tvmaze_id": 95589, "sources": ["https://www.tvmaze.com/episodes/2008164/wandavision-1x06-all-new-halloween-spooktacular", "https://en.wikipedia.org/wiki/WandaVision"]}}, "credits": {"actors": ["Elizabeth Olsen", "Paul Bettany", "Evan Peters", "Kathryn Hahn", "Teyonah Parris", "Randall Park", "Kat Dennings"], "directors": ["Matt Shakman"], "screenwriters": ["Chuck Hayward", "Peter Cameron"]}},
+        {"fields": {"title": "Breaking the Fourth Wall", "season_number": 1, "episode_number": 7, "overall_episode_number": 7, "runtime": 34, "release_date": "2021-02-19", "excerpt": "Wanda hands the twins over to Agnes for a day off. Vision and Darcy take a slow trip across town as Monica looks for another way through the boundary.", "external_ids": {"tvmaze": "2008165"}, "additional_metadata": {"season_tvmaze_id": 95589, "sources": ["https://www.tvmaze.com/episodes/2008165/wandavision-1x07-breaking-the-fourth-wall", "https://en.wikipedia.org/wiki/WandaVision"]}}, "credits": {"actors": ["Elizabeth Olsen", "Paul Bettany", "Kathryn Hahn", "Teyonah Parris", "Randall Park", "Kat Dennings"], "directors": ["Matt Shakman"], "screenwriters": ["Cameron Squires"]}},
+        {"fields": {"title": "Previously On", "season_number": 1, "episode_number": 8, "overall_episode_number": 8, "runtime": 43, "release_date": "2021-02-26", "excerpt": "Agatha leads Wanda through a succession of memories, from television nights with her family in Sokovia to her first visit to Westview. The journey reveals why the town looks so familiar to her.", "external_ids": {"tvmaze": "2008166"}, "additional_metadata": {"season_tvmaze_id": 95589, "sources": ["https://www.tvmaze.com/episodes/2008166/wandavision-1x08-previously-on", "https://en.wikipedia.org/wiki/WandaVision"]}}, "credits": {"actors": ["Elizabeth Olsen", "Paul Bettany", "Kathryn Hahn"], "directors": ["Matt Shakman"], "screenwriters": ["Laura Donney"]}},
+        {"fields": {"title": "The Series Finale", "season_number": 1, "episode_number": 9, "overall_episode_number": 9, "runtime": 47, "release_date": "2021-03-05", "excerpt": "Wanda faces Agatha as Westview’s residents begin to speak for themselves. Vision confronts a familiar figure, and the family must decide what it will cost to put the town right.", "external_ids": {"tvmaze": "2008167"}, "additional_metadata": {"season_tvmaze_id": 95589, "sources": ["https://www.tvmaze.com/episodes/2008167/wandavision-1x09-the-series-finale", "https://en.wikipedia.org/wiki/WandaVision"]}}, "credits": {"actors": ["Elizabeth Olsen", "Paul Bettany", "Kathryn Hahn", "Teyonah Parris", "Randall Park", "Kat Dennings", "Evan Peters"], "directors": ["Matt Shakman"], "screenwriters": ["Jac Schaeffer"]}}
+      ]
+    },
+    {
+      "fields": {
+        "title": "Daredevil: Born Again",
+        "content": "<p>Matt Murdock wants to defend New Yorkers in court. Wilson Fisk wants them to elect him mayor. Both men have public reasons to leave their violent histories behind, and each knows exactly what the other is capable of.</p><p>The first season follows a case that tests Matt’s faith in the law as Fisk builds his administration. In the second, Matt and Karen Page work underground to trace a weapons shipment and challenge the mayor’s anti-vigilante task force.</p>",
+        "excerpt": "A blind attorney and a former crime boss return to public life on opposite sides of the struggle for New York City.",
+        "film_logline": "A blind attorney and a former crime boss return to public life on opposite sides of the struggle for New York City.",
+        "editorial_synopsis": "<p>Matt Murdock wants to defend New Yorkers in court. Wilson Fisk wants them to elect him mayor. Both men have public reasons to leave their violent histories behind, and each knows exactly what the other is capable of.</p><p>The first season follows a case that tests Matt’s faith in the law as Fisk builds his administration. In the second, Matt and Karen Page work underground to trace a weapons shipment and challenge the mayor’s anti-vigilante task force.</p>",
+        "seo_title": "Daredevil: Born Again – Seasons, Cast and Episode Guide",
+        "seo_description": "Follow Matt Murdock and Wilson Fisk through both released seasons of Daredevil: Born Again with episode summaries, credits, dates and trailers.",
+        "network": "Disney+",
+        "streaming_service": "Disney+",
+        "country": "United States",
+        "language": "English",
+        "original_title": "Daredevil: Born Again",
+        "genres": [
+          "Action",
+          "Crime",
+          "Drama",
+          "Thriller",
+          "Superhero"
+        ],
+        "status": "Returning Series",
+        "content_rating": "TV-MA",
+        "rating_reason": "Graphic violence, strong language and mature themes.",
+        "premiere_date": "2025-03-04",
+        "streaming_release_date": "2025-03-04",
+        "air_time": "21:00",
+        "time_zone": "America/New_York",
+        "official_website": "https://www.marvel.com/tv-shows/daredevil-born-again/1",
+        "number_of_seasons": 2,
+        "number_of_episodes": 17,
+        "runtime": 48,
+        "external_ids": {
+          "imdb": "tt18923754",
+          "tvdb": 422712,
+          "tvmaze": 63234
+        },
+        "production_companies": "Marvel Television",
+        "distributor": "Disney Platform Distribution",
+        "cast_roles": "Charlie Cox | Matt Murdock / Daredevil\nVincent D'Onofrio | Wilson Fisk / Kingpin\nGenneya Walton | BB Urich\nArty Froushan | Buck Cashman\nMichael Gandolfini | Daniel Blake\nZabryna Guevara | Sheila Rivera\nMargarita Levieva | Heather Glenn\nNikki M. James | Kirsten McDuffie\nAyelet Zurer | Vanessa Fisk\nDeborah Ann Woll | Karen Page\nClark Johnson | Cherry\nWilson Bethel | Benjamin Poindexter / Bullseye\nTony Dalton | Jack Duquesne\nMatthew Lillard | Mr. Charles\nLili Taylor | Marge McCaffrey\nElden Henson | Franklin \"Foggy\" Nelson\nKamar de los Reyes | Hector Ayala / White Tiger\nJon Bernthal | Frank Castle / The Punisher\nToby Leonard Moore | James Wesley\nMohan Kapur | Yusuf Khan\nKrysten Ritter | Jessica Jones",
+        "franchise_context": "Born Again continues the story of Marvel’s Daredevil after the events of Hawkeye and Echo. The first season belongs to Phase Five of the Marvel Cinematic Universe and the second to Phase Six.",
+        "movie_faq": [
+          {
+            "question": "Is this a continuation of Daredevil?",
+            "answer": "Yes. Charlie Cox, Vincent D’Onofrio and Deborah Ann Woll return as Matt Murdock, Wilson Fisk and Karen Page."
+          },
+          {
+            "question": "How many episodes are available?",
+            "answer": "The first two seasons contain 17 episodes. The nine-episode first season premiered in 2025 and the eight-episode second season in 2026."
+          },
+          {
+            "question": "Will the series return?",
+            "answer": "A third and final season has been announced for 2027. It is separate from the two seasons available to stream."
+          }
+        ],
+        "watch_options": [
+          {
+            "service": "Disney+",
+            "kind": "Subscription",
+            "region": "US",
+            "url": "https://www.disneyplus.com/series/daredevil-born-again/6Eu8fmI0MaUk"
+          }
+        ],
+        "trailer_source_url": "https://www.marvel.com/articles/tv-shows/daredevil-born-again-season-2-trailer",
+        "trailers": "https://www.youtube.com/watch?v=U1MqJBVn8Rk\nhttps://www.youtube.com/watch?v=7xALolZzhSM",
+        "score_imdb_id": "tt18923754",
+        "rotten_tomatoes_url": "https://www.rottentomatoes.com/tv/daredevil_born_again",
+        "rotten_tomatoes_score": 87,
+        "rotten_tomatoes_audience_score": 82,
+        "metacritic_score": 70,
+        "metacritic_review_count": 49,
+        "metacritic_positive_count": 32,
+        "metacritic_mixed_count": 16,
+        "metacritic_url": "https://www.metacritic.com/tv/daredevil-born-again/",
+        "score_updated_at": "2026-12-19",
+        "release_history": [
+          {
+            "date": "2025-03-04",
+            "label": "Series premiere",
+            "region": "US",
+            "url": "https://www.marvel.com/tv-shows/daredevil-born-again/1"
+          },
+          {
+            "date": "2025-04-15",
+            "label": "Season 1 finale",
+            "region": "US",
+            "url": "https://www.tvmaze.com/seasons/140941/daredevil-born-again-season-1"
+          },
+          {
+            "date": "2026-03-24",
+            "label": "Season 2 premiere",
+            "region": "US",
+            "url": "https://www.marvel.com/articles/tv-shows/daredevil-born-again-season-2-trailer"
+          },
+          {
+            "date": "2026-05-05",
+            "label": "Season 2 finale",
+            "region": "US",
+            "url": "https://www.tvmaze.com/seasons/183057/daredevil-born-again-season-2"
+          }
+        ],
+        "director": "Justin Benson, Aaron Moorhead, Michael Cuesta, Jeffrey Nachmanoff, David Boyd, Solvan \"Slick\" Naim, Angela Barnes, Iain B. MacDonald",
+        "writers": "Dario Scardapane, Matt Corman, Chris Ord, Jill Blankenship, David Feige, Jesse Wigutow, Grainne Godfree, Thomas Wong, Heather Bellson, Chantelle M. Wells, Devon Kliger",
+        "cast": "<p>Charlie Cox as Matt Murdock / Daredevil<br>Vincent D'Onofrio as Wilson Fisk / Kingpin<br>Genneya Walton as BB Urich<br>Arty Froushan as Buck Cashman<br>Michael Gandolfini as Daniel Blake<br>Zabryna Guevara as Sheila Rivera<br>Margarita Levieva as Heather Glenn<br>Nikki M. James as Kirsten McDuffie<br>Ayelet Zurer as Vanessa Fisk<br>Deborah Ann Woll as Karen Page<br>Clark Johnson as Cherry<br>Wilson Bethel as Benjamin Poindexter / Bullseye<br>Tony Dalton as Jack Duquesne<br>Matthew Lillard as Mr. Charles<br>Lili Taylor as Marge McCaffrey<br>Elden Henson as Franklin \"Foggy\" Nelson<br>Kamar de los Reyes as Hector Ayala / White Tiger<br>Jon Bernthal as Frank Castle / The Punisher<br>Toby Leonard Moore as James Wesley<br>Mohan Kapur as Yusuf Khan<br>Krysten Ritter as Jessica Jones</p>",
+        "additional_metadata": {
+          "seasons": [
+            {
+              "id": 140941,
+              "url": "https://www.tvmaze.com/seasons/140941/daredevil-born-again-season-1",
+              "number": 1,
+              "episodeOrder": 9,
+              "premiereDate": "2025-03-04",
+              "endDate": "2025-04-15",
+              "overview": "A personal loss drives Matt away from vigilantism. Wilson Fisk runs for mayor and builds a task force to pursue masked heroes."
+            },
+            {
+              "id": 183057,
+              "url": "https://www.tvmaze.com/seasons/183057/daredevil-born-again-season-2",
+              "number": 2,
+              "episodeOrder": 8,
+              "premiereDate": "2026-03-24",
+              "endDate": "2026-05-05",
+              "overview": "With New York under Fisk’s control, Matt and Karen follow a weapons shipment to Red Hook and organize resistance in the streets and in court."
+            },
+            {
+              "id": 192328,
+              "url": "https://www.tvmaze.com/seasons/192328/daredevil-born-again-season-3",
+              "number": 3,
+              "episodeOrder": 8,
+              "premiereDate": null,
+              "endDate": null,
+              "overview": "A third and final season has been announced for 2027.",
+              "status": "Announced",
+              "source": "https://en.wikipedia.org/wiki/Daredevil:_Born_Again_season_3"
+            }
+          ],
+          "sources": [
+            "https://www.tvmaze.com/shows/63234/daredevil-born-again",
+            "https://en.wikipedia.org/wiki/Daredevil:_Born_Again",
+            "https://www.marvel.com/tv-shows/daredevil-born-again/1",
+            "https://www.rottentomatoes.com/tv/daredevil_born_again",
+            "https://www.metacritic.com/tv/daredevil-born-again/"
+          ]
+        }
+      },
+      "credits": {"actors": ["Charlie Cox", "Vincent D'Onofrio", "Genneya Walton", "Arty Froushan", "Michael Gandolfini", "Zabryna Guevara", "Margarita Levieva", "Nikki M. James", "Ayelet Zurer", "Deborah Ann Woll", "Clark Johnson", "Wilson Bethel", "Tony Dalton", "Matthew Lillard", "Lili Taylor", "Elden Henson", "Kamar de los Reyes", "Jon Bernthal", "Toby Leonard Moore", "Mohan Kapur", "Krysten Ritter"], "creators": ["Dario Scardapane", "Matt Corman", "Chris Ord"], "screenwriters": ["Dario Scardapane", "Matt Corman", "Chris Ord", "Jill Blankenship", "David Feige", "Jesse Wigutow", "Grainne Godfree", "Thomas Wong", "Heather Bellson", "Chantelle M. Wells", "Devon Kliger"], "directors": ["Justin Benson", "Aaron Moorhead", "Michael Cuesta", "Jeffrey Nachmanoff", "David Boyd", "Solvan \"Slick\" Naim", "Angela Barnes", "Iain B. MacDonald"], "producers": ["Kevin Feige", "Louis D'Esposito", "Brad Winderbaum", "Sana Amanat", "Dario Scardapane", "Matt Corman", "Chris Ord", "Justin Benson", "Aaron Moorhead"], "composers": ["John Andrew Grush", "Taylor Newton Stewart"], "film_editors": ["Cedric Nairn-Smith", "Melissa Lawson Cheung", "Stephanie Filo", "Lyric Ramsey", "Yoni Rusnak", "Amelia Allwarden"], "cinematographers": ["Hillary Spera", "Pedro Gómez Millán", "Jeffrey Waldron"]},
+      "episodes": [
+        {"fields": {"title": "Heaven’s Half Hour", "season_number": 1, "episode_number": 1, "overall_episode_number": 1, "runtime": 58, "release_date": "2025-03-04", "excerpt": "A night out with Foggy and Karen changes Matt Murdock’s life. A year later, the lawyer has put away his mask and Wilson Fisk is making a bid for City Hall.", "external_ids": {"tvmaze": "3031760"}, "additional_metadata": {"season_tvmaze_id": 140941, "sources": ["https://www.tvmaze.com/episodes/3031760/daredevil-born-again-1x01-heavens-half-hour", "https://en.wikipedia.org/wiki/Daredevil:_Born_Again"]}}, "credits": {"actors": ["Charlie Cox", "Vincent D'Onofrio", "Deborah Ann Woll", "Elden Henson", "Wilson Bethel"], "directors": ["Justin Benson", "Aaron Moorhead"], "screenwriters": ["Dario Scardapane"]}},
+        {"fields": {"title": "Optics", "season_number": 1, "episode_number": 2, "overall_episode_number": 2, "runtime": 47, "release_date": "2025-03-04", "excerpt": "A confrontation on a subway platform leaves Hector Ayala facing a murder charge. Matt takes the case while Mayor Fisk learns how quickly a public appearance can shape the story of his administration.", "external_ids": {"tvmaze": "3147630"}, "additional_metadata": {"season_tvmaze_id": 140941, "sources": ["https://www.tvmaze.com/episodes/3147630/daredevil-born-again-1x02-optics", "https://en.wikipedia.org/wiki/Daredevil:_Born_Again"]}}, "credits": {"actors": ["Charlie Cox", "Vincent D'Onofrio", "Kamar de los Reyes", "Nikki M. James"], "directors": ["Michael Cuesta"], "screenwriters": ["Matt Corman", "Chris Ord"]}},
+        {"fields": {"title": "The Hollow of His Hand", "season_number": 1, "episode_number": 3, "overall_episode_number": 3, "runtime": 44, "release_date": "2025-03-11", "excerpt": "As Hector goes on trial, Matt weighs the risks of disclosing his client’s other identity. A struggle for territory in the criminal underworld puts pressure on both Wilson and Vanessa Fisk.", "external_ids": {"tvmaze": "3160192"}, "additional_metadata": {"season_tvmaze_id": 140941, "sources": ["https://www.tvmaze.com/episodes/3160192/daredevil-born-again-1x03-the-hollow-of-his-hand", "https://en.wikipedia.org/wiki/Daredevil:_Born_Again"]}}, "credits": {"actors": ["Charlie Cox", "Vincent D'Onofrio", "Kamar de los Reyes", "Ayelet Zurer"], "directors": ["Michael Cuesta"], "screenwriters": ["Jill Blankenship"]}},
+        {"fields": {"title": "Sic Semper Systema", "season_number": 1, "episode_number": 4, "overall_episode_number": 4, "runtime": 52, "release_date": "2025-03-18", "excerpt": "Matt follows a lead involving a familiar skull emblem and seeks out Frank Castle. Fisk faces resistance to his plans for the waterfront as an artist leaves a disturbing trail across the city.", "external_ids": {"tvmaze": "3160193"}, "additional_metadata": {"season_tvmaze_id": 140941, "sources": ["https://www.tvmaze.com/episodes/3160193/daredevil-born-again-1x04-sic-semper-systema", "https://en.wikipedia.org/wiki/Daredevil:_Born_Again"]}}, "credits": {"actors": ["Charlie Cox", "Vincent D'Onofrio", "Jon Bernthal"], "directors": ["Jeffrey Nachmanoff"], "screenwriters": ["David Feige", "Jesse Wigutow"]}},
+        {"fields": {"title": "With Interest", "season_number": 1, "episode_number": 5, "overall_episode_number": 5, "runtime": 40, "release_date": "2025-03-25", "excerpt": "Matt visits New York Mutual on St. Patrick’s Day to ask Yusuf Khan for a loan. A crew of armed robbers takes over the bank, forcing Matt to protect the hostages in plain sight.", "external_ids": {"tvmaze": "3160194"}, "additional_metadata": {"season_tvmaze_id": 140941, "sources": ["https://www.tvmaze.com/episodes/3160194/daredevil-born-again-1x05-with-interest", "https://en.wikipedia.org/wiki/Daredevil:_Born_Again"]}}, "credits": {"actors": ["Charlie Cox", "Mohan Kapur"], "directors": ["Jeffrey Nachmanoff"], "screenwriters": ["Grainne Godfree"]}},
+        {"fields": {"title": "Excessive Force", "season_number": 1, "episode_number": 6, "overall_episode_number": 6, "runtime": 42, "release_date": "2025-03-25", "excerpt": "A discovery about the materials in Muse’s murals changes the search for the artist. Angela del Toro follows a lead of her own, leaving Matt little time to decide whether to put the mask back on.", "external_ids": {"tvmaze": "3160195"}, "additional_metadata": {"season_tvmaze_id": 140941, "sources": ["https://www.tvmaze.com/episodes/3160195/daredevil-born-again-1x06-excessive-force", "https://en.wikipedia.org/wiki/Daredevil:_Born_Again"]}}, "credits": {"actors": ["Charlie Cox", "Vincent D'Onofrio"], "directors": ["David Boyd"], "screenwriters": ["Thomas Wong"]}},
+        {"fields": {"title": "Art for Art’s Sake", "season_number": 1, "episode_number": 7, "overall_episode_number": 7, "runtime": 40, "release_date": "2025-04-01", "excerpt": "Matt and Fisk’s task force pursue the same suspect. Heather’s work brings the case dangerously close to home, and the mayor sees an opportunity to claim a victory.", "external_ids": {"tvmaze": "3160197"}, "additional_metadata": {"season_tvmaze_id": 140941, "sources": ["https://www.tvmaze.com/episodes/3160197/daredevil-born-again-1x07-art-for-arts-sake", "https://en.wikipedia.org/wiki/Daredevil:_Born_Again"]}}, "credits": {"actors": ["Charlie Cox", "Vincent D'Onofrio", "Margarita Levieva"], "directors": ["David Boyd"], "screenwriters": ["Jill Blankenship"]}},
+        {"fields": {"title": "Isle of Joy", "season_number": 1, "episode_number": 8, "overall_episode_number": 8, "runtime": 49, "release_date": "2025-04-08", "excerpt": "An encounter with Benjamin Poindexter sends Matt back through the evidence from a devastating night. The mayor’s Black and White Ball puts Matt, Heather and the Fisks in the same room.", "external_ids": {"tvmaze": "3160198"}, "additional_metadata": {"season_tvmaze_id": 140941, "sources": ["https://www.tvmaze.com/episodes/3160198/daredevil-born-again-1x08-isle-of-joy", "https://en.wikipedia.org/wiki/Daredevil:_Born_Again"]}}, "credits": {"actors": ["Charlie Cox", "Vincent D'Onofrio", "Margarita Levieva", "Ayelet Zurer", "Wilson Bethel"], "directors": ["Justin Benson", "Aaron Moorhead"], "screenwriters": ["Jesse Wigutow", "Dario Scardapane"]}},
+        {"fields": {"title": "Straight to Hell", "season_number": 1, "episode_number": 9, "overall_episode_number": 9, "runtime": 57, "release_date": "2025-04-15", "excerpt": "Fisk uses the aftermath of the ball to impose emergency measures across New York. With the task force closing in, Matt turns to Karen Page and Frank Castle for help.", "external_ids": {"tvmaze": "3160200"}, "additional_metadata": {"season_tvmaze_id": 140941, "sources": ["https://www.tvmaze.com/episodes/3160200/daredevil-born-again-1x09-straight-to-hell", "https://en.wikipedia.org/wiki/Daredevil:_Born_Again"]}}, "credits": {"actors": ["Charlie Cox", "Vincent D'Onofrio", "Deborah Ann Woll", "Jon Bernthal"], "directors": ["Justin Benson", "Aaron Moorhead"], "screenwriters": ["Heather Bellson", "Dario Scardapane"]}},
+        {"fields": {"title": "The Northern Star", "season_number": 2, "episode_number": 1, "overall_episode_number": 10, "runtime": 51, "release_date": "2026-03-24", "excerpt": "Operating underground, Daredevil boards a cargo ship carrying weapons bound for Red Hook. A new arrival from Washington complicates Fisk’s control of the port.", "external_ids": {"tvmaze": "3449248"}, "additional_metadata": {"season_tvmaze_id": 183057, "sources": ["https://www.tvmaze.com/episodes/3449248/daredevil-born-again-2x01-the-northern-star", "https://en.wikipedia.org/wiki/Daredevil:_Born_Again"]}}, "credits": {"actors": ["Charlie Cox", "Vincent D'Onofrio", "Deborah Ann Woll", "Matthew Lillard"], "directors": ["Justin Benson", "Aaron Moorhead"], "screenwriters": ["Dario Scardapane"]}},
+        {"fields": {"title": "Shoot the Moon", "season_number": 2, "episode_number": 2, "overall_episode_number": 11, "runtime": 46, "release_date": "2026-03-31", "excerpt": "Fisk tries to draw Daredevil into the open. Matt and Karen look for a way to protect their allies while the task force tightens its search around the people who know Matt best.", "external_ids": {"tvmaze": "3562592"}, "additional_metadata": {"season_tvmaze_id": 183057, "sources": ["https://www.tvmaze.com/episodes/3562592/daredevil-born-again-2x02-shoot-the-moon", "https://en.wikipedia.org/wiki/Daredevil:_Born_Again"]}}, "credits": {"actors": ["Charlie Cox", "Vincent D'Onofrio", "Deborah Ann Woll"], "directors": ["Justin Benson", "Aaron Moorhead"], "screenwriters": ["Dario Scardapane"]}},
+        {"fields": {"title": "The Scales & the Sword", "season_number": 2, "episode_number": 3, "overall_episode_number": 12, "runtime": 47, "release_date": "2026-03-31", "excerpt": "An unexpected source offers access to Red Hook. Karen takes evidence about the port to the governor, opening another front in the fight against the mayor.", "external_ids": {"tvmaze": "3562593"}, "additional_metadata": {"season_tvmaze_id": 183057, "sources": ["https://www.tvmaze.com/episodes/3562593/daredevil-born-again-2x03-the-scales-the-sword", "https://en.wikipedia.org/wiki/Daredevil:_Born_Again"]}}, "credits": {"actors": ["Charlie Cox", "Vincent D'Onofrio", "Deborah Ann Woll", "Lili Taylor"], "directors": ["Solvan \"Slick\" Naim"], "screenwriters": ["Heather Bellson"]}},
+        {"fields": {"title": "Gloves Off", "season_number": 2, "episode_number": 4, "overall_episode_number": 13, "runtime": 51, "release_date": "2026-04-07", "excerpt": "A diner becomes the scene of a calculated attack by Bullseye. Pressure builds over the weapons held at Red Hook as Fisk prepares for a public appearance in the boxing ring.", "external_ids": {"tvmaze": "3562594"}, "additional_metadata": {"season_tvmaze_id": 183057, "sources": ["https://www.tvmaze.com/episodes/3562594/daredevil-born-again-2x04-gloves-off", "https://en.wikipedia.org/wiki/Daredevil:_Born_Again"]}}, "credits": {"actors": ["Charlie Cox", "Vincent D'Onofrio", "Wilson Bethel"], "directors": ["Solvan \"Slick\" Naim"], "screenwriters": ["Chantelle M. Wells"]}},
+        {"fields": {"title": "The Grand Design", "season_number": 2, "episode_number": 5, "overall_episode_number": 14, "runtime": 50, "release_date": "2026-04-14", "excerpt": "The aftermath of the boxing event draws the city’s attention to the hospital. Matt attempts to get an injured adversary to safety as the task force closes in around Clinton Church.", "external_ids": {"tvmaze": "3562595"}, "additional_metadata": {"season_tvmaze_id": 183057, "sources": ["https://www.tvmaze.com/episodes/3562595/daredevil-born-again-2x05-the-grand-design", "https://en.wikipedia.org/wiki/Daredevil:_Born_Again"]}}, "credits": {"actors": ["Charlie Cox", "Vincent D'Onofrio", "Wilson Bethel"], "directors": ["Angela Barnes"], "screenwriters": ["Jesse Wigutow"]}},
+        {"fields": {"title": "Requiem", "season_number": 2, "episode_number": 6, "overall_episode_number": 15, "runtime": 49, "release_date": "2026-04-21", "excerpt": "Fisk’s response to a personal loss disrupts the movement of weapons through New York. An attack on Jessica Jones draws another reluctant ally into the resistance.", "external_ids": {"tvmaze": "3562596"}, "additional_metadata": {"season_tvmaze_id": 183057, "sources": ["https://www.tvmaze.com/episodes/3562596/daredevil-born-again-2x06-requiem", "https://en.wikipedia.org/wiki/Daredevil:_Born_Again"]}}, "credits": {"actors": ["Charlie Cox", "Vincent D'Onofrio", "Matthew Lillard", "Krysten Ritter"], "directors": ["Angela Barnes"], "screenwriters": ["Devon Kliger", "Jesse Wigutow"]}},
+        {"fields": {"title": "The Hateful Darkness", "season_number": 2, "episode_number": 7, "overall_episode_number": 16, "runtime": 44, "release_date": "2026-04-28", "excerpt": "As Karen’s trial draws public scrutiny, Matt weighs how much he can reveal in court. Jessica follows the Washington connection to a question with personal stakes.", "external_ids": {"tvmaze": "3562597"}, "additional_metadata": {"season_tvmaze_id": 183057, "sources": ["https://www.tvmaze.com/episodes/3562597/daredevil-born-again-2x07-the-hateful-darkness", "https://en.wikipedia.org/wiki/Daredevil:_Born_Again"]}}, "credits": {"actors": ["Charlie Cox", "Vincent D'Onofrio", "Deborah Ann Woll", "Krysten Ritter"], "directors": ["Iain B. MacDonald"], "screenwriters": ["Heather Bellson"]}},
+        {"fields": {"title": "The Southern Cross", "season_number": 2, "episode_number": 8, "overall_episode_number": 17, "runtime": 51, "release_date": "2026-05-05", "excerpt": "The case against Karen brings the fight over Fisk’s rule into the courtroom. Matt makes a choice in front of the city that changes the future of both his legal practice and his life as Daredevil.", "external_ids": {"tvmaze": "3562598"}, "additional_metadata": {"season_tvmaze_id": 183057, "sources": ["https://www.tvmaze.com/episodes/3562598/daredevil-born-again-2x08-the-southern-cross", "https://en.wikipedia.org/wiki/Daredevil:_Born_Again"]}}, "credits": {"actors": ["Charlie Cox", "Vincent D'Onofrio", "Deborah Ann Woll"], "directors": ["Iain B. MacDonald"], "screenwriters": ["Dario Scardapane", "Jesse Wigutow"]}}
+      ]
+    }
+  ]
+}

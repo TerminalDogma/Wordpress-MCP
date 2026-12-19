@@ -187,6 +187,12 @@ jobs:
           /tmp/msc-smoke/bin/pip install playwright==1.62.0
           /tmp/msc-smoke/bin/python -m playwright install --with-deps "$MSC_BROWSER_ENGINE"
           /tmp/msc-smoke/bin/python tests/shared-content/frontend-smoke.py
+      - name: Verify repeat TV demo imports and public catalog listings
+        if: matrix.browser == 'chromium'
+        run: |
+          sh bin/shared-content.sh tv-demo
+          sh bin/shared-content.sh tv-demo
+          /tmp/msc-smoke/bin/python tests/shared-content/tv-demo.py
       - name: Stop services
         if: always()
         run: COMPOSE_FILE=compose.yaml:compose.shared-content.yaml docker compose down --volumes

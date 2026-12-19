@@ -14,6 +14,18 @@ TV Show detail pages use the same 2:3 poster frame as Movies. They look for port
 
 Use **Episode runtime** for the length of a typical episode. TV Shows use television ratings, series status, premiere and finale dates, network, creators, airtime and season and episode counts. Theatrical release dates and box office receipts remain Movie fields. An explicit streaming release takes precedence over the series premiere in **Coming to Streaming**.
 
+### Publish the two TV catalog examples
+
+From an existing local seven-site checkout, run the following command. Pulling code alone leaves your WordPress database unchanged.
+
+```sh
+sh bin/shared-content.sh tv-demo
+```
+
+Open [ComingSoon TV Shows](http://localhost:8080/site-a/shows/) or [SuperHeroHype TV Shows](http://localhost:8080/site-b/shows/). The command prints both catalog URLs if your port differs. It publishes **WandaVision** (9 episodes) and **Daredevil: Born Again** (17 released episodes) on those two sites. Reality Tea keeps its Reality TV filter.
+
+The importer fills missing fields, links credits, and reuses existing series and episodes. Matching drafts are published. Conflicting identities, protected posts or explicit removals stop the import for review. Rerunning the command preserves populated fields and local overrides. The bundled examples include source links and TVmaze attribution under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). No artwork is downloaded.
+
 ## Comic Books on SuperHeroHype
 
 Version 2.8.0 adds [story timelines](docs/timelines.md), including an editable MCU example with movie and TV columns, phase colors and relative dates.
