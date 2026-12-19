@@ -9,6 +9,8 @@ final class AffiliateLists {
 	public const BLOCK = 'msc/affiliate-items';
 	public const SHORTCODE = 'affiliate_item';
 	public const MAX_ITEMS = 30;
+	public const POST_MAX = 3;
+	public const LAYOUTS = array( 'compact', 'normal', 'expanded' );
 	private const SLUG = 'post';
 	private const LEGACY_SLUGS = array( 'affiliate-posts', 'item-lists' );
 	private const ROUTE_VERSION = 3;
@@ -52,6 +54,10 @@ final class AffiliateLists {
 		) );
 		register_block_type( self::BLOCK, array(
 			'api_version' => 3, 'uses_context' => array( 'postId' ),
+			'attributes' => array(
+				'items' => array( 'type' => 'array', 'maxItems' => self::POST_MAX ),
+				'cardLayout' => array( 'type' => 'string', 'enum' => self::LAYOUTS ),
+			),
 			'render_callback' => array( self::class, 'render_block' ),
 		) );
 		add_shortcode( self::SHORTCODE, array( self::class, 'shortcode' ) );
@@ -92,12 +98,28 @@ final class AffiliateLists {
 
 	public static function entries( int $post_id ): array {
 		$value = get_post_meta( $post_id, self::ENTRIES, true );
-		if ( ! is_array( $value ) ) { return array(); }
+		return is_array( $value ) ? self::clean_entries( $value ) : array();
+	}
+
+	/** Ordinary posts keep a small, independent selection in each block. */
+	public static function post_entries( array $attributes ): array {
+		$items = $attributes['items'] ?? null;
+		if ( ! is_array( $items ) || ! array_is_list( $items ) || count( $items ) > self::POST_MAX ) { return array(); }
+		return self::clean_entries( $items );
+	}
+
+	public static function post_layout( array $attributes ): string {
+		$layout = $attributes['cardLayout'] ?? 'normal';
+		return in_array( $layout, self::LAYOUTS, true ) ? $layout : 'normal';
+	}
+
+	private static function clean_entries( array $value ): array {
 		$entries = array();
 		foreach ( $value as $entry ) {
 			$id = $entry['id'] ?? null;
 			if ( is_int( $id ) && $id > 0 && ! isset( $entries[ $id ] ) ) {
-				$entries[ $id ] = array( 'id' => $id, 'label' => is_string( $entry['label'] ?? null ) ? $entry['label'] : '' );
+				$label = is_string( $entry['label'] ?? null ) ? $entry['label'] : '';
+				$entries[ $id ] = array( 'id' => $id, 'label' => mb_substr( sanitize_text_field( $label ), 0, 80 ) );
 			}
 		}
 		return array_values( $entries );
@@ -226,7 +248,8 @@ final class AffiliateLists {
 
 	public static function assets(): void {
 		$post = get_queried_object();
-		if ( is_singular( self::TYPE ) || ( $post instanceof \WP_Post && has_shortcode( $post->post_content, self::SHORTCODE ) ) ) {
+		if ( is_singular( self::TYPE ) || ( $post instanceof \WP_Post
+			&& ( has_block( self::BLOCK, $post ) || has_shortcode( $post->post_content, self::SHORTCODE ) ) ) ) {
 			self::style();
 		}
 	}
@@ -260,43 +283,52 @@ final class AffiliateLists {
 		if ( is_admin() || is_feed() || ! is_singular( self::TYPE ) || ! in_the_loop() || ! is_main_query()
 			|| get_the_ID() !== get_queried_object_id() || post_password_required() ) { return $content; }
 		$id = get_the_ID();
-		return isset( $rendered[ $id ] ) ? $content : $content . self::render_list( $id );
+		return isset( $rendered[ $id ] ) ? $content : $content . self::render_list( self::entries( $id ) );
 	}
 
 	public static function render_block( array $attributes, string $content, \WP_Block $block ): string {
 		$id = (int) ( $block->context['postId'] ?? get_the_ID() );
-		if ( is_feed() || self::TYPE !== get_post_type( $id ) || post_password_required( $id ) ) { return ''; }
+		if ( ! $id || is_feed() || post_password_required( $id ) ) { return ''; }
+		if ( 'post' === get_post_type( $id ) ) {
+			return self::render_list( self::post_entries( $attributes ), self::post_layout( $attributes ) );
+		}
+		if ( self::TYPE !== get_post_type( $id ) ) { return ''; }
 		$render = array_key_last( self::$content_renders );
 		if ( null !== $render ) {
 			if ( isset( self::$content_renders[ $render ][ $id ] ) ) { return ''; }
 			self::$content_renders[ $render ][ $id ] = true;
 		}
-		return self::render_list( $id );
+		return self::render_list( self::entries( $id ) );
 	}
 
-	private static function render_list( int $post_id ): string {
-		$entries = self::entries( $post_id );
+	private static function render_list( array $entries, ?string $layout = null ): string {
 		if ( ! $entries ) { return ''; }
 
 		$ids = array_column( $entries, 'id' );
-		if ( ! $ids ) { return ''; }
-		$items = get_posts( array(
-			'post_type' => self::ITEM, 'post_status' => 'publish', 'has_password' => false,
-			'post__in' => $ids, 'posts_per_page' => self::MAX_ITEMS, 'orderby' => 'post__in',
-		) );
-		$published = array_column( $items, null, 'ID' );
+		_prime_post_caches( $ids, false, true );
 		$cards = '';
 		$disclose = false;
 		$rank = 0;
 		foreach ( $entries as $entry ) {
-			$item = $published[ $entry['id'] ] ?? null;
+			$item = get_post( $entry['id'] );
 			if ( ! self::available_item( $item ) ) { continue; }
-			$card = self::card( $item, $entry['label'], ++$rank );
+			++$rank;
+			$card = self::card( $item, $entry['label'], $layout ? 0 : $rank, $layout ?? 'expanded' );
 			$cards .= '<li>' . $card['html'] . '</li>';
 			$disclose = $disclose || $card['link'];
 		}
-		return $cards ? '<section class="msc-shopping-guide" aria-label="Recommended items">'
-			. ( $disclose ? self::disclosure() : '' ) . '<ol class="msc-shopping-list">' . $cards . '</ol></section>' : '';
+		if ( ! $cards ) { return ''; }
+		$disclosure = $disclose ? self::disclosure() : '';
+		if ( $layout ) {
+			self::style();
+			return '<section class="msc-shopping-guide msc-shopping-guide--inline" aria-label="Recommended items" data-layout="' . esc_attr( $layout )
+				. '" data-count="' . $rank . '">' . $disclosure
+				. ( $rank > 1 ? '<p class="msc-shopping-scroll">Scroll to compare all ' . $rank . ' items →</p>' : '' )
+				. '<ul class="msc-shopping-list"'
+				. ( $rank > 1 ? ' tabindex="0" aria-label="Compare products"' : '' ) . '>' . $cards . '</ul></section>';
+		}
+		return '<section class="msc-shopping-guide" aria-label="Recommended items">'
+			. $disclosure . '<ol class="msc-shopping-list">' . $cards . '</ol></section>';
 	}
 
 	public static function title( \WP_Post $item, ?array $record = null ): string {
@@ -389,7 +421,7 @@ final class AffiliateLists {
 		return $summary ?: ( $data['description'] ?? '' );
 	}
 
-	private static function card( \WP_Post $item, string $label = '', int $rank = 0 ): array {
+	private static function card( \WP_Post $item, string $label = '', int $rank = 0, string $layout = 'expanded' ): array {
 		$ref = self::product( $item->ID );
 		$link = AmazonCatalog::link( $ref );
 		$cached = self::cached_product_data( $item, $ref );
@@ -400,9 +432,10 @@ final class AffiliateLists {
 		$profile = AffiliateCardProfiles::view( $cached + array( 'title' => $title ), $ref );
 		$brand = $cached['brand'] ?? '';
 		$notes = self::editorial( $item->ID );
-		$summary = self::summary( $item, $cached, $notes );
+		$summary = 'compact' === $layout ? '' : self::summary( $item, $cached, $notes );
 		$review = self::review_card( $item->ID );
-		$tradeoffs = array_intersect_key( $notes, array( 'pros' => true, 'cons' => true ) );
+		$expanded = 'expanded' === $layout;
+		$tradeoffs = $expanded ? array_intersect_key( $notes, array( 'pros' => true, 'cons' => true ) ) : array();
 		$image = get_the_post_thumbnail( $item, 'medium', array( 'loading' => 'lazy' ) );
 		if ( ! $image && ! empty( $cached['image'] ) ) {
 			$image = '<img src="' . esc_url( $cached['image'] ) . '" loading="lazy" decoding="async" alt="' . esc_attr( $title ) . '">';
@@ -449,7 +482,7 @@ final class AffiliateLists {
 				<div class="msc-shopping-copy">
 					<h2 class="msc-shopping-title"><?php echo esc_html( $title ); ?></h2>
 					<?php if ( $brand ) : ?><p class="msc-shopping-brand"><?php echo esc_html( $brand ); ?></p><?php endif; ?>
-					<?php if ( $profile['specs'] ) : ?>
+					<?php if ( $expanded && $profile['specs'] ) : ?>
 						<dl class="msc-shopping-specs">
 							<?php foreach ( $profile['specs'] as $spec ) : ?>
 								<div><dt><?php echo esc_html( $spec['label'] ); ?></dt><dd><?php echo esc_html( $spec['value'] ); ?></dd></div>
@@ -459,7 +492,7 @@ final class AffiliateLists {
 					<?php if ( $summary ) : ?>
 						<p class="msc-shopping-summary"><?php echo esc_html( $summary ); ?></p>
 					<?php endif; ?>
-					<?php if ( ! empty( $cached['features'] ) ) : ?>
+					<?php if ( $expanded && ! empty( $cached['features'] ) ) : ?>
 						<ul class="msc-shopping-features">
 							<?php foreach ( self::highlights( $cached ) as $feature ) : ?>
 								<li><?php echo esc_html( $feature ); ?></li>

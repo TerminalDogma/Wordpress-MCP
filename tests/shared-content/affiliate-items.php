@@ -282,7 +282,75 @@ affiliate_check( 2 === $list_node['numberOfItems'] && array( 1, 2 ) === array_co
 	&& 2 === count( $of_type( $list_nodes, 'Product' ) ), 'The structured list contains each displayed product once in order.' );
 affiliate_check( 1 === count( $of_type( AffiliateSchema::nodes( get_post( $story ) ), 'Product' ) ), 'An affiliate shortcode supplies Product data on an ordinary article.' );
 
+$third = wp_insert_post( array(
+	'post_type' => AffiliateLists::ITEM, 'post_title' => 'Travel case ' . $tag,
+	'post_content' => 'A light case for the commute.', 'post_status' => 'publish',
+) );
+AffiliateLists::save_editorial( $third, array( 'pros' => 'Easy to pack', 'cons' => 'One size only' ) );
+foreach ( array( 'Stand', 'Cable', 'Charger' ) as $name ) {
+	wp_insert_post( array( 'post_type' => AffiliateLists::ITEM, 'post_title' => $name . ' ' . $tag, 'post_status' => 'publish' ) );
+}
+$protected = wp_insert_post( array(
+	'post_type' => AffiliateLists::ITEM, 'post_title' => 'Private case ' . $tag, 'post_status' => 'publish', 'post_password' => $tag,
+) );
+$article = wp_insert_post( array(
+	'post_title' => 'Shopping in a regular article ' . $tag, 'post_author' => $author, 'post_status' => 'publish',
+	'post_content' => '<!-- wp:paragraph --><p>Start of the article.</p><!-- /wp:paragraph -->',
+) );
+$library = static fn( array $params = array() ) => affiliate_rest( 'GET', '/msc/v1/affiliate-items/library', $params + array( 'post' => $article ) );
+wp_set_current_user( $author );
+affiliate_check( 403 === $library()->get_status(), 'Authors cannot browse the library even in their own article.' );
+wp_set_current_user( $editor );
+$page_one = $library()->get_data();
+$page_two = $library( array( 'page' => 2 ) )->get_data();
+affiliate_check( $page_one['more'] && ! array_intersect( array_column( $page_one['items'], 'id' ), array_column( $page_two['items'], 'id' ) )
+	&& in_array( $third, array_column( $page_one['items'], 'id' ), true ), 'The library opens with published choices and pages without repeating them.' );
+affiliate_check( array( $third ) === array_column( $library( array( 'q' => get_the_title( $third ) ) )->get_data()['items'], 'id' )
+	&& array( $item ) === array_column( $library( array( 'include' => "$protected,$draft,$item" ) )->get_data()['items'], 'id' ),
+	'Editors can filter items by name and reload only published, unprotected products.' );
+affiliate_check( 400 === $library( array( 'include' => "$item,$other,$third,$draft" ) )->get_status()
+	&& 403 === $library( array( 'post' => $third ) )->get_status(), 'The article preview accepts at most three items and requires an editable regular post.' );
+wp_set_current_user( $admin );
+
+$group = static fn( array $entries, string $layout ) => get_comment_delimited_block_content(
+	AffiliateLists::BLOCK, array( 'items' => $entries, 'cardLayout' => $layout ), ''
+);
+$entries = array( ...$selection, array( 'id' => $third ) );
+$matrix = '';
+$GLOBALS['post'] = get_post( $article );
+foreach ( array( 'compact', 'normal', 'expanded' ) as $layout ) {
+	$sample = clone $GLOBALS['post'];
+	$sample->post_content = $group( array( $selection[0] ), $layout );
+	$schema = $of_type( AffiliateSchema::nodes( $sample ), 'Product' )[0];
+	affiliate_check( ( 'compact' !== $layout ) === isset( $schema['description'] )
+		&& ( 'expanded' === $layout ) === isset( $schema['additionalProperty'] ), "$layout product data matches the visible details." );
+	foreach ( range( 1, 3 ) as $count ) {
+		$block = $group( array_slice( $entries, 0, $count ), $layout );
+		$markup = do_blocks( $block );
+		affiliate_check( str_contains( $markup, 'data-layout="' . $layout . '" data-count="' . $count . '"' )
+			&& $count === substr_count( $markup, 'class="msc-shopping-title"' )
+			&& 1 === substr_count( $markup, 'Amazon Associate' ) && str_contains( $markup, 'rel="sponsored nofollow"' )
+			&& ( 'compact' !== $layout ) === str_contains( $markup, 'msc-shopping-summary' )
+			&& ( 'expanded' === $layout ) === str_contains( $markup, 'msc-shopping-specs' )
+			&& ( 'expanded' === $layout && 3 === $count ) === str_contains( $markup, 'Easy to pack' ),
+			"$layout renders $count items with the correct details and one disclosure." );
+		$matrix .= 3 === $count ? '<!-- wp:group --><div class="wp-block-group">' . $block . '</div><!-- /wp:group -->' : $block;
+	}
+}
+$partial = do_blocks( $group( array( array( 'id' => $third ), array( 'id' => $draft ), array( 'id' => $protected ) ), 'compact' ) );
+affiliate_check( str_contains( $partial, 'data-count="1"' ) && ! str_contains( $partial, 'Amazon Associate' )
+	&& '' === do_blocks( $group( array( array( 'id' => $draft ), array( 'id' => $article ) ), 'normal' ) )
+	&& '' === do_blocks( $group( array( ...$entries, array( 'id' => $indexed_item ) ), 'normal' ) )
+	&& str_contains( do_blocks( $group( array( $selection[0], $selection[0] ), 'compact' ) ), 'data-count="1"' ),
+	'Invalid, duplicate and unavailable selections never produce extra cards, disclosures or empty rows.' );
+$GLOBALS['post'] = $previous_post;
+$matrix_id = wp_insert_post( wp_slash( array( 'post_title' => 'Affiliate layouts ' . $tag, 'post_content' => $matrix, 'post_status' => 'publish' ) ) );
+$nodes = AffiliateSchema::nodes( get_post( $matrix_id ) );
+affiliate_check( 3 === count( $of_type( $nodes, 'Product' ) ) && 1 === count( $of_type( $nodes, 'Review' ) ) && ! $of_type( $nodes, 'ItemList' ),
+	'Repeated and nested article blocks supply unique products and reviews without adding a ranked list.' );
+
 WP_CLI::log( 'AFFILIATE_FIXTURE=' . wp_json_encode( array(
+	'article' => $article, 'matrix' => $matrix_id, 'third_title' => get_the_title( $third ),
 	'speaker_title' => get_the_title( $other ), 'review_title' => get_the_title( $hardware_review ),
 	'list' => $list, 'list_url' => get_permalink( $list ), 'story' => $story, 'item' => $item, 'other' => $other, 'duplicate_list' => $duplicate_list, 'review' => $hardware_review, 'review_url' => get_permalink( $hardware_review ),
 ) ) );

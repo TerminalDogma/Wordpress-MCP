@@ -3,7 +3,7 @@ namespace MSC;
 
 /** Schema for visible affiliate cards and editorial hardware reviews. */
 final class AffiliateSchema {
-	private static function product( \WP_Post $item, bool $on_card = true ): array {
+	private static function product( \WP_Post $item, string $layout ): array {
 		$card = AffiliateLists::editor_card( $item );
 		$ref = AffiliateLists::product( $item->ID );
 		$node = array( '@type' => 'Product', '@id' => home_url( '/#affiliate-item-' . $item->ID ), 'name' => $card['title'] );
@@ -13,8 +13,8 @@ final class AffiliateSchema {
 			$node['asin'] = $ref['asin'];
 			$node['sameAs'] = 'https://www.' . $ref['market'] . '/dp/' . $ref['asin'];
 		}
-		if ( $on_card ) {
-			if ( $card['description'] ) { $node['description'] = $card['description']; }
+		if ( 'compact' !== $layout && $card['description'] ) { $node['description'] = $card['description']; }
+		if ( 'expanded' === $layout ) {
 			foreach ( $card['specs'] as $spec ) {
 				$node['additionalProperty'][] = array( '@type' => 'PropertyValue', 'name' => $spec['label'], 'value' => $spec['value'] );
 			}
@@ -55,7 +55,7 @@ final class AffiliateSchema {
 		if ( ! Reviews::public_review( $post ) ) { return array(); }
 		$item = Reviews::product( $post->ID );
 		if ( $item ) {
-			$product = self::product( $item, false );
+			$product = self::product( $item, 'compact' );
 		} else {
 			$record = Reviews::item( $post->ID );
 			if ( 'msc_console' !== ( $record['type'] ?? '' ) ) { return array(); }
@@ -83,20 +83,40 @@ final class AffiliateSchema {
 		return $ids;
 	}
 
+	/** Only describe fields visible in at least one placement of each product. */
+	private static function block_layouts( array $blocks, array &$layouts ): void {
+		foreach ( $blocks as $block ) {
+			if ( AffiliateLists::BLOCK === $block['blockName'] ) {
+				$layout = AffiliateLists::post_layout( $block['attrs'] );
+				foreach ( AffiliateLists::post_entries( $block['attrs'] ) as $entry ) {
+					$id = $entry['id'];
+					if ( ! isset( $layouts[ $id ] ) || 'compact' === $layouts[ $id ] || 'expanded' === $layout ) {
+						$layouts[ $id ] = $layout;
+					}
+				}
+			} elseif ( $block['innerBlocks'] ) {
+				self::block_layouts( $block['innerBlocks'], $layouts );
+			}
+		}
+	}
+
 	public static function nodes( \WP_Post $post ): array {
 		if ( $post->post_password || ! is_post_type_viewable( $post->post_type ) ) { return array(); }
 		$nodes = 'msc_review' === $post->post_type ? self::review_page( $post ) : array();
 		$list = AffiliateLists::TYPE === $post->post_type ? AffiliateLists::entries( $post->ID ) : array();
 		$list_ids = array_column( $list, 'id' );
-		$ids = array_unique( array_merge( $list_ids, self::embed_ids( $post->post_content ) ) );
-		if ( ! $ids ) { return $nodes; }
+		$layouts = array_fill_keys( array_merge( $list_ids, self::embed_ids( $post->post_content ) ), 'expanded' );
+		if ( 'post' === $post->post_type && has_block( AffiliateLists::BLOCK, $post ) ) {
+			self::block_layouts( parse_blocks( $post->post_content ), $layouts );
+		}
+		if ( ! $layouts ) { return $nodes; }
 
-		_prime_post_caches( $ids, false, true );
+		_prime_post_caches( array_keys( $layouts ), false, true );
 		$positions = array();
-		foreach ( $ids as $id ) {
+		foreach ( $layouts as $id => $layout ) {
 			$item = get_post( $id );
 			if ( ! AffiliateLists::available_item( $item ) ) { continue; }
-			$product = self::product( $item );
+			$product = self::product( $item, $layout );
 			$review = Reviews::affiliate_review( $id );
 			if ( $review && ( Reviews::product( $review->ID )->ID ?? 0 ) === $id ) {
 				$review_node = self::review( $review, $product, false );

@@ -3,7 +3,8 @@
     const { createElement: el, useEffect, useState } = window.wp.element;
     const { Button, ComboboxControl, TextControl } = window.wp.components;
 
-    function ProductPreview({ item, position }) {
+    function ProductPreview({ item, position, layout = 'expanded' }) {
+        const expanded = layout === 'expanded';
         const profile = item.profile || 'general';
         const tradeoffs = [['pros', 'Pros'], ['cons', 'Cons']].filter(([key]) => item[key]?.length);
         return el('article', {
@@ -16,7 +17,7 @@
         el('div', { className: 'msc-shopping-body' },
             (item.image || item.review) && el('div', { className: 'msc-shopping-media' },
                 item.image && el('div', { className: 'msc-shopping-image' },
-                    el('span', { className: 'msc-shopping-position', 'aria-hidden': true }, position),
+                    position && el('span', { className: 'msc-shopping-position', 'aria-hidden': true }, position),
                     el('img', { src: item.image, alt: '', loading: 'lazy' }),
                 ),
                 item.review && el('div', { className: 'msc-shopping-review', 'data-award': item.review.award || '' },
@@ -30,14 +31,14 @@
             el('div', { className: 'msc-shopping-copy' },
                 el('h3', { className: 'msc-shopping-title' }, item.title),
                 item.brand && el('p', { className: 'msc-shopping-brand' }, item.brand),
-                item.specs?.length ? el('dl', { className: 'msc-shopping-specs' }, ...item.specs.map(spec =>
+                expanded && item.specs?.length ? el('dl', { className: 'msc-shopping-specs' }, ...item.specs.map(spec =>
                     el('div', { key: spec.label }, el('dt', {}, spec.label), el('dd', {}, spec.value))
                 )) : null,
-                item.description && el('p', { className: 'msc-shopping-summary' }, item.description),
-                item.features?.length ? el('ul', { className: 'msc-shopping-features' },
+                layout !== 'compact' && item.description && el('p', { className: 'msc-shopping-summary' }, item.description),
+                expanded && item.features?.length ? el('ul', { className: 'msc-shopping-features' },
                     ...item.features.map((feature, index) => el('li', { key: index }, feature))
                 ) : null,
-                tradeoffs.length ? el('div', { className: 'msc-shopping-tradeoffs' }, ...tradeoffs.map(([key, label]) =>
+                expanded && tradeoffs.length ? el('div', { className: 'msc-shopping-tradeoffs' }, ...tradeoffs.map(([key, label]) =>
                     el('section', { key, 'data-kind': key },
                         el('h4', {}, label),
                         el('ul', {}, ...item[key].map((point, index) => el('li', { key: index }, point))),
@@ -46,7 +47,7 @@
             ),
         ),
         item.affiliate && el('div', { className: 'msc-shopping-actions' },
-            el('span', { className: 'msc-shopping-link' }, 'Check on Amazon ↗'),
+            el('span', { className: 'msc-shopping-link' }, config.inline ? 'Check on Amazon' : 'Check on Amazon ↗'),
         ));
     }
 
@@ -84,12 +85,6 @@
         const ids = new Set(selected.map(item => item.id));
         const options = results.filter(item => !ids.has(item.id));
 
-        function move(index, offset) {
-            const next = selected.slice();
-            [next[index], next[index + offset]] = [next[index + offset], next[index]];
-            update(next);
-        }
-
         return el('div', { className: 'msc-affiliate-editor' },
             el('h2', {}, 'Recommended items'),
             el(ComboboxControl, {
@@ -105,24 +100,39 @@
                 },
             }),
             el('p', { role: 'status' }, status || (selected.length === config.max ? 'This list has 30 items.' : '')),
-            selected.length ? el('ol', { className: 'msc-affiliate-selections', 'aria-label': 'Selected list items' },
-                ...selected.map((item, index) => el('li', { key: item.id },
-                    el(ProductPreview, { item, position: index + 1 }),
-                    el(TextControl, {
-                        label: 'Pick label for ' + item.title,
-                        placeholder: 'Best overall',
-                        value: item.label || '',
-                        maxLength: 80,
-                        onChange: value => update(selected.map(entry => entry.id === item.id ? { ...entry, label: value } : entry)),
-                    }),
-                    el('div', { className: 'msc-affiliate-selection-actions' },
-                        el(Button, { variant: 'secondary', size: 'compact', disabled: index === 0, 'aria-label': 'Move ' + item.title + ' up', onClick: () => move(index, -1) }, 'Move up'),
-                        el(Button, { variant: 'secondary', size: 'compact', disabled: index === selected.length - 1, 'aria-label': 'Move ' + item.title + ' down', onClick: () => move(index, 1) }, 'Move down'),
-                        el(Button, { variant: 'tertiary', size: 'compact', isDestructive: true, 'aria-label': 'Remove ' + item.title, onClick: () => update(selected.filter(entry => entry.id !== item.id)) }, 'Remove'),
-                    ),
-                )),
-            ) : el('p', { className: 'msc-selection-empty' }, 'No items selected.'),
+            el(Selections, { selected, update }),
         );
+    }
+
+    function Selections({ selected, update }) {
+        const earlier = config.inline ? 'left' : 'up';
+        const later = config.inline ? 'right' : 'down';
+
+        function move(index, offset) {
+            const next = selected.slice();
+            [next[index], next[index + offset]] = [next[index + offset], next[index]];
+            update(next);
+        }
+
+        return selected.length ? el('ol', { className: 'msc-affiliate-selections', 'aria-label': 'Selected list items' },
+            ...selected.map((item, index) => el('li', { key: item.id },
+                config.inline
+                    ? el('strong', {}, item.title)
+                    : el(ProductPreview, { item, position: index + 1 }),
+                el(TextControl, {
+                    label: 'Pick label for ' + item.title,
+                    placeholder: 'Best overall',
+                    value: item.label || '',
+                    maxLength: 80,
+                    onChange: value => update(selected.map(entry => entry.id === item.id ? { ...entry, label: value } : entry)),
+                }),
+                el('div', { className: 'msc-affiliate-selection-actions' },
+                    el(Button, { variant: 'secondary', size: 'compact', disabled: index === 0, 'aria-label': 'Move ' + item.title + ' ' + earlier, onClick: () => move(index, -1) }, 'Move ' + earlier),
+                    el(Button, { variant: 'secondary', size: 'compact', disabled: index === selected.length - 1, 'aria-label': 'Move ' + item.title + ' ' + later, onClick: () => move(index, 1) }, 'Move ' + later),
+                    el(Button, { variant: 'tertiary', size: 'compact', isDestructive: true, 'aria-label': 'Remove ' + item.title, onClick: () => update(selected.filter(entry => entry.id !== item.id)) }, 'Remove'),
+                ),
+            )),
+        ) : el('p', { className: 'msc-selection-empty' }, 'No items selected.');
     }
 
     const classic = document.getElementById('msc-item-list-editor');
@@ -143,6 +153,104 @@
     const { useBlockProps } = window.wp.blockEditor;
     const { createBlock, registerBlockType } = window.wp.blocks;
 
+    function useProducts(params, delay = 0) {
+        const [result, setResult] = useState({});
+        const path = params && '/msc/v1/affiliate-items/library?' + new URLSearchParams({ post: config.post, ...params });
+        useEffect(() => {
+            if (!path) return;
+            const request = new AbortController();
+            const timer = window.setTimeout(async () => {
+                try {
+                    const data = await window.wp.apiFetch({ path, signal: request.signal });
+                    if (!request.signal.aborted) setResult({ ...data, path });
+                } catch (error) {
+                    if (!request.signal.aborted) setResult({ error: error.message || 'Could not load items.', path });
+                }
+            }, delay);
+            return () => {
+                window.clearTimeout(timer);
+                request.abort();
+            };
+        }, [path, delay]);
+        return result.path === path ? result : { loading: !!path };
+    }
+
+    function Library({ selected, update }) {
+        const [query, setQuery] = useState('');
+        const [page, setPage] = useState(1);
+        const { items = [], more, loading, error } = useProducts({ q: query.trim(), page }, query ? 250 : 0);
+        return el('div', { className: 'msc-affiliate-library' },
+            el(TextControl, {
+                type: 'search', label: 'Search affiliate items', value: query, maxLength: 120,
+                onChange: value => { setQuery(value); setPage(1); },
+            }),
+            el('div', { role: 'status' }, error || (loading ? 'Loading items…' : !items.length ? 'No published items found.' : '')),
+            el('div', { className: 'msc-affiliate-choices', role: 'group', 'aria-label': 'Published affiliate items' },
+                ...items.map(item => {
+                    const chosen = selected.some(entry => entry.id === item.id);
+                    return el('button', {
+                        key: item.id, type: 'button', 'aria-pressed': chosen,
+                        disabled: !chosen && selected.length >= config.max,
+                        onClick: () => update(chosen ? selected.filter(entry => entry.id !== item.id) : [...selected, item]),
+                    },
+                    item.image ? el('img', { src: item.image, alt: '' }) : el('span', { className: 'dashicons dashicons-cart', 'aria-hidden': true }),
+                    el('span', {}, item.title),
+                    el('span', { 'aria-hidden': true }, chosen ? '✓' : '+'));
+                }),
+            ),
+            el('div', { className: 'msc-affiliate-selection-actions' },
+                (page > 1 || more) && el(Button, { disabled: page === 1, onClick: () => setPage(page - 1) }, 'Previous items'),
+                (page > 1 || more) && el('span', {}, 'Page ' + page),
+                (page > 1 || more) && el(Button, { disabled: !more, onClick: () => setPage(page + 1) }, 'Next items'),
+                el('a', { href: config.itemsUrl, target: '_blank', rel: 'noopener' }, 'Open Affiliate Items'),
+            ),
+        );
+    }
+
+    function PostCards({ attributes, setAttributes, isSelected }) {
+        const { items = [], cardLayout = 'normal' } = attributes;
+        const [open, setOpen] = useState(!items.length);
+        const ids = items.map(item => item.id).join(',');
+        const preview = useProducts(ids ? { include: ids } : null);
+        const selected = items.map(entry => {
+            const product = preview.items?.find(item => item.id === entry.id);
+            return { title: 'Unavailable item', ...product, id: entry.id, label: entry.label || '', available: !!product };
+        });
+        const cards = selected.filter(item => item.available);
+        function update(entries) {
+            setAttributes({ items: entries.map(({ id, label }) => ({ id, label: label || '' })) });
+        }
+        const choosing = !items.length || (isSelected && open);
+        return el('div', useBlockProps({ className: 'msc-post-affiliates' }),
+            (isSelected || !items.length) && el('div', { className: 'msc-affiliate-editor' },
+                el('div', { className: 'msc-affiliate-selection-title' },
+                    el('strong', {}, 'Affiliate items · ' + items.length + ' of ' + config.max),
+                    el('div', { role: 'group', 'aria-label': 'Card layout' },
+                        ...['Compact', 'Normal', 'Expanded'].map(name => el(Button, {
+                            key: name, variant: cardLayout === name.toLowerCase() ? 'primary' : 'tertiary',
+                            isPressed: cardLayout === name.toLowerCase(),
+                            onClick: () => setAttributes({ cardLayout: name.toLowerCase() }),
+                        }, name)),
+                    ),
+                    !!items.length && el(Button, { variant: 'secondary', onClick: () => setOpen(!open) }, open ? 'Done' : 'Choose items'),
+                ),
+                choosing && el(Library, { selected, update }),
+                choosing && !!items.length && !preview.loading && !preview.error && el(Selections, { selected, update }),
+            ),
+            preview.loading && el('div', { role: 'status' }, 'Loading preview…'),
+            preview.error && el('div', { role: 'alert' }, preview.error),
+            preview.items && cards.length < items.length && el('div', { role: 'status' }, 'Unavailable items will be hidden. Choose another item or remove them.'),
+            !!cards.length && el('div', {
+                className: 'msc-shopping-guide msc-shopping-guide--inline', 'data-layout': cardLayout, 'data-count': cards.length,
+            },
+            cards.some(item => item.affiliate) && el('p', { className: 'msc-shopping-disclosure' }, 'As an Amazon Associate, we earn from qualifying purchases.'),
+            cards.length > 1 && el('p', { className: 'msc-shopping-scroll' }, 'Scroll to compare all ' + cards.length + ' items →'),
+            el('ul', { className: 'msc-shopping-list' },
+                ...cards.map(item => el('li', { key: item.id }, el(ProductPreview, { item, layout: cardLayout }))),
+            )),
+        );
+    }
+
     function InlineList() {
         const selected = useSelect(select => select('core/editor').getEditedPostAttribute(config.field) || [], []);
         const { editPost } = useDispatch('core/editor');
@@ -156,10 +264,14 @@
         title: 'Affiliate items',
         category: 'widgets',
         icon: 'list-view',
-        supports: { html: false, multiple: false },
-        edit: InlineList,
+        description: config.inline ? 'Choose up to three products to display side by side.' : 'Arrange products in a shopping guide.',
+        keywords: ['amazon', 'products', 'shopping'],
+        supports: { html: false, multiple: !!config.inline },
+        edit: config.inline ? PostCards : InlineList,
         save: () => null,
     });
+
+    if (config.inline) return;
 
     function findLists(blocks) {
         return blocks.flatMap(block => block.name === config.block

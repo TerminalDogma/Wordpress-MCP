@@ -1,4 +1,4 @@
-"""Verify an Amazon preview, ordered guide, and reusable shortcode in WordPress."""
+"""Verify the Affiliate Items library, post blocks, ordered guide and shortcode in WordPress."""
 import json
 import os
 from pathlib import Path
@@ -13,7 +13,7 @@ if os.environ.get('MSC_DISPOSABLE_TESTS') != '1':
     raise SystemExit('Disposable local network required.')
 config = dict(line.split('=', 1) for line in (root / '.env').read_text().splitlines()
               if '=' in line and not line.startswith('#'))
-base = config['WORDPRESS_URL'].rstrip('/')
+base = os.environ.get('WORDPRESS_URL', config['WORDPRESS_URL']).rstrip('/')
 if urlparse(base).hostname not in ('localhost', '127.0.0.1'):
     raise SystemExit('Local installation required.')
 fixture = json.loads(re.search(r'^AFFILIATE_FIXTURE=(.+)$', Path(sys.argv[1]).read_text(), re.MULTILINE)[1])
@@ -50,7 +50,7 @@ def check_review_below_photo(card):
 
 
 with sync_playwright() as playwright:
-    browser = playwright.chromium.launch(args=['--no-sandbox'])
+    browser = playwright.chromium.launch(executable_path=os.environ.get('MSC_BROWSER_EXECUTABLE'), args=['--no-sandbox'])
     visitor = browser.new_page(viewport={'width': 390, 'height': 850})
     visitor.route('**/*', local_only)
     assert '/post/' in fixture['list_url']
@@ -109,6 +109,33 @@ with sync_playwright() as playwright:
         'href', re.compile(r'tag=fixture-20'))
     visitor.goto(f"{base}/site-a/?p={fixture['story']}")
     expect(visitor.locator('.msc-shopping-guide--embed').get_by_role('heading', name='Our test headphones')).to_be_visible()
+
+    visitor.goto(f"{base}/site-a/?p={fixture['matrix']}")
+    rows = visitor.locator('.msc-shopping-guide--inline')
+    expect(rows).to_have_count(9)
+    graphs = [json.loads(script) for script in visitor.locator('script[type="application/ld+json"]').all_text_contents()]
+    assert len([node for graph in graphs for node in graph.get('@graph', []) if node.get('@type') == 'Product']) == 3
+    for width in (320, 390, 768, 1440):
+        visitor.set_viewport_size({'width': width, 'height': 900})
+        assert visitor.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        sizes = rows.evaluate_all("""rows => rows.map(row => {
+            const list = row.querySelector('.msc-shopping-list');
+            const cards = [...list.children].map(li => li.getBoundingClientRect());
+            const hint = row.querySelector('.msc-shopping-scroll');
+            return {
+                count: cards.length,
+                aligned: cards.every((card, i) => !i || (card.left >= cards[i-1].right - 1 && card.top === cards[0].top)),
+                overflow: list.scrollWidth > list.clientWidth,
+                hint: !!hint?.offsetHeight,
+                fits: [...row.querySelectorAll('article')].every(card => card.scrollWidth <= card.clientWidth + 1),
+            };
+        })""")
+        for index, size in enumerate(sizes):
+            assert size['count'] == index % 3 + 1 and size['aligned'] and size['fits'], (width, index, size)
+            assert size['overflow'] == size['hint'], (width, index, size)
+            if width == 1440 or size['count'] == 1:
+                assert not size['overflow'], (width, index, size)
+    print('PASS: All nine card layouts stay side by side and contain scrolling within narrow rows.')
 
     page = browser.new_page(viewport={'width': 1440, 'height': 960})
     page.route('**/*', local_only)
@@ -203,4 +230,65 @@ with sync_playwright() as playwright:
     article = page.frame_locator('iframe[name="editor-canvas"]') if canvas.count() else page
     expect(article.get_by_role('list', name='Selected list items').locator(':scope > li')).to_have_count(2)
     print('PASS: Existing duplicate blocks and saved item IDs produce one ordered list after reload.')
+
+    page.goto(f"{base}/site-a/wp-admin/post.php?post={fixture['article']}&action=edit")
+    page.wait_for_function("window.wp?.blocks?.getBlockType('msc/affiliate-items') && wp.data.select('core/block-editor').getBlockCount()")
+    article = page.frame_locator('iframe[name="editor-canvas"]') if canvas.count() else page
+    blocks = article.locator('.msc-post-affiliates')
+    expect(blocks).to_have_count(0)
+
+    def insert_products():
+        assert page.evaluate("wp.data.select('core/block-editor').canInsertBlockType('msc/affiliate-items')")
+        page.evaluate("""() => {
+            const index = wp.data.select('core/block-editor').getBlockCount();
+            wp.data.dispatch('core/block-editor').insertBlocks([wp.blocks.createBlock('msc/affiliate-items')], index);
+        }""")
+
+    insert_products()
+    first = blocks.first
+    choices = first.get_by_role('group', name='Published affiliate items')
+    travel_case = fixture['third_title']
+    choices.get_by_role('button', name=travel_case, exact=True).click()
+    expect(first.locator('.msc-shopping-summary')).to_contain_text('A light case')
+    first.get_by_role('button', name='Next items').click()
+    choices.get_by_role('button', name=speaker_title, exact=True).click()
+    first.get_by_role('searchbox').fill('Our test headphones')
+    choices.get_by_role('button', name='Our test headphones', exact=True).first.click()
+    expect(first.locator('.msc-shopping-card')).to_have_count(3)
+    first.get_by_role('searchbox').fill('Stand')
+    expect(choices.get_by_role('button', name=re.compile('^Stand ')).first).to_be_disabled()
+    first.get_by_role('button', name='Move Our test headphones left', exact=True).click()
+    first.get_by_label('Pick label for Our test headphones', exact=True).fill('For flights')
+    first.get_by_role('button', name='Compact', exact=True).click()
+    expect(first.locator('.msc-shopping-summary')).to_have_count(0)
+    first.get_by_role('button', name='Expanded', exact=True).click()
+    expect(first.locator('.msc-shopping-specs')).to_contain_text('Up to 30 hours')
+    first.get_by_role('button', name='Done', exact=True).click()
+    insert_products()
+    expect(blocks).to_have_count(2)
+    second = blocks.last
+    second.get_by_role('button', name=travel_case, exact=True).click()
+    second.get_by_role('button', name='Compact', exact=True).click()
+    expect(second.locator('.msc-shopping-card')).to_have_count(1)
+    with page.expect_response(lambda r: r.request.method in ('POST', 'PUT') and
+                              f"/wp/v2/posts/{fixture['article']}" in r.url) as saved:
+        page.get_by_role('button', name='Save', exact=True).click()
+    assert saved.value.ok, saved.value.text()
+    raw = saved.value.json()['content']['raw']
+    assert 'For flights' in raw and travel_case not in raw and 'amazon.com' not in raw
+    page.reload()
+    expect(blocks).to_have_count(2)
+    for scope in (article, visitor):
+        if scope is visitor:
+            visitor.goto(f"{base}/site-a/?p={fixture['article']}")
+        groups = scope.locator('.msc-shopping-guide--inline')
+        expect(groups).to_have_count(2)
+        expect(groups.first).to_have_attribute('data-layout', 'expanded')
+        expect(groups.first.locator('.msc-shopping-title')).to_have_text([travel_case, 'Our test headphones', speaker_title])
+        expect(groups.first.locator('.msc-shopping-pick')).to_have_text('For flights')
+        check_editorial(groups.first.locator('.msc-shopping-card').nth(1))
+        expect(groups.last).to_have_attribute('data-layout', 'compact')
+        expect(groups.last.locator('.msc-shopping-title')).to_have_text(travel_case)
+        expect(groups.last.locator('.msc-shopping-summary, .msc-shopping-tradeoffs')).to_have_count(0)
+    print('PASS: Editors can browse, search, order, label and save independent product groups in ordinary posts.')
     browser.close()

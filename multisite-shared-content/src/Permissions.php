@@ -30,7 +30,7 @@ final class Permissions {
 	public static function allowed_blocks( $allowed ) {
 		if ( false === $allowed || current_user_can( self::EDITOR ) ) { return $allowed; }
 		$registered = true === $allowed ? array_keys( \WP_Block_Type_Registry::get_instance()->get_all_registered() ) : $allowed;
-		return array_values( array_diff( $registered, array( 'msc/record', 'msc/coverage-timeline' ) ) );
+		return array_values( array_diff( $registered, array( 'msc/record', 'msc/coverage-timeline', AffiliateLists::BLOCK ) ) );
 	}
 
 	public static function require( string $cap, ?string $type = null ): void {

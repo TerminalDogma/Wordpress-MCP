@@ -642,3 +642,151 @@
         max-width: 180px;
     }
 }
+
+/* Post cards share one row. Only that row scrolls when a column would get too narrow. */
+.msc-shopping-guide--inline {
+    --columns: 1;
+    --minimum: 10.25rem;
+}
+
+.msc-shopping-guide--inline[data-count="2"] { --columns: 2; }
+.msc-shopping-guide--inline[data-count="3"] { --columns: 3; }
+
+.msc-shopping-guide--inline .msc-shopping-scroll {
+    display: none;
+    margin: 0 0 .25rem;
+    color: #475569;
+    font: 600 .85rem/1.5 system-ui, sans-serif;
+}
+
+@container product-cards (width < 21.1rem) {
+    .msc-shopping-guide--inline[data-count="2"] .msc-shopping-scroll { display: block; }
+}
+
+@container product-cards (width < 32.1rem) {
+    .msc-shopping-guide--inline[data-count="3"] .msc-shopping-scroll { display: block; }
+}
+
+.msc-shopping-guide--inline .msc-shopping-list {
+    grid-template-columns: repeat(var(--columns), minmax(min(100%, var(--minimum)), 1fr));
+    gap: clamp(.6rem, 2cqw, 1rem);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding-block: .2rem .65rem;
+}
+
+.msc-shopping-guide--inline .msc-shopping-list > li {
+    display: flex;
+    min-width: 0;
+    margin: 0;
+    scroll-snap-align: start;
+}
+
+.msc-shopping-guide--inline .msc-shopping-card {
+    --card-pad: clamp(.75rem, 2cqw, 1.1rem);
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    box-shadow: 0 2px 5px #1b27320c;
+}
+
+.msc-shopping-guide--inline .msc-shopping-actions {
+    margin-top: auto;
+    padding-block: .7rem;
+}
+
+.msc-shopping-guide--inline .msc-shopping-link {
+    box-sizing: border-box;
+    width: 100%;
+    padding-inline: .35rem;
+    text-align: center;
+}
+
+.msc-shopping-guide--inline .msc-shopping-link span { display: none; }
+.msc-shopping-guide--inline .msc-shopping-header { padding-block: .65rem; }
+.msc-shopping-guide--inline .msc-shopping-pick { font-size: 1rem; letter-spacing: normal; }
+.msc-shopping-guide--inline .msc-shopping-title { font-size: clamp(1.1rem, 2.7cqw, 1.45rem); }
+.msc-shopping-guide--inline .msc-shopping-body { gap: 1rem; }
+.msc-shopping-guide--inline .msc-shopping-review { padding: .5rem; }
+.msc-shopping-guide--inline .msc-shopping-image { aspect-ratio: auto; padding: .4rem; }
+.msc-shopping-guide--inline .msc-shopping-image img { height: 10rem; max-width: 100%; }
+.msc-shopping-guide--inline[data-layout="compact"] .msc-shopping-image img { height: 5.5rem; }
+.msc-shopping-guide--inline[data-layout="compact"] .msc-shopping-review-rating { padding-bottom: .3rem; margin-bottom: .2rem; }
+.msc-shopping-guide--inline[data-layout="compact"] .msc-shopping-review-rating strong { font-size: 1rem; }
+.msc-shopping-guide--inline[data-layout="compact"] .msc-shopping-review-cta { min-height: 1.4rem; }
+.msc-shopping-guide--inline[data-layout="expanded"] .msc-shopping-image img { height: 12rem; }
+
+.msc-shopping-guide--inline:not([data-count="1"]) .msc-shopping-body {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.msc-shopping-guide--inline:not([data-count="1"]) .msc-shopping-specs {
+    grid-template-columns: 1fr;
+    padding: .65rem;
+}
+
+.msc-shopping-guide--inline:not([data-count="1"]) .msc-shopping-tradeoffs {
+    grid-template-columns: 1fr;
+}
+
+.msc-post-affiliates .msc-affiliate-editor {
+    padding: 16px;
+    border: 1px solid #c3c4c7;
+    border-radius: 6px;
+    background: #fff;
+    color: #1e1e1e;
+    font: 400 13px/1.45 system-ui, sans-serif;
+}
+
+.msc-post-affiliates .msc-affiliate-selection-title,
+.msc-affiliate-library .msc-affiliate-selection-actions {
+    justify-content: space-between;
+}
+
+.msc-post-affiliates .msc-affiliate-selections,
+.msc-affiliate-choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 8px;
+    padding: 0;
+    list-style: none;
+}
+
+.msc-post-affiliates .msc-affiliate-selections > li {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+}
+
+.msc-affiliate-choices { margin-top: 8px; }
+
+.msc-post-affiliates .msc-affiliate-selections .msc-affiliate-selection-actions { margin-top: auto; }
+
+.msc-affiliate-choices button {
+    display: grid;
+    grid-template-columns: 36px 1fr auto;
+    gap: 8px;
+    align-items: center;
+    padding: 8px;
+    border: 1px solid #c3c4c7;
+    border-radius: 4px;
+    background: white;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    text-align: start;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.msc-affiliate-choices button[aria-pressed="true"],
+.msc-affiliate-choices button:enabled:hover {
+    border-color: var(--wp-admin-theme-color, #2271b1);
+    background: #f0f6fc;
+}
+
+.msc-affiliate-choices button:disabled { opacity: .55; cursor: default; }
+.msc-affiliate-choices button > :last-child { font-size: 18px; }
+.msc-affiliate-choices button img { width: 36px; height: 36px; object-fit: contain; }

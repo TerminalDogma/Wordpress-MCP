@@ -68,6 +68,19 @@ final class AffiliateEditor {
 			},
 		) );
 
+		register_rest_route( 'msc/v1', '/affiliate-items/library', array(
+			'methods' => 'GET',
+			'permission_callback' => static fn( \WP_REST_Request $request ): bool => self::access( (int) $request['post'], 'post' ),
+			'args' => array(
+				'post' => array( 'type' => 'integer', 'required' => true, 'minimum' => 1 ),
+				'q' => array( 'type' => 'string', 'default' => '', 'maxLength' => 120 ),
+				'page' => array( 'type' => 'integer', 'default' => 1, 'minimum' => 1 ),
+				'include' => array( 'type' => 'array', 'minItems' => 1, 'maxItems' => AffiliateLists::POST_MAX,
+					'items' => array( 'type' => 'integer', 'minimum' => 1 ) ),
+			),
+			'callback' => array( self::class, 'library' ),
+		) );
+
 		register_rest_route( 'msc/v1', '/affiliate-items/reviews', array(
 			'methods' => 'GET',
 			'permission_callback' => static fn( \WP_REST_Request $request ): bool => Reviews::enabled() && self::access( (int) $request['post'], AffiliateLists::ITEM ),
@@ -106,6 +119,28 @@ final class AffiliateEditor {
 		) );
 	}
 
+	public static function library( \WP_REST_Request $request ): array {
+		$args = array( 'post_type' => AffiliateLists::ITEM, 'post_status' => 'publish', 'has_password' => false );
+		// Load the full live preview only for the selected cards.
+		if ( $request['include'] ) {
+			$items = get_posts( $args + array( 'post__in' => $request['include'], 'orderby' => 'post__in' ) );
+			return array( 'items' => array_map( array( AffiliateLists::class, 'editor_card' ), $items ) );
+		}
+		$size = 6;
+		$items = get_posts( $args + array(
+			's' => sanitize_text_field( $request['q'] ), 'search_columns' => array( 'post_title' ),
+			'numberposts' => $size + 1, 'offset' => ( $request['page'] - 1 ) * $size,
+			'orderby' => array( 'date' => 'DESC', 'ID' => 'DESC' ),
+		) );
+		return array(
+			'more' => count( $items ) > $size,
+			'items' => array_map( static fn( \WP_Post $item ): array => array(
+				'id' => $item->ID, 'title' => Presentation::text( AffiliateLists::title( $item ) ),
+				'image' => AffiliateLists::image_url( $item, 'thumbnail' ),
+			), array_slice( $items, 0, $size ) ),
+		);
+	}
+
 	private static function access( int $id, string $type ): bool {
 		return Permissions::edit_post( $id ) && $type === get_post_type( $id );
 	}
@@ -133,7 +168,8 @@ final class AffiliateEditor {
 	}
 
 	public static function block_styles(): void {
-		if ( is_admin() && AffiliateLists::TYPE === get_current_screen()?->post_type ) { self::styles(); }
+		if ( is_admin() && in_array( get_current_screen()?->post_type, array( AffiliateLists::TYPE, 'post' ), true )
+			&& current_user_can( Permissions::EDITOR ) ) { self::styles(); }
 	}
 
 	private static function script( string $asset, array $deps, array $configuration ): void {
@@ -147,10 +183,12 @@ final class AffiliateEditor {
 
 	public static function list_assets(): void {
 		$post = get_post();
-		if ( ! $post || ! self::access( $post->ID, AffiliateLists::TYPE ) ) { return; }
+		if ( ! $post || ! in_array( $post->post_type, array( AffiliateLists::TYPE, 'post' ), true ) || ! Permissions::edit_post( $post->ID ) ) { return; }
+		$inline = 'post' === $post->post_type;
 		self::script( 'assets/affiliate-list.js', array( 'wp-api-fetch', 'wp-blocks', 'wp-block-editor', 'wp-components', 'wp-data', 'wp-element', 'wp-plugins' ), array(
-			'post' => $post->ID, 'max' => AffiliateLists::MAX_ITEMS, 'field' => AffiliateLists::FIELD, 'block' => AffiliateLists::BLOCK,
-			'insertIntoExisting' => '' !== trim( $post->post_content ) && ! has_block( AffiliateLists::BLOCK, $post ),
+			'post' => $post->ID, 'max' => $inline ? AffiliateLists::POST_MAX : AffiliateLists::MAX_ITEMS,
+			'inline' => $inline, 'field' => AffiliateLists::FIELD, 'block' => AffiliateLists::BLOCK,
+			'insertIntoExisting' => ! $inline && '' !== trim( $post->post_content ) && ! has_block( AffiliateLists::BLOCK, $post ),
 			'itemsUrl' => admin_url( 'edit.php?post_type=' . AffiliateLists::ITEM ),
 		) );
 	}
