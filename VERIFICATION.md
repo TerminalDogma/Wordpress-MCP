@@ -1,3 +1,25 @@
+# Docker rebuild and seven-site audit on WordPress 7.2
+
+The original web and worker services now use the rebuilt `wordpress-acf:local` image `ab5033a1ea5b` with PHP 8.3.38 and WP-CLI 2.12.0. The MariaDB container and persistent site volume were retained. The pre-rebuild image has the local tag `wordpress-acf:prior-318bdff`. A new backup of the web files and all 85 tables restored successfully into an isolated copy. The inventory matched before and after the rebuild and on the restored copy, apart from the PHP patch version.
+
+## Build and deployment
+
+- The Cloud VFS storage driver copies the entire filesystem for each layer. I reclaimed unused build artifacts and combined the 24 verified layers of the pinned official WordPress 7.2 amd64 base into a single local layer, retaining its runtime configuration. I checked the registry manifest, the compressed layer digests and the uncompressed layer hashes. The official amd64 manifest starts with `d68beadff0f8`.
+- Docker Compose rebuilt the application with `--no-cache` and the local base override `wordpress-acf-base:7.2-amd64-d68beadff0f8`. The private local `.env` selects this base for repeat builds. Remove the override when changing the pinned release or moving to another host. The repository still defaults to the official multi-platform digest. The local build validated the default Dockerfile with BuildKit and used the consolidated base for the full build.
+- The Dockerfile now installs the four bootstrap files together, sets Apache’s local server name and checks its configuration. The build verified the ACF source archive. The final Apache configuration check passed without the previous hostname warning. All 4,127 WordPress release files matched the official checksums in both the image and the live volume.
+- The new CI check `sh tests/shared-content/image.sh` passed locally. It checks the web and worker image IDs, both WordPress roots in each container, the bootstrap files, Apache and the installed ACF files. A separate test initialized an empty web volume, loaded the copied network configuration and database, and exercised global and local ACF edits, resets and movie saves in Chromium.
+
+## Audit results
+
+- All seven sites retained their inventories. The 85 tables, 110 shared records, 269 mappings, 59 original media files and 157 generated sizes passed. There were no pending or failed shared-content jobs. WP-Cron, the worker, both movie loop checks, the plugin checksums, 2,246 PHP syntax checks, seven ACF database round trips and the WordPress.org installer and metadata checks passed.
+- The crawl found 1,060 HTTP 200 responses and one redirect. All public pages, dashboards, Network Admin, static cache checks and login cache headers passed. Chromium, Firefox and Linux WebKitGTK passed the tested workflows. The 81 sampled views fit at 320, 390 and 1440 pixels. Automated accessibility checks found no violations on those views at 390 pixels or on the seven homepages at 390 and 1440 pixels.
+- All 840 requests in the two-minute load run succeeded. Median latency was 315.5 ms, p95 was 1,210 ms and the maximum was 2,083 ms while other tests ran. The web log contained no PHP warnings or fatal errors, database errors or HTTP 5xx responses.
+- The restored test copy passed 175 shared-content checks with a 205-record batch, 22 Yoast 29.1 schema checks, 21 Crossposts checks, 32 standalone Syndication checks, 29 ACF publication checks, 16 takeover scheduling checks, 15 paragraph checks and six article link checks. Both test copies were removed. The final inventory of the original network was unchanged.
+
+This was a local amd64 rebuild and audit. The tests did not cover production traffic, physical devices or native Apple Safari.
+
+---
+
 # WordPress 7.2 upgrade of the original seven-site network
 
 The local network now runs WordPress 7.2 on PHP 8.3.36 and MariaDB 11.4.13. All seven database schemas moved from 61833 to 64486. The rollback backup contains the original web tree and an 85-table SQL dump. Both compressed archives passed integrity checks. A restore was not rehearsed.
@@ -7,7 +29,7 @@ The local network now runs WordPress 7.2 on PHP 8.3.36 and MariaDB 11.4.13. All 
 - The core-only upgrade left older bundled theme files, the Hello Dolly plugin and the Akismet readme in place. I verified the full WordPress.org ZIP, compared local files to both release manifests and synchronized 168 stock files, including the new inactive Ipsum theme. All 4,127 release files matched afterward. Akismet and Hello Dolly also passed strict plugin checks. The extra Docker configuration matched its image copy, and ACF matched its pinned source in the container.
 - The Cloud proxy can resolve both approved WordPress.org hosts. Local DNS failed before WordPress could pass an installer request to the proxy. The local must-use plugin now gives the proxy only canonical, versioned core, plugin and theme ZIP downloads with verified TLS and no redirects. The Cloud resolver, proxy settings and core files remain unchanged. Other destinations that need local DNS may still fail.
 - Five live WordPress.org metadata and header tests passed. The new installer check downloaded, inspected and removed a temporary Akismet ZIP. Native downloads for core, Yoast and Twenty Twenty-Five also succeeded. The downloaded core archive matched the original verified package byte for byte.
-- The Dockerfile pins the official 7.2 PHP 8.3 Apache image by digest. Docker validated the build definition and copied all four bootstrap files in a separate build check. The running network uses its upgraded persistent WordPress volume. A full new image build was not run.
+- The Dockerfile pins the official 7.2 PHP 8.3 Apache image by digest. Docker validated the build definition and copied all four bootstrap files in a separate build check. The running network uses its upgraded persistent WordPress volume. The full rebuild followed in the subsequent audit recorded above.
 
 ## Results
 

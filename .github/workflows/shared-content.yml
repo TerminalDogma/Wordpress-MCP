@@ -18,6 +18,8 @@ jobs:
       - uses: ./.github/actions/prepare-docker
       - name: Install ACF and the shared-content test network
         run: sh bin/shared-content.sh setup
+      - name: Verify the running image and persistent WordPress files
+        run: sh tests/shared-content/image.sh
       - name: All seven shared network sites and dashboards
         run: python3 bin/verify-http.py shared
       - name: Local TLS and browser compatibility settings
