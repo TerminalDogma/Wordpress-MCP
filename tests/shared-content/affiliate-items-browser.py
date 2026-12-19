@@ -89,6 +89,7 @@ with sync_playwright() as playwright:
     visitor.set_viewport_size({'width': 390, 'height': 850})
     expect(cards.first.locator('.msc-shopping-specs')).to_contain_text('Up to 30 hours')
     review_link = cards.first.get_by_role('link', name=re.compile('Read our review'))
+    expect(review_link).to_have_accessible_name(f'8.5/10 Bronze Read our review · {review_title}')
     expect(review_link).to_have_attribute('href', fixture['review_url'])
     expect(review_link).to_contain_text('8.5/10')
     graphs = [json.loads(script) for script in visitor.locator('script[type="application/ld+json"]').all_text_contents()]
@@ -113,6 +114,7 @@ with sync_playwright() as playwright:
     visitor.goto(f"{base}/site-a/?p={fixture['matrix']}")
     rows = visitor.locator('.msc-shopping-guide--inline')
     expect(rows).to_have_count(9)
+    expect(rows.first.locator('.msc-shopping-review')).to_have_accessible_name(f'8.5/10 Bronze Read our review · {review_title}')
     graphs = [json.loads(script) for script in visitor.locator('script[type="application/ld+json"]').all_text_contents()]
     assert len([node for graph in graphs for node in graph.get('@graph', []) if node.get('@type') == 'Product']) == 3
     for width in (320, 390, 768, 1440):

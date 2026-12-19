@@ -463,11 +463,9 @@ final class AffiliateLists {
 						<?php endif; ?>
 						<?php if ( $review ) : ?>
 							<?php
-							$review_label = array( 'Read our review', $review['title'] );
-							if ( $review['score'] ) { $review_label[] = $review['score']; }
-							if ( $review['award'] ) { $review_label[] = ucfirst( $review['award'] ) . ' recommendation'; }
+							$review_label = implode( ' ', array_filter( array( $review['score'], ucfirst( $review['award'] ), 'Read our review' ) ) );
 							?>
-							<a class="msc-shopping-review" data-award="<?php echo esc_attr( $review['award'] ); ?>" href="<?php echo esc_url( $review['url'] ); ?>" aria-label="<?php echo esc_attr( implode( ' · ', $review_label ) ); ?>">
+							<a class="msc-shopping-review" data-award="<?php echo esc_attr( $review['award'] ); ?>" href="<?php echo esc_url( $review['url'] ); ?>" aria-label="<?php echo esc_attr( $review_label . ' · ' . $review['title'] ); ?>">
 								<?php if ( $review['score'] ) : ?>
 									<span class="msc-shopping-review-rating">
 										<strong><?php echo esc_html( $review['score'] ); ?></strong>
