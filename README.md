@@ -4,6 +4,16 @@ A Docker Compose installation of **WordPress 7.2**, MariaDB, and **Advanced Cust
 
 Start with the [maintainer guide](docs/maintainer-guide.md) for the code map, data flow, homepage layout, and verification commands.
 
+## TV Show editing
+
+ComingSoon, SuperHeroHype and Reality Tea share the TV Show editor. Use the same controls as Movies for the synopsis, questions and answers, linked cast and characters, crew, review scores, trailers, watch options, production budget and regional release history. Editors can override shared values on individual sites. The upgrade keeps the existing site assignments, custom field definitions and episode links.
+
+Reality Tea receives a show only when its genres include **Reality TV**. The show may have other genres too. Episodes follow their parent show. Changing the genre or moving an episode updates the site through the shared queue. Previously delivered posts that no longer qualify are hidden from the site and editor lists. Their IDs, overrides and publication settings are preserved if they qualify again. ComingSoon and SuperHeroHype keep their existing coverage.
+
+TV Show detail pages use the same 2:3 poster frame as Movies. They look for portrait artwork in **Poster**, **Promotional Images** and **Featured Image**, in that order. When only widescreen artwork is available, the poster slot shows the Movie placeholder and the gallery retains the artwork.
+
+Use **Episode runtime** for the length of a typical episode. TV Shows use television ratings, series status, premiere and finale dates, network, creators, airtime and season and episode counts. Theatrical release dates and box office receipts remain Movie fields. An explicit streaming release takes precedence over the series premiere in **Coming to Streaming**.
+
 ## Comic Books on SuperHeroHype
 
 Version 2.8.0 adds [story timelines](docs/timelines.md), including an editable MCU example with movie and TV columns, phase colors and relative dates.

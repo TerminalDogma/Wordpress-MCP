@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import traceback
@@ -36,10 +37,46 @@ async def main():
             await expect(page.locator('.catalog-description').first).to_contain_text(record['text'])
         print('PASS: One overview/biography on all five catalog types, including an excerpt-only fallback.', flush=True)
 
+        for site, url in data['parity'].items():
+            assert (await page.goto(url)).status == 200, site
+            hero = page.locator('.show-page .movie-hero')
+            poster = hero.locator('img.movie-poster')
+            await expect(poster).to_have_attribute('src', re.compile('series-portrait-'))
+            await expect(page.locator('#gallery a')).to_have_attribute('href', re.compile('series-landscape-'))
+            runtime = 48 if site == 'b' else 42
+            for text in ('TV-14', f'{runtime} min per episode', 'Created by', 'Starring'):
+                await expect(hero).to_contain_text(text)
+            await expect(page.locator('.catalog-description')).to_have_text('Original series synopsis')
+            await expect(page.locator('.movie-quick-answers')).to_contain_text('Where was it filmed?')
+            await expect(page.locator('#where-to-watch a[href="https://example.org/watch"]')).to_be_visible()
+            await expect(page.locator('#credits')).to_contain_text('Host')
+            await expect(page.locator('#credits')).to_contain_text('Music by')
+            await expect(page.locator('.movie-rail')).to_contain_text('Fixture Network')
+            details = page.locator('#show-details')
+            await expect(details).to_contain_text('$250,000')
+            await expect(details.locator('time')).to_have_count(3)
+            assert 'Theatrical' not in await details.inner_text()
+            assert await page.evaluate("Array.from(document.querySelectorAll('.movie-tabs a')).every(a => document.getElementById(a.hash.slice(1)))")
+            nodes = [json.loads(raw) for raw in await page.locator('script[type="application/ld+json"]').all_text_contents()]
+            series, = [node for node in nodes if node.get('@type') == 'TVSeries']
+            assert 'series-portrait-' in series['image']
+            assert series['numberOfEpisodes'] == 20 and series['numberOfSeasons'] == 2
+            assert series['startDate'] == '2025-01-02' and series['endDate'] == '2025-06-12'
+            assert series['actor'] == series['creator'] == series['musicBy'] and 'duration' not in series
+            for width in (390, 1440):
+                await page.set_viewport_size({'width': width, 'height': 1000})
+                assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (site, width)
+                assert await poster.evaluate('el => el.naturalHeight > el.naturalWidth && Math.abs(el.clientWidth / el.clientHeight - 2/3) < 0.02')
+            print(f'PASS: Series editorial sections, release history, credits and metadata on Site {site.upper()}', flush=True)
+
         async def assert_season(label, count, status=''):
             await expect(page.locator('.season-heading')).to_have_text(label)
             await expect(page.locator('.episode-guide-content')).to_have_attribute('aria-busy', 'false')
             await expect(page.locator('.episode-list li')).to_have_count(count)
+            if label == 'Season 1':
+                await expect(page.locator('.season-overview')).to_have_text('The first season opens.')
+            else:
+                await expect(page.locator('.season-overview')).to_have_count(0)
             assert await page.evaluate('window.mscOriginalDocument === true'), 'Unexpected page refresh'
             assert await page.locator('.episode-list img,.episode-list p').count() == 0
             await expect(page.locator('.episode-load-status')).to_have_text(status)
@@ -47,6 +84,8 @@ async def main():
 
         for site, url in data['sites'].items():
             await page.goto(url)
+            await expect(page.locator('.movie-hero .art-placeholder.movie-poster')).to_have_count(1)
+            await expect(page.locator('#gallery a')).to_have_attribute('href', re.compile('series-landscape-'))
             await page.evaluate('window.mscOriginalDocument = true')
             original_documents = len(documents)
             assert await page.locator('.season-pagination a').count() == 4

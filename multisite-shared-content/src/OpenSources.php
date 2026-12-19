@@ -106,6 +106,8 @@ final class OpenSources {
         $owner = $show ?: $d;
         foreach ( array( 'network' => 'network', 'webChannel' => 'streaming_service' ) as $key => $field ) { if ( ! empty( $owner[ $key ]['name'] ) ) { $fields[ $field ] = sanitize_text_field( $owner[ $key ]['name'] ); } }
         if ( 'msc_show' === $type ) {
+            $runtime = $d['runtime'] ?? $d['averageRuntime'] ?? null;
+            if ( is_numeric( $runtime ) && $runtime > 0 ) { $fields['runtime'] = 0 + $runtime; }
             foreach ( array( 'language', 'status' ) as $key ) { if ( ! empty( $d[ $key ] ) ) { $fields[ $key ] = sanitize_text_field( $d[ $key ] ); } }
             $genres = array_map( 'sanitize_text_field', (array) ( $d['genres'] ?? array() ) );
             if ( 'Reality' === ( $d['type'] ?? '' ) ) { $genres[] = 'Reality TV'; }
@@ -153,11 +155,22 @@ final class OpenSources {
             $root = 'msc_show' === $type ? 'shows/' : 'episodes/';
             $cast = $with_credits ? self::tv_optional( $root . $id . ( 'msc_show' === $type ? '/cast' : '/guestcast' ), 'cast', $warnings ) ?? array() : array();
             $crew = $with_credits ? self::tv_optional( $root . $id . ( 'msc_show' === $type ? '/crew' : '/guestcrew' ), 'crew', $warnings ) ?? array() : array();
+            $roles = array( 'Director' => 'directors', 'Writer' => 'screenwriters', 'Creator' => 'creators', 'Producer' => 'producers', 'Executive Producer' => 'producers' );
+            if ( 'msc_show' === $type ) {
+                $roles += array( 'Composer' => 'composers', 'Editor' => 'film_editors', 'Director of Photography' => 'cinematographers' );
+            }
+            $characters = $names = array();
             foreach ( array_merge( array_slice( $cast, 0, 30 ), array_slice( $crew, 0, 30 ) ) as $credit ) {
-                $p = $credit['person'] ?? array(); $role = isset( $credit['character'] ) ? 'actors' : ( array( 'Director' => 'directors', 'Writer' => 'screenwriters', 'Creator' => 'creators', 'Producer' => 'producers', 'Executive Producer' => 'producers' )[ $credit['type'] ?? '' ] ?? '' );
+                $p = $credit['person'] ?? array();
+                $role = isset( $credit['character'] ) ? 'actors' : ( $roles[ $credit['type'] ?? '' ] ?? '' );
                 if ( ! $role || empty( $p['id'] ) || empty( $p['name'] ) ) { continue; }
+                if ( 'msc_show' === $type && 'actors' === $role && ! empty( $credit['character']['name'] ) ) {
+                    $names[ $p['id'] ] = sanitize_text_field( $p['name'] );
+                    $characters[ $p['id'] ]['names'][] = sanitize_text_field( $credit['character']['name'] );
+                }
                 $key = 'tvmaze:' . $p['id']; $credits[ $key ] = array( 'provider' => 'tvmaze', 'id' => (string) $p['id'], 'name' => sanitize_text_field( $p['name'] ), 'fields' => self::tv_fields( $p, 'msc_person' ), 'source' => self::source( 'tvmaze', self::tv_url( 'msc_person', (string) $p['id'] ) ), 'roles' => array_values( array_unique( array_merge( $credits[ $key ]['roles'] ?? array(), array( $role ) ) ) ) );
             }
+            if ( $names ) { $fields['cast_roles'] = CastRoles::wiki_lines( $characters, array(), $names ); }
         }
         if ( 'msc_person' === $type ) { $warnings[] = 'TVmaze supplies person facts and credits, but no biography. Choose Wikidata for Wikipedia biographies and licensed photos.'; }
         $warnings[] = 'TVmaze images are excluded: its data licence does not establish commercial image rights. Use your own licensed image.';

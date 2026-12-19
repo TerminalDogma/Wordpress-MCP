@@ -46,7 +46,7 @@ final class EpisodeAdmin {
     }
     private static function parent( string $uuid, bool $global = false ): array {
         $r = $uuid ? ( $global ? Plugin::store()->get( $uuid ) : Plugin::store()->resolved( $uuid ) ) : null;
-        if ( ! $r || 'msc_show' !== $r['type'] ) { return array( 'label' => $uuid ? 'Unavailable TV Show' : 'No TV Show', 'record' => null ); }
+        if ( ! $r || 'msc_show' !== $r['type'] || ( NetworkSites::reality_filter( 'msc_show' ) && ! NetworkSites::accepts( Plugin::store()->resolved( $uuid ) ) ) ) { return array( 'label' => $uuid ? 'Unavailable TV Show' : 'No TV Show', 'record' => null ); }
         $title = (string) ( $r['data']['title'] ?? '' );
         return array( 'label' => '' === $title ? '(Untitled TV Show)' : $title, 'record' => $r );
     }
@@ -77,18 +77,18 @@ final class EpisodeAdmin {
         global $wpdb;
         $records = Database::table( 'records' ); $maps = Database::table( 'maps' ); $label = "JSON_UNQUOTE(JSON_EXTRACT(r.data,'$.title'))"; $join = '';
         if ( ! $global ) { $join = $wpdb->prepare( " LEFT JOIN $maps m ON m.record_id=r.id AND m.site_id=%d", get_current_blog_id() ) . " LEFT JOIN $wpdb->posts p ON p.ID=m.post_id AND p.post_type='msc_show'"; $label = "COALESCE(p.post_title,$label)"; }
-        $rows = $wpdb->get_results( "SELECT r.uuid,$label AS label FROM $records r $join WHERE r.type='msc_show' AND r.state='active' ORDER BY label,r.id LIMIT 500", ARRAY_A );
+        $rows = $wpdb->get_results( "SELECT r.uuid,$label AS label FROM $records r $join WHERE r.type='msc_show' AND r.state='active'" . NetworkSites::tv_list_condition( 'msc_show' ) . " ORDER BY label,r.id LIMIT 500", ARRAY_A );
         $result = array(); foreach ( $rows as $row ) { $result[ $row['uuid'] ] = '' === (string) $row['label'] ? '(Untitled TV Show)' : $row['label']; }
         if ( $selected && 'unassigned' !== $selected && ! isset( $result[ $selected ] ) ) { $p = self::parent( $selected, $global ); if ( $p['record'] ) { $result[ $selected ] = $p['label']; } }
         natcasesort( $result ); return $result;
     }
     private static function seasons( bool $global, string $parent ): array {
         global $wpdb;
-        if ( $global ) {
+        if ( $global && ! NetworkSites::reality_filter( 'msc_episode' ) ) {
             $sql = 'SELECT DISTINCT JSON_UNQUOTE(JSON_EXTRACT(data,\'$.season_number\')) FROM ' . Database::table( 'records' ) . " WHERE type='msc_episode' AND state='active'";
             if ( $parent && 'unassigned' !== $parent ) { $sql .= $wpdb->prepare( " AND JSON_UNQUOTE(JSON_EXTRACT(data,'$.parent_show'))=%s", $parent ); }
         } else {
-            $sql = "SELECT DISTINCT season.meta_value FROM $wpdb->posts p INNER JOIN $wpdb->postmeta season ON season.post_id=p.ID AND season.meta_key='msc_season_number' WHERE p.post_type='msc_episode' AND p.post_status NOT IN ('trash','auto-draft')";
+            $sql = "SELECT DISTINCT season.meta_value FROM $wpdb->posts p INNER JOIN $wpdb->postmeta season ON season.post_id=p.ID AND season.meta_key='msc_season_number' WHERE p.post_type='msc_episode' AND p.post_status NOT IN ('trash','auto-draft','msc_excluded')";
             if ( $parent && 'unassigned' !== $parent ) { $sql .= $wpdb->prepare( " AND EXISTS (SELECT 1 FROM $wpdb->postmeta parent WHERE parent.post_id=p.ID AND parent.meta_key='msc_parent_show' AND parent.meta_value=%s)", $parent ); }
         }
         $values = array_filter( $wpdb->get_col( $sql ), static fn( $v ) => is_scalar( $v ) && (bool) preg_match( '/^[0-9]{1,10}$/D', (string) $v ) ); $values = array_values( array_unique( array_map( 'intval', $values ) ) ); sort( $values, SORT_NUMERIC ); return $values;
@@ -171,7 +171,7 @@ final class EpisodeAdmin {
     public static function shared_rows( array $selection, string $search = '', int $page = 1 ): array {
         if ( ! $selection['valid'] ) { return array( 'records' => array(), 'total' => 0 ); }
         global $wpdb; $table = Database::table( 'records' ); $parent = "COALESCE(JSON_UNQUOTE(JSON_EXTRACT(r.data,'$.parent_show')),'')"; $season = "JSON_UNQUOTE(JSON_EXTRACT(r.data,'$.season_number'))"; $number = "JSON_UNQUOTE(JSON_EXTRACT(r.data,'$.episode_number'))";
-        $where = "r.type='msc_episode' AND r.state='active'";
+        $where = "r.type='msc_episode' AND r.state='active'" . NetworkSites::tv_list_condition( 'msc_episode' );
         if ( 'unassigned' === $selection['parent'] ) { $where .= " AND $parent=''"; } elseif ( '' !== $selection['parent'] ) { $where .= $wpdb->prepare( " AND $parent=%s", $selection['parent'] ); }
         if ( 'unknown' === $selection['season'] ) { $where .= " AND COALESCE($season,'')=''"; } elseif ( '' !== $selection['season'] ) { $where .= $wpdb->prepare( " AND $season=%s", $selection['season'] ); }
         $show_title = "COALESCE(JSON_UNQUOTE(JSON_EXTRACT(s.data,'$.title')),'')";

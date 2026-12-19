@@ -81,9 +81,17 @@ async def main():
         assert await page.locator('.msc-workspace-context').inner_text() == 'TV Shows · ACF Shared Fields'
         assert await page.locator('.acf-field[data-name="msc_premiere_date"]').count() == 1
         assert await page.locator('.msc-credit-editor [data-msc-add-role] option[value="creators"]').count() == 1
+        rating = page.locator('.acf-field[data-name="msc_content_rating"] select')
+        await rating.select_option('TV-14')
+        await runtime.fill('47')
+        await page.get_by_role('button', name='Save shared fields globally', exact=True).click()
+        await page.wait_for_url('**updated=1', timeout=60000)
+        await page.goto(base + '/site-b/wp-admin/admin.php?page=msc-acf&record=' + records['show'] + '&scope=local')
+        assert await runtime.input_value() == '47'
+        assert await rating.input_value() == 'TV-14'
         assert not errors, errors
         await browser.close()
-        print('PASS: Browser ACF dates, global/local/reset, distinct TV/Movie fields, Movie save across sites and JavaScript checks.')
+        print('PASS: Browser ACF dates, global/local/reset, distinct TV/Movie fields, Movie and TV Show saves across sites and JavaScript checks.')
 
 try:
     asyncio.run(main())

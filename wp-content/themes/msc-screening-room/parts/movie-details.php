@@ -1,20 +1,22 @@
 <?php
 use MSC\{Attribution, MovieEditorial, ReleaseCalendar};
 $data = $args['record']['data'];
-$events = MovieEditorial::releases( $data );
+$show = 'msc_show' === $args['record']['type'];
+$events = MovieEditorial::releases( $data, $args['record']['type'] );
 $amounts = array();
 foreach ( array( 'film_budget' => 'Production budget', 'domestic_opening' => 'Domestic opening', 'worldwide_gross' => 'Worldwide box office' ) as $key => $label ) {
+    if ( $show && 'film_budget' !== $key ) { continue; }
     if ( isset( $data[ $key ] ) && is_numeric( $data[ $key ] ) ) { $amounts[ $key ] = array( 'label' => $label, 'value' => (float) $data[ $key ] ); }
 }
 $currency = strtoupper( $data['box_office_currency'] ?? '' );
-$box_office = MovieEditorial::link( $data['box_office_url'] ?? '' );
+$box_office = $show ? '' : MovieEditorial::link( $data['box_office_url'] ?? '' );
 $budget_source = MovieEditorial::link( $data['film_budget_url'] ?? '' );
 if ( ! $events && ! $amounts ) { return; }
 ?>
-<section class="movie-section" id="movie-details">
+<section class="movie-section" id="<?php echo $show ? 'show-details' : 'movie-details'; ?>">
     <h2>Details</h2>
     <?php if ( $amounts ) { ?>
-        <h3>Box office<?php if ( $currency ) { ?> <small><?php echo esc_html( $currency ); ?></small><?php } ?></h3>
+        <h3><?php echo $show ? 'Production' : 'Box office'; ?><?php if ( $currency ) { ?> <small><?php echo esc_html( $currency ); ?></small><?php } ?></h3>
         <dl class="movie-box-office">
             <?php foreach ( $amounts as $key => $amount ) { ?>
                 <div>

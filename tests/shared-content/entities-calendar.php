@@ -10,6 +10,21 @@ try {
     ec_at( $sites['a'], static function () use ( $fixture, $sites ) {
         extract( $fixture ); $store = Plugin::store();
         ec_check( count( EntityCatalog::definitions() ) === 7 && Schema::enabled( 'msc_studio' ) && ! Schema::enabled( 'msc_game' ), 'Film sites have the new company/service types without enabling Games' );
+        $today = current_datetime();
+        $start = $today->format( 'Y-m-d' );
+        $stream_date = $today->modify( '+1 day' )->format( 'Y-m-d' );
+        $series = ec_create( $sites['a'], 'msc_show', array(
+            'title' => 'Streaming series ' . $show['uuid'], 'premiere_date' => $start, 'streaming_release_date' => $stream_date,
+            'streaming_service_records' => array( $streaming['uuid'] ), 'physical_release_date' => $today->modify( '+2 days' )->format( 'Y-m-d' ),
+            'release_history' => array( array( 'date' => $stream_date, 'label' => 'Streaming', 'region' => 'Canada' ) ),
+        ) );
+        $events = array_filter( ReleaseCalendar::between( $start, $today->modify( '+3 days' )->format( 'Y-m-d' ), 'msc_show' ), static fn( $event ) => $event['uuid'] === $series['uuid'] );
+        $series_dates = array_column( $events, null, 'field' );
+        ec_check( 3 === count( $events ) && 'Canada' === $series_dates['streaming_release_date']['region'] && empty( $series_dates['physical_release_date']['services'] ) && in_array( $streaming['uuid'], array_column( $series_dates['streaming_release_date']['services'], 'uuid' ), true ), 'Series calendar keeps regional streaming and disc dates distinct without duplicate releases' );
+        $items = MSC\HomepageModules::read( 'streaming-premieres', array() )['items'];
+        $cards = array_filter( $items, static fn( $card ) => $card['record']['uuid'] === $series['uuid'] );
+        ec_check( array( $stream_date ) === array_column( $cards, 'date' ), 'Streaming cards use the explicit streaming date once, ahead of a series premiere fallback' );
+        ec_publish( $series['uuid'], $sites['a'], 'draft' );
         $html = EntityCatalog::sidebar( Presentation::record( $movie['uuid'] ) );
         foreach ( array( $studio, $distributor, $streaming, $person ) as $r ) { ec_check( str_contains( $html, esc_url( $r['url'] ) ), 'Published explicit and name-matched records appear as sidebar links' ); }
         ec_check( str_contains( $html, $draft['data']['title'] ) && ! str_contains( $html, esc_url( $draft['url'] ) ) && 1 === substr_count( $html, esc_url( $studio['url'] ) ), 'Draft names remain visible without links and matching explicit/legacy credits are deduplicated' );

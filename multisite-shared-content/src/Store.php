@@ -42,6 +42,10 @@ final class Store {
 		Permissions::require( $state ? 'msc_trash_global' : 'msc_edit_global', $r['type'] );
 		if ( $state && ! current_user_can( 'manage_network_options' ) ) { throw new AccessDenied( 'Only network administrators can change global lifecycle state.' ); }
 		if ( $state && ! in_array( $state, array( 'active', 'trash', 'archived' ), true ) ) { throw new \InvalidArgumentException( 'Invalid global state.' ); }
+		// A full editor form can resend the current website while the host is offline.
+		if ( ! $replace && 'msc_show' === $r['type'] && isset( $data['official_website'] ) && $data['official_website'] === ( $r['data']['official_website'] ?? null ) ) {
+			unset( $data['official_website'] );
+		}
 		$clean = Schema::values( $r['type'], $data );
 		if ( ! $replace && ! array_key_exists( 'additional_metadata', $clean ) && isset( $r['data']['additional_metadata']['credit_names'] ) ) {
 			$metadata = $r['data']['additional_metadata'];
@@ -215,10 +219,16 @@ final class Store {
 		if ( $site ) { CatalogIndex::index( $local, $site ); }
 	}
 	/** Indexed global/site-materialized queries. Returns IDs; pagination is bounded. */
-	public function query( string $type, array $filters = array(), int $site = 0, int $limit = 50, int $after = 0 ): array {
+	public function query( string $type, array $filters = array(), int $site = 0, int $limit = 50, int $after = 0, bool $editor_list = false ): array {
 		global $wpdb; $schema = Schema::get( $type ); $args = array( $type, $after );
 		$sql = 'SELECT r.id FROM ' . Database::table( 'records' ) . " r WHERE r.type=%s AND r.id>%d AND r.state='active'";
+		if ( $editor_list ) { $sql .= NetworkSites::tv_list_condition( $type ); }
 		if ( $site ) {
+			if ( NetworkSites::reality_filter( $type, $site ) ) {
+				$posts = $wpdb->get_blog_prefix( $site ) . 'posts';
+				$sql .= " AND EXISTS (SELECT 1 FROM " . Database::table( 'maps' ) . " tm JOIN $posts tp ON tm.post_id=tp.ID WHERE tm.site_id=%d AND tm.record_id=r.id AND tp.post_status='publish')";
+				$args[] = $site;
+			}
 			$sql .= ' AND EXISTS (SELECT 1 FROM ' . Database::table( 'maps' ) . " m WHERE m.record_id=r.id AND m.site_id=%d AND m.suppressed=0 AND m.status='publish')"; $args[] = $site;
 		}
 		foreach ( $filters as $field => $value ) {

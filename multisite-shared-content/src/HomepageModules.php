@@ -29,7 +29,7 @@ final class HomepageModules {
 			$modules['catalog-updates'] = array( 'title' => 'Recently Updated in the Database', 'description' => 'Recently updated entries from this site’s movie, TV or game catalog.', 'types' => $catalog_types );
 		}
 		if ( in_array( $identity, array( 'a', 'b', 'f' ), true ) && array_intersect( $catalog_types, array( 'msc_movie', 'msc_show' ) ) ) {
-			$modules['streaming-premieres'] = array( 'title' => 'Coming to Streaming', 'description' => 'Movie streaming releases and streaming TV premieres in the next 30 days.' );
+			$modules['streaming-premieres'] = array( 'title' => 'Coming to Streaming', 'description' => 'Movie and TV streaming releases in the next 30 days.' );
 		}
 		if ( Schema::enabled( 'msc_franchise' ) ) {
 			$modules['franchises'] = array( 'title' => 'Franchises to Explore', 'description' => 'Recently updated franchise pages from the database.', 'types' => array( 'msc_franchise' ) );
@@ -122,17 +122,20 @@ final class HomepageModules {
 		);
 		$items = array();
 		foreach ( $events as $event ) {
-			$movie = 'msc_movie' === $event['type'] && 'streaming_release_date' === $event['field'];
-			$show = 'msc_show' === $event['type'] && 'premiere_date' === $event['field'];
-			if ( ! $movie && ! $show ) { continue; }
+			$streaming = 'streaming_release_date' === $event['field'];
+			$premiere = 'msc_show' === $event['type'] && 'premiere_date' === $event['field'];
+			if ( ( ! $streaming && ! $premiere ) || isset( $items[ $event['uuid'] ] ) ) { continue; }
 			$record = CatalogArchive::related( $event['uuid'] );
 			if ( ! $record ) { continue; }
 			// A legacy service name still identifies a streaming show before a profile is linked.
 			$service = $event['services'][0]['title'] ?? ( $record['data']['streaming_service'] ?? '' );
-			if ( ! $movie && ! $service ) { continue; }
-			$items[] = self::catalog_item( $record, $service ?: 'Streaming release' ) + array( 'date' => $event['date'] );
+			// A TV premiere is a fallback only when no streaming date was supplied.
+			if ( $premiere ) {
+				if ( ! $service || in_array( 'streaming_release_date', array_column( MovieEditorial::releases( $record['data'], 'msc_show' ), 'field' ), true ) ) { continue; }
+			}
+			$items[ $event['uuid'] ] = self::catalog_item( $record, $service ?: 'Streaming release' ) + array( 'date' => $event['date'] );
 			if ( self::LIMIT === count( $items ) ) { break; }
 		}
-		return array( 'items' => $items, 'url' => NetworkSites::calendar_url() );
+		return array( 'items' => array_values( $items ), 'url' => NetworkSites::calendar_url() );
 	}
 }

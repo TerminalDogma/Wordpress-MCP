@@ -91,6 +91,18 @@ $memoizer->clear();
 $graph = YoastSEO()->meta->for_post( $movie_post )->schema['@graph'];
 $movie_nodes = array_filter( $graph, static fn( $node ) => in_array( 'Movie', (array) ( $node['@type'] ?? array() ), true ) );
 check_schema( 1 === count( $movie_nodes ), 'Yoast includes the movie data once in its graph.' );
+$show = Plugin::store()->create( 'msc_show', array(
+    'title' => 'Schema fixture series ' . $tag, 'premiere_date' => '2024-05-03', 'number_of_seasons' => 3, 'content_rating' => 'TV-14',
+) );
+Plugin::materializer()->sync( (int) $show['id'], $site );
+$record = Plugin::store()->resolved( $show['id'] );
+if ( 'publish' !== $record['mapping']['status'] ) {
+    Plugin::store()->local( $show['id'], array(), array(), (int) $record['mapping']['local_version'], 'publish' );
+}
+$memoizer->clear();
+$graph = YoastSEO()->meta->for_post( (int) msc_local_post_id( $show['id'] ) )->schema['@graph'];
+$series = array_values( array_filter( $graph, static fn( $node ) => in_array( 'TVSeries', (array) ( $node['@type'] ?? array() ), true ) ) );
+check_schema( 1 === count( $series ) && 3 === $series[0]['numberOfSeasons'] && '2024-05-03' === $series[0]['startDate'] && 'TV-14' === $series[0]['contentRating'], 'Yoast includes one TVSeries with the local series details.' );
 // Simulate an override saved before the visual editor was installed.
 $legacy = json_decode( schema_request( 'GET', $article )->get_data()['generated'] );
 $legacy->{'@graph'}[] = (object) array(

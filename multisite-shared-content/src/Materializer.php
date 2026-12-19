@@ -87,7 +87,7 @@ final class Materializer {
 				$mapping = $record['mapping'] ?? array();
 				if ( 'future' !== ( $mapping['status'] ?? '' ) || (int) $mapping['post_id'] !== $post_id ) { return; }
 				if ( 'active' !== $record['state'] || ! empty( $mapping['suppressed'] )
-					|| ! Schema::enabled( $record['type'] ) || ! GamePolicy::accepts( $record ) ) {
+					|| ! Schema::enabled( $record['type'] ) || ! NetworkSites::accepts( $record ) ) {
 					Queue::sync( $id, $site );
 					return;
 				}
@@ -149,7 +149,16 @@ final class Materializer {
 				// Reuse the same override snapshot for eligibility, post fields and the override count.
 				$overrides = $store->overrides( $id, $site );
 				$values = array_replace( $r['data'], $overrides );
-				$enabled = $participates && GamePolicy::accepts( array_replace( $r, array( 'data' => $values ) ), $site );
+				$enabled = $participates && NetworkSites::accepts( array_replace( $r, array( 'data' => $values ) ), $site );
+				$filtered = NetworkSites::reality_filter( $r['type'], $site );
+				if ( $filtered && 'msc_show' === $r['type'] && $m ) {
+					$native = $m['post_id'] ? get_post( (int) $m['post_id'] ) : null;
+					$was_eligible = $native && 'msc_excluded' !== $native->post_status;
+					if ( $was_eligible !== ( $enabled && 'active' === $r['state'] && ! $m['suppressed'] ) || (int) $m['version'] !== (int) $r['version'] ) {
+						Queue::seed( $site, 'msc_episode' );
+					}
+				}
+				if ( $filtered && 'msc_show' === $r['type'] && ! $m && $enabled ) { Queue::seed( $site, 'msc_episode' ); }
 				if ( ! $m && ! $enabled ) { return; }
 				if ( ! $m ) {
 					Database::check( $wpdb->insert( Database::table( 'maps' ), array( 'record_id' => $id, 'site_id' => $site, 'status' => $schema['default_status'] ?? 'draft' ) ) );
@@ -161,6 +170,19 @@ final class Materializer {
 						if ( ! wp_delete_post( (int) $m['post_id'], true ) ) { throw new \RuntimeException( 'Local deletion was prevented by a WordPress hook.' ); }
 					}
 					Database::check( $wpdb->update( Database::table( 'maps' ), array( 'post_id' => null, 'version' => $r['version'] ), array( 'record_id' => $id, 'site_id' => $site ) ) );
+					$store->clear_index( $id, $site );
+					return;
+				}
+				if ( $filtered && ! $enabled ) {
+					// Withdraw the old projection without deleting its post, overrides or publication preference.
+					$native = $m['post_id'] ? Publication::lock_native( (int) $m['post_id'] ) : null;
+					if ( $native && 'msc_excluded' !== $native->post_status ) {
+						self::invalidate_after_transaction( $site, $native->ID, $r['type'] );
+						$result = Publication::write_native( array( 'ID' => $native->ID, 'post_status' => 'msc_excluded', 'post_type' => $r['type'], 'edit_date' => true ), $native );
+						if ( is_wp_error( $result ) || 'msc_excluded' !== get_post_status( $native->ID ) ) { throw new \RuntimeException( 'Could not withdraw the ineligible TV record.' ); }
+						if ( 'future' === $native->post_status ) { self::cancel_publication( $native->ID, $site ); }
+					}
+					Database::check( $wpdb->update( Database::table( 'maps' ), array( 'version' => $r['version'] ), array( 'record_id' => $id, 'site_id' => $site ) ) );
 					$store->clear_index( $id, $site );
 					return;
 				}

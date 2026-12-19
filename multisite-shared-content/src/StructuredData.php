@@ -292,18 +292,18 @@ final class StructuredData {
 
 	public static function movie_schema( array $graph, $context ): array {
 		$post = self::context_post( $context );
-		if ( ! $post || 'msc_movie' !== $post->post_type ) { return $graph; }
+		if ( ! $post || ! in_array( $post->post_type, array( 'msc_movie', 'msc_show' ), true ) ) { return $graph; }
 		$record = Plugin::store()->by_post( $post->ID );
 		$record = $record ? Presentation::record( $record['id'] ) : null;
 		if ( ! $record ) { return $graph; }
-		$movie = MovieEditorial::schema( $record, EntityCatalog::rows( $record ), Reviews::own( $record ) );
+		$title_schema = MovieEditorial::schema( $record, EntityCatalog::rows( $record ), Reviews::own( $record ) );
 		foreach ( $graph as $index => $node ) {
-			if ( ( $node['@id'] ?? null ) === $movie['@id'] || in_array( 'Movie', (array) ( $node['@type'] ?? array() ), true ) ) {
-				$graph[ $index ] = $node + $movie;
+			if ( ( $node['@id'] ?? null ) === $title_schema['@id'] || in_array( $title_schema['@type'], (array) ( $node['@type'] ?? array() ), true ) ) {
+				$graph[ $index ] = $node + $title_schema;
 				return $graph;
 			}
 		}
-		$graph[] = $movie;
+		$graph[] = $title_schema;
 		return $graph;
 	}
 }

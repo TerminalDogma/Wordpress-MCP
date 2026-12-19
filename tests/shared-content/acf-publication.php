@@ -12,6 +12,22 @@ try {
     require __DIR__ . '/network-profiles.php'; Acf::register();
     pub_at( $sites['a'], static function () use ( $store, $sites ) {
         $make = static function () use ( $store, $sites ) { $r = $store->create( 'msc_movie', array( 'title' => 'ACF publication ' . wp_generate_uuid4(), 'runtime' => 90, 'release_date' => '2099-06-01' ) ); foreach ( array( 'a', 'b' ) as $key ) { Plugin::materializer()->sync( (int) $r['id'], $sites[ $key ] ); } return $store->resolved( $r['id'] ); };
+        // Simulate a previously saved series link whose host is no longer resolvable.
+        $offline = 'https://series.invalid/show/';
+        $fixture = static function ( $schemas ) {
+            $schemas['msc_show']['fields']['official_website']['format'] = 'movie_editorial_link';
+            return $schemas;
+        };
+        add_filter( 'site_option_msc_schemas', $fixture );
+        try { $show = $store->create( 'msc_show', array( 'title' => 'Offline series ' . wp_generate_uuid4(), 'official_website' => $offline ) ); }
+        finally { remove_filter( 'site_option_msc_schemas', $fixture ); }
+        Plugin::materializer()->sync( (int) $show['id'], $sites['a'] );
+        $updated = $store->update( $show['id'], array( 'official_website' => $offline, 'runtime' => 44 ), (int) $show['version'] );
+        pub_check( 44 === $updated['data']['runtime'] && $offline === $updated['data']['official_website'], 'Saving a show preserves an unchanged offline website' );
+        $fields = array( Acf::key( 'msc_show', 'official_website' ) => $offline, Acf::key( 'msc_show', 'runtime' ) => 45 );
+        $updated = Acf::save( pub_form( $store->resolved( $show['id'] ), 'global', '', $fields ) );
+        pub_check( 45 === $updated['data']['runtime'] && $offline === $updated['data']['official_website'], 'ACF preserves an unchanged offline website' );
+        pub_reject( static fn() => $store->update( $show['id'], array( 'official_website' => 'invalid' ), (int) $updated['version'] ), 'Changing the series website still requires a valid URL' );
         $local = $make();
         $local_post = (int) $local['mapping']['post_id'];
         $form = pub_form( $local, 'local', '', array( Acf::key( 'msc_movie', 'runtime' ) => 222 ), array( 'runtime' => 1 ) );

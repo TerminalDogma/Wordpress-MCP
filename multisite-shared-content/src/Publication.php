@@ -59,8 +59,11 @@ final class Publication {
         } );
         add_filter( 'posts_where', static fn( string $where, \WP_Query $query ): string => $public_query( $query ) ? self::native_where( $where ) : $where, 10, 2 );
         add_filter( 'posts_results', static function ( array $posts, \WP_Query $query ) use ( $public_query ): array {
-            if ( ! $public_query( $query ) || 'all' === GamePolicy::mode() ) { return $posts; }
-            return array_values( array_filter( $posts, static fn( \WP_Post $post ): bool => ! in_array( $post->post_type, array( 'msc_game', 'msc_console' ), true ) || self::allows_native( $post ) ) );
+            if ( ! $public_query( $query ) ) { return $posts; }
+            $restricted = 'all' !== GamePolicy::mode() ? array( 'msc_game', 'msc_console' ) : array();
+            if ( NetworkSites::reality_filter( 'msc_show' ) ) { array_push( $restricted, 'msc_show', 'msc_episode' ); }
+            if ( ! $restricted ) { return $posts; }
+            return array_values( array_filter( $posts, static fn( \WP_Post $post ): bool => ! in_array( $post->post_type, $restricted, true ) || self::allows_native( $post ) ) );
         }, 10, 2 );
         add_filter( 'evolve_syndication_candidates_where', array( self::class, 'native_where' ) );
         add_filter( 'evolve_syndication_post_eligible', static fn( bool $allowed, \WP_Post $post ): bool => $allowed && self::allows_native( $post ), 10, 2 );
@@ -89,14 +92,15 @@ final class Publication {
         if ( ! isset( Schema::all()[ $post->post_type ] ) ) { return true; }
         if ( ! Schema::enabled( $post->post_type ) ) { return false; }
         $sony = 'all' !== GamePolicy::mode() && in_array( $post->post_type, array( 'msc_game', 'msc_console' ), true );
+        $restricted = $sony || NetworkSites::reality_filter( $post->post_type );
         // WordPress authorizes native drafts and private posts separately from the public listing.
-        if ( 'publish' !== $post->post_status && ! $sony ) { return true; }
+        if ( 'publish' !== $post->post_status && ! $restricted ) { return true; }
         $store = Plugin::store();
         $linked = $store->by_post( (int) $post->ID );
-        if ( ! $linked ) { return ! $sony; }
+        if ( ! $linked ) { return ! $restricted; }
         $record = $store->resolved( (int) $linked['id'] );
         return $record && 'active' === $record['state'] && ( 'publish' !== $post->post_status || 'publish' === ( $record['mapping']['status'] ?? '' ) )
-            && empty( $record['mapping']['suppressed'] ) && GamePolicy::accepts( $record );
+            && empty( $record['mapping']['suppressed'] ) && NetworkSites::accepts( $record );
     }
 
     public static function native_where( string $where ): string {
@@ -379,7 +383,7 @@ final class Publication {
             $targets = $skipped = array();
             foreach ( $sites as $site ) {
                 $site_id = (int) $site; $resolved = $store->resolved( $id, $site_id );
-                if ( ! Schema::enabled( $r['type'], $site_id ) || ! GamePolicy::accepts( $resolved, $site_id ) ) { continue; }
+                if ( ! Schema::enabled( $r['type'], $site_id ) || ! NetworkSites::accepts( $resolved, $site_id ) ) { continue; }
                 if ( ! empty( $resolved['mapping']['suppressed'] ) ) { $skipped[] = $site_id; continue; }
                 switch_to_blog( $site_id ); try { Permissions::require( 'msc_publish_local', $r['type'] ); } finally { restore_current_blog(); } $targets[] = $site_id;
             }

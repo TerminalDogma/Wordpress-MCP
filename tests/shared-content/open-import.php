@@ -30,6 +30,7 @@ try {
     open_check( ! str_contains( $show_preview['fields']['content'], '<script' ), 'Provider descriptions are sanitized before preview and storage' );
     $show = OpenImport::import( open_request( $show_preview, null, array_keys( $show_preview['roles'] ) ) )['record'];
     open_check( $show['data']['premiere_date'] === '2020-01-01' && $show['data']['number_of_seasons'] === 1, 'Show fields retain premiere date and actual season count' );
+    open_check( 44 == $show['data']['runtime'] && 'Alex Sharedname | Guest' === $show['data']['cast_roles'], 'TVmaze imports average episode runtime and actor characters' );
     open_check( 1 === count( $show['data']['actors'] ) && $show['data']['actors'] === $show['data']['directors'], 'Stable TVmaze Person IDs reuse one Person across credit roles' );
     open_check( Plugin::store()->resolved( $show['uuid'] )['mapping']['status'] === 'draft', 'New shared imports follow the draft publication default' );
     $episodes = OpenSources::episodes( (string) ( $seed + 1 ) );

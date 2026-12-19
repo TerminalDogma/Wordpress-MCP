@@ -3,7 +3,21 @@ namespace MSC;
 
 final class Schema {
 	private const INDEX_VERSION = 3;
-	public const BUILTIN_VERSION = 23;
+	public const BUILTIN_VERSION = 24;
+
+	// Only these missing fields are added to a pre-24 TV schema. Keep custom definitions intact.
+	private const SHOW_ADDITIONS = array(
+		'director', 'writers', 'cast', 'cast_roles', 'distributor', 'production_companies',
+		'content_rating', 'runtime', 'rating_reason', 'film_logline', 'editorial_synopsis',
+		'franchise_context', 'movie_faq', 'post_credits_count', 'trailer_source_url',
+		'film_budget', 'film_budget_url', 'box_office_currency',
+		'watch_options', 'release_history', 'additional_release_dates',
+		'digital_release_date', 'streaming_release_date', 'physical_release_date',
+		'rotten_tomatoes_review_count', 'rotten_tomatoes_audience_score',
+		'rotten_tomatoes_audience_count', 'rotten_tomatoes_audience_count_plus',
+		'metacritic_review_count', 'metacritic_positive_count', 'metacritic_mixed_count',
+		'cinematographers', 'film_editors', 'composers',
+	);
 	private static array $types = array();
 	public static function all(): array {
 		return get_network_option( get_current_network_id(), 'msc_schemas', self::defaults() );
@@ -92,6 +106,11 @@ final class Schema {
 			foreach ( $categories as $key => $taxonomy ) { if ( isset( $fields[ $key ] ) ) { $fields[ $key ]['taxonomy'] = $taxonomy; } }
 		}
 		unset( $fields );
+		$show += array_intersect_key( $movie, array_flip( self::SHOW_ADDITIONS ) );
+		$show['runtime']['label'] = 'Episode runtime (minutes)';
+		$show['content_rating']['taxonomy'] = 'msc_tv_rating';
+		$show['franchise_context']['label'] = 'Where the series fits in its franchise';
+		$show['box_office_currency']['label'] = 'Production budget currency (e.g. USD)';
 		foreach ( array( 'msc_show' => &$show, 'msc_episode' => &$episode, 'msc_movie' => &$movie, 'msc_game' => &$game ) as $type => &$fields ) { $fields += EntityCatalog::fields( $type ) + ReviewScores::fields( $type ); } unset( $fields );
 		$schemas = array(
 			DogBreeds::TYPE => DogBreeds::schema( $common ),
@@ -134,7 +153,9 @@ final class Schema {
 					$new_affiliate_field = $previous_version < 21 && 'amazon_affiliate_url' === $key;
 					$new_game_field = $previous_version < 22 && 'msc_game' === $type && in_array( $key, array( 'player_count', 'content_rating' ), true );
 					$new_airtime_field = $previous_version < 23 && in_array( $type, array( 'msc_show', 'msc_movie' ), true ) && in_array( $key, array( 'air_time', 'time_zone' ), true );
-					if ( ! $new_movie_field && ! $new_breed_field && ! $new_affiliate_field && ! $new_game_field && ! $new_airtime_field && ! ( $previous_version < 14 && 'msc_movie' === $type && 'cast_roles' === $key ) && ! ( $previous_version < 12 && 'msc_franchise' === $type ) && ! ( $previous_version < 11 && 'msc_comic' === $type && 'story_arcs' === $key ) && $previous_version >= 3 && ( 'msc_episode' !== $type || 'external_ids' !== $key ) && ! ( $previous_version < 6 && isset( EntityCatalog::fields( $type )[ $key ] ) ) && ! ( $previous_version < 7 && 'trailers' === $key ) && ! ( $previous_version < 9 && isset( ReviewScores::fields( $type )[ $key ] ) ) ) { continue; }
+					$new_show_field = $previous_version < 24 && 'msc_show' === $type && in_array( $key, self::SHOW_ADDITIONS, true );
+					if ( $new_show_field && array_key_exists( $key, $schemas[ $type ]['fields'] ) ) { continue; }
+					if ( ! $new_show_field && ! $new_movie_field && ! $new_breed_field && ! $new_affiliate_field && ! $new_game_field && ! $new_airtime_field && ! ( $previous_version < 14 && 'msc_movie' === $type && 'cast_roles' === $key ) && ! ( $previous_version < 12 && 'msc_franchise' === $type ) && ! ( $previous_version < 11 && 'msc_comic' === $type && 'story_arcs' === $key ) && $previous_version >= 3 && ( 'msc_episode' !== $type || 'external_ids' !== $key ) && ! ( $previous_version < 6 && isset( EntityCatalog::fields( $type )[ $key ] ) ) && ! ( $previous_version < 7 && 'trailers' === $key ) && ! ( $previous_version < 9 && isset( ReviewScores::fields( $type )[ $key ] ) ) ) { continue; }
 					if ( array_key_exists( $key, $schemas[ $type ]['fields'] ) ) {
 						$existing = &$schemas[ $type ]['fields'][ $key ];
 						if ( isset( $field['taxonomy'] ) && ! array_key_exists( 'taxonomy', $existing ) && $existing['type'] === $field['type'] ) { $existing['taxonomy'] = $field['taxonomy']; }
@@ -155,6 +176,12 @@ final class Schema {
 				}
 			}
 			if ( $schemas !== $saved && ! update_network_option( $network, 'msc_schemas', $schemas ) ) { throw new \RuntimeException( 'Could not save the upgraded schemas; the upgrade will retry.' ); }
+			// Refresh each participating site's permalinks after its taxonomies are registered.
+			if ( $previous_version < 24 && 'msc_tv_rating' === ( $schemas['msc_show']['fields']['content_rating']['taxonomy'] ?? '' ) ) {
+				foreach ( get_sites( array( 'network_id' => $network, 'fields' => 'ids', 'number' => 0 ) ) as $site ) {
+					if ( self::enabled( 'msc_show', (int) $site ) ) { update_blog_option( $site, 'msc_flush_rewrite', 1 ); }
+				}
+			}
 			if ( ! update_network_option( $network, 'msc_builtin_schema_version', self::BUILTIN_VERSION ) && (int) get_network_option( $network, 'msc_builtin_schema_version', 0 ) !== self::BUILTIN_VERSION ) { throw new \RuntimeException( 'Could not record the schema upgrade version; the upgrade will retry.' ); }
 		} );
 	}

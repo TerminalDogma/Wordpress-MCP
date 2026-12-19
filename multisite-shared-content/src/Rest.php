@@ -43,7 +43,7 @@ final class Rest {
 		if ( ! $r ) { return false; }
 		if ( Presentation::is_public( $r ) ) { return true; }
 		$post = (int) ( $r['mapping']['post_id'] ?? 0 );
-		return $post && current_user_can( 'edit_post', $post ) && Schema::enabled( $r['type'] ) && GamePolicy::accepts( $r );
+		return $post && current_user_can( 'edit_post', $post ) && Schema::enabled( $r['type'] ) && NetworkSites::accepts( $r );
 	}
 	public static function read( $q ) {
 		return self::attempt( static function () use ( $q ) {

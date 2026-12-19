@@ -5,7 +5,7 @@ namespace MSC;
 final class ReleaseCalendar {
     public const FIELDS = array(
         'msc_movie' => array( 'release_date' => 'Theatrical', 'digital_release_date' => 'Digital', 'streaming_release_date' => 'Streaming', 'physical_release_date' => 'Disc' ),
-        'msc_show' => array( 'premiere_date' => 'TV premiere', 'finale_date' => 'TV finale' ),
+        'msc_show' => array( 'premiere_date' => 'TV premiere', 'finale_date' => 'TV finale', 'digital_release_date' => 'Digital', 'streaming_release_date' => 'Streaming', 'physical_release_date' => 'Disc' ),
         'msc_episode' => array( 'release_date' => 'Episode' ), 'msc_game' => array( 'release_date' => 'Video Game' ), 'msc_console' => array( 'release_date' => 'Platform launch' ), 'msc_comic_issue' => array( 'release_date' => 'Comic issue' ),
     );
     public static function date( $value ): string {
@@ -22,12 +22,13 @@ final class ReleaseCalendar {
         return array_values( array_unique( $values ) );
     }
     public static function events( array $record, int $site ): array {
-        if ( ! isset( self::FIELDS[ $record['type'] ] ) || $site && ( ! Schema::enabled( $record['type'], $site ) || ! GamePolicy::accepts( $record, $site ) ) ) { return array(); }
+        if ( ! isset( self::FIELDS[ $record['type'] ] ) || $site && ( ! Schema::enabled( $record['type'], $site ) || ! NetworkSites::accepts( $record, $site ) ) ) { return array(); }
         if ( $site ) { $record = GamePolicy::project( $record, $site ); } $data = $record['data']; $events = array();
-        if ( 'msc_movie' === $record['type'] ) {
-            foreach ( MovieEditorial::releases( $data ) as $event ) {
+        $screen_title = in_array( $record['type'], array( 'msc_movie', 'msc_show' ), true );
+        if ( $screen_title ) {
+            foreach ( MovieEditorial::releases( $data, $record['type'] ) as $event ) {
                 $events[] = array(
-                    'date' => $event['date'], 'kind' => self::FIELDS['msc_movie'][ $event['field'] ] ?? $event['label'],
+                    'date' => $event['date'], 'kind' => self::FIELDS[ $record['type'] ][ $event['field'] ] ?? $event['label'],
                     'field' => $event['field'], 'region' => $event['region'], 'platforms' => array(),
                 );
             }
@@ -40,7 +41,7 @@ final class ReleaseCalendar {
                 if ( ! empty( $row['platform'] ) ) { $events[ $key ]['platforms'][] = sanitize_text_field( $row['platform'] ); }
             }
         }
-        if ( ! $events && 'msc_movie' !== $record['type'] ) {
+        if ( ! $events && ! $screen_title ) {
             foreach ( self::FIELDS[ $record['type'] ] as $field => $kind ) { $date = self::date( $data[ $field ] ?? '' ); if ( $date ) { $events[ $field ] = array( 'date' => $date, 'kind' => $kind, 'field' => $field, 'region' => '', 'platforms' => self::platforms( $record, $site ) ); } }
         }
         foreach ( $events as &$event ) { $event['platforms'] = array_values( array_unique( $event['platforms'] ) ); $event['id'] = hash( 'sha256', $record['uuid'] . '|' . $event['date'] . '|' . $event['field'] . '|' . $event['region'] . ( 'release_history' === $event['field'] ? '|' . $event['kind'] : '' ) ); } unset( $event ); return array_values( $events );
@@ -162,8 +163,8 @@ final class ReleaseCalendar {
                     continue;
                 }
                 $services = array();
-                // Movie service assignments apply only to the streaming date.
-                if ( in_array( $r['type'], array( 'msc_show', 'msc_episode' ), true ) || ( 'msc_movie' === $r['type'] && 'streaming_release_date' === $event['field'] ) ) {
+                // Service assignments apply to airings and streaming releases, never disc or digital sales.
+                if ( 'msc_episode' === $r['type'] || in_array( $event['field'], array( 'premiere_date', 'finale_date', 'streaming_release_date' ), true ) ) {
                     $services = StreamingServices::for_record( $r, $directory, $parent );
                 }
                 if ( $service && ! in_array( $service, array_column( $services, 'uuid' ), true ) ) {

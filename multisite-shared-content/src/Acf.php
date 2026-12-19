@@ -133,6 +133,7 @@ final class Acf {
 			if ( ! $field || $field['msc_type'] !== $r['type'] ) { throw new \InvalidArgumentException( 'Unsupported or mismatched shared ACF field.' ); }
 			$name = $field['msc_name']; $definition = Schema::get( $r['type'] )['fields'][ $name ];
 			if ( in_array( $name, $managed, true ) ) { continue; }
+			if ( $global && 'msc_show' === $r['type'] && 'official_website' === $name && $raw === ( $r['data'][ $name ] ?? null ) ) { continue; }
 			if ( 'local' === $scope && false === ( $definition['override'] ?? true ) ) { continue; }
 			if ( 'local' === $scope && empty( $request['override'][ $name ] ) ) { $reset[] = $name; }
 			else {
@@ -178,7 +179,7 @@ final class Acf {
 	public static function page(): void {
 		if ( ! function_exists( 'acf_form' ) ) { wp_die( 'Activate Advanced Custom Fields to use this editor.' ); }
 		$r = Plugin::store()->resolved( sanitize_text_field( $_GET['record'] ?? '' ) );
-		if ( ! $r || empty( $r['mapping']['post_id'] ) || ! current_user_can( 'edit_post', (int) $r['mapping']['post_id'] ) ) { wp_die( 'A local shared post and edit permission are required.' ); }
+		if ( ! $r || empty( $r['mapping']['post_id'] ) || ( NetworkSites::reality_filter( $r['type'] ) && ! NetworkSites::accepts( $r ) ) || ! current_user_can( 'edit_post', (int) $r['mapping']['post_id'] ) ) { wp_die( 'A local shared post and edit permission are required.' ); }
 		self::$global = Admin::global_scope( $_GET['scope'] ?? '' );
 		try { Permissions::require( self::$global ? 'msc_edit_global' : 'msc_override_local', $r['type'] ); } catch ( \Throwable $e ) { wp_die( esc_html( $e->getMessage() ) ); }
 		self::$editing = $r;

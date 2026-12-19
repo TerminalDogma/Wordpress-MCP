@@ -21,6 +21,10 @@ final class Propagation {
             $id = (int) $site->blog_id; $m = Plugin::store()->mapping( (int) $record['id'], $id ); $overrides = Plugin::store()->overrides( (int) $record['id'], $id );
             $enabled = Schema::enabled( $record['type'], $id );
             $state = ! $enabled ? 'Not participating' : ( ! empty( $m['suppressed'] ) ? 'Removed on this site' : ( $m && $m['post_id'] && (int) $m['version'] >= (int) $record['version'] ? 'Up to date' : 'Pending' ) );
+            if ( $enabled && NetworkSites::reality_filter( $record['type'], $id ) && ! NetworkSites::accepts( Plugin::store()->resolved( $record['id'], $id ), $id ) ) {
+                $enabled = false;
+                $state = 'Outside Reality TV genre';
+            }
             if ( 'Pending' === $state && isset( $errors[ $id ] ) ) { $state = 'Retry pending: ' . $errors[ $id ]->last_error; }
             $rows[] = array( 'id' => $id, 'label' => get_blog_option( $id, 'blogname' ) . ' (' . $site->path . ')', 'state' => $state, 'version' => (int) ( $m['version'] ?? 0 ), 'overrides' => array_keys( $overrides ), 'publication' => $m['status'] ?? 'Not created', 'enabled' => $enabled );
         } return $rows;

@@ -41,7 +41,7 @@ final class ReviewScores {
         return $parts && 'https' === ( $parts['scheme'] ?? '' ) && in_array( strtolower( $parts['host'] ?? '' ), $hosts[ $p ] ?? array(), true ) && empty( $parts['user'] ) && empty( $parts['pass'] ) && empty( $parts['port'] ) ? esc_url_raw( $url ) : '';
     }
     public static function rows( array $r ): array {
-        $rows = array(); $providers = self::providers( $r['type'] ); if ( ! $providers || ! Schema::enabled( $r['type'] ) || ! GamePolicy::accepts( $r ) || 'active' !== ( $r['state'] ?? 'active' ) ) { return $rows; }
+        $rows = array(); $providers = self::providers( $r['type'] ); if ( ! $providers || ! Schema::enabled( $r['type'] ) || ! NetworkSites::accepts( $r ) || 'active' !== ( $r['state'] ?? 'active' ) ) { return $rows; }
         $own = Reviews::own( $r ); if ( $own ) { $rows[] = $own; }
         $legacy = self::omdb( (array) ( $r['data']['additional_metadata']['omdb'] ?? array() ) );
         foreach ( $providers as $p ) {

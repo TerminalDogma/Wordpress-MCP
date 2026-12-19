@@ -51,7 +51,7 @@ final class OmdbImport {
         $released = self::date( self::text( $data, 'Released' ) );
         if ( $released ) { $values[ 'msc_show' === $type ? 'premiere_date' : 'release_date' ] = $released; }
         if ( preg_match( '/^([0-9]+) min$/D', self::text( $data, 'Runtime' ), $runtime ) ) { $values['runtime'] = (int) $runtime[1]; }
-        if ( 'msc_movie' === $type ) {
+        if ( in_array( $type, array( 'msc_movie', 'msc_show' ), true ) ) {
             foreach ( array( 'Director' => 'director', 'Writer' => 'writers', 'Rated' => 'content_rating', 'Production' => 'production_companies' ) as $source => $field ) { $text = self::text( $data, $source ); if ( $text ) { $values[ $field ] = $text; } }
             $actors = self::text( $data, 'Actors' ); if ( $actors ) { $values['cast'] = '<p>' . esc_html( $actors ) . '</p>'; }
             $disc = self::date( self::text( $data, 'DVD' ) ); if ( $disc ) { $values['physical_release_date'] = $disc; }

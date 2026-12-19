@@ -14,7 +14,12 @@ $sites=array();foreach(get_sites(array('number'=>0)) as $site){if(in_array($site
 $defaults=Schema::defaults();
 catalog_check(isset($defaults['msc_movie'],$defaults['msc_show'],$defaults['msc_episode']),'Three distinct built-in content types are available');
 foreach(array('premiere_date','finale_date','status','network','number_of_seasons','number_of_episodes') as $field){catalog_check(isset($defaults['msc_show']['fields'][$field])&&!isset($defaults['msc_movie']['fields'][$field]),'TV-only field is excluded from Movies: '.$field);}
-foreach(array('release_date','digital_release_date','streaming_release_date','physical_release_date','runtime','director','writers','cast','distributor','production_companies','content_rating') as $field){catalog_check(isset($defaults['msc_movie']['fields'][$field])&&!isset($defaults['msc_show']['fields'][$field]),'Movie-only field is excluded from TV Shows: '.$field);}
+foreach(array('release_date','release_status','domestic_opening','worldwide_gross','box_office_url') as $field){catalog_check(isset($defaults['msc_movie']['fields'][$field])&&!isset($defaults['msc_show']['fields'][$field]),'Movie-only field is excluded from TV Shows: '.$field);}
+$shared = array_diff_key( $defaults['msc_movie']['fields'], array_flip( array( 'release_date', 'release_status', 'domestic_opening', 'worldwide_gross', 'box_office_url', 'film_tagline', 'spoiler_synopsis' ) ) );
+foreach ( $shared as $key => $field ) {
+    catalog_check( $field['type'] === ( $defaults['msc_show']['fields'][ $key ]['type'] ?? null ), 'TV Shows share the Movie field type for ' . $key );
+}
+catalog_check( 'msc_tv_rating' === $defaults['msc_show']['fields']['content_rating']['taxonomy'], 'TV ratings use a separate vocabulary' );
 catalog_check('msc_show'===$defaults['msc_episode']['fields']['parent_show']['target'],'Episodes remain related only to TV Shows');
 
 // Emulate an already configured 1.1 network with records and site overrides.
@@ -26,6 +31,17 @@ catalog_at($b,static function()use($sample){$r=Plugin::store()->resolved($sample
 $before=Plugin::store()->get($sample);$maps=array();$overrides=array();foreach($sites as $site){$maps[$site]=Plugin::store()->mapping($sample,$site);$overrides[$site]=Plugin::store()->overrides($sample,$site);}
 $participation=get_blog_option($c,'msc_types',array());
 try {
+    $previous = $saved;
+    $previous['msc_show']['fields'] = array_diff_key( $previous['msc_show']['fields'], array_flip( array( 'watch_options', 'cast_roles', 'content_rating', 'release_history', 'composers' ) ) );
+    $previous['msc_show']['fields']['runtime'] = array( 'type' => 'number', 'label' => 'Custom duration', 'override' => false );
+    update_network_option( get_current_network_id(), 'msc_schemas', $previous );
+    update_network_option( get_current_network_id(), 'msc_builtin_schema_version', 23 );
+    Schema::upgrade_defaults();
+    $expected = $saved;
+    $expected['msc_show']['fields']['runtime'] = $previous['msc_show']['fields']['runtime'];
+    catalog_check( $expected == Schema::all(), 'Upgrading from version 23 fills missing series fields and keeps custom definitions' );
+    Schema::upgrade_defaults();
+    catalog_check( $expected == Schema::all() && $participation === get_blog_option( $c, 'msc_types' ), 'TV field upgrade is repeatable and keeps site participation' );
 	update_blog_option($c,'msc_types',array_values(array_diff($participation,array('msc_movie'))));
 	update_network_option(get_current_network_id(),'msc_schemas',$old);update_network_option(get_current_network_id(),'msc_builtin_schema_version',1);
 	$block_write=static fn($next,$previous)=>$previous;add_filter('pre_update_site_option_msc_schemas',$block_write,10,2);
@@ -42,12 +58,18 @@ try {
 	Schema::upgrade_defaults();catalog_check($upgraded===Schema::all(),'Built-in schema upgrade is repeatable');
 } finally {update_network_option(get_current_network_id(),'msc_schemas',$saved);update_network_option(get_current_network_id(),'msc_builtin_schema_version',$version);update_blog_option($c,'msc_types',$participation);}
 Acf::register();
+catalog_at( $a, static fn() => Acf::save( catalog_form( $sample, 'global', array(
+    Acf::key( 'msc_show', 'runtime' ) => '45', Acf::key( 'msc_show', 'streaming_release_date' ) => '20990501',
+) ) ) );
+catalog_drain();
+catalog_at( $b, static fn() => Acf::save( catalog_form( $sample, 'local', array( Acf::key( 'msc_show', 'runtime' ) => '50' ), array( 'runtime' => 1 ) ) ) );
+catalog_check( 45 == msc_get_field( $sample, 'runtime', $a ) && 50 == msc_get_field( $sample, 'runtime', $b ) && '2099-05-01' === msc_get_field( $sample, 'streaming_release_date', $b ), 'TV ACF fields synchronize and support local runtime overrides' );
 $movie=catalog_at($a,static fn()=>Plugin::store()->create('msc_movie',array('title'=>'Movie Field Integration','release_date'=>'2099-06-01','digital_release_date'=>'2099-07-01','runtime'=>113,'director'=>'Fixture Director','distributor'=>'Fixture Pictures','cast'=>'<p>Actor as lead</p>')));$id=(int)$movie['id'];catalog_drain();
 foreach($sites as $site){catalog_at($site,static function()use($id){$r=Plugin::store()->resolved($id);Plugin::store()->local($id,array(),array(),(int)$r['mapping']['local_version'],'publish');});}
 catalog_check(post_type_exists('msc_movie'),'Movies register as native WordPress posts');
 catalog_at($a,static function()use($id){catalog_check('2099-06-01'===get_field('msc_release_date',msc_local_post_id($id)),'Movie ACF date resolves independently from TV premiere dates');});
 catalog_reject(static fn()=>catalog_at($a,static fn()=>Plugin::store()->update($id,array('number_of_seasons'=>3),(int)Plugin::store()->get($id)['version'])),'Movie records reject TV season fields');
-catalog_reject(static fn()=>catalog_at($a,static fn()=>Plugin::store()->update($sample,array('director'=>'Wrong type'),(int)Plugin::store()->get($sample)['version'])),'TV records reject Movie-only fields');
+catalog_reject(static fn()=>catalog_at($a,static fn()=>Plugin::store()->update($sample,array('release_date'=>'2099-01-01'),(int)Plugin::store()->get($sample)['version'])),'TV records reject Movie-only fields');
 catalog_reject(static fn()=>catalog_at($a,static fn()=>Plugin::store()->create('msc_episode',array('title'=>'Wrong parent','parent_show'=>$movie['uuid']))),'An Episode cannot use a Movie as its parent Show');
 catalog_reject(static fn()=>catalog_at($a,static fn()=>Acf::save(catalog_form($id,'global',array(Acf::key('msc_show','premiere_date')=>'20990101')))),'ACF rejects fields submitted from another content type');
 catalog_at($c,static fn()=>Acf::save(catalog_form($id,'local',array(Acf::key('msc_movie','release_date')=>'20990801'),array('release_date'=>1))));

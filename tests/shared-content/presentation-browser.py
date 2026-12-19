@@ -110,7 +110,7 @@ async def main():
         assert all(accents) and len(set(accents)) == 3, 'Site palettes must be distinct.'
         # Category chips lead to a working native taxonomy archive.
         await page.goto(data['sites']['/site-a/']['show'])
-        show_title = await page.locator('.screen-title-hero h1').inner_text()
+        show_title = await page.locator('.show-page .movie-hero h1').inner_text()
         chip = page.locator('.chips a').first
         href = await chip.get_attribute('href')
         assert href, 'The show genre chip must link to its archive.'
@@ -126,6 +126,19 @@ async def main():
         await page.fill('#user_pass', config['WORDPRESS_ADMIN_PASSWORD'])
         await page.click('#wp-submit')
         await page.wait_for_url('**/wp-admin/**')
+        show = records['show']
+        await page.goto(base + '/site-a/wp-admin/admin.php?page=msc&mode=global&record=' + show)
+        await expect(page.locator('#msc-content_rating option[value="TV-14"]')).to_have_count(1)
+        await expect(page.locator('#msc-content_rating option[value="PG-13"]')).to_have_count(0)
+        await expect(page.locator('input[name="release_history_sources"]')).to_have_count(1)
+        for field in ('runtime', 'cast_roles', 'watch_options', 'release_history', 'premiere_date', 'streaming_release_date'):
+            await expect(page.locator(f'[name="fields[{field}]"]')).to_have_count(1)
+        await page.goto(base + '/site-b/wp-admin/admin.php?page=msc-acf&scope=local&record=' + show)
+        await expect(page.locator('.msc-credit-editor [data-msc-credit-value="cast_roles"]')).to_have_count(1)
+        await expect(page.locator('.msc-credit-editor [data-msc-credit-value="composers"]')).to_have_count(1)
+        for field in ('runtime', 'content_rating', 'premiere_date', 'streaming_release_date'):
+            await expect(page.locator(f'.acf-field[data-name="msc_{field}"]')).to_have_count(1)
+        print('PASS: TV Show full editor and local ACF controls, TV ratings and merged release history.', flush=True)
         url = base + '/site-b/wp-admin/admin.php?page=msc-acf&record=' + records['movie'] + '&scope=local'
         await page.goto(url)
         assert await page.locator('#wp-admin-bar-msc-identity').inner_text() == 'Site B · SuperHeroHype', "Browser assertion at line 82: await page.locator('#wp-admin-bar-msc-identity').inner_text() == 'Site B'"

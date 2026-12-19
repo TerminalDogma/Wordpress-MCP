@@ -1,7 +1,7 @@
 <?php
 namespace MSC;
 
-/** Editorial movie fields and data shared by the movie presentation and metadata. */
+/** Movie and series editorial data for the public pages, release calendar and metadata. */
 final class MovieEditorial {
     public const CREW = array( 'cinematographers' => 'Cinematography', 'film_editors' => 'Edited by', 'composers' => 'Music by' );
     public const RETIRED = array( 'film_tagline', 'spoiler_synopsis' );
@@ -38,7 +38,7 @@ final class MovieEditorial {
     }
 
     public static function combined_release_editor( string $type, array $schema, bool $global ): bool {
-        if ( 'msc_movie' !== $type ) { return false; }
+        if ( ! in_array( $type, array( 'msc_movie', 'msc_show' ), true ) ) { return false; }
         foreach ( array( 'release_history', 'additional_release_dates' ) as $key ) {
             $field = $schema['fields'][ $key ] ?? array();
             if ( 'json' !== ( $field['type'] ?? '' ) || ! empty( $field['hidden'] ) || ( ! $global && false === ( $field['override'] ?? true ) ) ) {
@@ -97,7 +97,8 @@ final class MovieEditorial {
         return 'release_history';
     }
 
-    public static function releases( array $data ): array {
+    public static function releases( array $data, string $type = 'msc_movie' ): array {
+        $show = 'msc_show' === $type;
         $releases = array();
         $date_types = array();
         foreach ( self::release_history( $data ) as $row ) {
@@ -106,13 +107,18 @@ final class MovieEditorial {
             $label = is_string( $row['label'] ?? null ) && trim( $row['label'] ) ? trim( $row['label'] ) : 'Release';
             $region = is_string( $row['region'] ?? null ) ? trim( $row['region'] ) : '';
             $field = self::release_field( $label );
+            if ( $show ) {
+                if ( preg_match( '/^(?:tv |series )?premiere$/i', $label ) ) { $field = 'premiere_date'; }
+                if ( preg_match( '/^(?:tv |series )?finale$/i', $label ) ) { $field = 'finale_date'; }
+                if ( 'release_date' === $field ) { $field = 'release_history'; }
+            }
             $key = $date . '|' . $field . '|' . strtolower( $region );
             if ( 'release_history' === $field ) { $key .= '|' . strtolower( $label ); }
             $event = array( 'date' => $date, 'label' => $label, 'field' => $field, 'region' => $region, 'url' => self::link( $row['url'] ?? '' ) );
             if ( ! isset( $releases[ $key ] ) || ( ! $releases[ $key ]['url'] && $event['url'] ) ) { $releases[ $key ] = $event; }
             $date_types[ $field ][ $date ] = true;
         }
-        foreach ( ReleaseCalendar::FIELDS['msc_movie'] as $key => $kind ) {
+        foreach ( ReleaseCalendar::FIELDS[ $type ] as $key => $kind ) {
             $date = ReleaseCalendar::date( $data[ $key ] ?? '' );
             if ( ! $date || isset( $date_types[ $key ][ $date ] ) ) { continue; }
             $source = $data['additional_metadata']['open_import']['fields'][ $key ] ?? array();
@@ -121,7 +127,7 @@ final class MovieEditorial {
                 && OpenImport::hash( $date ) === ( $source['hash'] ?? '' );
             if ( $unqualified && isset( $date_types['release_history'][ $date ] ) ) { continue; }
             $releases[] = array(
-                'date' => $date, 'label' => $unqualified ? 'Release' : $kind . ' release',
+                'date' => $date, 'label' => $unqualified ? 'Release' : ( in_array( $key, array( 'premiere_date', 'finale_date' ), true ) ? $kind : $kind . ' release' ),
                 'field' => $unqualified ? 'release_history' : $key, 'region' => '', 'url' => '',
             );
         }
@@ -191,21 +197,35 @@ final class MovieEditorial {
     public static function schema( array $record, array $credits, ?array $review ): array {
         $d = $record['data'];
         $url = Presentation::url( $record );
-        $movie = array( '@type' => 'Movie', '@id' => $url . '#movie', 'url' => $url, 'name' => $d['title'] );
+        $show = 'msc_show' === $record['type'];
+        $node = array(
+            '@type' => $show ? 'TVSeries' : 'Movie', '@id' => $url . ( $show ? '#tvseries' : '#movie' ),
+            'url' => $url, 'name' => $d['title'],
+        );
         $description = trim( wp_strip_all_tags( $d['film_logline'] ?? '' ) ) ?: Overview::summary( $record, 55 );
-        if ( $description ) { $movie['description'] = $description; }
-        if ( $date = ReleaseCalendar::date( $d['release_date'] ?? '' ) ) { $movie['datePublished'] = $date; }
-        if ( ! empty( $d['runtime'] ) ) { $movie['duration'] = 'PT' . (int) $d['runtime'] . 'M'; }
-        foreach ( array( 'content_rating' => 'contentRating', 'genres' => 'genre', 'language' => 'inLanguage' ) as $key => $property ) {
-            if ( ! empty( $d[ $key ] ) ) { $movie[ $property ] = $d[ $key ]; }
+        if ( $description ) { $node['description'] = $description; }
+        if ( $show ) {
+            if ( $date = ReleaseCalendar::date( $d['premiere_date'] ?? '' ) ) {
+                $node['startDate'] = $node['datePublished'] = $date;
+            }
+            if ( $date = ReleaseCalendar::date( $d['finale_date'] ?? '' ) ) { $node['endDate'] = $date; }
+            foreach ( array( 'number_of_seasons' => 'numberOfSeasons', 'number_of_episodes' => 'numberOfEpisodes' ) as $key => $property ) {
+                if ( isset( $d[ $key ] ) && is_numeric( $d[ $key ] ) ) { $node[ $property ] = (int) $d[ $key ]; }
+            }
+        } else {
+            if ( $date = ReleaseCalendar::date( $d['release_date'] ?? '' ) ) { $node['datePublished'] = $date; }
+            if ( ! empty( $d['runtime'] ) ) { $node['duration'] = 'PT' . (int) $d['runtime'] . 'M'; }
         }
-        $art = Presentation::artwork( $record );
-        if ( ! empty( $art['url'] ) ) { $movie['image'] = $art['url']; }
-        foreach ( array( 'actors' => 'actor', 'directors' => 'director', 'composers' => 'musicBy' ) as $key => $property ) {
+        foreach ( array( 'content_rating' => 'contentRating', 'genres' => 'genre', 'language' => 'inLanguage' ) as $key => $property ) {
+            if ( ! empty( $d[ $key ] ) ) { $node[ $property ] = $d[ $key ]; }
+        }
+        $art = $show ? Presentation::portrait( $record, 'large' ) : Presentation::artwork( $record );
+        if ( ! empty( $art['url'] ) ) { $node['image'] = $art['url']; }
+        foreach ( array( 'actors' => 'actor', 'directors' => 'director', 'composers' => 'musicBy', 'creators' => 'creator' ) as $key => $property ) {
             foreach ( $credits[ $key ]['items'] ?? array() as $credit ) {
                 $person = array( '@type' => 'Person', 'name' => $credit['title'] );
                 if ( $credit['url'] ) { $person['url'] = $credit['url']; }
-                $movie[ $property ][] = $person;
+                $node[ $property ][] = $person;
             }
         }
         if ( ! empty( $review['review_id'] ) && ( $post = get_post( $review['review_id'] ) ) && ! empty( $review['url'] ) ) {
@@ -216,13 +236,13 @@ final class MovieEditorial {
                 'publisher' => array( '@type' => 'Organization', 'name' => $review['name'] ),
             );
             if ( $author = get_the_author_meta( 'display_name', (int) $post->post_author ) ) { $review_data['author'] = array( '@type' => 'Person', 'name' => $author ); }
-            $movie['review'] = $review_data;
+            $node['review'] = $review_data;
         }
-        return $movie;
+        return $node;
     }
 
     public static function structured_data( array $record, array $credits, ?array $review ): string {
-        $movie = array( '@context' => 'https://schema.org' ) + self::schema( $record, $credits, $review );
-        return '<script type="application/ld+json">' . wp_json_encode( $movie, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . '</script>';
+        $node = array( '@context' => 'https://schema.org' ) + self::schema( $record, $credits, $review );
+        return '<script type="application/ld+json">' . wp_json_encode( $node, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . '</script>';
     }
 }

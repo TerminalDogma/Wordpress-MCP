@@ -19,6 +19,7 @@ final class Taxonomies {
 			'msc_language' => array( 'Languages', 'language', array( 'English', 'French', 'German', 'Hindi', 'Japanese', 'Korean', 'Spanish' ) ),
 			'msc_show_status' => array( 'TV Show Statuses', 'show-status', array( 'Upcoming', 'Returning Series', 'Ended', 'Canceled', 'In Production' ) ),
 			'msc_movie_status' => array( 'Movie Statuses', 'movie-status', array( 'Announced', 'In Development', 'Pre-Production', 'In Production', 'Post Production', 'Completed', 'Release Scheduled', 'Festival Premiere', 'In Theaters', 'Limited Theatrical Release', 'Available Digitally', 'Streaming', 'Available on Physical Media', 'Delayed', 'Canceled' ) ),
+			'msc_tv_rating' => array( 'TV Content Ratings', 'tv-content-rating', array( 'TV-Y', 'TV-Y7', 'TV-Y7-FV', 'TV-G', 'TV-PG', 'TV-14', 'TV-MA', 'Not Rated', 'Unrated' ) ),
 			'msc_rating' => array( 'Content Ratings', 'content-rating', array( 'G', 'PG', 'PG-13', 'R', 'NC-17', 'Not Rated', 'Unrated' ) ),
 			'msc_profession' => array( 'Professions', 'profession', array( 'Actor', 'Director', 'Writer', 'Producer', 'Creator', 'Composer', 'Cinematographer' ) ),
 		);
@@ -58,7 +59,7 @@ final class Taxonomies {
 	/** Bounded editorial menus. Existing imported values remain selectable on their own records. */
 	public static function fixed_choices( array $field, $current = '' ): ?array {
 		$key = $field['taxonomy'] ?? '';
-		if ( ! in_array( $key, array( 'msc_movie_status', 'msc_rating' ), true ) || ! in_array( $field['type'], array( 'text', 'select' ), true ) ) { return null; }
+		if ( ! in_array( $key, array( 'msc_movie_status', 'msc_rating', 'msc_tv_rating' ), true ) || ! in_array( $field['type'], array( 'text', 'select' ), true ) ) { return null; }
 		$custom = get_network_option( get_current_network_id(), 'msc_category_choices', array() );
 		$options = array_values( array_unique( $field['options'] ?? array_merge( self::definitions()[ $key ][2], $custom[ $key ] ?? array() ) ) );
 		return is_string( $current ) && '' !== $current ? array_values( array_unique( array_merge( $options, array( $current ) ) ) ) : $options;

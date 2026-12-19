@@ -76,11 +76,11 @@ add_action( 'wp_enqueue_scripts', static function () {
     }
 }, 30 );
 add_action( 'wp_enqueue_scripts', static function () {
-    $movie = msc_screen_movie_view();
-    if ( ! $movie && ! is_singular( 'post' ) ) { return; }
+    $screen_title = msc_screen_movie_view() || is_singular( 'msc_show' );
+    if ( ! $screen_title && ! is_singular( 'post' ) ) { return; }
     $stylesheet = '/assets/movies.css';
-    wp_enqueue_style( 'msc-movies', get_template_directory_uri() . $stylesheet, array( $movie ? 'msc-title-details' : 'network-presentation' ), (string) filemtime( get_template_directory() . $stylesheet ) );
-    if ( $movie ) { wp_enqueue_script( 'msc-movies', get_template_directory_uri() . '/assets/movies.js', array(), MSC_VERSION, true ); }
+    wp_enqueue_style( 'msc-movies', get_template_directory_uri() . $stylesheet, array( $screen_title ? 'msc-title-details' : 'network-presentation' ), (string) filemtime( get_template_directory() . $stylesheet ) );
+    if ( $screen_title ) { wp_enqueue_script( 'msc-movies', get_template_directory_uri() . '/assets/movies.js', array(), MSC_VERSION, true ); }
 }, 35 );
 add_action( 'wp_enqueue_scripts', static function () {
     if ( msc_dogtime_site() ) { return; }

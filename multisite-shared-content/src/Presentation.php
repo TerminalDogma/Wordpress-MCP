@@ -54,14 +54,14 @@ final class Presentation {
 	public static function is_public( array $r ): bool {
 		$mapping = $r['mapping'];
 		return 'active' === $r['state'] && ! empty( $mapping['post_id'] ) && empty( $mapping['suppressed'] )
-			&& 'publish' === $mapping['status'] && Schema::enabled( $r['type'] ) && GamePolicy::accepts( $r )
+			&& 'publish' === $mapping['status'] && Schema::enabled( $r['type'] ) && NetworkSites::accepts( $r )
 			&& 'publish' === get_post_status( (int) $mapping['post_id'] ) && ! post_password_required( (int) $mapping['post_id'] );
 	}
 	public static function url( array $r ): string { return (string) get_permalink( (int) $r['mapping']['post_id'] ); }
 	/** Credit names belong to the referring title; profile publication controls the link. */
 	public static function credit( string $uuid, ?string $target = null ): ?array {
 		$r = Plugin::store()->resolved( $uuid );
-		if ( ! $r || 'active' !== $r['state'] || ( $target && $target !== $r['type'] ) || ! GamePolicy::accepts( $r ) || '' === trim( $r['data']['title'] ?? '' ) ) { return null; }
+		if ( ! $r || 'active' !== $r['state'] || ( $target && $target !== $r['type'] ) || ! NetworkSites::accepts( $r ) || '' === trim( $r['data']['title'] ?? '' ) ) { return null; }
 		$public = self::is_public( $r ) ? GamePolicy::project( $r ) : null;
 		if ( ! $public && 'msc_person' !== $r['type'] && ! isset( EntityCatalog::definitions()[ $r['type'] ] ) ) { return null; }
 		return array( 'title' => self::text( $r['data']['title'] ), 'uuid' => $r['uuid'], 'url' => $public ? self::url( $public ) : '', 'public' => $public );
@@ -82,6 +82,44 @@ final class Presentation {
 		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT r.id,$number AS number_value FROM $from WHERE $where ORDER BY number_value IS NULL ASC,number_value ASC,r.id ASC LIMIT 50 OFFSET %d", ( $page - 1 ) * 50 ) );
 		return array( 'seasons' => $seasons, 'season' => $selected, 'episodes' => array_values( array_filter( array_map( array( self::class, 'record' ), $ids ) ) ), 'total' => $total, 'page' => $page, 'pages' => $pages );
 	}
+	/** Prefer the editor's portrait poster, then portrait promotional or featured art. */
+	public static function portrait( array $record, string $size = 'medium_large' ): array {
+		$data = $record['data'];
+		$references = array_merge( array( $data['poster'] ?? array() ), (array) ( $data['promotional_images'] ?? array() ), array( $data['featured_image'] ?? array() ) );
+		foreach ( $references as $reference ) {
+			if ( empty( $reference['site_id'] ) || empty( $reference['attachment_id'] ) || ! ( $url = Media::url( $reference, $size ) ) ) { continue; }
+			switch_to_blog( (int) $reference['site_id'] );
+			try {
+				$metadata = wp_get_attachment_metadata( (int) $reference['attachment_id'] );
+			} finally {
+				restore_current_blog();
+			}
+			if ( ! empty( $metadata['width'] ) && $metadata['width'] < ( $metadata['height'] ?? 0 ) ) {
+				return array( 'reference' => $reference, 'url' => $url );
+			}
+		}
+		return array();
+	}
+
+	/** Select detail-page artwork on a copy, keeping the stored media and local overrides intact. */
+	public static function show_art( array $record ): array {
+		$data = &$record['data'];
+		$portrait = self::portrait( $record )['reference'] ?? array();
+		$original = $data['poster'] ?? array();
+		$gallery = array();
+		foreach ( (array) ( $data['promotional_images'] ?? array() ) as $ref ) {
+			if ( $ref && $ref != $portrait ) { $gallery[] = $ref; }
+		}
+		// Keep widescreen key art available at its original aspect ratio.
+		$wide = $original ?: ( $portrait ? array() : ( $data['featured_image'] ?? array() ) );
+		if ( $wide && $wide != $portrait && ! in_array( $wide, $gallery ) ) { array_unshift( $gallery, $wide ); }
+		$data['promotional_images'] = $gallery;
+		$data['poster'] = $portrait;
+		// Prevent the generic artwork fallback from putting a still in an empty poster slot.
+		unset( $data['featured_image'] );
+		return $record;
+	}
+
 	/** Resolve the catalog art type and fall back to the featured image. */
 	public static function artwork( array $r, string $size = 'large', array $preferred = array() ): array {
 		$d = $r['data']; $keys = array( 'msc_movie' => 'poster', 'msc_show' => 'poster', 'msc_episode' => 'episode_image', 'msc_person' => 'headshot', 'msc_game' => 'poster', 'msc_franchise' => 'poster', 'msc_comic' => 'poster', 'msc_comic_issue' => 'poster', 'msc_comic_arc' => 'poster' );

@@ -24,6 +24,14 @@ final class Plugin {
 		if ( ! is_multisite() ) { return; }
 		Permissions::boot();
 		Schema::upgrade_defaults();
+		add_action( 'init', static function () {
+			register_post_status( 'msc_excluded', array( 'internal' => true, 'exclude_from_search' => true, 'label' => 'Outside site catalog' ) );
+			if ( NetworkSites::reality_filter( 'msc_show' ) && ! get_option( 'msc_reality_genre_filter' ) ) {
+				Queue::seed( get_current_blog_id(), 'msc_show' );
+				Queue::seed( get_current_blog_id(), 'msc_episode' );
+				update_option( 'msc_reality_genre_filter', 1, false );
+			}
+		}, 10 );
 		GameFields::boot(); Comics::boot();
 		MediaImport::boot();
 		ImageSearch::boot();

@@ -22,7 +22,7 @@ final class MSC_Open_Fixtures {
         );
     }
     public static function show(): array {
-        $s = self::seed(); return array( 'id' => $s + 1, 'name' => 'Open Show ' . $s, 'summary' => '<p>A commercially reusable test show.</p><script>bad()</script>', 'premiered' => '2020-01-01', 'ended' => null, 'language' => 'English', 'genres' => array( 'Drama' ), 'status' => 'Running', 'network' => array( 'name' => 'Test Network', 'country' => array( 'name' => 'United States', 'timezone' => 'America/New_York' ) ), 'webChannel' => null, 'externals' => array( 'imdb' => 'tt' . ( $s + 1 ) ), 'image' => array( 'original' => 'https://static.tvmaze.com/not-cleared.jpg' ) );
+        $s = self::seed(); return array( 'id' => $s + 1, 'name' => 'Open Show ' . $s, 'summary' => '<p>A commercially reusable test show.</p><script>bad()</script>', 'runtime' => null, 'averageRuntime' => 44, 'premiered' => '2020-01-01', 'ended' => null, 'language' => 'English', 'genres' => array( 'Drama' ), 'status' => 'Running', 'network' => array( 'name' => 'Test Network', 'country' => array( 'name' => 'United States', 'timezone' => 'America/New_York' ) ), 'webChannel' => null, 'externals' => array( 'imdb' => 'tt' . ( $s + 1 ) ), 'image' => array( 'original' => 'https://static.tvmaze.com/not-cleared.jpg' ) );
     }
     public static function person(): array { $s = self::seed(); return array( 'id' => $s + 21, 'name' => 'Alex Sharedname', 'birthday' => '1975-06-07', 'country' => array( 'name' => 'Canada' ), 'image' => array( 'original' => 'https://static.tvmaze.com/not-cleared-person.jpg' ) ); }
     public static function episodes(): array {

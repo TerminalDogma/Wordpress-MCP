@@ -26,12 +26,11 @@ final class CatalogIndex {
         $spec = CatalogArchive::spec( $type );
         $data = $record['data'];
         $parent = in_array( $spec['facet'], array( 'parent_show', 'parent_comic' ), true ) ? (string) ( $data[ $spec['facet'] ] ?? '' ) : '';
-        $show = 'msc_episode' === $type || NetworkSites::show_in_catalog( $record );
         $title = (string) ( $data['title'] ?? '' );
 
         $fields = array(
             'catalog:scope' => self::scope( $site ),
-            'catalog:visible' => $show && GamePolicy::accepts( $record, $site ) ? '1' : '0',
+            'catalog:visible' => NetworkSites::accepts( $record, $site ) ? '1' : '0',
             'catalog:sort' => preg_replace_callback( '/[0-9]+/', static fn( $part ) => str_pad( $part[0], 12, '0', STR_PAD_LEFT ), $title ),
             'catalog:date' => CatalogArchive::release_date( $type, $data, $spec['date'] ),
             'catalog:parent' => $parent,

@@ -8,7 +8,7 @@ final class ScoreImport {
         return OpenClient::paced( static fn() => self::preview_values( $uuid, $ids ) );
     }
     private static function preview_values( string $uuid, array $ids ): array {
-        $r = Plugin::store()->resolved( $uuid ); if ( ! $r || 'active' !== $r['state'] || ! ReviewScores::providers( $r['type'] ) || ! Schema::enabled( $r['type'] ) || ! GamePolicy::accepts( $r ) ) { throw new SourceError( 'This item is not available for score imports on this site.', 403 ); }
+        $r = Plugin::store()->resolved( $uuid ); if ( ! $r || 'active' !== $r['state'] || ! ReviewScores::providers( $r['type'] ) || ! Schema::enabled( $r['type'] ) || ! NetworkSites::accepts( $r ) ) { throw new SourceError( 'This item is not available for score imports on this site.', 403 ); }
         $values = array(); $warnings = array(); $matches = array(); $choices = array(); $candidates = array(); $d = $r['data'];
         if ( 'msc_game' === $r['type'] ) {
         $article = $ids['wikipedia'] ?? $d['score_wikipedia_title'] ?? $d['external_ids']['wikipedia'] ?? '';

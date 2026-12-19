@@ -15,7 +15,7 @@ final class Reviews {
     public static function item_uuid( $value ): string {
         $r = is_numeric( $value ) ? Plugin::store()->by_post( (int) $value ) : ( is_string( $value ) ? Plugin::store()->get( $value ) : null );
         if ( ! $r || 'active' !== $r['state'] || ! in_array( $r['type'], self::ITEMS, true ) || ! Schema::enabled( $r['type'] ) ) { return ''; }
-        $resolved = Plugin::store()->resolved( $r['uuid'] ); return $resolved && GamePolicy::accepts( $resolved ) ? $r['uuid'] : '';
+        $resolved = Plugin::store()->resolved( $r['uuid'] ); return $resolved && NetworkSites::accepts( $resolved ) ? $r['uuid'] : '';
     }
     /** Keep UUIDs for shared subjects and namespace the IDs of site-local products. */
     public static function subject_key( $value ): string {
@@ -75,7 +75,7 @@ final class Reviews {
     }
     public static function clear(): void { self::$cache = array(); }
     public static function own( array $r ): ?array {
-        if ( ! self::enabled() || ! in_array( $r['type'], self::ITEMS, true ) || ! Schema::enabled( $r['type'] ) || ! GamePolicy::accepts( $r ) ) { return null; }
+        if ( ! self::enabled() || ! in_array( $r['type'], self::ITEMS, true ) || ! Schema::enabled( $r['type'] ) || ! NetworkSites::accepts( $r ) ) { return null; }
         $key = get_current_blog_id() . ':' . $r['uuid']; if ( array_key_exists( $key, self::$cache ) ) { return self::$cache[ $key ]; }
         $posts = get_posts( array( 'post_type' => 'msc_review', 'post_status' => 'publish', 'has_password' => false, 'posts_per_page' => -1, 'orderby' => array( 'date' => 'DESC', 'ID' => 'DESC' ), 'meta_key' => '_msc_review_item', 'meta_value' => $r['uuid'] ) );
         foreach ( $posts as $post ) {

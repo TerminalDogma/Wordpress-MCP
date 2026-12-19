@@ -78,7 +78,7 @@
 .movie-tabs a { flex: none; padding: .85rem .6rem .65rem; color: var(--text); white-space: nowrap; border-bottom: 3px solid transparent; font-size: .85rem; font-weight: 740; }
 .movie-tabs a:not([aria-current]):is(:hover, :focus-visible) { background: var(--surface); }
 .movie-tabs a[aria-current] { color: #fff; background: #173346; border-bottom-color: var(--movie-highlight); }
-.movie-page :is(.movie-section, .trailer-section, .gallery-section, .review-score-card, #cast, #where-to-watch) { scroll-margin-top: calc(var(--movie-sticky) + 4.3rem); }
+.movie-page :is(.episode-guide, .movie-section, .trailer-section, .gallery-section, .review-score-card, #cast, #where-to-watch) { scroll-margin-top: calc(var(--movie-sticky) + 4.3rem); }
 
 .movie-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(1rem, 2.8vw, 2.5rem); margin-top: 1.4rem; align-items: start; }
 .movie-body.has-rail { grid-template-columns: minmax(0, 1fr) minmax(13rem, 22%); }
@@ -102,15 +102,15 @@
 .movie-disclosure summary span { color: var(--muted); font-weight: 500; font-size: .78rem; margin-left: .25rem; }
 .movie-disclosure .movie-prose { margin-top: .5rem; }
 
-.movie-page summary, body.single-msc_movie .msc-footer-credits summary {
+.movie-page summary, body:is(.single-msc_movie, .single-msc_show) .msc-footer-credits summary {
     list-style: none;
     cursor: pointer;
     font-size: .86rem;
     font-weight: 740;
 }
-.movie-page summary::-webkit-details-marker, body.single-msc_movie .msc-footer-credits summary::-webkit-details-marker { display: none; }
-.movie-page summary::before, body.single-msc_movie .msc-footer-credits summary::before { content: "+"; display: inline-block; width: .95rem; margin-right: .28rem; font-weight: 700; text-align: center; }
-.movie-page details[open] > summary::before, body.single-msc_movie .msc-footer-credits details[open] > summary::before { content: "−"; }
+.movie-page summary::-webkit-details-marker, body:is(.single-msc_movie, .single-msc_show) .msc-footer-credits summary::-webkit-details-marker { display: none; }
+.movie-page summary::before, body:is(.single-msc_movie, .single-msc_show) .msc-footer-credits summary::before { content: "+"; display: inline-block; width: .95rem; margin-right: .28rem; font-weight: 700; text-align: center; }
+.movie-page details[open] > summary::before, body:is(.single-msc_movie, .single-msc_show) .msc-footer-credits details[open] > summary::before { content: "−"; }
 
 .movie-page .people-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.25rem), 1fr)); }
 .movie-page .person-card { grid-template-rows: auto minmax(1.1em, auto); align-items: start; align-content: center; border-radius: var(--movie-radius); min-height: 3.55rem; font-size: .84rem; }

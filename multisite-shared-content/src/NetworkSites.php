@@ -27,16 +27,40 @@ final class NetworkSites {
     }
     public static function key( string $path ): string { return array( '/site-a/' => 'a', '/site-b/' => 'b', '/site-c/' => 'c', '/site-d/' => 'd', '/site-e/' => 'e', '/site-f/' => 'f' )[ $path ] ?? ''; }
     public static function identity(): array { $key = get_option( 'msc_site_identity', 'a' ); return self::profiles()[ $key ] ?? self::profiles()['a']; }
-    public static function show_in_catalog( array $record ): bool {
-        if ( 'f' !== get_option( 'msc_site_identity', '' ) ) { return true; }
-        if ( 'msc_episode' === $record['type'] ) {
-            $record = Presentation::record( $record['data']['parent_show'] ?? '' );
-            if ( ! $record || 'msc_show' !== $record['type'] ) { return false; }
-        }
-        if ( 'msc_show' !== $record['type'] ) { return true; }
-        $genres = array_map( 'sanitize_title', (array) ( $record['data']['genres'] ?? array() ) );
-        return (bool) array_intersect( $genres, array( 'reality-tv', 'reality', 'reality-television', 'reality-show', 'reality-tv-series', 'reality-television-series' ) );
+    public static function reality_filter( string $type, ?int $site = null ): bool {
+        return in_array( $type, array( 'msc_show', 'msc_episode' ), true )
+            && 'f' === get_blog_option( $site ?? get_current_blog_id(), 'msc_site_identity', '' );
     }
+
+    /** Delivery uses effective metadata, even before a parent has a native post. */
+    public static function accepts( array $record, ?int $site = null ): bool {
+        if ( ! self::reality_filter( $record['type'], $site ) ) { return GamePolicy::accepts( $record, $site ); }
+        if ( 'msc_episode' === $record['type'] ) {
+            $parent = $record['data']['parent_show'] ?? '';
+            $record = $parent ? Plugin::store()->resolved( $parent, $site ) : null;
+            if ( ! $record || 'msc_show' !== $record['type'] || 'active' !== $record['state'] || ! empty( $record['mapping']['suppressed'] ) || ! Schema::enabled( 'msc_show', $site ) ) { return false; }
+        }
+        foreach ( (array) ( $record['data']['genres'] ?? array() ) as $genre ) {
+            if ( is_string( $genre ) && 'reality-tv' === sanitize_title( $genre ) ) { return true; }
+        }
+        return false;
+    }
+
+    public static function show_in_catalog( array $record ): bool {
+        if ( ! self::reality_filter( $record['type'] ) ) { return true; }
+        if ( 'msc_episode' === $record['type'] && ! Presentation::record( $record['data']['parent_show'] ?? '' ) ) { return false; }
+        return self::accepts( $record );
+    }
+
+    /** Restrict shared editor lists to shows and episodes delivered to this site, including drafts. */
+    public static function tv_list_condition( string $type ): string {
+        if ( ! self::reality_filter( $type ) ) { return ''; }
+        global $wpdb;
+        $maps = Database::table( 'maps' );
+        return $wpdb->prepare( " AND EXISTS (SELECT 1 FROM $maps tv_map JOIN $wpdb->posts tv_post ON tv_post.ID=tv_map.post_id
+            WHERE tv_map.site_id=%d AND tv_map.record_id=r.id AND tv_map.suppressed=0 AND tv_post.post_status NOT IN ('msc_excluded','trash','auto-draft'))", get_current_blog_id() );
+    }
+
     public static function setup(): void {
         if ( ! current_user_can( 'manage_network_options' ) ) { throw new \RuntimeException( 'Network administrator permission required.' ); }
         \WP_Theme::network_enable_theme( 'msc-screening-room' );

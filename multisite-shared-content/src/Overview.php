@@ -4,7 +4,7 @@ namespace MSC;
 /** The public overview and the field that supplies it on older records. */
 final class Overview {
 	public static function keys( string $type ): array {
-		return 'msc_movie' === $type ? array( 'editorial_synopsis', 'content', 'excerpt' ) : array( 'content', 'excerpt' );
+		return in_array( $type, array( 'msc_movie', 'msc_show' ), true ) ? array( 'editorial_synopsis', 'content', 'excerpt' ) : array( 'content', 'excerpt' );
 	}
 
 	public static function source( string $type, array $data ): string {

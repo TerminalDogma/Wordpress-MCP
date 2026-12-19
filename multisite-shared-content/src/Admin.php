@@ -95,7 +95,7 @@ final class Admin {
 		$type = sanitize_key( $_GET['type'] ?? ( $available[0] ?? 'msc_show' ) );
 		try { $schema = Schema::get( $type ); } catch ( \Throwable $e ) { echo '<p>Unknown type.</p></div>'; return; }
 		$id = sanitize_text_field( $_GET['record'] ?? '' ); $r = $id ? Plugin::store()->resolved( $id ) : null;
-		if ( $id && ! $r ) { echo '<p>Record not found.</p></div>'; return; }
+		if ( $id && ( ! $r || ( NetworkSites::reality_filter( $r['type'] ) && ! NetworkSites::accepts( $r ) ) ) ) { echo '<p>Record not found.</p></div>'; return; }
 		if ( $r ) { $type = $r['type']; $schema = Schema::get( $type ); }
 		if ( ! Schema::enabled( $type ) ) { echo '<p>A network administrator must enable this type for this site.</p></div>'; return; }
 		echo '<nav class="nav-tab-wrapper msc-type-navigation" aria-label="Shared content types">';
@@ -123,7 +123,7 @@ final class Admin {
 		if ( $list ) {
 			if ( 'msc_episode' === $type ) { EpisodeAdmin::shared_list(); echo '</div>'; return; }
 			echo '<div class="msc-admin-table" role="region" aria-label="Shared records" tabindex="0"><table class="widefat striped"><thead><tr><th>Title</th><th>Global identifier</th><th>Actions</th></tr></thead><tbody>';
-			$after = absint( $_GET['after'] ?? 0 ); $ids = Plugin::store()->query( $type, array(), 0, 50, $after );
+			$after = absint( $_GET['after'] ?? 0 ); $ids = Plugin::store()->query( $type, array(), 0, 50, $after, true );
 			foreach ( $ids as $record ) { $row = Plugin::store()->get( $record ); echo '<tr><td>' . esc_html( $row['data']['title'] ?? '(Untitled)' ) . '</td><td><code>' . esc_html( $row['uuid'] ) . '</code></td><td><a href="' . esc_url( admin_url( 'admin.php?page=msc&record=' . $row['uuid'] ) ) . '">Manage fields</a></td></tr>'; }
 			echo '</tbody></table></div>';
 			if ( count( $ids ) === 50 ) { echo '<p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=msc&type=' . $type . '&after=' . end( $ids ) ) ) . '">Next page</a></p>'; }
