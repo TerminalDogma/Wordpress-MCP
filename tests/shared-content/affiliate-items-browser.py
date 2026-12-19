@@ -27,26 +27,34 @@ def local_only(route):
     else:
         route.abort()
 
-def check_pick_heading(card):
+def check_card_layout(card):
     pick = card.locator('.msc-shopping-header > .msc-shopping-pick')
     expect(pick).to_have_text('Best for travel')
     expect(card.get_by_text('Headphones & earbuds', exact=True)).to_have_count(0)
-    assert pick.evaluate("label => parseFloat(getComputedStyle(label).fontSize)") >= 24
-    label_box = pick.bounding_box()
-    card_box = card.bounding_box()
-    title_box = card.locator('.msc-shopping-title').bounding_box()
-    assert 0 < label_box['x'] - card_box['x'] < 40
-    assert label_box['y'] + label_box['height'] <= title_box['y']
-
-
-def check_review_below_photo(card):
     review = card.locator('.msc-shopping-media > .msc-shopping-review')
     expect(review).to_have_attribute('data-award', 'bronze')
     expect(review.locator('.msc-shopping-medal')).to_have_text(re.compile('bronze', re.I))
-    photo_box = card.locator('.msc-shopping-image').bounding_box()
-    review_box = review.bounding_box()
-    assert review_box['y'] >= photo_box['y'] + photo_box['height']
-    assert abs(photo_box['x'] - review_box['x']) < 1
+    # A responsive header can move the entire card between separate browser calls.
+    # Compare every position in the same frame, including inside the editor iframe.
+    layout = card.evaluate("""async card => {
+        await document.fonts.ready;
+        await new Promise(requestAnimationFrame);
+        const label = card.querySelector('.msc-shopping-pick');
+        const box = label.getBoundingClientRect();
+        const title = card.querySelector('.msc-shopping-title').getBoundingClientRect();
+        const photo = card.querySelector('.msc-shopping-image').getBoundingClientRect();
+        const review = card.querySelector('.msc-shopping-review').getBoundingClientRect();
+        return {
+            font: parseFloat(getComputedStyle(label).fontSize),
+            inset: box.left - card.getBoundingClientRect().left,
+            titleGap: title.top - box.bottom,
+            reviewGap: review.top - photo.bottom,
+            reviewOffset: review.left - photo.left,
+        };
+    }""")
+    assert layout['font'] >= 24 and 0 < layout['inset'] < 40, layout
+    assert layout['titleGap'] >= 0, layout
+    assert layout['reviewGap'] >= 0 and abs(layout['reviewOffset']) < 1, layout
 
 
 with sync_playwright() as playwright:
@@ -81,11 +89,9 @@ with sync_playwright() as playwright:
     expect(cards.first.get_by_text('Best for travel')).to_be_visible()
     expect(cards.first.locator('.msc-shopping-tradeoffs')).to_have_count(0)
     expect(cards.first).to_have_attribute('data-profile', 'headphones')
-    check_pick_heading(cards.first)
-    check_review_below_photo(cards.first)
+    check_card_layout(cards.first)
     visitor.set_viewport_size({'width': 1280, 'height': 900})
-    check_pick_heading(cards.first)
-    check_review_below_photo(cards.first)
+    check_card_layout(cards.first)
     visitor.set_viewport_size({'width': 390, 'height': 850})
     expect(cards.first.locator('.msc-shopping-specs')).to_contain_text('Up to 30 hours')
     review_link = cards.first.get_by_role('link', name=re.compile('Read our review'))
@@ -200,8 +206,7 @@ with sync_playwright() as playwright:
     items = article.get_by_role('list', name='Selected list items')
     expect(items.get_by_role('heading', name='Our test headphones')).to_be_visible()
     check_editorial(items.locator('.msc-shopping-card').first)
-    check_pick_heading(items.locator('.msc-shopping-card').first)
-    check_review_below_photo(items.locator('.msc-shopping-card').first)
+    check_card_layout(items.locator('.msc-shopping-card').first)
     expect(items.locator('.msc-shopping-review').first).to_contain_text('8.5/10')
     expect(items.locator('.msc-shopping-specs').first).to_contain_text('Up to 30 hours')
     expect(items.locator('.msc-shopping-image img').first).to_have_attribute('src', re.compile('fixture.jpg'))
