@@ -95,9 +95,24 @@ foreach ( $sites as $site ) {
             if ( $published !== ( 'publish' === $post->post_status ) ) { ++$problems['wrong_publication']; }
         }
         $media = $wpdb->get_col( "SELECT ID FROM $wpdb->posts WHERE post_type='attachment'" );
+        $sizes = 0;
         foreach ( $media as $item ) {
-            if ( ! is_readable( get_attached_file( $item ) ) ) { ++$problems['missing_media']; }
+            $file = get_attached_file( $item );
+            if ( ! $file || ! is_readable( $file ) ) { ++$problems['missing_media']; continue; }
+            $metadata = wp_get_attachment_metadata( $item );
+            foreach ( $metadata['sizes'] ?? array() as $size ) {
+                ++$sizes;
+                if ( empty( $size['file'] ) || ! is_readable( dirname( $file ) . '/' . $size['file'] ) ) {
+                    ++$problems['missing_media'];
+                }
+            }
         }
+        $problems['orphan_postmeta'] = $count( "SELECT COUNT(*) FROM $wpdb->postmeta m LEFT JOIN $wpdb->posts p ON p.ID=m.post_id WHERE p.ID IS NULL" );
+        $problems['invalid_thumbnails'] = $count( "SELECT COUNT(*) FROM $wpdb->postmeta m LEFT JOIN $wpdb->posts a ON a.ID=m.meta_value
+            WHERE m.meta_key='_thumbnail_id' AND m.meta_value>0 AND (a.ID IS NULL OR a.post_type!='attachment')" );
+        // WordPress may generate a default navigation menu without an author.
+        $problems['missing_authors'] = $count( "SELECT COUNT(*) FROM $wpdb->posts p LEFT JOIN $wpdb->users u ON p.post_author=u.ID
+            WHERE p.post_status='publish' AND u.ID IS NULL AND NOT (p.post_type='wp_navigation' AND p.post_author=0)" );
         $overdue = array();
         foreach ( _get_cron_array() as $time => $events ) {
             if ( $time < time() - HOUR_IN_SECONDS ) { $overdue = array_merge( $overdue, array_keys( $events ) ); }
@@ -111,7 +126,7 @@ foreach ( $sites as $site ) {
             'types' => get_option( 'msc_types', array() ), 'roles' => count_users()['avail_roles'],
             'published' => $wpdb->get_results( "SELECT post_type, COUNT(*) n FROM $wpdb->posts WHERE post_status='publish' GROUP BY post_type" ),
             'unassigned_shared_drafts' => $count( "SELECT COUNT(*) FROM $wpdb->posts WHERE post_type LIKE 'msc_%' AND post_status='draft' AND post_author=0" ),
-            'media' => count( $media ), 'overdue_1h' => array_unique( $overdue ), 'checks' => $problems,
+            'media' => count( $media ), 'image_sizes' => $sizes, 'overdue_1h' => array_unique( $overdue ), 'checks' => $problems,
         ) );
     } finally { restore_current_blog(); }
 }

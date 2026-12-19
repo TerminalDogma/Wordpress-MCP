@@ -7,6 +7,9 @@ $check = static function ( $ok, $label ) {
 };
 $stock = ABSPATH . WPINC . '/certificates/ca-bundle.crt';
 $dev = '/run/msc-trust.pem';
+if ( is_readable( $dev ) ) {
+    $check( $dev === ini_get( 'curl.cainfo' ), 'WP-CLI uses the managed CA bundle before WordPress loads' );
+}
 foreach ( array(
     array( 'https://api.wordpress.org/', $stock, is_readable( $dev ) ? $dev : $stock ),
     array( 'https://downloads.wordpress.org/', $stock, is_readable( $dev ) ? $dev : $stock ),

@@ -13,6 +13,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ./docker/msc-proxy.ini
+        target: /usr/local/etc/php/conf.d/msc-proxy.ini
+        read_only: true
+        bind:
+          create_host_path: false
   setup:
     volumes: *trust
   cli:

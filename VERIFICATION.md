@@ -1,4 +1,25 @@
-# Shared Content 2.12.0 seven-site audit
+# Seven-site audit after the WordPress 7.1.5 maintenance update
+
+This run used the existing local network from commit `3e6daa9`. The previous access blocker is resolved for this chat. The production environment and the separate four-site installation were outside the scope of this run.
+
+## Connectivity and core integrity
+
+The restricted Cloud policy now permits `api.wordpress.org` and `downloads.wordpress.org` alongside the existing package manager preset. Version, core checksum, plugin information, theme information and release archive requests all returned HTTPS 200 before and after the update. The 7.1.5 no-content ZIP also downloaded successfully. WordPress reported no pending directory updates for Akismet, Hello Dolly or the three bundled themes. Custom extensions and the pinned ACF dependency have separate release sources.
+
+A staged upgrade exposed a WP-CLI certificate error. The optional proxy configuration now supplies PHP cURL with the managed CA bundle before WordPress loads. The regression check failed before this change and passed afterward. Both web and worker containers verified the installed core with WP-CLI. Its extra-file warning concerned `wp-config-docker.php`, which matched the Docker image byte for byte.
+
+All 3,338 core files outside `wp-content` matched the official checksums for both versions. After checking the update on an isolated copy, the database and 27 changing files were backed up and the existing network was updated to 7.1.5. All seven databases were already at schema revision 61833. The Dockerfile now pins the 7.1.5 PHP 8.3 Apache manifest. Docker build checks passed. The existing web and worker containers use the updated shared volume. The new image was not rebuilt for this run. The separate 7.2 feature upgrade remains available.
+
+## Post-update results
+
+- The seven paths and brand identities in the inventory below passed. All 85 tables, 110 records, 269 mappings, 59 original media files and 157 generated image sizes passed. There were no orphaned post metadata rows or invalid featured image references. The default system navigation entry has author zero, as WordPress permits.
+- An overdue main-site `msc_tick` after idle time cleared when WordPress received traffic. Cron spawning worked. No overdue hooks, failed jobs or pending deliveries remained at the final check.
+- ACF write/read checks passed on all seven sites. Yoast 29.1 passed 22 checks on the isolated 7.1.5 copy. The copy was removed after testing.
+- The crawl returned HTTP 200 for all 447 URLs. Public pages, static assets, seven authenticated dashboards, Network Admin, movie coverage loop tests and cache header checks passed.
+- Chromium passed all seven homepages at 390 and 1440 pixels. Automated axe checks found zero violations across the 14 views. Firefox and Linux WebKitGTK passed homepage and admin navigation checks. These tests do not establish physical device, Apple Safari or manual accessibility coverage.
+- The two-minute local test scheduled seven requests per second across the seven homepages. All 840 requests passed. Median latency was 93 ms, p95 was 387 ms and the maximum was 862 ms. No PHP warnings, fatal errors or WordPress database errors appeared in the post-update web log.
+
+# Earlier Shared Content 2.12.0 audit on WordPress 7.1.4
 
 This audit used a fresh local network built from main at `046002d` with the changes in this branch. The older four-site 1.0.3 workspace was kept separate. No production database or uploads were supplied. These results describe the local demonstration content, including the optional DogTime fixtures.
 
@@ -27,7 +48,7 @@ Published rows include navigation entries. WordPress 7.1.4 ran on PHP 8.3.36 and
 - Conditional requests for static CSS returned 304 and login pages returned no-store on every site.
 - A two-minute local run scheduled seven homepage requests per second with up to five concurrent clients. All 840 requests passed. Median latency was 110 ms, p95 was 302 ms and the slowest response took 824 ms. These figures describe the local demo only.
 
-## WordPress.org remains blocked
+## Earlier WordPress.org access issue (resolved above)
 
 The Cloud access confirmation did not complete. Both the standard and escalated checks returned proxy HTTP 403 during CONNECT on the version, checksum, plugin, theme and package requests. Neither host was in the effective allowlist. The managed CA bundle passed an HTTPS control on a permitted host. Automated checks confirmed the WordPress filter keeps certificate validation enabled and respects explicit certificate paths.
 
