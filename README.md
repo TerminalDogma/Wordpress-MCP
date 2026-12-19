@@ -48,9 +48,19 @@ For commercial score display, Rotten Tomatoes® provides licensing and attributi
 
 `sh bin/shared-content.sh movie-portraits` adds the bundled Wikimedia Commons portraits to linked Iron Man People profiles on Site A and publishes their drafts. Existing portraits take precedence. Each bundled portrait has source, author and license details in the movie and profile footers.
 
-### ComingSoon ad placements
+### Layouts
 
-On the ComingSoon dashboard, open **Settings → Ad placements** as a network super admin. The theme checks both `manage_options` and `unfiltered_html`. Each fixed-size slot starts with a local SVG showing its dimensions. Choose **Ad code** and paste a trusted HTML or JavaScript tag to enable it, or choose **Off** to remove the space. Save the form once for all slots. The other six sites are unaffected.
+Each dashboard has its own **Layouts** menu. Changes stay on the current site.
+
+- **Homepage Layout** keeps the existing homepage builder on ComingSoon, SuperHeroHype, GameRevolution, PlayStation LifeStyle and Reality Tea. The main site and DogTime keep their own homepages.
+- **Article Sidebar** is available to editors on all seven sites. Choose modules from the library and drag the handles or use the arrows to set the order. Open **Edit** to set a heading, choose one to six items, or switch between thumbnail cards and headlines. Category feeds can be added multiple times. Related Stories uses the current article’s categories. Other feeds depend on the site’s existing editorial and catalog features.
+- **Ads** manages each site’s ad code and sizes. The dashboard checks both `manage_options` and `unfiltered_html`. On multisite this requires a network super admin.
+
+The default article sidebar places Movie News on ComingSoon and Latest News elsewhere between right rails A and B. Each ad can appear once. Empty feeds, disabled placements, password-protected stories and the current article are skipped. Use **Save sidebar** to apply edits or an empty sidebar. **Restore defaults** loads the starting order for review before saving. The sidebar appears below the article on narrow screens. Article settings do not rearrange archives, catalogs or homepages.
+
+#### Ad placements
+
+Each fixed-size slot starts with a local SVG showing its dimensions. Choose **Ad code** and paste a trusted HTML or JavaScript tag to enable it, or choose **Off** to remove the space. Existing ComingSoon settings carry over automatically.
 
 | Placement | Desktop default | Narrow screens |
 | --- | --- | --- |
@@ -187,11 +197,11 @@ Schema changes save separately and apply only to the current site’s copy of th
 
 On ComingSoon, SuperHeroHype, and Reality Tea, open **Coverage Timelines** in WordPress. Select and order published stories and optionally link a person, movie, or TV show. Publish the timeline to give the story its own page. In an article, insert the **Coverage Timeline** block and choose the published timeline. The widget shows up to six recent updates along a horizontally scrollable timeline and links to the full story list.
 
-Use **Homepage Layout** to build rows with one to four columns. Pick a row layout, then click an empty column to add a section. Use **Desktop widths** for splits such as 75/25 or 50/25/25, or enter custom percentages that add up to 100%. Drag a section between columns or use its **Move** button to place or swap it. Empty columns stay on the board for editing. The public homepage only displays columns with content, wrapping on smaller screens and stacking on phones. Add a published Coverage Timeline to its own column or row. Its card headline and destination are editable on the timeline. On Reality Tea, place **Get the Tea** independently in **Homepage Layout**. **Restore original layout** restores the standard section order and clears temporary timeline placements. Layout settings apply to the current site. The existing DogTime layout uses its own template.
+Use **Layouts → Homepage Layout** to build rows with one to four columns. Pick a row layout, then click an empty column to add a section. Use **Desktop widths** for splits such as 75/25 or 50/25/25, or enter custom percentages that add up to 100%. Drag a section between columns or use its **Move** button to place or swap it. Empty columns stay on the board for editing. The public homepage only displays columns with content, wrapping on smaller screens and stacking on phones. Add a published Coverage Timeline to its own column or row. Its card headline and destination are editable on the timeline. On Reality Tea, place **Get the Tea** independently in **Homepage Layout**. **Restore original layout** restores the standard section order and clears temporary timeline placements. Layout settings apply to the current site. The existing DogTime layout uses its own template.
 
 The **Optional sections** picker includes Latest Reviews, Trailers & First Looks, Interviews, Latest Features, Guides & How-Tos, Recently Updated in the Database, Coming to Streaming, Franchises to Explore, Comic Issue Spotlight, and Reality TV Recaps. The picker offers modules that fit the site. Story feeds use published articles and their categories or tags. Catalog and release modules read the current site’s public catalog. Empty modules won’t take up space on the homepage.
 
-On ComingSoon, SuperHeroHype, GameRevolution, and PlayStation LifeStyle, choose **New Topic Spotlight** from an empty slot in **Homepage Layout**. For each spotlight, choose an automatic feed of the four newest public posts matching a tag or catalog title, or select and order up to four published stories yourself. Automatic title feeds match by tag and by Media Mentioned links when supported. Use **Configure** on a spotlight to edit it, then **Save homepage layout** to publish the layout and its spotlight settings together. Removing a spotlight from the board keeps it available to add again.
+On ComingSoon, SuperHeroHype, GameRevolution, and PlayStation LifeStyle, choose **New Topic Spotlight** from an empty slot in **Layouts → Homepage Layout**. For each spotlight, choose an automatic feed of the four newest public posts matching a tag or catalog title, or select and order up to four published stories yourself. Automatic title feeds match by tag and by Media Mentioned links when supported. Use **Configure** on a spotlight to edit it, then **Save homepage layout** to publish the layout and its spotlight settings together. Removing a spotlight from the board keeps it available to add again.
 
 Set the headline, introduction, and colors in the spotlight editor. Choose a background from the Media Library or import it through **Google Images / image URL** using the network’s Serper configuration. Use **Crop frame** to select a shape and adjust the image position and zoom. Switch **Homepage preview** between desktop and mobile to see the crop with its copy and articles at the width the section takes up on the homepage. The image fills each spotlight under a continuous gradient. The crop preserves the original attachment.
 

@@ -1,0 +1,29 @@
+.msc-sidebar-editor { max-width: 1050px; }
+.msc-side-board { display: grid; grid-template-columns: minmax(0, 1fr) 310px; align-items: start; gap: 28px; margin-top: 22px; }
+.msc-side-board h2 { margin: 0 0 8px; }
+.msc-side-board p { color: #50575e; margin: 6px 0 14px; }
+.msc-side-board ol { margin: 0; list-style: none; }
+.msc-side-board li, .msc-side-library { background: white; border: 1px solid #c3c4c7; border-radius: 4px; }
+.msc-side-board li { margin: 0 0 10px; }
+.msc-side-board li.ui-sortable-helper { box-shadow: 0 5px 12px #1d23272b; }
+.msc-side-bar, .msc-side-actions { display: flex; align-items: center; gap: 6px; }
+.msc-side-actions { margin-top: 18px; gap: 10px; }
+.msc-side-bar { padding: 14px 12px; }
+.msc-drag { cursor: grab; padding: 4px; color: #646970; }
+.msc-side-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.msc-side-name strong { font-size: 15px; }
+.msc-side-name small { display: block; font-size: 12px; color: #50575e; margin-top: 3px; }
+.msc-side-library { padding: 18px 20px 6px; }
+.msc-side-bar button, .msc-side-library button { background: transparent; color: #135e96; border: 0; font-size: 13px; padding: 6px; cursor: pointer; }
+.msc-side-bar button:disabled, .msc-side-library button:disabled { cursor: default; color: #8c8f94; }
+.msc-side-bar button:hover:enabled, .msc-side-library button:hover:enabled { background: #f0f6fc; }
+.msc-side-library button { text-align: left; display: flex; align-items: center; gap: 8px; width: 100%; border-top: 1px solid #dcdcde; padding-block: 9px; }
+.msc-side-bar [data-do=remove] { color: #b32d2e; }
+.msc-side-fields:not([hidden]) { display: flex; gap: 12px; flex-wrap: wrap; padding: 15px; border-top: 1px solid #dcdcde; }
+.msc-side-fields label { display: grid; gap: 5px; flex: 1 1 auto; min-width: 0; }
+.msc-side-fields :is(select,input) { width: 100%; max-width: 100%; min-width: 0; }
+@media (max-width: 960px) {
+    .msc-side-board { grid-template-columns: 100%; }
+    .msc-side-bar { gap: 1px; padding: 12px 4px; }
+    .msc-side-bar button { padding-inline: 4px; }
+}

@@ -1,29 +1,35 @@
 <?php
-/** ComingSoon placements. Keep the site option and trusted markup out of shared content. */
+namespace MSC;
+
+/** Each site owns its ad code. Preserve the original option name for existing installs. */
 defined( 'ABSPATH' ) || exit;
 
-final class MSC_ComingSoon_Ads {
+final class AdPlacements {
     private const OPTION = 'msc_comingsoon_ads';
     private const PAGE = 'msc-ad-placements';
     private const SLOTS = array(
         'top'    => array( 'Top banner', 'Below the navigation on every page. Use a responsive tag for 970 × 250 on desktop and 320 × 150 on smaller screens.' ),
-        'rail_a' => array( 'Right rail A', 'Beside Latest on the homepage and at the top of article, archive and title sidebars.' ),
-        'rail_b' => array( 'Right rail B', 'Below the headlines or title facts. Stays in view while the reader scrolls on desktop.' ),
+        'rail_a' => array( 'Right rail A', 'Homepage, archive and catalog sidebars. Set article positions in Layouts → Article Sidebar.' ),
+        'rail_b' => array( 'Right rail B', 'Below archive headlines or title facts. Set article positions in Layouts → Article Sidebar.' ),
         'bottom' => array( 'Homepage bottom banner', '970 × 250 above the footer on desktop.' ),
         'skin'   => array( 'Page skin', 'Optional desktop vendor tag. Use Site Takeovers for scheduled artwork. An active takeover takes priority.' ),
     );
 
-    private static function site(): bool {
-        return 'a' === get_option( 'msc_site_identity' );
+    public static function boot(): void {
+        add_action( 'admin_post_msc_save_ad_placements', array( self::class, 'save' ) );
+        add_action( 'wp_enqueue_scripts', array( self::class, 'assets' ), 100 );
+        add_action( 'wp_head', array( self::class, 'head' ), 20 );
+        add_action( 'msc_screening_room_after_header', array( self::class, 'header' ), 20 );
+        add_filter( 'render_block_core/group', array( self::class, 'block_main' ), 10, 2 );
     }
 
     private static function can_edit(): bool {
-        return self::site() && current_user_can( 'manage_options' ) && current_user_can( 'unfiltered_html' );
+        return current_user_can( 'manage_options' ) && current_user_can( 'unfiltered_html' );
     }
 
-    public static function menu(): void {
+    public static function menu( string $parent ): void {
         if ( self::can_edit() ) {
-            add_options_page( 'Ad placements', 'Ad placements', 'unfiltered_html', self::PAGE, array( self::class, 'settings' ) );
+            add_submenu_page( $parent, 'Ads', 'Ads', 'unfiltered_html', self::PAGE, array( self::class, 'settings' ) );
         }
     }
 
@@ -41,9 +47,9 @@ final class MSC_ComingSoon_Ads {
         $saved = get_option( self::OPTION, array() );
         ?>
         <div class="wrap" style="max-width: 860px">
-            <h1>Ad placements</h1>
-            <?php if ( isset( $_GET['saved'] ) ) { echo '<div class="notice notice-success is-dismissible"><p>ComingSoon ad placements saved.</p></div>'; } ?>
-            <p>These settings apply only to ComingSoon. Rail ads use 300 × 250 on small screens and hide on narrow catalogs and title pages. Placeholders show the reserved dimensions without requesting ads.
+            <h1>Ads</h1>
+            <?php if ( isset( $_GET['saved'] ) ) { echo '<div class="notice notice-success is-dismissible"><p>Ad placements saved.</p></div>'; } ?>
+            <p>These settings apply only to <strong><?php echo esc_html( get_bloginfo( 'name' ) ); ?></strong>. Rail ads use 300 × 250 on small screens and hide on narrow catalogs and title pages. Placeholders show the reserved dimensions without requesting ads.
                 Only paste trusted HTML and JavaScript. Code runs on public pages when you select Ad code and save.</p>
             <form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post">
                 <input type="hidden" name="action" value="msc_save_ad_placements">
@@ -111,17 +117,18 @@ final class MSC_ComingSoon_Ads {
         if ( ! update_option( self::OPTION, $settings, false ) && get_option( self::OPTION ) !== $settings ) {
             wp_die( 'Could not save the ad placements.', 500 );
         }
-        wp_safe_redirect( admin_url( 'options-general.php?page=' . self::PAGE . '&saved=1' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=' . self::PAGE . '&saved=1' ) );
         exit;
     }
 
     private static function layout(): string {
-        if ( ! self::site() || is_admin() || is_feed() || is_embed() || is_404() || is_preview() ||
+        if ( is_admin() || is_feed() || is_embed() || is_404() || is_preview() ||
             ( is_singular() && post_password_required() ) ) { return ''; }
         if ( is_front_page() ) { return 'home'; }
         if ( is_singular( array( 'msc_movie', 'msc_show' ) ) ) { return 'title'; }
         if ( \MSC\CatalogArchive::current() ) { return 'catalog'; }
-        if ( is_search() || is_archive() || is_singular( array( 'post', 'msc_review' ) ) ) { return 'news'; }
+        if ( is_singular( array( 'post', 'msc_review' ) ) ) { return 'article'; }
+        if ( is_search() || is_archive() || is_home() ) { return 'news'; }
         return 'page';
     }
 
@@ -133,18 +140,18 @@ final class MSC_ComingSoon_Ads {
             return 'skin' === $key ? ! $takeover : empty( $takeover['art']['banner'] );
         }
         if ( 'bottom' === $key ) { return 'home' === $layout; }
+        if ( 'article' === $layout ) { return in_array( $key, array_column( ArticleSidebar::modules(), 'type' ), true ); }
         if ( 'rail_a' === $key ) { return 'page' !== $layout; }
         return in_array( $layout, array( 'news', 'title' ), true );
     }
 
     public static function assets(): void {
         if ( ! self::layout() ) { return; }
-        $asset = '/assets/comingsoon/placements.css';
-        wp_enqueue_style( 'msc-placements', get_theme_file_uri( $asset ), array(), (string) filemtime( get_theme_file_path( $asset ) ) );
+        $asset = 'assets/placements.css';
+        wp_enqueue_style( 'msc-placements', plugins_url( $asset, MSC_FILE ), array(), (string) filemtime( dirname( MSC_FILE ) . '/' . $asset ) );
     }
 
     public static function head(): void {
-        if ( ! self::site() ) { return; }
         $head = get_option( self::OPTION, array() )['head'] ?? '';
         if ( '' === trim( $head ) ) { return; }
         foreach ( array_keys( self::SLOTS ) as $key ) {
@@ -174,14 +181,14 @@ final class MSC_ComingSoon_Ads {
         if ( 'code' === $slot['mode'] ) {
             // Keep desktop-only tags inert until their placement is visible.
             if ( $wide_only ) {
-                $asset = '/assets/comingsoon/placements.js';
-                wp_enqueue_script( 'msc-placements', get_theme_file_uri( $asset ), array(), (string) filemtime( get_theme_file_path( $asset ) ), true );
+                $asset = 'assets/placements.js';
+                wp_enqueue_script( 'msc-placements', plugins_url( $asset, MSC_FILE ), array(), (string) filemtime( dirname( MSC_FILE ) . '/' . $asset ), true );
                 echo '<template data-placement-code>';
             }
             echo $slot['code'];
             if ( $wide_only ) { echo '</template>'; }
         } else {
-            $base = get_theme_file_uri( '/assets/comingsoon/placements/' );
+            $base = plugins_url( 'assets/placements/', MSC_FILE );
             [ $width, $height ] = explode( 'x', $size );
             echo '<picture>';
             if ( ! $wide_only && $small !== $size ) {
@@ -194,12 +201,31 @@ final class MSC_ComingSoon_Ads {
         echo '</div>';
     }
 
-    public static function news_rail(): bool {
+    /** The network main site uses a block theme without the screening room template hooks. */
+    public static function block_main( string $html, array $block ): string {
+        if ( 'main' !== ( $block['attrs']['tagName'] ?? '' ) || ! wp_is_block_theme() || ! self::layout() ) { return $html; }
+        ob_start();
+        self::header();
+        $home_rail = 'home' === self::layout() && self::enabled( 'rail_a' );
+        if ( $home_rail || self::has_sidebar() ) {
+            echo '<div class="cs-news-layout cs-block-layout"><div class="cs-news-body">' . $html . '</div>';
+            if ( $home_rail ) { self::render( 'rail_a' ); }
+            else { self::sidebar(); }
+            echo '</div>';
+        } else {
+            echo $html;
+        }
+        self::render( 'bottom' );
+        return ob_get_clean();
+    }
+
+    public static function has_sidebar(): bool {
+        if ( 'article' === self::layout() ) { return (bool) ArticleSidebar::sections(); }
         return 'news' === self::layout() && ( self::enabled( 'rail_a' ) || self::enabled( 'rail_b' ) );
     }
 
     public static function sidebar(): void {
-        if ( ! self::news_rail() ) { return; }
+        if ( 'article' === self::layout() ) { ArticleSidebar::render(); return; }
         echo '<aside class="cs-news-rail" aria-label="Article sidebar">';
         self::render( 'rail_a' );
         if ( self::enabled( 'rail_a' ) && self::enabled( 'rail_b' ) ) {
@@ -220,9 +246,3 @@ final class MSC_ComingSoon_Ads {
         echo '</aside>';
     }
 }
-
-add_action( 'admin_menu', array( MSC_ComingSoon_Ads::class, 'menu' ) );
-add_action( 'admin_post_msc_save_ad_placements', array( MSC_ComingSoon_Ads::class, 'save' ) );
-add_action( 'wp_enqueue_scripts', array( MSC_ComingSoon_Ads::class, 'assets' ), 100 );
-add_action( 'wp_head', array( MSC_ComingSoon_Ads::class, 'head' ), 20 );
-add_action( 'msc_screening_room_after_header', array( MSC_ComingSoon_Ads::class, 'header' ), 20 );

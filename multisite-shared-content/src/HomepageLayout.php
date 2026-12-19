@@ -119,8 +119,17 @@ final class HomepageLayout {
 	public static function boot(): void {
 		add_action( 'admin_menu', static function (): void {
 			$identity = get_option( 'msc_site_identity', '' );
-			if ( ! self::supported( $identity ) ) { return; }
-			$screen = add_menu_page( 'Homepage Layout', 'Homepage Layout', 'edit_others_posts', self::PAGE, array( self::class, 'screen' ), 'dashicons-layout', 7 );
+			$home = self::supported( $identity );
+			$parent = $home ? self::PAGE : ArticleSidebar::PAGE;
+			$first = $home ? 'Homepage Layout' : 'Article Sidebar';
+			add_menu_page( $first, 'Layouts', 'edit_others_posts', $parent, '', 'dashicons-layout', 7 );
+			// Register the landing page explicitly so its submenu label differs from Layouts.
+			if ( $home ) {
+				$screen = add_submenu_page( $parent, 'Homepage Layout', 'Homepage Layout', 'edit_others_posts', self::PAGE, array( self::class, 'screen' ) );
+			}
+			ArticleSidebar::menu( $parent );
+			AdPlacements::menu( $parent );
+			if ( ! $home ) { return; }
 			add_action( 'admin_enqueue_scripts', static function ( string $hook ) use ( $screen ): void {
 				if ( $screen !== $hook ) { return; }
 				EditorialCoverage::admin_assets();

@@ -104,3 +104,4 @@ $social = array(
     </div>
     <?php do_action( 'msc_screening_room_after_header' ); ?>
     <main id="primary" class="xe-block-container">
+    <?php if ( \MSC\AdPlacements::has_sidebar() ) { ?><div class="cs-news-layout alignwide"><div class="cs-news-body"><?php } ?>

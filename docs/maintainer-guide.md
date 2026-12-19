@@ -37,7 +37,9 @@ Use `sh bin/shared-content.sh wp msc status` to check for pending or failed sync
 
 ## Homepage layout and sections
 
-**Homepage Layout** stores the board in the current site's `msc_homepage_layout` option. It is available on ComingSoon, SuperHeroHype, GameRevolution, PlayStation LifeStyle, and Reality Tea. DogTime’s `front-page.php` branch uses its own template. The standard board sections come from `HomepageLayout::defaults()`. Featured Posts and Get the Tea story selections have separate controls because their settings curate content within a section.
+**Layouts → Article Sidebar** stores the ordered module definitions in the current site’s `msc_article_sidebar` option. An absent option uses the defaults and an empty list hides the sidebar. Only users with `edit_others_posts` can save. The editor checks for competing saves under a site-specific lock. **Layouts → Ads** uses the original site-local `msc_comingsoon_ads` option on every site. Only super admins with unfiltered HTML access can edit scripts. The main site integrates through the block theme’s main group. DogTime and the network templates use the screening room hooks.
+
+**Layouts → Homepage Layout** stores the board in the current site's `msc_homepage_layout` option. It is available on ComingSoon, SuperHeroHype, GameRevolution, PlayStation LifeStyle, and Reality Tea. DogTime’s `front-page.php` branch uses its own template. The standard board sections come from `HomepageLayout::defaults()`. Featured Posts and Get the Tea story selections have separate controls because their settings curate content within a section.
 
 The option has `rows` and `widths` keys. Each `rows` entry contains one to four section slots. The same index in `widths` contains `null` for equal tracks or an array of integer percentages that add to 100. Each percentage must be at least 15. A slot can be empty so editors can return and fill it later. For example, the following shows a full-width Trending section followed by a 75/25 row.
 

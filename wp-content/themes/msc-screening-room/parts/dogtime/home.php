@@ -20,12 +20,15 @@ $breeds = $archive ? get_posts( array(
     <div class="wp-block-column dogtime-main-column">
         <?php msc_dogtime_collection( 'BREAKING NEWS', array_slice( $news, 3 ), 'stream', true ); ?>
     </div>
-    <?php if ( $breeds ) : ?>
+    <?php if ( $breeds || \MSC\AdPlacements::enabled( 'rail_a' ) ) : ?>
         <aside class="wp-block-column dogtime-side-column">
+            <?php \MSC\AdPlacements::render( 'rail_a' ); ?>
+            <?php if ( $breeds ) : ?>
             <section class="wp-block-xwp-curated-content is-layout-1-column has-title dogtime-collection">
                 <h2 class="wp-block-xwp-curated-content__title is-style-heading-underlined h4">TRENDING DOG BREEDS</h2>
                 <div class="wp-block-xwp-curated-content__cards"><?php foreach ( $breeds as $breed ) { msc_dogtime_breed_card( $breed ); } ?></div>
             </section>
+            <?php endif; ?>
         </aside>
     <?php endif; ?>
 </div>

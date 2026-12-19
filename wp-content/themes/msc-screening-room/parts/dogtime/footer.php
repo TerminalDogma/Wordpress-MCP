@@ -1,4 +1,6 @@
+    <?php if ( \MSC\AdPlacements::has_sidebar() ) { ?></div><?php \MSC\AdPlacements::sidebar(); ?></div><?php } ?>
     </main>
+    <?php \MSC\AdPlacements::render( 'bottom' ); ?>
     <footer id="colophon" class="xe-block-container is-style-spacing-huge xe-site-footer">
         <div class="xe-site-footer__inner wp-block-group alignwide">
             <nav class="xe-footer-nav" aria-label="Footer menu">
