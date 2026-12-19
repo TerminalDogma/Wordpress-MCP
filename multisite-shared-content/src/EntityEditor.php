@@ -48,7 +48,7 @@ final class EntityEditor {
 	}
 
 	public static function control( string $links, array $field, array $pair, array $record, bool $global ): void {
-		$data = ( $global ? $record['global'] : $record['data'] ) ?? array();
+		$data = $record[ $global ? 'global' : 'data' ] ?? array();
 		$selected = self::selection( $data, $links, $pair );
 		echo '<div class="msc-entity-editor">';
 		if ( ! $global ) {

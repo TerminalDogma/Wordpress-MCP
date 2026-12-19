@@ -15,7 +15,34 @@ config = dict(line.split('=', 1) for line in (root / '.env').read_text().splitli
 base = config['WORDPRESS_URL'].rstrip('/')
 if urlparse(base).hostname not in ('localhost', '127.0.0.1'):
     raise SystemExit('Browser tests are local only.')
-code = '''$result=["records"=>get_network_option(get_current_network_id(),"msc_demo_records"),"origin"=>get_current_blog_id(),"sites"=>[]];foreach(get_sites(["number"=>0]) as $site){if(!in_array($site->path,["/site-a/","/site-b/","/site-c/"],true)){continue;}switch_to_blog((int)$site->blog_id);try{$urls=[];foreach($result["records"] as $key=>$uuid){$id=msc_local_post_id($uuid);if($id){$urls[$key]=get_permalink($id);}}$result["sites"][$site->path]=(object)$urls;}finally{restore_current_blog();}}echo wp_json_encode($result);'''
+code = '''
+$result = array(
+    'records' => get_network_option( get_current_network_id(), 'msc_demo_records' ),
+    'origin'  => get_current_blog_id(),
+    'sites'   => array(),
+    'drafts'  => array(),
+);
+foreach ( get_sites( array( 'number' => 0 ) ) as $site ) {
+    if ( ! in_array( $site->path, array( '/site-a/', '/site-b/', '/site-c/' ), true ) ) { continue; }
+    switch_to_blog( (int) $site->blog_id );
+    try {
+        $urls = array();
+        foreach ( $result['records'] as $key => $uuid ) {
+            $id = msc_local_post_id( $uuid );
+            if ( ! $id ) { continue; }
+            if ( '/site-c/' === $site->path && 'draft' === get_post_status( $id ) ) {
+                $result['drafts'][] = get_permalink( $id );
+            } else {
+                $urls[ $key ] = get_permalink( $id );
+            }
+        }
+        $result['sites'][ $site->path ] = (object) $urls;
+    } finally {
+        restore_current_blog();
+    }
+}
+echo wp_json_encode( $result );
+'''
 data = json.loads(subprocess.check_output(['sh', 'bin/shared-content.sh', 'wp', '--url=' + base + '/site-a/', 'eval', code], cwd=root, text=True))
 records = data['records']
 screenshots = Path(os.environ.get('MSC_SCREENSHOTS', '/tmp/msc-presentation-screenshots'))
@@ -37,6 +64,11 @@ async def main():
         page = await context.new_page()
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
+        # A withdrawn projection can be retained for editors. Verify it stays private.
+        for draft_url in data['drafts']:
+            assert urlparse(draft_url).netloc == urlparse(base).netloc
+            response = await context.request.get(draft_url, max_redirects=0)
+            assert response.status == 404, (draft_url, response.status)
         accents = []
         for letter, brand in [('a', 'ComingSoon.net'), ('b', 'SuperHeroHype'), ('c', 'GameRevolution')]:
             prefix = '/site-' + letter + '/'

@@ -1,3 +1,42 @@
+# Final regression audit of the local WordPress 7.2 network
+
+The audit covered the main site, ComingSoon.net, SuperHeroHype, GameRevolution, PlayStation LifeStyle, DogTime and Reality Tea. The web server and worker used the rebuilt local image `ab5033a1ea5b`, PHP 8.3.38 and the same mounted plugin source. MariaDB was 11.4.13. The installation used ACF 6.8.10 and Multisite Shared Content 2.12.1.
+
+## Defect and regression coverage
+
+Opening a new global record returned HTTP 200 but generated PHP warnings because the form read the absent record's global fields. The overview, release dates, credits and entity selectors now receive an empty field set until a record exists. Existing global and local forms still select their respective data. No schema migration was needed.
+
+The editor regression now converts PHP warnings and notices into test failures during form rendering. It failed at the original lookup before the fix. Afterward all 35 enabled site and content-type combinations on the seven sites passed. The disposable editor tests also checked saved records, scopes and episode creation.
+
+Three test changes made repeat runs reliable.
+
+- HTTP, ACF and catalog tests now target the local Apache virtual host when run inside the web container. The separate Compose CLI still uses the WordPress service. Both routes and the local hostname check were exercised.
+- Affiliate tests clear the previous mock account and fixture-specific caches, isolate each run's search and use its own review and speaker titles. All 77 checks and the browser save and reload workflow passed with Yoast.
+- Presentation tests now distinguish a retained draft from a published record on Site C. They require a direct anonymous 404 for draft URLs and still check the public catalog on all three demo sites.
+
+## Installation results
+
+| Check | Result |
+| --- | --- |
+| Core and runtime | All 4,127 official release files matched. The extra Docker configuration file matched the image. Both bundled plugins and the pinned ACF files verified. All 2,246 installed PHP files passed syntax checks. |
+| Data | All 85 tables passed. The inventory matched before and after, including 110 records, 269 mappings, 59 original media files and 157 generated sizes. All 216 media requests returned HTTP 200 with byte counts matching the files. No orphaned or stale mappings, missing revisions, invalid JSON, pending jobs or failed jobs were found. |
+| Delivery | Public pages, authenticated dashboards, Network Admin, cron, the shared worker, per-site ACF writes and reads, static conditional requests and login cache headers passed. |
+| WordPress.org | Core, checksum, plugin, theme and download requests returned HTTP 200. The native installer downloaded the expected archive through the configured Cloud connection. |
+| Crawl and accessibility | 1,060 HTTP 200 responses and one redirect across 1,061 URLs. No horizontal overflow at 320, 390 or 1,440 pixels on 81 sampled pages. Automated axe checks found no violations on those pages at 390 pixels or on the seven homepages at both tested widths. |
+| Load | All 1,680 homepage requests succeeded across two 120-second runs, 120 per site per run. The first run had a median of 338 ms and p95 of 851 ms. The second had a median of 181.5 ms and p95 of 1,048 ms. The slowest response took 2,023 ms. Other isolated suites ran concurrently. |
+| Original web logs | No PHP warnings, notices, deprecations, fatal errors, database errors or HTTP 5xx responses during the audit window. |
+
+## Regression scope and limits
+
+Tests that modify content used disposable databases and site copies. Local runners used the rebuilt web image, WP-CLI and separate Apache virtual hosts. The suites covered single-site setup and conversion, multisite setup and rewrites, the shared-content integration batch, concurrency, real ACF forms, editorial workflows, publishing, archives, reviews, schedules, media, importers, training recovery and browser workflows. Tests included 500 training titles, a 250-movie publication batch, Yoast 29.1, Syndication and Crossposts. The release test installed the corrected plugin from its ZIP on a separate copy. All 175 integration checks passed both on the mounted installation copy and on the patched ZIP, including the 205-record batching test. The test container, its volume and eight temporary databases were removed. The original inventory still matched its baseline after cleanup.
+
+Initial clone failures included absent uploads, missing provider fixture settings and unavailable mock-host DNS. The missing uploads caused ten HTTP 500 responses on an isolated copy. Restored images subsequently returned 200, and a missing image returned 404. The reruns used restored uploads, configured fixtures and test-process-only DNS answers for mocked media. Live external editorial services were outside the test scope. WordPress.org checks used real HTTPS requests.
+
+Chromium ran under Playwright. Cloud access to the Playwright Firefox and WebKit download hosts was denied. Installed Firefox and Linux WebKitGTK ran through Selenium for desktop, narrow viewport and admin checks. The results do not certify Apple Safari, physical mobile devices, manual accessibility, production performance or the absence of undiscovered bugs.
+
+---
+
+
 # Docker rebuild and seven-site audit on WordPress 7.2
 
 The original web and worker services now use the rebuilt `wordpress-acf:local` image `ab5033a1ea5b` with PHP 8.3.38 and WP-CLI 2.12.0. The MariaDB container and persistent site volume were retained. The pre-rebuild image has the local tag `wordpress-acf:prior-318bdff`. A new backup of the web files and all 85 tables restored successfully into an isolated copy. The inventory matched before and after the rebuild and on the restored copy, apart from the PHP patch version.

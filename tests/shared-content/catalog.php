@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/http-target.php';
 /** Type-specific fields, safe 1.1 upgrades, and cross-site Movie behavior. */
 use MSC\{Schema,Plugin,Queue,Acf};
 $GLOBALS['msc_catalog_checks'] = 0;
@@ -57,5 +58,5 @@ catalog_check('2099-09-01'===msc_get_field($id,'release_date',$c)&&!msc_is_overr
 catalog_at($a,static function()use($id){catalog_check(in_array($id,msc_query('msc_movie',array('release_date'=>array('operator'=>'>=','value'=>'2099-09-01'))),true),'Movie dates use the indexed current-site query API');});
 catalog_check(true===Schema::get('msc_movie')['noindex'],'Movies default to the network noindex policy');
 // Run this file with --url=Site A so WordPress initializes its rewrite context.
-catalog_at($a,static function()use($id){$url=get_permalink(msc_local_post_id($id));$base=getenv('WORDPRESS_URL')?:'http://localhost:8080';$host=wp_parse_url($base,PHP_URL_HOST);$port=wp_parse_url($base,PHP_URL_PORT)?:80;if(!in_array($host,array('localhost','127.0.0.1'),true)){throw new RuntimeException('HTTP test is local only.');}$ch=curl_init($url);curl_setopt_array($ch,array(CURLOPT_RETURNTRANSFER=>true,CURLOPT_HEADER=>true,CURLOPT_CONNECT_TO=>array($host.':'.$port.':wordpress:80'),CURLOPT_PROXY=>'',CURLOPT_TIMEOUT=>20));$body=curl_exec($ch);$status=curl_getinfo($ch,CURLINFO_RESPONSE_CODE);curl_close($ch);catalog_check(200===$status&&str_contains(strtolower((string)$body),'x-robots-tag: noindex'),'Published Movie permalink renders with noindex over HTTP');});
+catalog_at($a,static function()use($id){$url=get_permalink(msc_local_post_id($id));$ch=curl_init($url);curl_setopt_array($ch,array(CURLOPT_RETURNTRANSFER=>true,CURLOPT_HEADER=>true,CURLOPT_CONNECT_TO => array( msc_test_http_target() ),CURLOPT_PROXY=>'',CURLOPT_TIMEOUT=>20));$body=curl_exec($ch);$status=curl_getinfo($ch,CURLINFO_RESPONSE_CODE);curl_close($ch);catalog_check(200===$status&&str_contains(strtolower((string)$body),'x-robots-tag: noindex'),'Published Movie permalink renders with noindex over HTTP');});
 WP_CLI::success($GLOBALS['msc_catalog_checks'].' TV/Movie catalog checks passed.');

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/http-target.php';
 use MSC\{Plugin,Schema,Acf,Queue};
 if ( ! function_exists( 'acf_form' ) ) { throw new RuntimeException( 'ACF must be active for adapter tests.' ); }
 $GLOBALS['msc_acf_checks'] = 0;
@@ -80,11 +81,11 @@ acf_at_msc($a,static function(){ $role=get_role('editor');$had=$role->has_cap('m
 acf_at_msc($a,static function(){acf_add_local_field(array('key'=>'field_unrelated_msc_test','name'=>'unrelated_msc_test','type'=>'text'));$post=wp_insert_post(array('post_title'=>'Ordinary ACF test','post_type'=>'page','post_status'=>'draft'));update_field('field_unrelated_msc_test','Unrelated',$post);acf_check_msc('Unrelated'===get_field('field_unrelated_msc_test',$post),'Unrelated ACF fields keep standard load/save behavior');wp_delete_post($post,true);});
 // Actual cookie-authenticated ACF form GET and action POST through Apache.
 acf_at_msc($b,static function()use($id){
-	$base=rtrim(getenv('WORDPRESS_URL')?:'http://localhost:8080','/');$host=wp_parse_url($base,PHP_URL_HOST);$port=wp_parse_url($base,PHP_URL_PORT)?:80;
-	if(!in_array($host,array('localhost','127.0.0.1'),true)){throw new RuntimeException('HTTP tests are local only.');}
+	$base=rtrim(getenv('WORDPRESS_URL')?:'http://localhost:8080','/');
+	$target = msc_test_http_target();
 	$token=WP_Session_Tokens::get_instance(1)->create(time()+300);
 	$cookie=LOGGED_IN_COOKIE.'='.wp_generate_auth_cookie(1,time()+300,'logged_in',$token).'; '.AUTH_COOKIE.'='.wp_generate_auth_cookie(1,time()+300,'auth',$token);
-	$request=static function($path,$data=null)use($base,$host,$port,$cookie){$ch=curl_init($base.$path);curl_setopt_array($ch,array(CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECT_TO=>array($host.':'.$port.':wordpress:80'),CURLOPT_PROXY=>'',CURLOPT_TIMEOUT=>30,CURLOPT_HTTPHEADER=>array('Cookie: '.$cookie)));if(null!==$data){curl_setopt($ch,CURLOPT_POSTFIELDS,http_build_query($data));}$body=curl_exec($ch);$status=curl_getinfo($ch,CURLINFO_RESPONSE_CODE);if(false===$body){throw new RuntimeException(curl_error($ch));}curl_close($ch);return array($status,$body);};
+	$request=static function($path,$data=null)use($base,$target,$cookie){$ch=curl_init($base.$path);curl_setopt_array($ch,array(CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECT_TO => array( $target ),CURLOPT_PROXY=>'',CURLOPT_TIMEOUT=>30,CURLOPT_HTTPHEADER=>array('Cookie: '.$cookie)));if(null!==$data){curl_setopt($ch,CURLOPT_POSTFIELDS,http_build_query($data));}$body=curl_exec($ch);$status=curl_getinfo($ch,CURLINFO_RESPONSE_CODE);if(false===$body){throw new RuntimeException(curl_error($ch));}curl_close($ch);return array($status,$body);};
 	try{
 		$r=Plugin::store()->resolved($id);[$status,$body]=$request('/site-b/wp-admin/admin.php?page=msc-acf&record='.$r['uuid'].'&scope=global');
 		acf_check_msc(200===$status&&str_contains($body,'data-scope="global"')&&str_contains($body,'data-type="date_picker"'),'Real ACF global form renders native ACF date controls');

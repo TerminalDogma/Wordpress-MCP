@@ -6,6 +6,31 @@ if ( '1' !== getenv( 'MSC_DISPOSABLE_TESTS' ) || ! is_super_admin() ) {
 	throw new RuntimeException( 'Use a disposable network with a super administrator.' );
 }
 
+// A new record has no resolved global data yet. PHP warnings may be hidden in an HTTP 200.
+$original_get = $_GET;
+set_error_handler( static function ( $severity, $message, $file, $line ) {
+	throw new ErrorException( $message, 0, $severity, $file, $line );
+}, E_WARNING | E_NOTICE );
+try {
+	foreach ( array_keys( MSC\Schema::all() ) as $type ) {
+		if ( ! MSC\Schema::enabled( $type ) ) { continue; }
+		$_GET = array( 'page' => 'msc', 'type' => $type, 'new' => '1' );
+		ob_start();
+		try {
+			MSC\Admin::page();
+			if ( ! str_contains( ob_get_contents(), 'Save global record' ) ) {
+				throw new RuntimeException( "Missing new record form for $type." );
+			}
+		} finally {
+			ob_end_clean();
+		}
+		WP_CLI::log( "PASS: New $type form renders without warnings." );
+	}
+} finally {
+	restore_error_handler();
+	$_GET = $original_get;
+}
+
 $store = Plugin::store();
 $site = get_current_blog_id();
 $movie_title = 'Editorial Test Movie With a Long Title for a Narrow Document Sidebar';

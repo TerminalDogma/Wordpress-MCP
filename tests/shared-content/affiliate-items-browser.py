@@ -18,6 +18,9 @@ if urlparse(base).hostname not in ('localhost', '127.0.0.1'):
     raise SystemExit('Local installation required.')
 fixture = json.loads(re.search(r'^AFFILIATE_FIXTURE=(.+)$', Path(sys.argv[1]).read_text(), re.MULTILINE)[1])
 
+speaker_title = fixture['speaker_title']
+review_title = fixture['review_title']
+
 def local_only(route):
     if urlparse(route.request.url).hostname in ('localhost', '127.0.0.1'):
         route.continue_()
@@ -94,7 +97,7 @@ with sync_playwright() as playwright:
     assert any(product.get('review', {}).get('@id') == fixture['review_url'] + '#product-review' for product in products)
     review_response = visitor.goto(fixture['review_url'])
     assert review_response.ok
-    expect(visitor.get_by_role('heading', name='Travel Headphones Hardware Review')).to_be_visible()
+    expect(visitor.get_by_role('heading', name=review_title)).to_be_visible()
     graphs = [json.loads(script) for script in visitor.locator('script[type="application/ld+json"]').all_text_contents()]
     reviews = [node for graph in graphs for node in graph.get('@graph', []) if node.get('@type') == 'Review']
     assert len(reviews) == 1 and reviews[0]['reviewRating']['ratingValue'] == 8.5
@@ -118,8 +121,8 @@ with sync_playwright() as playwright:
     expect(page.get_by_label('Article shortcode')).to_have_value(f'[affiliate_item id="{fixture["item"]}"]')
     expect(page.locator('.msc-amazon-lookup input[type=search]')).to_have_count(1)
     review_search = page.get_by_role('searchbox', name='Find a published review')
-    review_search.fill('Travel Headphones')
-    page.get_by_role('button', name='Travel Headphones Hardware Review', exact=True).click()
+    review_search.fill(review_title)
+    page.get_by_role('button', name=review_title, exact=True).click()
     expect(page.locator('input[name="msc_affiliate_review"]')).to_have_value(str(fixture['review']))
     product_url = 'https://www.amazon.com/dp/B000HZD168?tag=fixture-20'
     page.get_by_label('Amazon product URL, name, or ASIN').fill(product_url)
@@ -173,18 +176,18 @@ with sync_playwright() as playwright:
     expect(items.locator('.msc-shopping-review').first).to_contain_text('8.5/10')
     expect(items.locator('.msc-shopping-specs').first).to_contain_text('Up to 30 hours')
     expect(items.locator('.msc-shopping-image img').first).to_have_attribute('src', re.compile('fixture.jpg'))
-    items.get_by_role('button', name='Remove Our test speakers', exact=True).click()
-    article.get_by_role('combobox', name='Find published affiliate items').fill('speakers')
-    article.get_by_role('option', name='Our test speakers', exact=True).click()
-    items.get_by_role('button', name='Move Our test speakers up', exact=True).click()
-    expect(items.get_by_role('listitem').first).to_contain_text('Our test speakers')
+    items.get_by_role('button', name=f'Remove {speaker_title}', exact=True).click()
+    article.get_by_role('combobox', name='Find published affiliate items').fill(speaker_title)
+    article.get_by_role('option', name=speaker_title, exact=True).click()
+    items.get_by_role('button', name=f'Move {speaker_title} up', exact=True).click()
+    expect(items.get_by_role('listitem').first).to_contain_text(speaker_title)
     with page.expect_response(lambda response: response.request.method in ('POST', 'PUT') and
                               f"/wp/v2/msc_item_list/{fixture['list']}" in response.url) as saved:
         page.get_by_role('button', name='Save', exact=True).click()
     assert saved.value.ok, saved.value.text()
     visitor.goto(f"{base}/site-a/?post_type=msc_item_list&p={fixture['list']}")
     expect(visitor.locator('.msc-shopping-list .msc-shopping-card')).to_have_count(2)
-    expect(visitor.locator('.msc-shopping-list .msc-shopping-card').first).to_contain_text('Our test speakers')
+    expect(visitor.locator('.msc-shopping-list .msc-shopping-card').first).to_contain_text(speaker_title)
     check_editorial(visitor.locator('.msc-shopping-list .msc-shopping-card').last)
     visitor.reload()
     expect(visitor.locator('.msc-shopping-list .msc-shopping-card')).to_have_count(2)

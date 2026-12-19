@@ -145,12 +145,13 @@ final class Admin {
 		$managed = array_merge( CreditEditor::keys( $schema ), CreditEditor::legacy( $schema ) );
 		$entities = EntityEditor::fields( $schema, $global );
 		$managed = array_merge( $managed, array_column( $entities, 'names' ) );
-		$overview = EditorLayout::overview( $type, $schema, ( $global ? $r['global'] : $r['data'] ) ?? array() );
+		$editor_data = $r[ $global ? 'global' : 'data' ] ?? array();
+		$overview = EditorLayout::overview( $type, $schema, $editor_data );
 		if ( $overview ) { $managed = array_merge( $managed, array_diff( Overview::keys( $type ), array( $overview ) ) ); }
 		$combined_release = MovieEditorial::combined_release_editor( $type, $schema, $global );
 		if ( $combined_release ) { $managed[] = 'additional_release_dates'; }
 		$fields = array_filter( $schema['fields'], static fn( $field, $key ) => empty( $field['hidden'] ) && ! in_array( $key, $managed, true ), ARRAY_FILTER_USE_BOTH );
-		EditorLayout::render( $fields, $type, static function ( array $fields ) use ( $entities, $r, $global, $type, $combined_release, $overview ) {
+		EditorLayout::render( $fields, $type, static function ( array $fields ) use ( $entities, $r, $global, $type, $combined_release, $overview, $editor_data ) {
 			echo '<table class="form-table msc-fields"><tbody>';
 			foreach ( $fields as $key => $field ) {
 				if ( isset( $entities[ $key ] ) ) {
@@ -159,9 +160,9 @@ final class Admin {
 					echo '</td></tr>';
 					continue;
 				}
-				$value = $r ? ( $global ? ( $r['global'][ $key ] ?? '' ) : ( $r['data'][ $key ] ?? '' ) ) : ( 'parent_show' === $key ? sanitize_text_field( $_GET['parent'] ?? '' ) : ( Comics::defaults( $type )[ $key ] ?? '' ) );
+				$value = $r ? ( $editor_data[ $key ] ?? '' ) : ( 'parent_show' === $key ? sanitize_text_field( $_GET['parent'] ?? '' ) : ( Comics::defaults( $type )[ $key ] ?? '' ) );
 				$merged_dates = $combined_release && 'release_history' === $key;
-				if ( $merged_dates ) { $value = MovieEditorial::release_history( ( $global ? $r['global'] : $r['data'] ) ?? array() ); }
+				if ( $merged_dates ) { $value = MovieEditorial::release_history( $editor_data ); }
 				if ( '' === $value && in_array( $field['type'], array( 'json', 'media', 'media_list', 'multiselect', 'relationship_list' ), true ) ) { $value = array(); }
 				$label = esc_html( EditorLayout::label( $type, $key, $field, $overview ) );
 				echo '<tr><th>' . ( StructuredField::uses( $key, $field ) ? '<span id="msc-' . esc_attr( $key ) . '-label">' . $label . '</span>' : '<label for="msc-' . esc_attr( $key ) . '">' . $label . '</label>' ) . '</th><td>';
@@ -178,7 +179,7 @@ final class Admin {
 				}
 				if ( $merged_dates ) {
 					self::hidden( 'release_history_original', wp_json_encode( $value, JSON_PRESERVE_ZERO_FRACTION ) );
-					$sources = MovieEditorial::release_sources( ( $global ? $r['global'] : $r['data'] ) ?? array() );
+					$sources = MovieEditorial::release_sources( $editor_data );
 					StructuredField::control( $key, 'fields[release_history]', 'msc-release_history', $value, false, $sources );
 				} else {
 					self::input( $key, $field, $value );
@@ -187,7 +188,7 @@ final class Admin {
 			}
 			echo '</tbody></table>';
 		} );
-		CreditEditor::control( $schema, ( $global ? $r['global'] : $r['data'] ) ?? array(), $r['overrides'] ?? array(), $global, 'fields' );
+		CreditEditor::control( $schema, $editor_data, $r['overrides'] ?? array(), $global, 'fields' );
 		if ( ! $global && current_user_can( 'msc_publish_local' ) ) {
 			echo '<label>Publish on this website <select name="status">';
 			foreach ( array( 'draft', 'publish', 'private', 'unpublished', 'removed' ) as $status ) { echo '<option ' . selected( $r['mapping']['status'], $status, false ) . '>' . esc_html( $status ) . '</option>'; }

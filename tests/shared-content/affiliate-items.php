@@ -22,7 +22,7 @@ $tag = wp_generate_password( 8, false );
 $author = wp_insert_user( array( 'user_login' => 'affiliate-author-' . $tag, 'user_pass' => wp_generate_password(), 'role' => 'author' ) );
 $editor = wp_insert_user( array( 'user_login' => 'affiliate-editor-' . $tag, 'user_pass' => wp_generate_password(), 'role' => 'editor' ) );
 $item = wp_insert_post( array( 'post_type' => AffiliateLists::ITEM, 'post_title' => 'Our test headphones', 'post_content' => 'A travel pick with comfortable ear cushions.', 'post_status' => 'publish' ) );
-$other = wp_insert_post( array( 'post_type' => AffiliateLists::ITEM, 'post_title' => 'Our test speakers', 'post_content' => 'A small speaker for a desk.', 'post_status' => 'publish' ) );
+$other = wp_insert_post( array( 'post_type' => AffiliateLists::ITEM, 'post_title' => 'Our test speakers ' . $tag, 'post_content' => 'A small speaker for a desk.', 'post_status' => 'publish' ) );
 $draft = wp_insert_post( array( 'post_type' => AffiliateLists::ITEM, 'post_title' => 'Affiliate draft', 'post_status' => 'draft' ) );
 $list = wp_insert_post( array( 'post_type' => AffiliateLists::TYPE, 'post_title' => 'Affiliate guide fixture', 'post_content' => 'This is the guide introduction.', 'post_author' => $author, 'post_status' => 'publish' ) );
 
@@ -50,14 +50,21 @@ $book = AffiliateCardProfiles::catalog( array(
 ) );
 affiliate_check( array( 'author' => 'Example Writer', 'format' => 'Hardcover', 'pages' => '320', 'released' => '2026-09-15' ) === $book['facts'], 'Structured media fields retain contributors, format, pages, and release date.' );
 affiliate_check( array() === AffiliateCardProfiles::view( array( 'title' => 'Product with unlisted specs' ), array( 'card_type' => 'display' ) )['specs'], 'Cards omit unknown specifications.' );
+// A previous browser run leaves its mock account and product available for the editor.
+if ( 'fixture-20' === AmazonCatalog::config()['tag'] ) {
+	delete_option( AmazonCatalog::OPTION );
+}
+delete_transient( 'msc_amazon_item_' . hash( 'sha256', 'amazon.com|fixture-20|B000HZD168' ) );
+delete_transient( 'msc_amazon_indexed_' . md5( 'amazon.com|B000HZD168' ) );
+delete_transient( 'msc_amazon_short_' . md5( 'https://amzn.to/example' ) );
 affiliate_check( ! AmazonCatalog::enabled(), 'Live lookup is off without site credentials.' );
 $manual = AmazonCatalog::reference( 'https://www.amazon.com/dp/B000HZD168?tag=fixture-20' );
 affiliate_check( $manual && 'https://www.amazon.com/dp/B000HZD168?tag=fixture-20' === AmazonCatalog::link( $manual ), 'A tagged Amazon product URL works without API credentials.' );
 affiliate_check( null === AmazonCatalog::reference( 'https://example.com/dp/B000HZD168' ), 'Non-Amazon product URLs are rejected.' );
 
-update_option( AmazonCatalog::OPTION, array( 'market' => 'amazon.com', 'tag' => 'fixture-20', 'client' => 'fixture-client', 'secret' => 'fixture-secret', 'version' => '3.1' ), false );
+update_option( AmazonCatalog::OPTION, array( 'market' => 'amazon.com', 'tag' => 'fixture-20', 'client' => 'fixture-client-' . $tag, 'secret' => 'fixture-secret', 'version' => '3.1' ), false );
 $catalog_config = AmazonCatalog::config();
-update_site_option( 'msc_image_search_key', 'serper-fixture-key' );
+update_site_option( 'msc_image_search_key', 'serper-fixture-key-' . $tag );
 $google_request = array( 'post' => $item, 'query' => 'travel headphones', 'source' => 'google' );
 $calls = array();
 $google_calls = 0;
@@ -244,7 +251,7 @@ for ( $attempt = 0; $attempt < 2; ++$attempt ) {
 }
 $GLOBALS['post'] = $previous_post;
 $hardware_review = wp_insert_post( array(
-	'post_type' => 'msc_review', 'post_title' => 'Travel Headphones Hardware Review', 'post_status' => 'publish',
+	'post_type' => 'msc_review', 'post_title' => 'Travel Headphones Hardware Review ' . $tag, 'post_status' => 'publish',
 	'post_author' => $admin, 'post_content' => 'An editorial test of fit, playback and travel use.',
 	'meta_input' => array( '_msc_review_score' => '8.5', '_msc_review_verdict' => 'Comfortable on long trips.',
 		'_msc_review_pros' => "Good battery life\nFolds flat", '_msc_review_cons' => 'Bulky case' ),
@@ -276,5 +283,6 @@ affiliate_check( 2 === $list_node['numberOfItems'] && array( 1, 2 ) === array_co
 affiliate_check( 1 === count( $of_type( AffiliateSchema::nodes( get_post( $story ) ), 'Product' ) ), 'An affiliate shortcode supplies Product data on an ordinary article.' );
 
 WP_CLI::log( 'AFFILIATE_FIXTURE=' . wp_json_encode( array(
+	'speaker_title' => get_the_title( $other ), 'review_title' => get_the_title( $hardware_review ),
 	'list' => $list, 'list_url' => get_permalink( $list ), 'story' => $story, 'item' => $item, 'other' => $other, 'duplicate_list' => $duplicate_list, 'review' => $hardware_review, 'review_url' => get_permalink( $hardware_review ),
 ) ) );

@@ -1,8 +1,9 @@
 <?php
+require_once __DIR__ . '/http-target.php';
 /** Requests traverse Apache and WordPress. No authorization is bypassed. */
 function http_msc( string $path, array $headers = array(), string $method = 'GET', ?array $data = null, bool $form = false ): array {
 	$ch = curl_init( rtrim( getenv( 'WORDPRESS_URL' ) ?: 'http://localhost:8080', '/' ) . $path );
-	curl_setopt_array( $ch, array( CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_CONNECT_TO => array( ( wp_parse_url( getenv( 'WORDPRESS_URL' ) ?: 'http://localhost:8080', PHP_URL_HOST ) ) . ':' . ( wp_parse_url( getenv( 'WORDPRESS_URL' ) ?: 'http://localhost:8080', PHP_URL_PORT ) ?: 80 ) . ':wordpress:80' ), CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3, CURLOPT_PROXY => '', CURLOPT_TIMEOUT => 20 ) );
+	curl_setopt_array( $ch, array( CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_CONNECT_TO => array( msc_test_http_target() ), CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3, CURLOPT_PROXY => '', CURLOPT_TIMEOUT => 20 ) );
 	if ( $data ) {
 		$headers[] = $form ? 'Content-Type: application/x-www-form-urlencoded' : 'Content-Type: application/json';
 		curl_setopt( $ch, CURLOPT_POSTFIELDS, $form ? http_build_query( $data ) : wp_json_encode( $data ) );
@@ -19,7 +20,7 @@ function parallel_msc( string $path, array $bodies, array $headers ): array {
 	$multi = curl_multi_init(); $handles = array();
 	foreach ( $bodies as $data ) {
 		$ch = curl_init( rtrim( getenv( 'WORDPRESS_URL' ) ?: 'http://localhost:8080', '/' ) . $path );
-		curl_setopt_array( $ch, array( CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECT_TO => array( ( wp_parse_url( getenv( 'WORDPRESS_URL' ) ?: 'http://localhost:8080', PHP_URL_HOST ) ) . ':' . ( wp_parse_url( getenv( 'WORDPRESS_URL' ) ?: 'http://localhost:8080', PHP_URL_PORT ) ?: 80 ) . ':wordpress:80' ), CURLOPT_PROXY => '', CURLOPT_TIMEOUT => 20, CURLOPT_CUSTOMREQUEST => 'POST', CURLOPT_POSTFIELDS => wp_json_encode( $data ), CURLOPT_HTTPHEADER => array_merge( $headers, array( 'Content-Type: application/json' ) ) ) );
+		curl_setopt_array( $ch, array( CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECT_TO => array( msc_test_http_target() ), CURLOPT_PROXY => '', CURLOPT_TIMEOUT => 20, CURLOPT_CUSTOMREQUEST => 'POST', CURLOPT_POSTFIELDS => wp_json_encode( $data ), CURLOPT_HTTPHEADER => array_merge( $headers, array( 'Content-Type: application/json' ) ) ) );
 		curl_multi_add_handle( $multi, $ch ); $handles[] = $ch;
 	}
 	do { $status = curl_multi_exec( $multi, $running ); if ( $running ) { curl_multi_select( $multi, 1 ); } } while ( $running && CURLM_OK === $status );
