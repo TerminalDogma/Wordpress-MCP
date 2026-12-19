@@ -213,7 +213,7 @@ with sync_playwright() as playwright:
     items.get_by_role('button', name=f'Remove {speaker_title}', exact=True).click()
     article.get_by_role('combobox', name='Find published affiliate items').fill(speaker_title)
     article.get_by_role('option', name=speaker_title, exact=True).click()
-    items.get_by_role('button', name=f'Move {speaker_title} up', exact=True).click()
+    items.get_by_role('button', name=f'Move up · {speaker_title}', exact=True).click()
     expect(items.get_by_role('listitem').first).to_contain_text(speaker_title)
     with page.expect_response(lambda response: response.request.method in ('POST', 'PUT') and
                               f"/wp/v2/msc_item_list/{fixture['list']}" in response.url) as saved:
@@ -264,7 +264,7 @@ with sync_playwright() as playwright:
     expect(first.locator('.msc-shopping-card')).to_have_count(3)
     first.get_by_role('searchbox').fill('Stand')
     expect(choices.get_by_role('button', name=re.compile('^Stand ')).first).to_be_disabled()
-    first.get_by_role('button', name='Move Our test headphones left', exact=True).click()
+    first.get_by_role('button', name='Move left · Our test headphones', exact=True).click()
     first.get_by_label('Pick label for Our test headphones', exact=True).fill('For flights')
     first.get_by_role('button', name='Compact', exact=True).click()
     expect(first.locator('.msc-shopping-summary')).to_have_count(0)
