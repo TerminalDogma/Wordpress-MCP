@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import re
 import sys
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
 from playwright.sync_api import TimeoutError, expect, sync_playwright
 
@@ -29,13 +29,12 @@ with sync_playwright() as playwright:
     browser = playwright.chromium.launch(args=['--no-sandbox'])
     page = browser.new_page(viewport={'width': 1440, 'height': 960})
     page.route('**/*', local_only)
-    page.goto(base + '/wp-login.php')
+    editor = f'{base}/site-a/wp-admin/post.php?post={post}&action=edit'
+    page.goto(base + '/wp-login.php?' + urlencode({'redirect_to': editor}))
     page.locator('#user_login').fill(config['WORDPRESS_ADMIN_USER'])
     page.locator('#user_pass').fill(config['WORDPRESS_ADMIN_PASSWORD'])
     page.locator('#wp-submit').click()
-    page.wait_for_url('**/wp-admin/**')
-
-    page.goto(f'{base}/site-a/wp-admin/post.php?post={post}&action=edit')
+    page.wait_for_url(editor, wait_until='domcontentloaded', timeout=60000)
     dialog = page.get_by_role('dialog', name=re.compile('Welcome'))
     try:
         dialog.wait_for(timeout=3000)
