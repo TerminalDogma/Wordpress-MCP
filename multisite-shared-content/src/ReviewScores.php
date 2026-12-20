@@ -22,6 +22,19 @@ final class ReviewScores {
         return $fields;
     }
     public static function value( $v ): ?float { return is_scalar( $v ) && is_numeric( $v ) && is_finite( (float) $v ) && $v >= 0 && $v <= 100 ? round( (float) $v, 1 ) : null; }
+    public static function imdb( array $omdb ): ?float {
+        $rating = $omdb['imdbRating'] ?? '';
+        if ( ! is_numeric( $rating ) ) {
+            foreach ( (array) ( $omdb['Ratings'] ?? array() ) as $row ) {
+                if ( 'Internet Movie Database' === ( $row['Source'] ?? '' ) && is_string( $row['Value'] ?? null )
+                    && preg_match( '~^(\d+(?:\.\d+)?)/10$~D', $row['Value'], $match ) ) {
+                    $rating = $match[1];
+                    break;
+                }
+            }
+        }
+        return is_numeric( $rating ) && $rating >= 1 && $rating <= 10 ? round( (float) $rating, 1 ) : null;
+    }
     public static function omdb( array $data ): array {
         $values = array(); foreach ( (array) ( $data['Ratings'] ?? array() ) as $row ) {
             if ( ! is_array( $row ) ) { continue; } $source = is_string( $row['Source'] ?? null ) ? $row['Source'] : ''; $p = array( 'Rotten Tomatoes' => 'rotten_tomatoes', 'Metacritic' => 'metacritic' )[ $source ] ?? '';
@@ -40,9 +53,9 @@ final class ReviewScores {
         if ( ! is_string( $url ) ) { return ''; } $parts = wp_parse_url( $url ); $hosts = array( 'rotten_tomatoes' => array( 'rottentomatoes.com', 'www.rottentomatoes.com' ), 'metacritic' => array( 'metacritic.com', 'www.metacritic.com' ), 'opencritic' => array( 'opencritic.com', 'www.opencritic.com' ) );
         return $parts && 'https' === ( $parts['scheme'] ?? '' ) && in_array( strtolower( $parts['host'] ?? '' ), $hosts[ $p ] ?? array(), true ) && empty( $parts['user'] ) && empty( $parts['pass'] ) && empty( $parts['port'] ) ? esc_url_raw( $url ) : '';
     }
-    public static function rows( array $r ): array {
+    public static function rows( array $r, bool $include_editorial = true ): array {
         $rows = array(); $providers = self::providers( $r['type'] ); if ( ! $providers || ! Schema::enabled( $r['type'] ) || ! NetworkSites::accepts( $r ) || 'active' !== ( $r['state'] ?? 'active' ) ) { return $rows; }
-        $own = Reviews::own( $r ); if ( $own ) { $rows[] = $own; }
+        if ( $include_editorial && ( $own = Reviews::own( $r ) ) ) { $rows[] = $own; }
         $legacy = self::omdb( (array) ( $r['data']['additional_metadata']['omdb'] ?? array() ) );
         foreach ( $providers as $p ) {
             $platform = 'metacritic' === $p ? (string) ( $r['data']['metacritic_platform'] ?? '' ) : '';

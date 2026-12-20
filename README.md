@@ -8,6 +8,21 @@ Start with the [maintainer guide](docs/maintainer-guide.md) for the code map, da
 
 The [site URL guide](docs/site-permalinks.md) lists each brand’s editorial paths, catalog paths and redirects. On ComingSoon, use [Movies](http://localhost:8080/site-a/movies) for articles and the [Movie catalog](http://localhost:8080/site-a/catalog/movie) for titles. Each subsite refreshes its routes on the first request after an update.
 
+## Auto-Listicals
+
+Editors can turn catalog recommendations into feature drafts. ComingSoon and SuperHeroHype can rank Movies, TV Shows or both. Reality Tea uses its Reality TV catalog. GameRevolution and PlayStation LifeStyle rank their own eligible games. The main site and DogTime have no matching catalog.
+
+1. Open a published title and write an **Auto-Listical blurb** in **Overview**. Use a shared blurb or enable the field’s local override for site-specific copy. Blank blurbs, unpublished titles and password-protected titles are excluded.
+2. Open [Auto-Listicals → Build a feature](http://localhost:8080/site-a/wp-admin/admin.php?page=msc-auto-listicals) on ComingSoon or the same menu on another site. Select a catalog, a score source and up to 50 entries. For a top IMDb movie list, choose **Movies** and **IMDb**, leave the filters blank and click **Preview list**.
+3. Review the cards, adjust the headline and choose **Generate feature draft**. Add the introduction, featured image and excerpt in WordPress. Publish when ready. The feature appears in [All Auto-Listicals](http://localhost:8080/site-a/wp-admin/edit.php?post_type=msc_auto_listical) and published features have their own archive at `/auto-listicals/`.
+4. Use **Preview a refresh** to rerun the saved filters or change them. Confirming replaces the entries and preserves the headline and introduction. The change goes live immediately on a published feature. Previews expire after 30 minutes and must be repeated if the proposed entries change.
+
+Rankings use the latest scored, published review on that site or a saved Metacritic score. Movies and TV Shows also support Rotten Tomatoes critics’ scores and IMDb user ratings. Enter scores under **Aggregate review scores** or use the existing import tools. IMDb also reads ratings already stored by OMDb. Generating a list never fetches external scores. Titles without the selected score are skipped. Ties sort by title. Countdown mode reverses the selected top entries.
+
+Combine a genre, exact credited name and role, platform or service, minimum score, and original year or decade. For recent arrivals, choose an original or streaming release and a rolling or custom date range. Ranges include both endpoints in the site time zone. A streaming date applies to the title’s assigned services unless release history names a service, such as “Streaming on Hulu”. A TV premiere is the fallback when a streaming service is known and no streaming date is recorded.
+
+Scores, ranks and blurbs stay as approved until a confirmed refresh. Withdrawing a title hides its card while preserving the other ranks.
+
 ## TV Show editing
 
 ComingSoon, SuperHeroHype and Reality Tea share the TV Show editor. Use the same controls as Movies for the synopsis, questions and answers, linked cast and characters, crew, review scores, trailers, watch options, production budget and regional release history. Editors can override shared values on individual sites. The upgrade keeps the existing site assignments, custom field definitions and episode links.

@@ -1,0 +1,109 @@
+/* The editor preview and public feature use the same responsive entry markup. */
+.msc-ranked {
+    container-type: inline-size;
+    --rank-line: #d4dce5;
+    --rank-brand: #8bf2ce;
+    --rank-panel: #101d31;
+    margin: 28px 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.msc-ranked-summary, .msc-ranked-panel, .msc-ranked-panel h2, .msc-ranked-edit {
+    font-family: var(--body-font, system-ui, sans-serif);
+    line-height: 1.35;
+}
+.msc-ranked .msc-ranked-summary {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-bottom: 12px;
+    font-size: 13px;
+    font-weight: 600;
+    border-bottom: 1px solid currentColor;
+}
+.msc-ranked-entry { margin: 25px 0 40px; }
+.msc-ranked-panel {
+    display: grid;
+    grid-template-columns: 116px minmax(0, 1fr) 110px;
+    align-items: center;
+    gap: 20px;
+    padding: 16px 20px 16px 16px;
+    background: var(--rank-panel);
+    border-radius: 12px;
+    color: #fff;
+    box-shadow: 0 4px 12px #09193212;
+}
+.msc-ranked-art {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 2/3;
+    width: 100%;
+    line-height: 1;
+    background: linear-gradient(135deg, #203851, #355669);
+    color: #d1f7ec;
+    font: 700 46px Georgia, serif;
+    overflow: hidden;
+    border-radius: 5px;
+}
+.msc-ranked .msc-ranked-art img { display: block; width: 100%; height: 100%; object-fit: cover; margin: 0; }
+.msc-ranked .msc-ranked-facts { font-size: 11px; font-weight: 700; letter-spacing: .075em; text-transform: uppercase; color: #becfe2; }
+.msc-ranked .msc-ranked-panel h2 {
+    margin: 7px 0 9px;
+    color: #fff;
+    font-size: clamp(21px, 4.4cqi, 32px);
+    letter-spacing: -.035em;
+    font-weight: 780;
+    line-height: 1.12;
+}
+.msc-ranked-panel .msc-ranked-position { color: var(--rank-brand); margin-right: .12em; }
+.msc-ranked .msc-ranked-panel a { color: inherit; text-decoration: underline; text-decoration-color: #ffffff66; text-underline-offset: .16em; }
+.msc-ranked .msc-ranked-panel h2 a { text-decoration: none; }
+.msc-ranked .msc-ranked-panel a:hover, .msc-ranked .msc-ranked-panel a:focus-visible { color: var(--rank-brand); text-decoration: underline; }
+.msc-ranked-genres, .msc-ranked-details { color: #e3ecf4; font-size: 14px; margin-top: 5px; }
+.msc-ranked-details { color: #c1d3e4; font-size: 13px; }
+.msc-ranked-score { text-align: center; font-size: 12px; font-weight: 600; border-left: 1px solid #ffffff40; padding: 12px 0 12px 14px; }
+.msc-ranked-score strong { display: block; color: var(--rank-brand); font-size: clamp(26px, 5cqi, 36px); line-height: 1.1; letter-spacing: -.045em; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+.msc-ranked-score small { font-size: .48em; font-weight: 500; letter-spacing: -.03em; }
+.msc-ranked-blurb { margin: 18px 0 0; font-size: 1.06em; line-height: 1.7; }
+.msc-ranked-blurb p { margin: 0 0 1em; }
+.msc-ranked-edit { font-size: 13px; }
+@container (max-width: 560px) {
+    .msc-ranked-panel { grid-template-columns: minmax(64px, 26%) minmax(0, 1fr); padding: 13px; gap: 12px; }
+    .msc-ranked-score { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; grid-column: 1/-1; border: 0; border-top: 1px solid #ffffff40; padding: 10px 0 0; }
+    .msc-ranked-score strong { margin: 0; font-size: 24px; }
+    .msc-ranked-genres, .msc-ranked-details { font-size: 12px; }
+}
+.msc-listicals { max-width: 1240px; color: #14263d; }
+.msc-listical-header { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 18px 0 22px; flex-wrap: wrap; }
+.msc-listicals .msc-listical-header h1 { font-weight: 650; font-size: 27px; }
+.msc-listicals .msc-listical-header p { margin: 5px 0 0; font-size: 14px; }
+.msc-listical-grid { display: grid; grid-template-columns: minmax(288px, 31%) minmax(0, 1fr); gap: 24px; align-items: start; }
+.msc-listical-box, .msc-listicals .msc-ranked { background: white; border-radius: 10px; border: 1px solid #d9dfe5; box-shadow: 0 2px 4px #17293c06; padding: 23px; margin: 0 0 18px; }
+.msc-listical-box h2, .msc-listical-box legend { color: #162c46; font-size: 18px; line-height: 1.3; font-weight: 650; margin: 0; padding: 0; }
+.msc-listical-box h3 { font-size: 14px; margin: 26px 0 12px; }
+.msc-listical-box p { color: #516277; font-size: 14px; line-height: 1.55; margin-top: 8px; }
+.msc-listical-box fieldset { border-bottom: 1px solid #e3e7ed; margin: 0 0 20px; padding: 0 0 20px; min-width: 0; }
+.msc-listical-box label { display: block; font-size: 13px; font-weight: 600; margin-top: 14px; min-width: 0; }
+.msc-listical-box input, .msc-listical-box select { display: block; margin-top: 5px; padding-left: 10px; width: 100%; max-width: none; min-height: 39px; border-color: #97a7bb; font-weight: 400; font-size: 14px; }
+.msc-listical-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.msc-listicals .button.button-hero { font-size: 14px; line-height: 1.35; padding: 12px 20px; min-height: 44px; border-radius: 6px; font-weight: 600; }
+#msc-listical-builder button { width: 100%; }
+.msc-listical-reset { display: block; text-align: center; margin-top: 12px; }
+#ranking { scroll-margin-top: 48px; outline: none; }
+#msc-listical-confirm button { margin: 16px 16px 0 0; vertical-align: baseline; }
+#msc-listical-confirm { border-top: 4px solid #147c68; }
+.msc-listical-stale { background: #fff4d3; border-left: 4px solid #bd8200; padding: 14px; }
+.msc-listical-empty { text-align: center; padding: 44px 24px; }
+.msc-listical-empty .dashicons { width: 36px; height: 36px; font-size: 36px; margin-bottom: 14px; color: #197564; }
+.msc-listical-empty p { max-width: 420px; margin: 10px auto 0; }
+.msc-listical-stat, .msc-listical-missing { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; justify-content: space-between; border-top: 1px solid #e4eaf0; padding: 13px 0; font-size: 14px; }
+.msc-listical-stat a { min-width: 96px; font-weight: 600; }
+.msc-listical-stat progress { accent-color: #14836e; flex: 1; min-width: 75px; height: 12px; }
+.msc-listical-missing span { max-width: 72%; overflow-wrap: anywhere; }
+.wp-admin .msc-ranked-blurb p, .wp-admin .msc-ranked-blurb li { font-size: 16px; line-height: 1.65; }
+.wp-admin .msc-ranked-entry:last-child { margin-bottom: 4px; }
+@media (max-width: 960px) {
+    .msc-listical-grid { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    .msc-listical-box, .msc-listicals .msc-ranked { padding: 16px; }
+}

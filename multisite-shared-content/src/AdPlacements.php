@@ -127,7 +127,7 @@ final class AdPlacements {
         if ( is_front_page() ) { return 'home'; }
         if ( is_singular( array( 'msc_movie', 'msc_show' ) ) ) { return 'title'; }
         if ( \MSC\CatalogArchive::current() ) { return 'catalog'; }
-        if ( is_singular( array( 'post', 'msc_review' ) ) ) { return 'article'; }
+        if ( is_singular( array( 'post', 'msc_review', AutoListicals::TYPE ) ) ) { return 'article'; }
         if ( is_search() || is_archive() || is_home() ) { return 'news'; }
         return 'page';
     }

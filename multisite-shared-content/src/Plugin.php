@@ -39,6 +39,7 @@ final class Plugin {
 		Reviews::boot();
 		TestSitePermalinks::boot();
 		AffiliateLists::boot();
+		AutoListicals::boot();
 		ComingSoonArticleLinks::boot();
 		ArticleMentions::boot();
 		ScoreImport::boot();

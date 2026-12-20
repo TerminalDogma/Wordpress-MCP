@@ -13,7 +13,7 @@
         const results = document.createElement('div');
         const use = document.createElement('button'); use.type = 'button'; use.className = 'button button-primary'; use.textContent = 'Use selected scores'; use.hidden = true;
         panel.append(title, description, fetchButton, status, wiki, results, use); anchor.closest('form').prepend(panel);
-        const providerNames = {rotten_tomatoes:'Rotten Tomatoes', metacritic:'Metacritic', opencritic:'OpenCritic'};
+        const providerNames = {imdb:'IMDb', rotten_tomatoes:'Rotten Tomatoes', metacritic:'Metacritic', opencritic:'OpenCritic'};
         let proposed = {};
         fetchButton.addEventListener('click', async () => {
             fetchButton.disabled = true; use.hidden = true; results.replaceChildren(); status.textContent = 'Fetching aggregate scores…';
@@ -29,7 +29,7 @@
                 Object.keys(proposed).filter(key => key.endsWith('_score')).forEach(key => {
                     const line = document.createElement('p'); const label = document.createElement('label'); const check = document.createElement('input'); check.type = 'checkbox'; check.checked = true; check.dataset.score = key;
                     const provider = key.replace(/_score$/, ''); const text = document.createTextNode('');
-                    const describe = () => { text.textContent = ` ${providerNames[provider] || provider}: ${proposed[key]}${provider === 'rotten_tomatoes' ? '%' : provider === 'opencritic' && proposed.opencritic_metric === 'recommended' ? '% critics recommend' : '/100'}`; };
+                    const describe = () => { text.textContent = ` ${providerNames[provider] || provider}: ${proposed[key]}${provider === 'imdb' ? '/10' : provider === 'rotten_tomatoes' ? '%' : provider === 'opencritic' && proposed.opencritic_metric === 'recommended' ? '% critics recommend' : '/100'}`; };
                     describe(); label.append(check, text); line.append(label);
                     const options = payload.data.choices?.[provider] || [];
                     if (options.length) { const select = document.createElement('select'); select.dataset.providerChoice = provider; select.setAttribute('aria-label', provider+' platform or measure'); options.forEach((item,index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = item.label; select.append(option); }); select.style.marginLeft = '12px'; select.addEventListener('change', () => { Object.assign(proposed, options[Number(select.value)].values); describe(); }); line.append(select); }
@@ -43,7 +43,7 @@
         use.addEventListener('click', () => {
             const selected = [...results.querySelectorAll('input:checked')].map(check => check.dataset.score.replace(/_score$/, ''));
             Object.entries(proposed).forEach(([key, value]) => {
-                const provider = ['rotten_tomatoes','metacritic','opencritic'].find(p => key.startsWith(p+'_'));
+                const provider = Object.keys(providerNames).find(p => key.startsWith(p+'_'));
                 if (provider && !selected.includes(provider)) return;
                 if (!selected.length) return;
                 const field = input(key); if (!field) return; field.value = value;

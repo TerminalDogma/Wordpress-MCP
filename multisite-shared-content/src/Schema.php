@@ -3,7 +3,7 @@ namespace MSC;
 
 final class Schema {
 	private const INDEX_VERSION = 3;
-	public const BUILTIN_VERSION = 24;
+	public const BUILTIN_VERSION = 26;
 
 	// Only these missing fields are added to a pre-24 TV schema. Keep custom definitions intact.
 	private const SHOW_ADDITIONS = array(
@@ -111,6 +111,14 @@ final class Schema {
 		$show['content_rating']['taxonomy'] = 'msc_tv_rating';
 		$show['franchise_context']['label'] = 'Where the series fits in its franchise';
 		$show['box_office_currency']['label'] = 'Production budget currency (e.g. USD)';
+		$movie['listical_blurb'] = $show['listical_blurb'] = $game['listical_blurb'] = array(
+			'type' => 'richtext', 'label' => 'Auto-Listical blurb',
+			'instructions' => 'Write the editorial recommendation to display below the title and score. A blank blurb leaves this title out of new Auto-Listicals.',
+		);
+		$movie['imdb_score'] = $show['imdb_score'] = array(
+			'type' => 'number', 'min' => 1, 'max' => 10, 'step' => 0.1, 'label' => 'IMDb user rating / 10',
+			'instructions' => 'Auto-Listicals can also use the rating saved by a previous OMDb import.',
+		);
 		foreach ( array( 'msc_show' => &$show, 'msc_episode' => &$episode, 'msc_movie' => &$movie, 'msc_game' => &$game ) as $type => &$fields ) { $fields += EntityCatalog::fields( $type ) + ReviewScores::fields( $type ); } unset( $fields );
 		$schemas = array(
 			DogBreeds::TYPE => DogBreeds::schema( $common ),
@@ -147,6 +155,10 @@ final class Schema {
 				if ( ! isset( $schemas[ $type ] ) ) { if ( ( DogBreeds::TYPE === $type && $previous_version < 18 ) || Timelines::TYPE === $type && $previous_version < 13 || 'msc_franchise' === $type && $previous_version < 12 || Comics::is_type( $type ) && $previous_version < 10 || 'msc_movie' === $type && $previous_version < 2 || 'msc_person' === $type && $previous_version < 3 || 'msc_game' === $type && $previous_version < 5 || isset( EntityCatalog::definitions()[ $type ] ) && $previous_version < 6 ) { $schemas[ $type ] = $default; } continue; }
 				$properties = array_column( $schemas[ $type ]['fields'], 'property' );
 				foreach ( $default['fields'] as $key => $field ) {
+					if ( ( 'listical_blurb' === $key && $previous_version < 25 ) || ( 'imdb_score' === $key && $previous_version < 26 ) ) {
+						$schemas[ $type ]['fields'][ $key ] ??= $field;
+						continue;
+					}
 					// The 1.4 upgrade adds only Episode external IDs to already upgraded schemas.
 					$new_movie_field = 'msc_movie' === $type && ( ( $previous_version < 15 && isset( MovieEditorial::fields()[ $key ] ) ) || ( $previous_version < 16 && 'film_budget_url' === $key ) );
 					$new_breed_field = DogBreeds::TYPE === $type && ( $previous_version < 19 || ( $previous_version < 20 && isset( $breed_rating_fields[ $key ] ) ) );

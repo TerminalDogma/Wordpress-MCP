@@ -32,7 +32,24 @@ final class ScoreImport {
                 } catch ( \Throwable $e ) { $warnings[] = 'Provider page links could not be resolved from Wikidata; enter their title page URLs manually.'; }
             }
             if ( ! $imdb ) { $warnings[] = 'Import the title or enter its IMDb ID to fetch Movie/TV aggregate scores.'; }
-            else { try { $data = OmdbClient::details( $imdb ); $expected = array( 'msc_movie' => 'movie', 'msc_show' => 'series', 'msc_episode' => 'episode' )[ $r['type'] ]; if ( $expected !== ( $data['Type'] ?? '' ) ) { throw new SourceError( 'The IMDb ID refers to a different content type.' ); } $matches[] = 'OMDb: ' . sanitize_text_field( $data['Title'] ?? '' ); $values += ReviewScores::omdb( $data ); $values['score_imdb_id'] = $imdb; if ( ! isset( $values['rotten_tomatoes_score'], $values['metacritic_score'] ) ) { $warnings[] = 'OMDb may not have both aggregate scores for this title yet.'; } } catch ( \Throwable $e ) { $warnings[] = $e instanceof OmdbError || $e instanceof SourceError ? $e->getMessage() : 'Movie/TV score lookup failed. Please retry.'; } }
+            else {
+                try {
+                    $data = OmdbClient::details( $imdb );
+                    $expected = array( 'msc_movie' => 'movie', 'msc_show' => 'series', 'msc_episode' => 'episode' )[ $r['type'] ];
+                    if ( $expected !== ( $data['Type'] ?? '' ) ) { throw new SourceError( 'The IMDb ID refers to a different content type.' ); }
+                    $matches[] = 'OMDb: ' . sanitize_text_field( $data['Title'] ?? '' );
+                    $values += ReviewScores::omdb( $data );
+                    if ( isset( Schema::get( $r['type'] )['fields']['imdb_score'] ) && null !== ( $rating = ReviewScores::imdb( $data ) ) ) {
+                        $values['imdb_score'] = $rating;
+                    }
+                    $values['score_imdb_id'] = $imdb;
+                    if ( ! isset( $values['rotten_tomatoes_score'], $values['metacritic_score'] ) ) {
+                        $warnings[] = 'OMDb may not have both aggregate scores for this title yet.';
+                    }
+                } catch ( \Throwable $e ) {
+                    $warnings[] = $e instanceof OmdbError || $e instanceof SourceError ? $e->getMessage() : 'Movie/TV score lookup failed. Please retry.';
+                }
+            }
         }
         if ( array_filter( array_keys( $values ), static fn( $key ) => str_ends_with( $key, '_score' ) ) ) { $values['score_updated_at'] = gmdate( 'c' ); }
         foreach ( $choices as &$options ) { foreach ( $options as &$option ) { $option['values'] = Schema::values( $r['type'], $option['values'] ); } unset( $option ); } unset( $options );
@@ -47,7 +64,7 @@ final class ScoreImport {
         add_action( 'admin_enqueue_scripts', static function () {
             if ( ! current_user_can( 'msc_edit_global' ) && ! current_user_can( 'msc_override_local' ) ) { return; }
             $id = $_GET['record'] ?? ''; if ( ! is_scalar( $id ) || ! $id ) { return; } $r = Plugin::store()->resolved( (string) $id ); if ( ! $r || ! ReviewScores::providers( $r['type'] ) ) { return; }
-            wp_enqueue_script( 'msc-score-editor', plugins_url( 'assets/scores-editor.js', MSC_FILE ), array(), MSC_VERSION, true ); wp_localize_script( 'msc-score-editor', 'mscScoreImport', array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ), 'record' => $r['uuid'], 'nonce' => wp_create_nonce( 'msc_scores_' . get_current_blog_id() ), 'wikipedia' => 'msc_game' === $r['type'] ) );
+            wp_enqueue_script( 'msc-score-editor', plugins_url( 'assets/scores-editor.js', MSC_FILE ), array(), (string) filemtime( dirname( MSC_FILE ) . '/assets/scores-editor.js' ), true ); wp_localize_script( 'msc-score-editor', 'mscScoreImport', array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ), 'record' => $r['uuid'], 'nonce' => wp_create_nonce( 'msc_scores_' . get_current_blog_id() ), 'wikipedia' => 'msc_game' === $r['type'] ) );
         } );
         add_action( 'network_admin_menu', static function () { add_submenu_page( 'msc-network', 'Review Score Sources', 'Review Score Sources', 'manage_network_options', 'msc-score-sources', array( self::class, 'settings' ) ); }, 20 );
     }

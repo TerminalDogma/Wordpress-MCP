@@ -31,11 +31,23 @@ final class CatalogArchive {
     }
     /** Read records and overrides in batches, discarding body/excerpt data immediately. */
     private static function records( array $types, ?\WP_Term $term = null ): \Generator {
+        $fields = array_merge( self::FIELDS, in_array( 'msc_movie', $types, true ) ? self::MOVIE_DATE_FIELDS : array() );
+        $date_fields = array();
+        foreach ( self::published( $types, $fields, $term ) as $r ) {
+            $date_fields[ $r['type'] ] ??= self::spec( $r['type'] )['date'];
+            $r['catalog_date'] = self::release_date( $r['type'], $r['data'], $date_fields[ $r['type'] ] );
+            foreach ( array( 'data', 'global', 'overrides' ) as $part ) {
+                $r[ $part ] = array_diff_key( $r[ $part ], array_flip( self::MOVIE_DATE_FIELDS ) );
+            }
+            yield $r;
+        }
+    }
+
+    /** Stream eligible site records with only the requested fields, including local overrides. */
+    public static function published( array $types, array $fields, ?\WP_Term $term = null ): \Generator {
         $schemas = Schema::all();
         $types = array_values( array_filter( $types, static fn( $type ) => isset( $schemas[ $type ] ) && Schema::enabled( $type ) ) ); if ( ! $types ) { return; }
-        $date_fields = array();
-        foreach ( $types as $type ) { $date_fields[ $type ] = self::spec( $type )['date']; }
-        global $wpdb; $records = Database::table( 'records' ); $maps = Database::table( 'maps' ); $overrides = Database::table( 'overrides' ); $site = get_current_blog_id(); $after = 0; $keys = array_fill_keys( array_merge( self::FIELDS, in_array( 'msc_movie', $types, true ) ? self::MOVIE_DATE_FIELDS : array() ), true );
+        global $wpdb; $records = Database::table( 'records' ); $maps = Database::table( 'maps' ); $overrides = Database::table( 'overrides' ); $site = get_current_blog_id(); $after = 0; $keys = array_fill_keys( $fields, true );
         do {
             $where = $term ? $wpdb->prepare( " AND EXISTS (SELECT 1 FROM $wpdb->term_relationships tr WHERE tr.object_id=p.ID AND tr.term_taxonomy_id=%d)", $term->term_taxonomy_id ) : '';
             $sql = "SELECT r.id,r.uuid,r.type,r.state,r.data,m.post_id,p.post_modified_gmt FROM $records r INNER JOIN $maps m ON m.record_id=r.id AND m.site_id=%d INNER JOIN $wpdb->posts p ON p.ID=m.post_id WHERE r.id>%d AND r.state='active' AND m.status='publish' AND m.suppressed=0 AND p.post_status='publish' AND p.post_password='' AND r.type IN (" . implode( ',', array_fill( 0, count( $types ), '%s' ) ) . ")$where ORDER BY r.id LIMIT 200";
@@ -48,10 +60,6 @@ final class CatalogArchive {
                 $r = array( 'id' => $after, 'uuid' => $row['uuid'], 'type' => $row['type'], 'state' => 'active', 'global' => $global, 'overrides' => $local[ $after ] ?? array(), 'mapping' => array( 'post_id' => (int) $row['post_id'] ), 'modified' => $row['post_modified_gmt'] ); $r['data'] = array_replace( $global, $r['overrides'] );
                 if ( ! GamePolicy::accepts( $r ) || ! NetworkSites::show_in_catalog( $r ) ) { continue; } $r = GamePolicy::project( $r );
                 if ( 'msc_game' === $r['type'] ) { $r['data']['platforms'] = array_values( array_unique( array_merge( (array) ( $r['data']['platforms'] ?? array() ), EntityCatalog::linked_names( $r['data'], 'msc_console' ) ) ) ); }
-                $r['catalog_date'] = self::release_date( $r['type'], $r['data'], $date_fields[ $r['type'] ] );
-                foreach ( array( 'data', 'global', 'overrides' ) as $part ) {
-                    $r[ $part ] = array_diff_key( $r[ $part ], array_flip( self::MOVIE_DATE_FIELDS ) );
-                }
                 yield $r;
             }
         } while ( count( $batch ) === 200 );
