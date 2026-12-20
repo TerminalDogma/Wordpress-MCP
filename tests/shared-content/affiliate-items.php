@@ -1,6 +1,6 @@
 <?php
 /** Exercise Amazon request shapes and a real WordPress editorial save without live credentials. */
-use MSC\{AffiliateCardProfiles, AffiliateLists, AffiliateSchema, AmazonCatalog, ImageSearch, Reviews};
+use MSC\{AffiliateCardProfiles, AffiliateLists, AffiliateRetailers, AffiliateSchema, AmazonCatalog, ImageSearch, Reviews};
 
 if ( '1' !== getenv( 'MSC_DISPOSABLE_TESTS' ) || ! is_super_admin() ) {
 	throw new RuntimeException( 'Use a disposable network with a super administrator.' );
@@ -363,6 +363,27 @@ $nodes = AffiliateSchema::nodes( get_post( $matrix_id ) );
 affiliate_check( 3 === count( $of_type( $nodes, 'Product' ) ) && 1 === count( $of_type( $nodes, 'Review' ) ) && ! $of_type( $nodes, 'ItemList' ),
 	'Repeated and nested article blocks supply unique products and reviews without adding a ranked list.' );
 affiliate_check( 'Test Manufacturer' === $of_type( $nodes, 'Product' )[0]['brand']['name'], 'Product schema retains the catalog brand.' );
+
+$store = array( 'name' => 'Audio & More', 'url' => 'https://retailer.example/product?ref=example&item=345%2F6', 'logo' => $local_photo );
+$another = array( 'name' => 'Sound Shop', 'url' => 'https://store.example/p/3?src=partner', 'logo' => 0 );
+affiliate_check( AffiliateRetailers::save( $item, array( $store, $another ) ), 'An Amazon item can also link to multiple retailers.' );
+$mixed = html_entity_decode( do_shortcode( $shortcode ) );
+affiliate_check( 3 === substr_count( $mixed, 'class="msc-shopping-link"' ) && 4 === substr_count( $mixed, 'rel="sponsored nofollow"' )
+	&& str_contains( $mixed, 'available-at-amazon.png' ) && str_contains( $mixed, wp_get_attachment_image_url( $local_photo, 'medium' ) )
+	&& str_contains( $mixed, $store['url'] ) && str_contains( $mixed, 'Sound Shop' ) && str_contains( $mixed, 'linkCode=ogi' )
+	&& 1 === substr_count( $mixed, 'msc-shopping-disclosure' ) && str_contains( $mixed, 'commission' ) && str_contains( $mixed, 'Amazon Associate' ),
+	'All retailer URLs, logos, name fallbacks and disclosures render together without losing tracking parameters.' );
+$preview = AffiliateLists::editor_card( get_post( $item ) )['retailers'];
+affiliate_check( array( 'Amazon', $store['name'], $another['name'] ) === array_column( $preview, 'name' )
+	&& ! array_column( $preview, 'url' ), 'Previews keep retailer order without embedding tracking URLs.' );
+foreach ( array( array( 'url' => 'javascript:alert(1)' ), array( 'url' => 'https://name@shop.example/' ), array( 'logo' => $article ), array( 'name' => '' ) ) as $invalid ) {
+	affiliate_check( ! AffiliateRetailers::save( $item, array( $another, $invalid + $store ) )
+		&& array( $store, $another ) === AffiliateRetailers::saved( $item ), 'Invalid retailer details leave all previous offers intact.' );
+}
+affiliate_check( AffiliateRetailers::save( $third, array( $another ) ) && AffiliateRetailers::save( $item, array() ), 'Items can use only custom retailers or remove all extra offers.' );
+$custom = do_shortcode( '[affiliate_item id="' . $third . '"]' );
+affiliate_check( str_contains( $custom, 'commission' ) && str_contains( $custom, $another['url'] ) && ! str_contains( $custom, 'Amazon' )
+	&& AffiliateRetailers::save( $third, array() ), 'A card with only a custom retailer uses a general disclosure.' );
 
 WP_CLI::log( 'AFFILIATE_FIXTURE=' . wp_json_encode( array(
 	'article' => $article, 'matrix' => $matrix_id, 'third_title' => get_the_title( $third ),

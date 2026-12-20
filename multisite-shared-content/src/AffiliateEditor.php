@@ -30,6 +30,11 @@ final class AffiliateEditor {
 				'profile' => array( 'type' => 'string' ),
 				'category' => array( 'type' => 'string' ),
 				'affiliate' => array( 'type' => 'boolean' ),
+				'retailers' => array( 'type' => 'array', 'items' => array(
+					'type' => 'object', 'properties' => array(
+						'name' => array( 'type' => 'string' ), 'logo' => array( 'type' => 'string' ), 'amazon' => array( 'type' => 'boolean' ),
+					),
+				) ),
 				'review' => array( 'type' => array( 'object', 'null' ), 'properties' => array(
 					'url' => array( 'type' => 'string' ), 'title' => array( 'type' => 'string' ),
 					'score' => array( 'type' => 'string' ), 'award' => array( 'type' => 'string', 'enum' => array( '', 'gold', 'silver', 'bronze' ) ),
@@ -204,6 +209,7 @@ final class AffiliateEditor {
 		self::script( 'assets/affiliate-list.js', array( 'wp-api-fetch', 'wp-blocks', 'wp-block-editor', 'wp-components', 'wp-data', 'wp-element', 'wp-plugins' ), array(
 			'post' => $post->ID, 'max' => $inline ? AffiliateLists::POST_MAX : AffiliateLists::MAX_ITEMS,
 			'inline' => $inline, 'field' => AffiliateLists::FIELD, 'block' => AffiliateLists::BLOCK,
+			'disclosures' => AffiliateLists::DISCLOSURES,
 			'insertIntoExisting' => ! $inline && '' !== trim( $post->post_content ) && ! has_block( AffiliateLists::BLOCK, $post ),
 			'itemsUrl' => admin_url( 'edit.php?post_type=' . AffiliateLists::ITEM ),
 		) );
@@ -212,7 +218,8 @@ final class AffiliateEditor {
 	public static function boxes( string $type, \WP_Post $post ): void {
 		if ( ! Permissions::edit_post( $post->ID ) ) { return; }
 		if ( AffiliateLists::ITEM === $type ) {
-			add_meta_box( 'msc-amazon-item', 'Amazon product', array( self::class, 'item_box' ), $type, 'normal', 'high' );
+			wp_enqueue_media( array( 'post' => $post->ID ) );
+			add_meta_box( 'msc-amazon-item', 'Product and retailer links', array( self::class, 'item_box' ), $type, 'normal', 'high' );
 			self::script( 'assets/amazon-item.js', array( 'wp-api-fetch' ), array(
 				'post' => $post->ID, 'profiles' => AffiliateCardProfiles::TYPES,
 			) );
@@ -309,6 +316,16 @@ final class AffiliateEditor {
 					</div>
 				</div>
 			</section>
+			<section class="msc-product-details" aria-labelledby="msc-retailers-title">
+				<h3 id="msc-retailers-title">Retailer links</h3>
+				<p>Tagged Amazon links appear first with the Amazon logo. Add a tracked HTTPS link for each additional retailer. Without a logo, the button shows the retailer’s name.</p>
+				<div data-msc-retailers>
+					<?php foreach ( AffiliateRetailers::saved( $post->ID ) as $index => $row ) { self::retailer_row( (string) $index, $row ); } ?>
+				</div>
+				<template id="msc-new-retailer"><?php self::retailer_row( 'INDEX', array( 'name' => '', 'url' => '', 'logo' => 0 ) ); ?></template>
+				<button type="button" class="button" data-msc-add-retailer>Add retailer</button>
+				<input type="hidden" name="msc_retailers_present" value="1">
+			</section>
 			<section class="msc-product-details msc-product-editorial" aria-labelledby="msc-product-editorial-title">
 				<h3 id="msc-product-editorial-title">Card editorial</h3>
 				<label for="msc-editorial-blurb">Blurb</label>
@@ -347,6 +364,22 @@ final class AffiliateEditor {
 			<button type="button" class="button" data-msc-copy-shortcode>Copy shortcode</button></p>
 			<p role="status" data-msc-copy-status></p>
 		</div>
+		<?php
+	}
+
+	private static function retailer_row( string $index, array $row ): void {
+		$prefix = 'msc_retailers[' . $index . ']';
+		$logo = $row['logo'] ? wp_get_attachment_image_url( $row['logo'], 'medium' ) : '';
+		?>
+		<fieldset class="msc-retailer">
+			<label>Retailer name<input name="<?php echo esc_attr( $prefix ); ?>[name]" type="text" maxlength="80" required value="<?php echo esc_attr( $row['name'] ); ?>"></label>
+			<label>Affiliate URL<input name="<?php echo esc_attr( $prefix ); ?>[url]" type="url" pattern="https://.+" placeholder="https://" required value="<?php echo esc_attr( $row['url'] ); ?>"></label>
+			<input name="<?php echo esc_attr( $prefix ); ?>[logo]" type="hidden" value="<?php echo $logo ? (int) $row['logo'] : 0; ?>">
+			<img alt="Retailer logo" <?php if ( $logo ) { echo 'src="' . esc_url( $logo ) . '"'; } else { echo 'hidden'; } ?>>
+			<button type="button" class="button" data-msc-choose-logo>Choose logo</button>
+			<button type="button" class="button-link" data-msc-clear-logo <?php if ( ! $logo ) { echo 'hidden'; } ?>>Clear logo</button>
+			<button type="button" class="button-link button-link-delete" data-msc-remove-retailer>Remove retailer</button>
+		</fieldset>
 		<?php
 	}
 
@@ -393,6 +426,11 @@ final class AffiliateEditor {
 					: ( 'brand' === $field ? mb_substr( sanitize_text_field( $text ), 0, 150 ) : $text );
 			}
 		}
+		if ( '1' === ( $_POST['msc_retailers_present'] ?? '' )
+			&& ! AffiliateRetailers::save( $post_id, wp_unslash( $_POST['msc_retailers'] ?? array() ) ) ) {
+			add_filter( 'redirect_post_location', static fn( string $url ): string => add_query_arg( 'msc_retailer_error', '1', $url ) );
+			return;
+		}
 		if ( ! AffiliateLists::save_product( $post, $ref ) ) { self::save_error(); return; }
 		if ( is_wp_error( AffiliateLists::save_photo( $post ) ) ) {
 			add_filter( 'redirect_post_location', static fn( string $url ): string => add_query_arg( 'msc_affiliate_photo_error', '1', $url ) );
@@ -417,6 +455,9 @@ final class AffiliateEditor {
 	}
 
 	public static function notice(): void {
+		if ( isset( $_GET['msc_retailer_error'] ) && current_user_can( Permissions::EDITOR ) ) {
+			wp_admin_notice( 'Item settings were not saved. Check each retailer name, HTTPS affiliate link and logo.', array( 'type' => 'error' ) );
+		}
 		if ( isset( $_GET['msc_affiliate_photo_error'] ) && current_user_can( Permissions::EDITOR ) ) {
 			wp_admin_notice( 'The item was saved. WordPress could not save its product photo to the Media Library. Save the item again to retry.', array( 'type' => 'warning' ) );
 		}

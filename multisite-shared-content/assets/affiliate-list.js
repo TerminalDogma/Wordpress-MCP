@@ -49,8 +49,10 @@
                 )) : null,
             ),
         ),
-        item.affiliate && el('div', { className: 'msc-shopping-actions' },
-            el('span', { className: 'msc-shopping-link' }, 'Check on Amazon'),
+        !!item.retailers?.length && el('div', { className: 'msc-shopping-actions' },
+            ...item.retailers.map(({ name, logo, amazon }, index) =>
+                el('span', { key: index, className: 'msc-shopping-link', 'data-retailer': amazon ? 'amazon' : 'other' },
+                    logo ? el('img', { src: logo, alt: name }) : name)),
         ));
     }
 
@@ -225,6 +227,11 @@
             return { title: 'Unavailable item', ...product, id: entry.id, label: entry.label || '', available: !!product };
         });
         const cards = selected.filter(item => item.available);
+        const retailers = cards.flatMap(item => item.retailers || []);
+        const disclosure = [
+            retailers.some(link => link.amazon) && config.disclosures.amazon,
+            retailers.some(link => !link.amazon) && config.disclosures.other,
+        ].filter(Boolean).join(' ');
         const variant = cards.length > 1 ? ' msc-shopping-guide--compare' : cardLayout !== 'expanded' ? ' msc-shopping-guide--strip' : '';
         function update(entries) {
             setAttributes({ items: entries.map(({ id, label }) => ({ id, label: label || '' })) });
@@ -252,7 +259,7 @@
             !!cards.length && el('div', {
                 className: 'msc-shopping-guide msc-shopping-guide--inline' + variant, 'data-layout': cardLayout, 'data-count': cards.length,
             },
-            cards.some(item => item.affiliate) && el('p', { className: 'msc-shopping-disclosure' }, 'As an Amazon Associate, we earn from qualifying purchases.'),
+            disclosure && el('p', { className: 'msc-shopping-disclosure' }, disclosure),
             cards.length > 1 && el('p', { className: 'msc-shopping-scroll' }, 'Scroll to compare all ' + cards.length + ' items →'),
             el('ul', { className: 'msc-shopping-list' },
                 ...cards.map(item => el('li', { key: item.id }, el(ProductPreview, { item, layout: cardLayout }))),

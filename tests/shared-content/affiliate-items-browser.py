@@ -116,7 +116,9 @@ with sync_playwright() as playwright:
     reviews = [node for graph in graphs for node in graph.get('@graph', []) if node.get('@type') == 'Review']
     assert len(reviews) == 1 and reviews[0]['reviewRating']['ratingValue'] == 8.5
     visitor.goto(f"{base}/site-a/?post_type=msc_item_list&p={fixture['list']}")
-    expect(cards.first.get_by_role('link', name='Check on Amazon · Our test headphones')).to_be_visible()
+    amazon = cards.first.get_by_role('link', name='Available at Amazon · Our test headphones')
+    expect(amazon.get_by_alt_text('Amazon')).to_be_visible()
+    assert amazon.locator('img').evaluate('image => image.complete && image.naturalWidth > 0')
     card_box = cards.first.bounding_box()
     assert card_box['x'] + card_box['width'] <= 390
     expect(cards.first.get_by_role('link', name='View Our test headphones on Amazon').last).to_have_attribute(
@@ -196,11 +198,25 @@ with sync_playwright() as playwright:
     page.get_by_label('Blurb', exact=True).fill(blurb)
     page.get_by_label('Pros', exact=True).fill('\n\n'.join(pros))
     page.get_by_label('Cons', exact=True).fill('\n'.join(cons))
+    page.get_by_role('button', name='Add retailer').click()
+    retailer = page.locator('.msc-retailer')
+    tracked = 'https://shop.example/product?ref=article&sku=100%2FAB'
+    retailer.get_by_label('Retailer name').fill('Audio Store')
+    retailer.get_by_label('Affiliate URL').fill(tracked)
+    retailer.get_by_role('button', name='Choose logo').click()
+    picker = page.locator('.media-modal')
+    picker.get_by_text('Media Library', exact=True).click()
+    picker.locator('li.attachment').first.click()
+    picker.get_by_role('button', name='Use this logo').click()
+    expect(retailer.locator('img')).to_be_visible()
+    logo = retailer.locator('img').get_attribute('src')
     with page.expect_navigation(wait_until='domcontentloaded'):
         page.locator('#publish').click()
     expect(page.get_by_label('Blurb', exact=True)).to_have_value(blurb)
     expect(page.get_by_label('Pros', exact=True)).to_have_value('\n'.join(pros))
     expect(page.get_by_label('Cons', exact=True)).to_have_value('\n'.join(cons))
+    expect(retailer.get_by_label('Affiliate URL')).to_have_value(tracked)
+    expect(retailer.locator('img')).to_have_attribute('src', logo)
 
     def check_editorial(card):
         expect(card.locator('.msc-shopping-summary')).to_have_text(blurb)
@@ -209,6 +225,11 @@ with sync_playwright() as playwright:
 
     visitor.goto(f"{base}/site-a/?p={fixture['story']}")
     check_editorial(visitor.locator('.msc-shopping-guide--embed .msc-shopping-card'))
+    custom = visitor.get_by_role('link', name='Available at Audio Store · Our test headphones')
+    expect(custom).to_have_attribute('href', tracked)
+    expect(custom).to_have_attribute('rel', 'sponsored nofollow')
+    expect(custom.locator('img')).to_have_attribute('src', logo)
+    expect(visitor.locator('.msc-shopping-guide--embed .msc-shopping-link')).to_have_count(2)
 
     page.goto(f"{base}/site-a/wp-admin/post.php?post={fixture['list']}&action=edit")
     welcome = page.get_by_role('dialog', name=re.compile('Welcome'))
@@ -224,6 +245,7 @@ with sync_playwright() as playwright:
     expect(items.get_by_role('heading', name='Our test headphones')).to_be_visible()
     expect(items.locator('.msc-shopping-card').first).not_to_contain_text('Test Manufacturer')
     check_editorial(items.locator('.msc-shopping-card').first)
+    expect(items.locator('.msc-shopping-link img[alt="Audio Store"]')).to_have_count(1)
     check_card_layout(items.locator('.msc-shopping-card').first)
     expect(items.locator('.msc-shopping-review').first).to_contain_text('8.5/10')
     expect(items.locator('.msc-shopping-specs').first).to_contain_text('Up to 30 hours')
@@ -317,4 +339,13 @@ with sync_playwright() as playwright:
         expect(groups.last.locator('.msc-shopping-title')).to_have_text(travel_case)
         expect(groups.last.locator('.msc-shopping-summary, .msc-shopping-tradeoffs')).to_have_count(0)
     print('PASS: Editors can browse, search, order, label and save independent product groups in ordinary posts.')
+    page.goto(f"{base}/site-a/wp-admin/post.php?post={fixture['item']}&action=edit")
+    retailer.get_by_role('button', name='Remove retailer').click()
+    with page.expect_navigation(wait_until='domcontentloaded'):
+        page.locator('#publish').click()
+    expect(retailer).to_have_count(0)
+    visitor.reload()
+    expect(visitor.locator('.msc-shopping-link img[alt="Audio Store"]')).to_have_count(0)
+    expect(visitor.locator('.msc-shopping-link img[alt="Amazon"]').first).to_be_visible()
+    print('PASS: Additional retailer logos and tracked links can be selected, saved and removed independently of Amazon.')
     browser.close()

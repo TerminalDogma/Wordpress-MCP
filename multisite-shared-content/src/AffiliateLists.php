@@ -287,8 +287,15 @@ final class AffiliateLists {
 		wp_enqueue_script( 'msc-affiliate-images', plugins_url( $script, MSC_FILE ), array(), (string) filemtime( dirname( MSC_FILE ) . '/' . $script ), true );
 	}
 
-	private static function disclosure(): string {
-		return '<p class="msc-shopping-disclosure">As an Amazon Associate, we earn from qualifying purchases.</p>';
+	public const DISCLOSURES = array(
+		'amazon' => 'As an Amazon Associate, we earn from qualifying purchases. Amazon and the Amazon logo are trademarks of Amazon.com, Inc. or its affiliates.',
+		'other' => 'We may earn a commission when you buy through retailer links.',
+	);
+
+	private static function disclosure( array $retailers ): string {
+		if ( ! $retailers ) { return ''; }
+		$messages = array_intersect_key( self::DISCLOSURES, $retailers );
+		return '<p class="msc-shopping-disclosure">' . esc_html( implode( ' ', $messages ) ) . '</p>';
 	}
 
 	public static function shortcode( $attributes ): string {
@@ -298,7 +305,7 @@ final class AffiliateLists {
 		if ( ! self::available_item( $item ) ) { return ''; }
 		self::assets_for_cards();
 		$card = self::card( $item );
-		return '<div class="msc-shopping-guide msc-shopping-guide--embed">' . ( $card['link'] ? self::disclosure() : '' ) . $card['html'] . '</div>';
+		return '<div class="msc-shopping-guide msc-shopping-guide--embed">' . self::disclosure( $card['retailers'] ) . $card['html'] . '</div>';
 	}
 
 	public static function start_content_render( string $content ): string {
@@ -335,7 +342,7 @@ final class AffiliateLists {
 		$ids = array_column( $entries, 'id' );
 		_prime_post_caches( $ids, false, true );
 		$cards = '';
-		$disclose = false;
+		$retailers = array();
 		$rank = 0;
 		foreach ( $entries as $entry ) {
 			$item = get_post( $entry['id'] );
@@ -343,10 +350,10 @@ final class AffiliateLists {
 			++$rank;
 			$card = self::card( $item, $entry['label'], $layout ? 0 : $rank, $layout ?? 'expanded' );
 			$cards .= '<li>' . $card['html'] . '</li>';
-			$disclose = $disclose || $card['link'];
+			$retailers += $card['retailers'];
 		}
 		if ( ! $cards ) { return ''; }
-		$disclosure = $disclose ? self::disclosure() : '';
+		$disclosure = self::disclosure( $retailers );
 		if ( $layout ) {
 			self::assets_for_cards();
 			$variant = $rank > 1 ? ' msc-shopping-guide--compare' : ( 'expanded' !== $layout ? ' msc-shopping-guide--strip' : '' );
@@ -425,6 +432,7 @@ final class AffiliateLists {
 		$data = array_replace( self::cached_product_data( $item, $ref ), $ref['details'] ?? array() );
 		$data['title'] = $data['title'] ?? self::title( $item, $data );
 		$notes = self::editorial( $item->ID );
+		$links = AffiliateRetailers::links( $item->ID, $data['link'] ?? AmazonCatalog::link( $ref ) );
 		return array(
 			'id' => $item->ID,
 			'title' => Presentation::text( self::title( $item, $data ) ),
@@ -433,7 +441,8 @@ final class AffiliateLists {
 			'description' => self::summary( $item, $data, $notes ),
 			'pros' => $notes['pros'] ?? array(),
 			'cons' => $notes['cons'] ?? array(),
-			'affiliate' => '' !== AmazonCatalog::link( $ref ),
+			'affiliate' => (bool) $links,
+			'retailers' => array_map( static fn( $link ) => array_diff_key( $link, array( 'url' => true ) ), $links ),
 			'review' => self::review_card( $item->ID ),
 			'features' => self::highlights( $data ),
 		) + AffiliateCardProfiles::view( $data, $ref );
@@ -452,9 +461,8 @@ final class AffiliateLists {
 
 	private static function card( \WP_Post $item, string $label = '', int $rank = 0, string $layout = 'expanded' ): array {
 		$ref = self::product( $item->ID );
-		$link = AmazonCatalog::link( $ref );
 		$cached = self::cached_product_data( $item, $ref );
-		$link = $cached['link'] ?? $link;
+		$links = AffiliateRetailers::links( $item->ID, $cached['link'] ?? AmazonCatalog::link( $ref ) );
 		$cached = array_replace( $cached, $ref['details'] ?? array() );
 
 		$title = self::title( $item, $cached );
@@ -469,7 +477,7 @@ final class AffiliateLists {
 			$image = '<img src="' . esc_url( $cached['image'] ) . '" loading="lazy" decoding="async" alt="' . esc_attr( $title ) . '">';
 		}
 
-		$attrs = ' href="' . esc_url( $link ) . '" rel="sponsored nofollow"';
+		$retailers = array();
 		ob_start();
 		?>
 		<article class="msc-shopping-card<?php if ( ! $image ) { echo ' msc-shopping-card--text'; } ?>" data-profile="<?php echo esc_attr( $profile['profile'] ); ?>">
@@ -482,8 +490,8 @@ final class AffiliateLists {
 						<?php if ( $image ) : ?>
 							<div class="msc-shopping-image">
 								<?php if ( $rank ) : ?><span class="msc-shopping-position" aria-hidden="true"><?php echo esc_html( (string) $rank ); ?></span><?php endif; ?>
-								<?php if ( $link ) : ?>
-									<a<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'View ' . $title . ' on Amazon' ); ?>"><?php echo $image; ?></a>
+								<?php if ( $links ) : ?>
+									<a href="<?php echo esc_url( $links[0]['url'] ); ?>" rel="sponsored nofollow" aria-label="<?php echo esc_attr( 'View ' . $title . ' on ' . $links[0]['name'] ); ?>"><?php echo $image; ?></a>
 								<?php else : ?>
 									<?php echo $image; ?>
 								<?php endif; ?>
@@ -540,13 +548,24 @@ final class AffiliateLists {
 					<?php endif; ?>
 				</div>
 			</div>
-			<?php if ( $link ) : ?>
+			<?php if ( $links ) : ?>
 				<div class="msc-shopping-actions">
-					<a class="msc-shopping-link"<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'Check on Amazon · ' . $title ); ?>">Check on Amazon</a>
+					<?php foreach ( $links as $link ) :
+						$kind = $link['amazon'] ? 'amazon' : 'other';
+						$retailers[ $kind ] = true;
+						?>
+						<a class="msc-shopping-link" data-retailer="<?php echo esc_attr( $kind ); ?>" href="<?php echo esc_url( $link['url'] ); ?>" rel="sponsored nofollow" aria-label="<?php echo esc_attr( 'Available at ' . $link['name'] . ' · ' . $title ); ?>">
+							<?php if ( $link['logo'] ) : ?>
+								<img src="<?php echo esc_url( $link['logo'] ); ?>" alt="<?php echo esc_attr( $link['name'] ); ?>" decoding="async">
+							<?php else : ?>
+								<?php echo esc_html( $link['name'] ); ?>
+							<?php endif; ?>
+						</a>
+					<?php endforeach; ?>
 				</div>
 			<?php endif; ?>
 		</article>
 		<?php
-		return array( 'html' => (string) ob_get_clean(), 'link' => '' !== $link );
+		return array( 'html' => (string) ob_get_clean(), 'retailers' => $retailers );
 	}
 }

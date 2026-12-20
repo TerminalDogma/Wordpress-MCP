@@ -162,6 +162,12 @@ With shell access to GameRevolution’s WordPress installation, run `wp eval-fil
 
 ## Affiliate Posts
 
+To publish a local ComingSoon test article with all nine layouts, run `sh bin/shared-content.sh affiliate-demo`. Open the URL printed by the command or visit [the layout preview](http://localhost:8080/site-a/?name=affiliate-layout-preview). It creates three controller items with Amazon links and copies photos from Wikimedia Commons into the Media Library. Bundled illustrations cover offline imports.
+
+The demo reads the local marketplace and Associates tag from **Settings → Amazon Items**. The products were matched to US listings. Without a configured tag it labels the preview as test tracking and uses `msc-preview-test-20` on the three demo items only. Rerun the command after configuring the tag. It reuses the post, products and artwork and leaves the site's settings alone.
+
+To offer more stores, open a product under **Affiliate Posts → Affiliate Items**. In **Retailer links**, choose **Add retailer**, enter the name and tracked HTTPS URL, then use **Choose logo** to select an image from the Media Library. Repeat for more stores and click **Update**. Tagged Amazon links automatically appear first with the Amazon badge. Other stores display their logo or their name when no image is selected. Product changes apply to blocks, lists and shortcodes.
+
 In **Posts → Add Post**, insert **Affiliate items** wherever you want a recommendation. Editors and administrators can browse the site's published products, page through the choices, or search by name. Click one, two or three products to show them side by side. Click a selected product to deselect it. Use **Move left** or **Move right** to change the order, optionally add pick labels, then click **Done**. Select the block and click **Choose items** to edit it again.
 
 Each block has its own layout. **Compact** shows the product name, image, review link and shopping button when available. **Normal** adds the description. **Expanded** adds specifications, feature highlights, pros and cons. On small screens readers can scroll across the row. Add more blocks for independent groups. Updates to the original item carry through to each placement. Draft and password-protected items stay hidden.

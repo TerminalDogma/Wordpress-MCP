@@ -19,6 +19,49 @@
     let timer;
     let request;
 
+    const retailers = editor.querySelector('[data-msc-retailers]');
+    const addRetailer = editor.querySelector('[data-msc-add-retailer]');
+    let nextIndex = retailers.children.length;
+    addRetailer.addEventListener('click', () => {
+        const row = editor.querySelector('#msc-new-retailer').content.firstElementChild.cloneNode(true);
+        row.querySelectorAll('input').forEach(field => { field.name = field.name.replace('INDEX', nextIndex); });
+        nextIndex++;
+        retailers.append(row);
+        row.querySelector('input').focus();
+    });
+
+    retailers.addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        const row = button.closest('.msc-retailer');
+        const choose = row.querySelector('[data-msc-choose-logo]');
+        const clear = row.querySelector('[data-msc-clear-logo]');
+        const logo = row.querySelector('img');
+        function updateLogo(id, url) {
+            row.querySelector('input[type="hidden"]').value = id;
+            clear.hidden = logo.hidden = !url;
+            if (url) logo.src = url;
+            else logo.removeAttribute('src');
+            choose.focus();
+        }
+        if (button === choose) {
+            const picker = window.wp.media({
+                title: 'Choose retailer logo', button: { text: 'Use this logo' },
+                library: { type: 'image' }, multiple: false,
+            });
+            picker.on('select', () => {
+                const file = picker.state().get('selection').first().toJSON();
+                updateLogo(file.id, file.sizes?.medium?.url || file.url);
+            });
+            picker.open();
+        } else if (button === clear) {
+            updateLogo(0, '');
+        } else if (button.matches('[data-msc-remove-retailer]')) {
+            row.remove();
+            addRetailer.focus();
+        }
+    });
+
     function managed(field) {
         return editor.querySelector('[data-msc-managed="' + field.dataset.mscProductField + '"]');
     }
