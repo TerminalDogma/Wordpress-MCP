@@ -14,7 +14,8 @@ config=dict(line.split('=',1) for line in (root/'.env').read_text().splitlines()
 base=config['WORDPRESS_URL'].rstrip('/')
 if urlparse(base).hostname not in ('localhost','127.0.0.1'): raise SystemExit('Local installation required.')
 data=json.loads(subprocess.check_output(['sh','bin/shared-content.sh','wp','--url='+base+'/site-a/','eval-file','/msc-tests/archive-fixtures.php'],cwd=root,text=True))
-def url(site,slug,**params): return base+'/site-'+site+'/'+slug+'/?'+urlencode(params or {'catalog_q':data['prefix']})
+def url(site,slug,**params):
+ return base+'/site-'+site+'/'+slug+'?'+urlencode(params or {'catalog_q':data['prefix']})
 
 async def main():
  async with async_playwright() as p:
@@ -29,7 +30,12 @@ async def main():
   page=await context.new_page(); errors=[]; documents=[]
   page.on('pageerror',lambda e:errors.append(str(e)))
   page.on('request',lambda r:documents.append(r.url) if r.is_navigation_request() and r.frame==page.main_frame else None)
-  movies=url('a','movies',catalog_q=data['prefix'],catalog_sort='title_asc')
+  movies=url('a','catalog/movie',catalog_q=data['prefix'],catalog_sort='title_asc')
+  for page_suffix in ('','/page/2'):
+   target=url('a','catalog/movie'+page_suffix,catalog_q=data['prefix'],utm_source='saved')
+   old=target.replace('/catalog/movie'+page_suffix+'?', '/movies'+page_suffix+'/?')
+   redirect=await page.request.get(old,max_redirects=0)
+   assert redirect.status==301 and redirect.headers['location']==target, (old,redirect.status,redirect.headers.get('location'))
   await page.goto(movies); await page.evaluate('window.mscArchiveDocument=true'); original_documents=len(documents)
   await expect(page.locator('main h1')).to_have_text('Movies')
   await expect(page.locator('.archive-card')).to_have_count(20)
@@ -60,11 +66,11 @@ async def main():
   await expect(page.locator('.archive-card-title')).to_have_text([data['movies'][0]['data']['title']])
   old_url=page.url
   async def unavailable(route): await route.fulfill(status=503,content_type='text/html',body='Unavailable')
-  await page.route('**/site-a/movies/?**',unavailable)
+  await page.route('**/site-a/catalog/movie?**',unavailable)
   await page.fill('#catalog-query',data['movies'][1]['data']['title']); await page.get_by_role('button',name='Apply filters',exact=True).click()
   await expect(page.locator('.catalog-load-status')).to_contain_text('retry')
   assert page.url==old_url
-  await page.unroute('**/site-a/movies/?**',unavailable)
+  await page.unroute('**/site-a/catalog/movie?**',unavailable)
   await page.get_by_role('button',name='Apply filters',exact=True).click(); await expect(page.locator('.archive-card-title')).to_have_text([data['movies'][1]['data']['title']])
   assert await page.evaluate('window.mscArchiveDocument===true') and len(documents)==original_documents
   print('PASS: Scoped title search, combined genre/year filters, pagination/reset, history, retry and protected-content exclusion without document refresh.',flush=True)
@@ -74,16 +80,16 @@ async def main():
    response=await route.fetch(); await asyncio.sleep(.3)
    try: await route.fulfill(response=response)
    except Exception: pass
-  await page.route('**/site-a/movies/?**',delayed)
+  await page.route('**/site-a/catalog/movie?**',delayed)
   await page.fill('#catalog-query',data['movies'][2]['data']['title']); await page.get_by_role('button',name='Apply filters',exact=True).click()
   await page.fill('#catalog-query',data['movies'][3]['data']['title']); await page.get_by_role('button',name='Apply filters',exact=True).click()
   await expect(page.locator('.archive-card-title')).to_have_text([data['movies'][3]['data']['title']])
-  await page.unroute('**/site-a/movies/?**',delayed)
+  await page.unroute('**/site-a/catalog/movie?**',delayed)
 
-  views=[('a','movies','movies'),('a','shows','shows'),('a','people','people'),('a','episodes','episodes'),('c','games','games'),('a','production-companies','directory'),('a','distributors','directory'),('a','streaming-services','directory'),('a','tv-networks','directory'),('c','game-developers','directory'),('c','game-publishers','directory'),('c','game-platforms','hardware')]
+  views=[('a','catalog/movie','movies'),('a','catalog/show','shows'),('a','catalog/person','people'),('a','catalog/episode','episodes'),('c','games','games'),('a','catalog/production-company','directory'),('a','catalog/distributor','directory'),('a','catalog/streaming-service','directory'),('a','catalog/tv-network','directory'),('c','game-developers/','directory'),('c','game-publishers/','directory'),('c','game-platforms/','hardware')]
   for site,slug,layout in views:
    response=await page.goto(url(site,slug))
-   assert response.status==200,(slug,response.status)
+   assert response.status==200 and page.url==url(site,slug),(slug,response.status,page.url)
    await expect(page.locator('.archive-layout-'+layout)).to_be_visible()
    assert await page.locator('.archive-card').count()>0,slug
    assert not (await page.locator('main h1').inner_text()).startswith('Archives:')
@@ -96,7 +102,7 @@ async def main():
    if layout in ('movies','shows','directory','games'): await page.screenshot(path='/tmp/msc-archive-'+layout+'-mobile.png',full_page=True)
    await page.set_viewport_size({'width':1440,'height':1100})
   colors=[]
-  for site,slug in [('a','movies'),('b','movies'),('c','games'),('d','games')]:
+  for site,slug in [('a','catalog/movie'),('b','catalog/movie'),('c','games'),('d','catalog/game')]:
    await page.goto(url(site,slug)); colors.append(await page.locator('.archive-hero').evaluate('(el)=>getComputedStyle(el).backgroundImage'))
    if site=='b': await expect(page.locator('.archive-card-facts')).to_contain_text(['Mar 4, 2095'])
    if site=='d':
@@ -104,7 +110,7 @@ async def main():
     assert 'PC (Microsoft Windows)' not in await page.locator('#catalog-archive').inner_text()
     await expect(page.locator('.archive-card-facts')).to_contain_text(['Feb 2, 2094'])
   assert len(set(colors))==4
-  await page.goto(url('a','genre/science-fiction')); await expect(page.locator('main h1')).to_have_text('Science Fiction')
+  await page.goto(url('a','genre/science-fiction/')); await expect(page.locator('main h1')).to_have_text('Science Fiction')
   assert data['excerpt'] not in await page.locator('main').inner_html()
   print('PASS: All twelve content-type archives, taxonomy pages, distinct site colors, useful metadata and mobile layouts without excerpts.',flush=True)
 

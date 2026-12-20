@@ -102,7 +102,7 @@ async def main():
         await page.goto(base + '/wp-admin/network/admin.php?page=msc-sites')
         await page.locator('.msc-site-matrix tbody tr').filter(has_text='PlayStation LifeStyle').locator('input[value=msc_game]').check()
         await page.get_by_role('button', name='Save site content types', exact=True).click(); await page.wait_for_url('**saved=1')
-        await page.goto(base + '/site-a/timelines/mcu-in-universe/')
+        await page.goto(base + '/site-a/catalog/timeline/mcu-in-universe')
         assert await page.locator('.timeline-entry').count() == 56
         assert await page.get_by_text('Five years after the Snap', exact=True).count() == 1
         await page.locator('.timeline-filter select[name=track]').select_option('show')

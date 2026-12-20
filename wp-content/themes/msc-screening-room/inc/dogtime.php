@@ -143,7 +143,7 @@ add_filter( 'posts_where', static function ( string $where, WP_Query $query ): s
 
 function msc_dogtime_header_links(): array {
     $breed_url = get_post_type_archive_link( \MSC\DogBreeds::TYPE ) ?: 'https://dogtime.com/dog-breeds';
-    $training_url = add_query_arg( 's', 'training', home_url( '/' ) );
+    $training_url = msc_news_category_url( 'Dog Training' );
     $health_url = msc_news_category_url( 'Health Guides' );
     return array(
         'Breeds & Groups' => array( $breed_url, array(

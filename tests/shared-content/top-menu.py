@@ -72,7 +72,7 @@ with sync_playwright() as pw:
     assert page.goto(site).ok
     homepage = links('.csd-masthead nav')
     buttons = links('.csd-masthead-actions')
-    assert page.goto(site + 'shows/').ok
+    assert page.goto(site + 'catalog/show').ok
     original = links('.primary-nav')
     strip = links('.catalog-navigation')
     assert len(original) == 6
@@ -99,13 +99,14 @@ with sync_playwright() as pw:
     assert page.goto(site).ok
     expect(page.locator('.msc-top-menu a', has_text='Jump to news')).to_have_attribute('href', site + '#latest')
     assert links('.csd-masthead-actions') == buttons
-    assert page.goto(site + 'shows/').ok
+    assert page.goto(site + 'catalog/show').ok
     assert links('.catalog-navigation') == strip
     root_menu = page.locator('.primary-nav .msc-top-menu')
     discover = root_menu.locator('summary').filter(has_text='Discover')
     discover.press('Enter')
-    expect(root_menu.get_by_role('link', name='Series profile')).to_have_attribute('href', site + 'shows/wandavision/')
-    expect(root_menu.get_by_role('link', name='All shows')).to_have_attribute('href', site + 'shows/')
+    expect(root_menu.get_by_role('link', name='Series profile')).to_have_attribute('href', site + 'catalog/show/wandavision')
+    expect(root_menu.get_by_role('link', name='All shows')).to_have_attribute('href', site + 'catalog/show')
+    expect(root_menu.locator('a', has_text='Film news')).to_have_attribute('href', site + 'movies')
     nested = root_menu.locator('summary').filter(has_text='All shows')
     nested.press('Space')
     expect(root_menu.get_by_role('link', name='Film news')).to_be_visible()
@@ -120,7 +121,7 @@ with sync_playwright() as pw:
     save()
     for width in (1440, 390, 320):
         page.set_viewport_size({'width': width, 'height': 900})
-        for path in ['', 'shows/wandavision/']:
+        for path in ['', 'catalog/show/wandavision']:
             assert page.goto(site + path).ok
             if width < 760:
                 page.locator('.menu-toggle' if path else '.msc-menu-open').click()
@@ -142,7 +143,7 @@ with sync_playwright() as pw:
     page.set_viewport_size({'width': 1440, 'height': 900})
     page.goto(site)
     assert links('.csd-masthead nav') == homepage
-    page.goto(site + 'shows/')
+    page.goto(site + 'catalog/show')
     assert links('.primary-nav') == original
     assert not errors, errors
     print('PASS shared menu, mobile navigation, site isolation, preserving separate settings and restoring defaults')

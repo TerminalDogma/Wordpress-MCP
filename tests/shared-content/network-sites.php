@@ -20,6 +20,18 @@ foreach ( get_sites( array( 'network_id' => get_current_network_id(), 'number' =
         WP_CLI::error( "Wrong network identity at $path." );
     }
     $found[ $path ] = true;
+    if ( $key && is_main_site() ) {
+        switch_to_blog( $id );
+        try {
+            $author = get_userdata( 1 );
+            $url = home_url( '/author/' . $author->user_nicename . ( 'f' === $key ? '/' : '' ) );
+            if ( $url !== get_author_posts_url( 1 ) ) {
+                WP_CLI::error( "Wrong author URL after switching to $path." );
+            }
+        } finally {
+            restore_current_blog();
+        }
+    }
     WP_CLI::log( "PASS site $id $path " . get_blog_option( $id, 'blogname' ) );
 }
 $missing = array_diff_key( $expected, $found );

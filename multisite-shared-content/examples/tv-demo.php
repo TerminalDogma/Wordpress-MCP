@@ -170,6 +170,9 @@ try {
 // The CLI booted on the network root, whose rewrite prefix can differ from the subsites.
 foreach ( $sites as $site ) {
     $path = get_blog_option( $site, 'permalink_structure' ) ? '/' . Schema::get( 'msc_show' )['slug'] . '/' : '/?post_type=msc_show';
-    WP_CLI::log( get_blog_option( $site, 'blogname' ) . ' — ' . get_home_url( $site, $path ) );
+    switch_to_blog( $site );
+    try {
+        WP_CLI::log( get_option( 'blogname' ) . ' — ' . \MSC\TestSitePermalinks::archive_link( home_url( $path ), 'msc_show' ) );
+    } finally { restore_current_blog(); }
 }
 WP_CLI::success( 'Published WandaVision, Daredevil: Born Again and 26 episodes on both sites.' );

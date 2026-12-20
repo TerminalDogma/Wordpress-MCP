@@ -55,10 +55,10 @@ with sync_playwright() as pw:
     placeholders(article[len(site):], 1440, dict(top=banner, rail_a=box, rail_b=tower))
     expect(page.locator('.news-article h1')).to_be_visible()
     placeholders('', 390, dict(top=small, rail_a=box))
-    placeholders('shows/', 1440, dict(top=banner, rail_a=box))
-    placeholders('movies/', 320, dict(top=small))
-    placeholders('shows/wandavision/', 1440, dict(top=banner, rail_a=box, rail_b=tower))
-    placeholders('shows/wandavision/', 390, dict(top=small))
+    placeholders('catalog/show', 1440, dict(top=banner, rail_a=box))
+    placeholders('catalog/movie', 320, dict(top=small))
+    placeholders('catalog/show/wandavision', 1440, dict(top=banner, rail_a=box, rail_b=tower))
+    placeholders('catalog/show/wandavision', 390, dict(top=small))
     placeholders('?s=movie', 1440, dict(top=banner, rail_a=box, rail_b=tower))
     print('PASS homepage, search, catalogs and series placements at desktop and phone sizes')
 
@@ -104,7 +104,7 @@ with sync_playwright() as pw:
     expect(page.locator('[data-placement=top]')).to_have_count(0)
     page.set_viewport_size({'width': 1440, 'height': 900})
     page.wait_for_function('window.bannerStarts === 1')
-    page.goto(site + 'shows/')
+    page.goto(site + 'catalog/show')
     page.wait_for_function('window.railStarts === 1')
     page.evaluate('document.querySelector("[data-placement=rail_a]").dataset.initial = "yes"')
     page.locator('#catalog-query').fill('WandaVision')
@@ -112,7 +112,7 @@ with sync_playwright() as pw:
     expect(page.locator('.archive-card')).to_have_count(1)
     expect(page.locator('[data-placement=rail_a]')).to_have_attribute('data-initial', 'yes')
     assert page.evaluate('window.railStarts === 1')
-    page.goto(site + 'shows/wandavision/')
+    page.goto(site + 'catalog/show/wandavision')
     expect(page.locator('[data-placement=rail_b] img')).to_have_attribute('height', '250')
     for path in ['/'] + [f'/site-{letter}/' for letter in 'bcdef']:
         assert page.goto(base + path).ok

@@ -14,8 +14,8 @@ with sync_playwright() as pw:
     page = browser.new_page(reduced_motion="reduce")
     page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base + "/") else r.abort())
     for site in "abf":
-        catalog = f"{base}/site-{site}/shows/"
-        assert page.goto(catalog).ok
+        catalog = f"{base}/site-{site}/" + ("shows/" if site == "f" else "catalog/show")
+        assert page.goto(catalog).ok and page.url == catalog
         cards = page.locator("#catalog-archive .type-msc_show")
         expect(page.locator("#catalog-archive")).to_be_visible()
         for name in shows:
@@ -26,6 +26,7 @@ with sync_playwright() as pw:
             if site == "f":
                 continue
             cards.filter(has_text=name).locator("a").first.click()
+            assert page.url.startswith(catalog + "/") and not page.url.endswith("/"), page.url
             expect(page.locator("h1")).to_have_text(name)
             urls = set()
             for number, total in enumerate(seasons, 1):

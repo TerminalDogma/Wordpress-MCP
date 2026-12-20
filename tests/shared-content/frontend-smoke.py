@@ -6,6 +6,29 @@ from urllib.parse import urlsplit
 from playwright.async_api import async_playwright
 
 
+async def verify_public_routes(request, base):
+    for path, marker in {
+        'a/movies': 'category-movies', 'a/tv': 'category-tv', 'a/catalog/movie': 'post-type-archive-msc_movie',
+        'b/comics': 'category-comics', 'b/catalog/comic': 'post-type-archive-msc_comic',
+        'c/games': 'post-type-archive-msc_game', 'c/category/games': 'category-games',
+        'd/ps5-playstation-5': 'category-ps5', 'd/catalog/game': 'post-type-archive-msc_game',
+        'e/dog-breeds': 'post-type-archive-msc_dog_breed', 'e/reference/dog-training': 'category-dog-training',
+        'f/category/reality-news/': 'category-news', 'f/shows/': 'post-type-archive-msc_show',
+        'f/show/weekend-bakeoff/': 'single-msc_show', 'f/person/alex-cho/': 'single-msc_person',
+    }.items():
+        url = base + '/site-' + path
+        response = await request.get(url, max_redirects=0)
+        assert response.status == 200 and marker in await response.text(), (url, response.status, marker)
+    for old, target in (
+        ('a/franchises/marvel-cinematic-universe/', 'a/catalog/franchise/marvel-cinematic-universe'),
+        ('b/shows/', 'b/catalog/show'), ('f/shows/weekend-bakeoff/', 'f/show/weekend-bakeoff/'),
+        ('f/people/alex-cho/', 'f/person/alex-cho/'),
+    ):
+        response = await request.get(base + '/site-' + old + '?utm_source=test', max_redirects=0)
+        assert response.status == 301 and response.headers['location'] == base + '/site-' + target + '?utm_source=test', old
+    print('PASS live sections, separate catalogs, detail pages and bookmark redirects')
+
+
 async def main():
     engine = os.environ["MSC_BROWSER_ENGINE"]
     config = Path(__file__).resolve().parents[2] / ".env"
@@ -22,6 +45,8 @@ async def main():
             for width in (390, 1440):
                 page = await browser.new_page(viewport={"width": width, "height": 960})
                 errors = []
+                if engine == 'chromium' and width == 390:
+                    await verify_public_routes(page.request, base)
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 await page.route("**/*", lambda route: route.continue_()
                                  if route.request.url.startswith(base + "/")
@@ -44,9 +69,9 @@ async def main():
                     assert not errors, (engine, width, url, errors)
                     print(f"PASS {engine} {width}px {url}")
                 for key in ("a", "b"):
-                    url = f"{base}/site-{key}/franchises/marvel-cinematic-universe/"
+                    url = f"{base}/site-{key}/catalog/franchise/marvel-cinematic-universe"
                     response = await page.goto(url, wait_until="load")
-                    assert response and response.ok, url
+                    assert response and response.ok and page.url == url, url
                     cards = page.locator(".franchise-title")
                     assert await cards.count(), url
                     for card in await cards.all():

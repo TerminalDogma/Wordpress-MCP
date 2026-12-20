@@ -4,6 +4,10 @@ A Docker Compose installation of **WordPress 7.2**, MariaDB, and **Advanced Cust
 
 Start with the [maintainer guide](docs/maintainer-guide.md) for the code map, data flow, homepage layout, and verification commands.
 
+## Demo permalinks
+
+The [site URL guide](docs/site-permalinks.md) lists each brand’s editorial paths, catalog paths and redirects. On ComingSoon, use [Movies](http://localhost:8080/site-a/movies) for articles and the [Movie catalog](http://localhost:8080/site-a/catalog/movie) for titles. Each subsite refreshes its routes on the first request after an update.
+
 ## TV Show editing
 
 ComingSoon, SuperHeroHype and Reality Tea share the TV Show editor. Use the same controls as Movies for the synopsis, questions and answers, linked cast and characters, crew, review scores, trailers, watch options, production budget and regional release history. Editors can override shared values on individual sites. The upgrade keeps the existing site assignments, custom field definitions and episode links.
@@ -22,7 +26,7 @@ From an existing local seven-site checkout, run the following command. Pulling c
 sh bin/shared-content.sh tv-demo
 ```
 
-Open [ComingSoon TV Shows](http://localhost:8080/site-a/shows/) or [SuperHeroHype TV Shows](http://localhost:8080/site-b/shows/). The command prints both catalog URLs if your port differs. It publishes **WandaVision** (9 episodes) and **Daredevil: Born Again** (17 released episodes) on those two sites. Reality Tea keeps its Reality TV filter.
+Open [ComingSoon TV Shows](http://localhost:8080/site-a/catalog/show) or [SuperHeroHype TV Shows](http://localhost:8080/site-b/catalog/show). The command prints both catalog URLs if your port differs. It publishes **WandaVision** (9 episodes) and **Daredevil: Born Again** (17 released episodes) on those two sites. Reality Tea keeps its Reality TV filter.
 
 The importer fills missing fields, links credits, and reuses existing series and episodes. Matching drafts are published. Conflicting identities, protected posts or explicit removals stop the import for review. Rerunning the command preserves populated fields and local overrides. The bundled examples include source links and TVmaze attribution under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). No artwork is downloaded.
 
