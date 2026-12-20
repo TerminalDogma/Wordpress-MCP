@@ -87,6 +87,13 @@ with sync_playwright() as playwright:
     cards = visitor.locator('.msc-shopping-list .msc-shopping-card')
     expect(cards).to_have_count(2)
     expect(cards.first.get_by_text('Best for travel')).to_be_visible()
+    expect(cards.first).not_to_contain_text('Test Manufacturer')
+    # The fixture blocks third-party photos. The fallback keeps the product link usable.
+    failed_photo = cards.first.locator('.msc-shopping-image img')
+    failed_photo.scroll_into_view_if_needed()
+    expect(failed_photo).to_have_attribute('data-unavailable', '')
+    expect(failed_photo).to_have_css('opacity', '0')
+    expect(cards.first.get_by_role('link', name='View Our test headphones on Amazon')).to_be_visible()
     expect(cards.first.locator('.msc-shopping-tradeoffs')).to_have_count(0)
     expect(cards.first).to_have_attribute('data-profile', 'headphones')
     check_card_layout(cards.first)
@@ -120,6 +127,7 @@ with sync_playwright() as playwright:
     visitor.goto(f"{base}/site-a/?p={fixture['matrix']}")
     rows = visitor.locator('.msc-shopping-guide--inline')
     expect(rows).to_have_count(9)
+    expect(visitor.locator('.msc-shopping-brand')).to_have_count(0)
     expect(rows.first.locator('.msc-shopping-review')).to_have_accessible_name(f'8.5/10 Bronze Read our review · {review_title}')
     graphs = [json.loads(script) for script in visitor.locator('script[type="application/ld+json"]').all_text_contents()]
     assert len([node for graph in graphs for node in graph.get('@graph', []) if node.get('@type') == 'Product']) == 3
@@ -129,9 +137,15 @@ with sync_playwright() as playwright:
         sizes = rows.evaluate_all("""rows => rows.map(row => {
             const list = row.querySelector('.msc-shopping-list');
             const cards = [...list.children].map(li => li.getBoundingClientRect());
+            const aligned = selector => {
+                const positions = [...list.querySelectorAll(selector)].map(el => el.getBoundingClientRect().top);
+                return positions.every(y => Math.abs(y - positions[0]) < 1);
+            };
             const hint = row.querySelector('.msc-shopping-scroll');
             return {
                 count: cards.length,
+                titles: aligned('.msc-shopping-title'),
+                actions: aligned('.msc-shopping-link'),
                 aligned: cards.every((card, i) => !i || (card.left >= cards[i-1].right - 1 && card.top === cards[0].top)),
                 overflow: list.scrollWidth > list.clientWidth,
                 hint: !!hint?.offsetHeight,
@@ -140,6 +154,7 @@ with sync_playwright() as playwright:
         })""")
         for index, size in enumerate(sizes):
             assert size['count'] == index % 3 + 1 and size['aligned'] and size['fits'], (width, index, size)
+            assert size['titles'] and size['actions'], (width, index, size)
             assert size['overflow'] == size['hint'], (width, index, size)
             if width == 1440 or size['count'] == 1:
                 assert not size['overflow'], (width, index, size)
@@ -152,6 +167,8 @@ with sync_playwright() as playwright:
     page.locator('#user_pass').fill(config['WORDPRESS_ADMIN_PASSWORD'])
     page.locator('#wp-submit').click()
     page.wait_for_url('**/wp-admin/**')
+    page.goto(f"{base}/site-a/wp-admin/edit.php?post_type=msc_affiliate_item&s=Test+Manufacturer")
+    expect(page.locator(f"#post-{fixture['item']} .row-title")).to_have_text('Our test headphones')
     page.goto(f"{base}/site-a/wp-admin/post.php?post={fixture['item']}&action=edit")
     expect(page.get_by_label('Article shortcode')).to_have_value(f'[affiliate_item id="{fixture["item"]}"]')
     expect(page.locator('.msc-amazon-lookup input[type=search]')).to_have_count(1)
@@ -205,6 +222,7 @@ with sync_playwright() as playwright:
     article = page.frame_locator('iframe[name="editor-canvas"]') if canvas.count() else page
     items = article.get_by_role('list', name='Selected list items')
     expect(items.get_by_role('heading', name='Our test headphones')).to_be_visible()
+    expect(items.locator('.msc-shopping-card').first).not_to_contain_text('Test Manufacturer')
     check_editorial(items.locator('.msc-shopping-card').first)
     check_card_layout(items.locator('.msc-shopping-card').first)
     expect(items.locator('.msc-shopping-review').first).to_contain_text('8.5/10')
@@ -259,7 +277,7 @@ with sync_playwright() as playwright:
     expect(first.locator('.msc-shopping-summary')).to_contain_text('A light case')
     first.get_by_role('button', name='Next items').click()
     choices.get_by_role('button', name=speaker_title, exact=True).click()
-    first.get_by_role('searchbox').fill('Our test headphones')
+    first.get_by_role('searchbox').fill('Test Manufacturer')
     choices.get_by_role('button', name='Our test headphones', exact=True).first.click()
     expect(first.locator('.msc-shopping-card')).to_have_count(3)
     first.get_by_role('searchbox').fill('Stand')
@@ -292,6 +310,7 @@ with sync_playwright() as playwright:
         expect(groups).to_have_count(2)
         expect(groups.first).to_have_attribute('data-layout', 'expanded')
         expect(groups.first.locator('.msc-shopping-title')).to_have_text([travel_case, 'Our test headphones', speaker_title])
+        expect(groups.first).not_to_contain_text('Test Manufacturer')
         expect(groups.first.locator('.msc-shopping-pick')).to_have_text('For flights')
         check_editorial(groups.first.locator('.msc-shopping-card').nth(1))
         expect(groups.last).to_have_attribute('data-layout', 'compact')

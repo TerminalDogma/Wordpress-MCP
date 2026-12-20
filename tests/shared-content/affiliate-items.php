@@ -200,7 +200,8 @@ affiliate_check( 400 === $invalid->get_status() && $selection === AffiliateLists
 
 $shortcode = '[affiliate_item id="' . $item . '"]';
 $html = do_shortcode( $shortcode );
-affiliate_check( str_contains( $html, 'Test Manufacturer' ) && str_contains( $html, 'linkCode=ogi' ), 'The shortcode displays approved Amazon data with the provider affiliate URL.' );
+affiliate_check( ! str_contains( $html, 'Test Manufacturer' ) && str_contains( $html, 'linkCode=ogi' ), 'The shortcode keeps the provider affiliate URL without a redundant brand line.' );
+affiliate_check( 'Test Manufacturer' === AffiliateLists::editor_card( get_post( $item ) )['brand'], 'The editor retains the imported brand.' );
 affiliate_check( str_contains( $html, 'data-profile="headphones"' ) && str_contains( $html, 'Battery life' ) && str_contains( $html, 'Up to 30 hours' ), 'The shortcode uses the same enriched headphone card.' );
 affiliate_check( str_contains( $html, 'Amazon Associate' ) && str_contains( $html, 'rel="sponsored nofollow"' ), 'The product card includes an affiliate disclosure and a sponsored link.' );
 affiliate_check( '' === do_shortcode( '[affiliate_item id="' . $draft . '"]' ), 'The shortcode hides a draft item.' );
@@ -286,6 +287,9 @@ $third = wp_insert_post( array(
 	'post_type' => AffiliateLists::ITEM, 'post_title' => 'Travel case ' . $tag,
 	'post_content' => 'A light case for the commute.', 'post_status' => 'publish',
 ) );
+$case_ref = AmazonCatalog::reference( 'B00CASE123' );
+$case_ref['details']['brand'] = 'Journey ' . $tag;
+AffiliateLists::save_product( get_post( $third ), $case_ref );
 AffiliateLists::save_editorial( $third, array( 'pros' => 'Easy to pack', 'cons' => 'One size only' ) );
 foreach ( array( 'Stand', 'Cable', 'Charger' ) as $name ) {
 	wp_insert_post( array( 'post_type' => AffiliateLists::ITEM, 'post_title' => $name . ' ' . $tag, 'post_status' => 'publish' ) );
@@ -301,6 +305,15 @@ $library = static fn( array $params = array() ) => affiliate_rest( 'GET', '/msc/
 wp_set_current_user( $author );
 affiliate_check( 403 === $library()->get_status(), 'Authors cannot browse the library even in their own article.' );
 wp_set_current_user( $editor );
+$manual_search = $library( array( 'q' => 'journey ' . $tag ) )->get_data();
+affiliate_check( array( $third ) === array_column( $manual_search['items'], 'id' ), 'The article picker matches a saved brand even when the title omits it.' );
+affiliate_check( in_array( $item, array_column( $library( array( 'q' => 'manufacturer' ) )->get_data()['items'], 'id' ), true )
+	&& in_array( $item, array_column( affiliate_rest( 'GET', '/msc/v1/affiliate-items/search', array( 'post' => $list, 'q' => 'manufacturer' ) )->get_data(), 'id' ), true ),
+	'Both pickers find the current catalog brand without a new lookup.' );
+$case_ref['details']['brand'] = 'Packlight ' . $tag;
+AffiliateLists::save_product( get_post( $third ), $case_ref );
+affiliate_check( ! $library( array( 'q' => 'journey ' . $tag ) )->get_data()['items'], 'Brand edits replace old search matches immediately.' );
+AffiliateLists::save_product( get_post( $third ), array() );
 $page_one = $library()->get_data();
 $page_two = $library( array( 'page' => 2 ) )->get_data();
 affiliate_check( $page_one['more'] && ! array_intersect( array_column( $page_one['items'], 'id' ), array_column( $page_two['items'], 'id' ) )
@@ -328,6 +341,7 @@ foreach ( array( 'compact', 'normal', 'expanded' ) as $layout ) {
 		$block = $group( array_slice( $entries, 0, $count ), $layout );
 		$markup = do_blocks( $block );
 		affiliate_check( str_contains( $markup, 'data-layout="' . $layout . '" data-count="' . $count . '"' )
+			&& ! str_contains( $markup, 'Test Manufacturer' )
 			&& $count === substr_count( $markup, 'class="msc-shopping-title"' )
 			&& 1 === substr_count( $markup, 'Amazon Associate' ) && str_contains( $markup, 'rel="sponsored nofollow"' )
 			&& ( 'compact' !== $layout ) === str_contains( $markup, 'msc-shopping-summary' )
@@ -348,6 +362,7 @@ $matrix_id = wp_insert_post( wp_slash( array( 'post_title' => 'Affiliate layouts
 $nodes = AffiliateSchema::nodes( get_post( $matrix_id ) );
 affiliate_check( 3 === count( $of_type( $nodes, 'Product' ) ) && 1 === count( $of_type( $nodes, 'Review' ) ) && ! $of_type( $nodes, 'ItemList' ),
 	'Repeated and nested article blocks supply unique products and reviews without adding a ranked list.' );
+affiliate_check( 'Test Manufacturer' === $of_type( $nodes, 'Product' )[0]['brand']['name'], 'Product schema retains the catalog brand.' );
 
 WP_CLI::log( 'AFFILIATE_FIXTURE=' . wp_json_encode( array(
 	'article' => $article, 'matrix' => $matrix_id, 'third_title' => get_the_title( $third ),

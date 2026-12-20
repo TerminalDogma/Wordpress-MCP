@@ -18,7 +18,11 @@
             (item.image || item.review) && el('div', { className: 'msc-shopping-media' },
                 item.image && el('div', { className: 'msc-shopping-image' },
                     position && el('span', { className: 'msc-shopping-position', 'aria-hidden': true }, position),
-                    el('img', { src: item.image, alt: '', loading: 'lazy' }),
+                    el('img', {
+                        key: item.image, src: item.image, alt: '', loading: 'lazy',
+                        onError: event => event.currentTarget.setAttribute('data-unavailable', ''),
+                        onLoad: event => event.currentTarget.removeAttribute('data-unavailable'),
+                    }),
                 ),
                 item.review && el('div', { className: 'msc-shopping-review', 'data-award': item.review.award || '' },
                     item.review.score && el('span', { className: 'msc-shopping-review-rating' },
@@ -30,11 +34,10 @@
             ),
             el('div', { className: 'msc-shopping-copy' },
                 el('h3', { className: 'msc-shopping-title' }, item.title),
-                item.brand && el('p', { className: 'msc-shopping-brand' }, item.brand),
+                layout !== 'compact' && item.description && el('p', { className: 'msc-shopping-summary' }, item.description),
                 expanded && item.specs?.length ? el('dl', { className: 'msc-shopping-specs' }, ...item.specs.map(spec =>
                     el('div', { key: spec.label }, el('dt', {}, spec.label), el('dd', {}, spec.value))
                 )) : null,
-                layout !== 'compact' && item.description && el('p', { className: 'msc-shopping-summary' }, item.description),
                 expanded && item.features?.length ? el('ul', { className: 'msc-shopping-features' },
                     ...item.features.map((feature, index) => el('li', { key: index }, feature))
                 ) : null,
@@ -47,7 +50,7 @@
             ),
         ),
         item.affiliate && el('div', { className: 'msc-shopping-actions' },
-            el('span', { className: 'msc-shopping-link' }, config.inline ? 'Check on Amazon' : 'Check on Amazon ↗'),
+            el('span', { className: 'msc-shopping-link' }, 'Check on Amazon'),
         ));
     }
 
@@ -90,7 +93,12 @@
             el(ComboboxControl, {
                 label: 'Find published affiliate items',
                 help: el('a', { href: config.itemsUrl, target: '_blank', rel: 'noopener' }, 'Open the affiliate item library'),
-                options: options.map(item => ({ value: String(item.id), label: item.title })),
+                placeholder: 'Search by name or brand',
+                options: options.map(item => ({
+                    value: String(item.id),
+                    label: item.brand && !item.title.toLowerCase().includes(query.trim().toLowerCase())
+                        ? item.title + ' · ' + item.brand : item.title,
+                })),
                 value: null,
                 disabled: selected.length >= config.max,
                 onFilterValueChange: setQuery,
@@ -181,7 +189,7 @@
         const { items = [], more, loading, error } = useProducts({ q: query.trim(), page }, query ? 250 : 0);
         return el('div', { className: 'msc-affiliate-library' },
             el(TextControl, {
-                type: 'search', label: 'Search affiliate items', value: query, maxLength: 120,
+                type: 'search', label: 'Search affiliate items', placeholder: 'Search by name or brand', value: query, maxLength: 120,
                 onChange: value => { setQuery(value); setPage(1); },
             }),
             el('div', { role: 'status' }, error || (loading ? 'Loading items…' : !items.length ? 'No published items found.' : '')),
@@ -217,6 +225,7 @@
             return { title: 'Unavailable item', ...product, id: entry.id, label: entry.label || '', available: !!product };
         });
         const cards = selected.filter(item => item.available);
+        const variant = cards.length > 1 ? ' msc-shopping-guide--compare' : cardLayout !== 'expanded' ? ' msc-shopping-guide--strip' : '';
         function update(entries) {
             setAttributes({ items: entries.map(({ id, label }) => ({ id, label: label || '' })) });
         }
@@ -241,7 +250,7 @@
             preview.error && el('div', { role: 'alert' }, preview.error),
             preview.items && cards.length < items.length && el('div', { role: 'status' }, 'Unavailable items will be hidden. Choose another item or remove them.'),
             !!cards.length && el('div', {
-                className: 'msc-shopping-guide msc-shopping-guide--inline', 'data-layout': cardLayout, 'data-count': cards.length,
+                className: 'msc-shopping-guide msc-shopping-guide--inline' + variant, 'data-layout': cardLayout, 'data-count': cards.length,
             },
             cards.some(item => item.affiliate) && el('p', { className: 'msc-shopping-disclosure' }, 'As an Amazon Associate, we earn from qualifying purchases.'),
             cards.length > 1 && el('p', { className: 'msc-shopping-scroll' }, 'Scroll to compare all ' + cards.length + ' items →'),

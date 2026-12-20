@@ -5,6 +5,7 @@ final class AffiliateEditor {
 	private const NONCE = 'msc_affiliate_editor';
 
 	public static function boot(): void {
+		add_filter( 'posts_search', array( self::class, 'search_brands' ), 10, 2 );
 		add_action( 'rest_api_init', array( self::class, 'routes' ) );
 		add_action( 'add_meta_boxes', array( self::class, 'boxes' ), 10, 2 );
 		add_action( 'enqueue_block_assets', array( self::class, 'block_styles' ) );
@@ -63,6 +64,7 @@ final class AffiliateEditor {
 					'post_type' => AffiliateLists::ITEM, 'post_status' => 'publish', 'has_password' => false,
 					's' => sanitize_text_field( $request['q'] ), 'search_columns' => array( 'post_title' ),
 					'numberposts' => 20, 'orderby' => 'title', 'order' => 'ASC',
+					'msc_affiliate_picker' => true, 'suppress_filters' => false,
 				) );
 				return array_map( array( AffiliateLists::class, 'editor_card' ), $items );
 			},
@@ -119,6 +121,19 @@ final class AffiliateEditor {
 		) );
 	}
 
+	/** Match a brand alongside WordPress's normal search, before limits and pagination. */
+	public static function search_brands( string $search, \WP_Query $query ): string {
+		global $wpdb;
+		if ( ! $search || AffiliateLists::ITEM !== $query->get( 'post_type' )
+			|| ! ( $query->get( 'msc_affiliate_picker' ) || ( is_admin() && $query->is_main_query() ) )
+			|| ! current_user_can( Permissions::EDITOR ) ) { return $search; }
+		$term = trim( (string) $query->get( 's' ) );
+		if ( '' === $term ) { return $search; }
+		$matches = AffiliateLists::brand_matches( $term );
+		if ( ! $matches ) { return $search; }
+		return " AND ( ( 1=1 $search ) OR {$wpdb->posts}.ID IN (" . implode( ',', array_map( 'intval', $matches ) ) . ') ) ';
+	}
+
 	public static function library( \WP_REST_Request $request ): array {
 		$args = array( 'post_type' => AffiliateLists::ITEM, 'post_status' => 'publish', 'has_password' => false );
 		// Load the full live preview only for the selected cards.
@@ -130,6 +145,7 @@ final class AffiliateEditor {
 		$items = get_posts( $args + array(
 			's' => sanitize_text_field( $request['q'] ), 'search_columns' => array( 'post_title' ),
 			'numberposts' => $size + 1, 'offset' => ( $request['page'] - 1 ) * $size,
+			'msc_affiliate_picker' => true, 'suppress_filters' => false,
 			'orderby' => array( 'date' => 'DESC', 'ID' => 'DESC' ),
 		) );
 		return array(

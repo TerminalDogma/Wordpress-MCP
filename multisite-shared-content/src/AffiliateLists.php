@@ -130,6 +130,32 @@ final class AffiliateLists {
 		return is_array( $value ) ? $value : array();
 	}
 
+	/** Search existing references without copying temporary catalog data into permanent metadata. */
+	public static function brand_matches( string $term ): array {
+		global $wpdb;
+		$ids = array();
+		$after = 0;
+		do {
+			$rows = $wpdb->get_results( $wpdb->prepare(
+				"SELECT post_id, meta_value FROM {$wpdb->postmeta}
+				WHERE meta_key = %s AND post_id > %d ORDER BY post_id LIMIT 200",
+				self::PRODUCT, $after
+			) );
+			$refs = array();
+			foreach ( $rows as $row ) {
+				$after = (int) $row->post_id;
+				$ref = maybe_unserialize( $row->meta_value );
+				if ( is_array( $ref ) && isset( $ref['asin'], $ref['market'] ) ) { $refs[ $after ] = $ref; }
+			}
+			AmazonCatalog::prime_cached_products( $refs );
+			foreach ( $refs as $id => $ref ) {
+				$brand = $ref['details']['brand'] ?? AmazonCatalog::cached( $ref )['brand'] ?? '';
+				if ( is_string( $brand ) && false !== mb_stripos( $brand, $term ) ) { $ids[] = $id; }
+			}
+		} while ( 200 === count( $rows ) );
+		return $ids;
+	}
+
 	public static function available_item( ?\WP_Post $item ): bool {
 		return $item && self::ITEM === $item->post_type && 'publish' === $item->post_status && '' === $item->post_password;
 	}
@@ -250,13 +276,15 @@ final class AffiliateLists {
 		$post = get_queried_object();
 		if ( is_singular( self::TYPE ) || ( $post instanceof \WP_Post
 			&& ( has_block( self::BLOCK, $post ) || has_shortcode( $post->post_content, self::SHORTCODE ) ) ) ) {
-			self::style();
+			self::assets_for_cards();
 		}
 	}
 
-	private static function style(): void {
+	private static function assets_for_cards(): void {
 		$asset = 'assets/item-lists.css';
 		wp_enqueue_style( 'msc-item-lists', plugins_url( $asset, MSC_FILE ), array(), (string) filemtime( dirname( MSC_FILE ) . '/' . $asset ) );
+		$script = 'assets/affiliate-images.js';
+		wp_enqueue_script( 'msc-affiliate-images', plugins_url( $script, MSC_FILE ), array(), (string) filemtime( dirname( MSC_FILE ) . '/' . $script ), true );
 	}
 
 	private static function disclosure(): string {
@@ -268,7 +296,7 @@ final class AffiliateLists {
 		$id = absint( $attributes['id'] );
 		$item = $id ? get_post( $id ) : null;
 		if ( ! self::available_item( $item ) ) { return ''; }
-		self::style();
+		self::assets_for_cards();
 		$card = self::card( $item );
 		return '<div class="msc-shopping-guide msc-shopping-guide--embed">' . ( $card['link'] ? self::disclosure() : '' ) . $card['html'] . '</div>';
 	}
@@ -320,8 +348,9 @@ final class AffiliateLists {
 		if ( ! $cards ) { return ''; }
 		$disclosure = $disclose ? self::disclosure() : '';
 		if ( $layout ) {
-			self::style();
-			return '<section class="msc-shopping-guide msc-shopping-guide--inline" aria-label="Recommended items" data-layout="' . esc_attr( $layout )
+			self::assets_for_cards();
+			$variant = $rank > 1 ? ' msc-shopping-guide--compare' : ( 'expanded' !== $layout ? ' msc-shopping-guide--strip' : '' );
+			return '<section class="msc-shopping-guide msc-shopping-guide--inline' . $variant . '" aria-label="Recommended items" data-layout="' . esc_attr( $layout )
 				. '" data-count="' . $rank . '">' . $disclosure
 				. ( $rank > 1 ? '<p class="msc-shopping-scroll">Scroll to compare all ' . $rank . ' items →</p>' : '' )
 				. '<ul class="msc-shopping-list"'
@@ -430,7 +459,6 @@ final class AffiliateLists {
 
 		$title = self::title( $item, $cached );
 		$profile = AffiliateCardProfiles::view( $cached + array( 'title' => $title ), $ref );
-		$brand = $cached['brand'] ?? '';
 		$notes = self::editorial( $item->ID );
 		$summary = 'compact' === $layout ? '' : self::summary( $item, $cached, $notes );
 		$review = self::review_card( $item->ID );
@@ -479,16 +507,15 @@ final class AffiliateLists {
 				<?php endif; ?>
 				<div class="msc-shopping-copy">
 					<h2 class="msc-shopping-title"><?php echo esc_html( $title ); ?></h2>
-					<?php if ( $brand ) : ?><p class="msc-shopping-brand"><?php echo esc_html( $brand ); ?></p><?php endif; ?>
+					<?php if ( $summary ) : ?>
+						<p class="msc-shopping-summary"><?php echo esc_html( $summary ); ?></p>
+					<?php endif; ?>
 					<?php if ( $expanded && $profile['specs'] ) : ?>
 						<dl class="msc-shopping-specs">
 							<?php foreach ( $profile['specs'] as $spec ) : ?>
 								<div><dt><?php echo esc_html( $spec['label'] ); ?></dt><dd><?php echo esc_html( $spec['value'] ); ?></dd></div>
 							<?php endforeach; ?>
 						</dl>
-					<?php endif; ?>
-					<?php if ( $summary ) : ?>
-						<p class="msc-shopping-summary"><?php echo esc_html( $summary ); ?></p>
 					<?php endif; ?>
 					<?php if ( $expanded && ! empty( $cached['features'] ) ) : ?>
 						<ul class="msc-shopping-features">
@@ -515,7 +542,7 @@ final class AffiliateLists {
 			</div>
 			<?php if ( $link ) : ?>
 				<div class="msc-shopping-actions">
-					<a class="msc-shopping-link"<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'Check on Amazon · ' . $title ); ?>">Check on Amazon <span aria-hidden="true">↗</span></a>
+					<a class="msc-shopping-link"<?php echo $attrs; ?> aria-label="<?php echo esc_attr( 'Check on Amazon · ' . $title ); ?>">Check on Amazon</a>
 				</div>
 			<?php endif; ?>
 		</article>

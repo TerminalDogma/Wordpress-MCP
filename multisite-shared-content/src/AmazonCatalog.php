@@ -237,6 +237,28 @@ final class AmazonCatalog {
 		return esc_url_raw( $url, array( 'https' ) );
 	}
 
+	/** Avoid a query per transient when searching a batch of product brands. */
+	public static function prime_cached_products( array $refs ): void {
+		if ( ! self::enabled() ) { return; }
+		$config = self::config();
+		$keys = array();
+		foreach ( $refs as $ref ) {
+			if ( isset( $ref['details']['brand'] ) || ! self::can_use_catalog( $ref, $config ) ) { continue; }
+			$keys[] = self::product_key( $config, $ref['asin'] );
+		}
+		if ( ! $keys ) { return; }
+		if ( wp_using_ext_object_cache() ) {
+			wp_cache_get_multiple( $keys, 'transient' );
+		} else {
+			$options = array();
+			foreach ( $keys as $key ) {
+				$options[] = '_transient_' . $key;
+				$options[] = '_transient_timeout_' . $key;
+			}
+			wp_prime_option_caches( $options );
+		}
+	}
+
 	public static function cached( array $ref ): array {
 		$c = self::config();
 		if ( ( $ref['market'] ?? '' ) !== $c['market'] || ! self::enabled()
