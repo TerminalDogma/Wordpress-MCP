@@ -3,7 +3,7 @@ namespace MSC;
 
 /** Per-brand public routes for the local presentation network. */
 final class TestSitePermalinks {
-	private const ROUTES_VERSION = 2;
+	private const ROUTES_VERSION = 3;
 	private const CATALOGS = array(
 		'msc_movie' => 'movie', 'msc_show' => 'show', 'msc_episode' => 'episode', 'msc_person' => 'person',
 		'msc_franchise' => 'franchise', 'msc_timeline' => 'timeline', 'msc_studio' => 'production-company',
@@ -116,9 +116,15 @@ final class TestSitePermalinks {
 	}
 
 	public static function flush(): void {
-		if ( ! self::site() || self::ROUTES_VERSION === (int) get_option( 'msc_test_site_url_version' ) ) { return; }
+		// Read the version from the same snapshot as WordPress's autoloaded rewrite rules.
+		// A parallel request may already have upgraded the database after this one booted.
+		if ( ! self::site() || self::ROUTES_VERSION === (int) ( wp_load_alloptions()['msc_test_site_url_version'] ?? 0 ) ) { return; }
 		flush_rewrite_rules( false );
-		update_option( 'msc_test_site_url_version', self::ROUTES_VERSION, false );
+		update_option( 'msc_test_site_url_version', self::ROUTES_VERSION, true );
+		// If another request won the identical write, update_option() did not refresh our cache.
+		if ( get_option( 'rewrite_rules' ) !== $GLOBALS['wp_rewrite']->rules ) {
+			wp_cache_delete( 'alloptions', 'options' );
+		}
 	}
 
 	private static function category_slugs( \WP_Post $post ): array {

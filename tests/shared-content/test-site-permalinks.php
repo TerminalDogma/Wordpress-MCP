@@ -6,6 +6,16 @@ if ( '1' !== getenv( 'MSC_DISPOSABLE_TESTS' ) || ! is_super_admin() ) {
 	throw new RuntimeException( 'Run this fixture only on the disposable test network.' );
 }
 
+// Another request already saved the migration while this one has the old autoload snapshot.
+$cached = wp_load_alloptions();
+unset( $cached['msc_test_site_url_version'] );
+$cached['rewrite_rules'] = maybe_serialize( array( 'old/?$' => 'index.php?old=1' ) );
+wp_cache_set( 'alloptions', $cached, 'options' );
+\MSC\TestSitePermalinks::flush();
+if ( ! isset( get_option( 'rewrite_rules' )['catalog/movie/?$'] ) ) {
+	throw new RuntimeException( 'A concurrent route upgrade left this request with stale catalog rules.' );
+}
+
 $sites = array();
 foreach ( get_sites( array( 'number' => 0 ) ) as $site ) {
 	$sites[ NetworkSites::key( $site->path ) ] = (int) $site->blog_id;
