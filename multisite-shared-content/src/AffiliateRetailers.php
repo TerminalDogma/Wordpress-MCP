@@ -37,12 +37,16 @@ final class AffiliateRetailers {
 		return self::saved( $id ) === $clean;
 	}
 
+	public static function amazon_logo(): string {
+		return plugins_url( 'assets/retailers/available-at-amazon.png', MSC_FILE );
+	}
+
 	public static function links( int $id, string $amazon ): array {
 		$links = array();
 		if ( $amazon ) {
 			$links[] = array(
 				'name' => 'Amazon', 'url' => $amazon, 'amazon' => true,
-				'logo' => plugins_url( 'assets/retailers/available-at-amazon.png', MSC_FILE ),
+				'logo' => self::amazon_logo(),
 			);
 		}
 		foreach ( self::saved( $id ) as $row ) {

@@ -188,6 +188,8 @@ affiliate_check( is_array( $lookup ) && $manual['asin'] === $lookup[0]['asin'], 
 affiliate_check( 3 === count( $calls ), 'The token is reused across catalog requests.' );
 $imported = AmazonCatalog::import_url( 'https://www.amazon.com/dp/B000HZD168?tag=fixture-20' );
 affiliate_check( is_array( $imported ) && 'catalog' === $imported[0]['source'] && 'headphones' === $imported[0]['profile'] && 'Up to 30 hours' === $imported[0]['facts']['battery'], 'A pasted URL previews licensed Amazon product details.' );
+affiliate_check( $imported[0]['link'] === $lookup[0]['link'] && ! str_contains( $imported[0]['reference'], 'linkCode' ),
+	'Imports preview the provider link while keeping temporary tracking parameters out of the product reference.' );
 affiliate_check( AffiliateLists::save_product( get_post( $item ), $manual ), 'The approved product can be saved.' );
 affiliate_check( true === AffiliateLists::save_photo( get_post( $item ) ) && ! get_post_thumbnail_id( $item )
 	&& 1 === $photo_downloads, 'Creators API artwork remains source-hosted.' );
@@ -249,6 +251,8 @@ $GLOBALS['post'] = get_post( $duplicate_list );
 for ( $attempt = 0; $attempt < 2; ++$attempt ) {
 	$body = apply_filters( 'the_content', $duplicate_body );
 	affiliate_check( 1 === substr_count( $body, 'aria-label="Recommended items"' ), 'Each content render shows the product list once, even with a nested duplicate block.' );
+	affiliate_check( 1 === substr_count( $body, 'msc-shopping-disclosure' ) && strpos( $body, 'msc-shopping-disclosure' ) > strpos( $body, 'The closing paragraph' ),
+		'The disclosure follows the closing text of an Affiliate Post.' );
 }
 $GLOBALS['post'] = $previous_post;
 $hardware_review = wp_insert_post( array(
@@ -382,6 +386,15 @@ foreach ( array( array( 'url' => 'javascript:alert(1)' ), array( 'url' => 'https
 }
 affiliate_check( AffiliateRetailers::save( $third, array( $another ) ) && AffiliateRetailers::save( $item, array() ), 'Items can use only custom retailers or remove all extra offers.' );
 $custom = do_shortcode( '[affiliate_item id="' . $third . '"]' );
+$GLOBALS['post'] = get_post( $matrix_id );
+$article_html = apply_filters( 'the_content', $matrix . "\n\n" . $shortcode . "\n\n<p>Final thoughts.</p>" );
+affiliate_check( 9 === substr_count( $article_html, 'msc-shopping-guide--inline' ) && 1 === substr_count( $article_html, 'msc-shopping-guide--embed' )
+	&& 1 === substr_count( $article_html, 'msc-shopping-disclosure' ) && 1 === substr_count( $article_html, 'Amazon Associate' )
+	&& 1 === substr_count( $article_html, 'commission' ) && strpos( $article_html, 'msc-shopping-disclosure' ) > strpos( $article_html, 'Final thoughts.' ),
+	'All nine groups and a shortcode share one disclosure for both retailer types after the article text.' );
+affiliate_check( ! str_contains( apply_filters( 'the_content', $group( array( array( 'id' => $draft ) ), 'compact' ) ), 'msc-shopping-disclosure' ),
+	'An article with only unavailable products inherits no disclosure.' );
+$GLOBALS['post'] = $previous_post;
 affiliate_check( str_contains( $custom, 'commission' ) && str_contains( $custom, $another['url'] ) && ! str_contains( $custom, 'Amazon' )
 	&& AffiliateRetailers::save( $third, array() ), 'A card with only a custom retailer uses a general disclosure.' );
 

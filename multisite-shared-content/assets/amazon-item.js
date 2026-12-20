@@ -20,14 +20,24 @@
     let request;
 
     const retailers = editor.querySelector('[data-msc-retailers]');
+    const amazonRow = retailers.querySelector('[data-msc-amazon-retailer]');
     const addRetailer = editor.querySelector('[data-msc-add-retailer]');
-    let nextIndex = retailers.children.length;
+    let nextIndex = retailers.querySelectorAll('fieldset.msc-retailer').length;
     addRetailer.addEventListener('click', () => {
         const row = editor.querySelector('#msc-new-retailer').content.firstElementChild.cloneNode(true);
         row.querySelectorAll('input').forEach(field => { field.name = field.name.replace('INDEX', nextIndex); });
         nextIndex++;
         retailers.append(row);
         row.querySelector('input').focus();
+    });
+
+    retailers.addEventListener('input', event => {
+        const url = event.target;
+        if (url.type !== 'url') return;
+        const open = url.closest('.msc-retailer').querySelector('[data-msc-open-retailer]');
+        open.hidden = !url.validity.valid || !url.value.startsWith('https://');
+        if (open.hidden) open.removeAttribute('href');
+        else open.href = url.value;
     });
 
     retailers.addEventListener('click', event => {
@@ -107,6 +117,12 @@
         if (item.link) link.href = item.link;
         link.hidden = !item.link;
         link.textContent = item.affiliate ? 'Open affiliate link' : 'Open product listing';
+        const destination = amazonRow.querySelector('[data-msc-amazon-url]');
+        destination.textContent = item.link || '';
+        if (item.link) destination.href = item.link;
+        else destination.removeAttribute('href');
+        amazonRow.querySelector('[data-msc-amazon-tracking]').textContent = item.affiliate ? 'Affiliate link' : 'Untagged listing · No public button';
+        amazonRow.hidden = !item.link;
         const message = [item.notice];
         if (!item.image) message.push('No photo found for this listing.');
         if (item.affiliate === false) message.push('Set an Associates tag or paste a SiteStripe link to enable the affiliate button.');

@@ -474,7 +474,7 @@ final class AmazonCatalog {
 		$record['profile'] = AffiliateCardProfiles::detect( $record );
 		return array( array(
 			'asin' => $asin,
-			'link' => $link ?: $canonical,
+			'link' => 'catalog' === $source && ! empty( $record['link'] ) ? $record['link'] : ( $link ?: $canonical ),
 			'reference' => $reference,
 			'source' => $source,
 			'market' => $market,

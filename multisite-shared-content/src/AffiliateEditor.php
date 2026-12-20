@@ -209,7 +209,6 @@ final class AffiliateEditor {
 		self::script( 'assets/affiliate-list.js', array( 'wp-api-fetch', 'wp-blocks', 'wp-block-editor', 'wp-components', 'wp-data', 'wp-element', 'wp-plugins' ), array(
 			'post' => $post->ID, 'max' => $inline ? AffiliateLists::POST_MAX : AffiliateLists::MAX_ITEMS,
 			'inline' => $inline, 'field' => AffiliateLists::FIELD, 'block' => AffiliateLists::BLOCK,
-			'disclosures' => AffiliateLists::DISCLOSURES,
 			'insertIntoExisting' => ! $inline && '' !== trim( $post->post_content ) && ! has_block( AffiliateLists::BLOCK, $post ),
 			'itemsUrl' => admin_url( 'edit.php?post_type=' . AffiliateLists::ITEM ),
 		) );
@@ -239,10 +238,12 @@ final class AffiliateEditor {
 		$ref = AffiliateLists::product( $post->ID );
 		$catalog = AmazonCatalog::enabled();
 		$google = ImageSearch::configured();
-		$link = AmazonCatalog::link( $ref );
 		$canonical = $ref ? 'https://www.' . $ref['market'] . '/dp/' . $ref['asin'] : '';
-		$value = ! empty( $ref['tag'] ) && $link ? $link : $canonical;
+		$tagged = AmazonCatalog::link( $ref );
+		$value = ! empty( $ref['tag'] ) && $tagged ? $tagged : $canonical;
 		$data = array_replace( AffiliateLists::cached_product_data( $post, $ref ), $ref['details'] ?? array() );
+		$link = $data['link'] ?? $tagged;
+		$destination = $link ?: $canonical;
 		$local_image = get_the_post_thumbnail_url( $post, 'medium' );
 		$image = $local_image ?: ( $data['image'] ?? '' );
 		$profile = $ref['card_type'] ?? '';
@@ -282,7 +283,7 @@ final class AffiliateEditor {
 							<dt>Product name</dt><dd><a href="#title" data-msc-detail-display="title"><?php echo esc_html( $ref ? AffiliateLists::title( $post, $data ) : '—' ); ?></a></dd>
 							<dt>ASIN</dt><dd data-msc-detail-display="asin"><?php echo esc_html( $ref['asin'] ?? '—' ); ?></dd>
 							<dt>Marketplace</dt><dd data-msc-detail-display="market"><?php echo esc_html( $ref['market'] ?? '—' ); ?></dd>
-							<dt>Amazon link</dt><dd><a data-msc-product-link href="<?php echo esc_url( $link ?: $canonical ); ?>" target="_blank" rel="noopener" <?php if ( ! $canonical ) { echo 'hidden'; } ?>><?php echo $link ? 'Open affiliate link' : 'Open product listing'; ?></a></dd>
+							<dt>Amazon link</dt><dd><a data-msc-product-link href="<?php echo esc_url( $destination ); ?>" target="_blank" rel="noopener" <?php if ( ! $destination ) { echo 'hidden'; } ?>><?php echo $link ? 'Open affiliate link' : 'Open product listing'; ?></a></dd>
 						</dl>
 						<?php foreach ( self::PRODUCT_FIELDS as $field => $label ) :
 							$text = $data[ $field ] ?? '';
@@ -318,8 +319,17 @@ final class AffiliateEditor {
 			</section>
 			<section class="msc-product-details" aria-labelledby="msc-retailers-title">
 				<h3 id="msc-retailers-title">Retailer links</h3>
-				<p>Tagged Amazon links appear first with the Amazon logo. Add a tracked HTTPS link for each additional retailer. Without a logo, the button shows the retailer’s name.</p>
+				<p>Amazon links come from the product above. Add a tracked HTTPS link for each additional retailer. Without a logo, the button shows the retailer’s name.</p>
 				<div data-msc-retailers>
+					<div class="msc-retailer msc-retailer--amazon" data-msc-amazon-retailer <?php if ( ! $destination ) { echo 'hidden'; } ?>>
+						<img src="<?php echo esc_url( AffiliateRetailers::amazon_logo() ); ?>" alt="">
+						<div>
+							<strong>Amazon</strong>
+							<span data-msc-amazon-tracking><?php echo $link ? 'Affiliate link' : 'Untagged listing · No public button'; ?></span>
+							<a data-msc-amazon-url href="<?php echo esc_url( $destination ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $destination ); ?></a>
+						</div>
+						<a class="button" href="#msc-amazon-lookup">Change Amazon link</a>
+					</div>
 					<?php foreach ( AffiliateRetailers::saved( $post->ID ) as $index => $row ) { self::retailer_row( (string) $index, $row ); } ?>
 				</div>
 				<template id="msc-new-retailer"><?php self::retailer_row( 'INDEX', array( 'name' => '', 'url' => '', 'logo' => 0 ) ); ?></template>
@@ -374,6 +384,7 @@ final class AffiliateEditor {
 		<fieldset class="msc-retailer">
 			<label>Retailer name<input name="<?php echo esc_attr( $prefix ); ?>[name]" type="text" maxlength="80" required value="<?php echo esc_attr( $row['name'] ); ?>"></label>
 			<label>Affiliate URL<input name="<?php echo esc_attr( $prefix ); ?>[url]" type="url" pattern="https://.+" placeholder="https://" required value="<?php echo esc_attr( $row['url'] ); ?>"></label>
+			<a class="button" data-msc-open-retailer target="_blank" rel="noopener" <?php if ( $row['url'] ) { echo 'href="' . esc_url( $row['url'], array( 'https' ) ) . '"'; } else { echo 'hidden'; } ?>>Open link</a>
 			<input name="<?php echo esc_attr( $prefix ); ?>[logo]" type="hidden" value="<?php echo $logo ? (int) $row['logo'] : 0; ?>">
 			<img alt="Retailer logo" <?php if ( $logo ) { echo 'src="' . esc_url( $logo ) . '"'; } else { echo 'hidden'; } ?>>
 			<button type="button" class="button" data-msc-choose-logo>Choose logo</button>

@@ -9,11 +9,18 @@
     color: #122532;
 }
 
-.msc-shopping-guide:is(section,div) > p.msc-shopping-disclosure,
+p.msc-shopping-disclosure,
 .msc-shopping-guide--inline.msc-shopping-guide > p.msc-shopping-scroll {
     margin: 0 0 .65rem;
     color: #516271;
     font: 500 .8125rem/1.5 var(--font-body, system-ui, sans-serif);
+}
+
+.prose p.msc-shopping-disclosure,
+p.msc-shopping-disclosure {
+    margin: 1.5rem 0 0;
+    padding-top: .9rem;
+    border-top: 1px solid #dae1e6;
 }
 
 .msc-shopping-guide--inline.msc-shopping-guide > p.msc-shopping-scroll {
@@ -718,6 +725,11 @@
 .msc-retailer input { width: 100%; margin: .3rem 0 0; }
 .msc-retailer img { width: 76px; height: 36px; object-fit: contain; }
 .msc-retailer .button-link { min-height: 30px; }
+
+.msc-retailer--amazon { align-items: center; }
+.msc-retailer--amazon > div { flex: 1 1 18rem; min-width: 0; overflow-wrap: anywhere; }
+.msc-retailer--amazon span { margin-inline-start: .35rem; color: #50575e; }
+.msc-retailer--amazon [data-msc-amazon-url] { display: block; margin-top: .2rem; }
 
 .msc-product-spec-fields {
     margin: 1rem 0 0;

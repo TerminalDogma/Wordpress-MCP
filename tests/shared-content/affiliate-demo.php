@@ -45,6 +45,13 @@ foreach ( array( '', 'configured-20', '' ) as $tag ) {
 		if ( ! str_ends_with( $link, '?tag=' . ( $tag ?: 'msc-preview-test-20' ) ) || MSC\AffiliateRetailers::saved( $item->ID ) ) {
 			throw new RuntimeException( 'The preview should contain only the expected Amazon tracking links.' );
 		}
+		ob_start();
+		MSC\AffiliateEditor::item_box( $item );
+		$editor = new WP_HTML_Tag_Processor( ob_get_clean() );
+		if ( ! $editor->next_tag( array( 'class_name' => 'msc-retailer--amazon' ) ) || null !== $editor->get_attribute( 'hidden' )
+			|| ! $editor->next_tag( 'a' ) || $link !== $editor->get_attribute( 'href' ) ) {
+			throw new RuntimeException( 'Retailer links must show the active Amazon URL on each demo product.' );
+		}
 	}
 	remove_filter( 'pre_option_' . AmazonCatalog::OPTION, $config );
 }

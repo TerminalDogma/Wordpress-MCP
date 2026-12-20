@@ -298,6 +298,14 @@ final class AffiliateLists {
 		return '<p class="msc-shopping-disclosure">' . esc_html( implode( ' ', $messages ) ) . '</p>';
 	}
 
+	/** Collect linked retailers for this article, or disclose directly below a standalone render. */
+	private static function card_disclosure( array $retailers ): string {
+		$render = array_key_last( self::$content_renders );
+		if ( null === $render ) { return self::disclosure( $retailers ); }
+		self::$content_renders[ $render ]['retailers'] += $retailers;
+		return '';
+	}
+
 	public static function shortcode( $attributes ): string {
 		$attributes = shortcode_atts( array( 'id' => '' ), $attributes, self::SHORTCODE );
 		$id = absint( $attributes['id'] );
@@ -305,20 +313,24 @@ final class AffiliateLists {
 		if ( ! self::available_item( $item ) ) { return ''; }
 		self::assets_for_cards();
 		$card = self::card( $item );
-		return '<div class="msc-shopping-guide msc-shopping-guide--embed">' . self::disclosure( $card['retailers'] ) . $card['html'] . '</div>';
+		return '<div class="msc-shopping-guide msc-shopping-guide--embed">' . $card['html'] . self::card_disclosure( $card['retailers'] ) . '</div>';
 	}
 
 	public static function start_content_render( string $content ): string {
-		self::$content_renders[] = array();
+		self::$content_renders[] = array( 'lists' => array(), 'retailers' => array() );
 		return $content;
 	}
 
 	public static function append_list( string $content ): string {
-		$rendered = array_pop( self::$content_renders ) ?? array();
-		if ( is_admin() || is_feed() || ! is_singular( self::TYPE ) || ! in_the_loop() || ! is_main_query()
-			|| get_the_ID() !== get_queried_object_id() || post_password_required() ) { return $content; }
+		$render = array_key_last( self::$content_renders );
 		$id = get_the_ID();
-		return isset( $rendered[ $id ] ) ? $content : $content . self::render_list( self::entries( $id ) );
+		// Legacy Affiliate Posts without a block also contribute to the same footer.
+		if ( ! is_admin() && ! is_feed() && is_singular( self::TYPE ) && in_the_loop() && is_main_query()
+			&& $id === get_queried_object_id() && ! post_password_required() && ! isset( self::$content_renders[ $render ]['lists'][ $id ] ) ) {
+			$content .= self::render_list( self::entries( $id ) );
+		}
+		$rendered = array_pop( self::$content_renders );
+		return $content . self::disclosure( $rendered['retailers'] ?? array() );
 	}
 
 	public static function render_block( array $attributes, string $content, \WP_Block $block ): string {
@@ -330,8 +342,8 @@ final class AffiliateLists {
 		if ( self::TYPE !== get_post_type( $id ) ) { return ''; }
 		$render = array_key_last( self::$content_renders );
 		if ( null !== $render ) {
-			if ( isset( self::$content_renders[ $render ][ $id ] ) ) { return ''; }
-			self::$content_renders[ $render ][ $id ] = true;
+			if ( isset( self::$content_renders[ $render ]['lists'][ $id ] ) ) { return ''; }
+			self::$content_renders[ $render ]['lists'][ $id ] = true;
 		}
 		return self::render_list( self::entries( $id ) );
 	}
@@ -353,18 +365,18 @@ final class AffiliateLists {
 			$retailers += $card['retailers'];
 		}
 		if ( ! $cards ) { return ''; }
-		$disclosure = self::disclosure( $retailers );
+		$disclosure = self::card_disclosure( $retailers );
 		if ( $layout ) {
 			self::assets_for_cards();
 			$variant = $rank > 1 ? ' msc-shopping-guide--compare' : ( 'expanded' !== $layout ? ' msc-shopping-guide--strip' : '' );
 			return '<section class="msc-shopping-guide msc-shopping-guide--inline' . $variant . '" aria-label="Recommended items" data-layout="' . esc_attr( $layout )
-				. '" data-count="' . $rank . '">' . $disclosure
+				. '" data-count="' . $rank . '">'
 				. ( $rank > 1 ? '<p class="msc-shopping-scroll">Scroll to compare all ' . $rank . ' items →</p>' : '' )
 				. '<ul class="msc-shopping-list"'
-				. ( $rank > 1 ? ' tabindex="0" aria-label="Compare products"' : '' ) . '>' . $cards . '</ul></section>';
+				. ( $rank > 1 ? ' tabindex="0" aria-label="Compare products"' : '' ) . '>' . $cards . '</ul>' . $disclosure . '</section>';
 		}
 		return '<section class="msc-shopping-guide" aria-label="Recommended items">'
-			. $disclosure . '<ol class="msc-shopping-list">' . $cards . '</ol></section>';
+			. '<ol class="msc-shopping-list">' . $cards . '</ol>' . $disclosure . '</section>';
 	}
 
 	public static function title( \WP_Post $item, ?array $record = null ): string {

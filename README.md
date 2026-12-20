@@ -166,7 +166,11 @@ To publish a local ComingSoon test article with all nine layouts, run `sh bin/sh
 
 The demo reads the local marketplace and Associates tag from **Settings → Amazon Items**. The products were matched to US listings. Without a configured tag it labels the preview as test tracking and uses `msc-preview-test-20` on the three demo items only. Rerun the command after configuring the tag. It reuses the post, products and artwork and leaves the site's settings alone.
 
-To offer more stores, open a product under **Affiliate Posts → Affiliate Items**. In **Retailer links**, choose **Add retailer**, enter the name and tracked HTTPS URL, then use **Choose logo** to select an image from the Media Library. Repeat for more stores and click **Update**. Tagged Amazon links automatically appear first with the Amazon badge. Other stores display their logo or their name when no image is selected. Product changes apply to blocks, lists and shortcodes.
+Open a product under **Affiliate Posts → Affiliate Items** to see its destinations in **Retailer links**. The Amazon row shows the full link from the imported product, including the active tracking tag. Use **Change Amazon link** to return to the importer. Untagged listings appear in the editor only.
+
+To offer more stores, choose **Add retailer**, enter the name and tracked HTTPS URL, then use **Choose logo** to select an image from the Media Library. Use **Open link** to check the destination. Repeat for more stores and click **Update**. The Amazon badge appears first on public cards. Other stores display their logo or their name when no image is selected. Product changes apply to blocks, lists and shortcodes.
+
+Affiliate Posts and regular articles with retailer links show one combined disclosure after the closing text. It covers every linked retailer in the article’s lists, blocks and shortcodes.
 
 In **Posts → Add Post**, insert **Affiliate items** wherever you want a recommendation. Editors and administrators can browse the site's published products, page through the choices, or search by name. Click one, two or three products to show them side by side. Click a selected product to deselect it. Use **Move left** or **Move right** to change the order, optionally add pick labels, then click **Done**. Select the block and click **Choose items** to edit it again.
 

@@ -27,6 +27,14 @@ def local_only(route):
     else:
         route.abort()
 
+def check_footer(page, mixed=False):
+    expect(page.locator('.msc-shopping-disclosure')).to_have_count(1)
+    footer = page.locator('.prose > .msc-shopping-disclosure:last-child')
+    expect(footer).to_be_visible()
+    assert footer.inner_text().count('Amazon Associate') == 1
+    assert footer.inner_text().count('commission') == int(mixed)
+
+
 def check_card_layout(card):
     pick = card.locator('.msc-shopping-header > .msc-shopping-pick')
     expect(pick).to_have_text('Best for travel')
@@ -79,11 +87,13 @@ with sync_playwright() as playwright:
         expect(repeated_cards).to_have_count(2)
         expect(repeated_cards.first.get_by_text('Best for travel')).to_be_visible()
         expect(visitor.get_by_text('The closing paragraph stays below the list.')).to_be_visible()
+        check_footer(visitor)
         visitor.reload()
 
     visitor.goto(f"{base}/site-a/?post_type=msc_item_list&p={fixture['list']}")
     intro = visitor.get_by_text('This is the guide introduction.', exact=True)
     expect(intro).to_be_visible()
+    check_footer(visitor)
     cards = visitor.locator('.msc-shopping-list .msc-shopping-card')
     expect(cards).to_have_count(2)
     expect(cards.first.get_by_text('Best for travel')).to_be_visible()
@@ -117,6 +127,8 @@ with sync_playwright() as playwright:
     assert len(reviews) == 1 and reviews[0]['reviewRating']['ratingValue'] == 8.5
     visitor.goto(f"{base}/site-a/?post_type=msc_item_list&p={fixture['list']}")
     amazon = cards.first.get_by_role('link', name='Available at Amazon · Our test headphones')
+    amazon_url = amazon.get_attribute('href')
+    assert 'linkCode=ogi' in amazon_url
     expect(amazon.get_by_alt_text('Amazon')).to_be_visible()
     assert amazon.locator('img').evaluate('image => image.complete && image.naturalWidth > 0')
     card_box = cards.first.bounding_box()
@@ -125,10 +137,12 @@ with sync_playwright() as playwright:
         'href', re.compile(r'tag=fixture-20'))
     visitor.goto(f"{base}/site-a/?p={fixture['story']}")
     expect(visitor.locator('.msc-shopping-guide--embed').get_by_role('heading', name='Our test headphones')).to_be_visible()
+    check_footer(visitor)
 
     visitor.goto(f"{base}/site-a/?p={fixture['matrix']}")
     rows = visitor.locator('.msc-shopping-guide--inline')
     expect(rows).to_have_count(9)
+    check_footer(visitor)
     expect(visitor.locator('.msc-shopping-brand')).to_have_count(0)
     expect(rows.first.locator('.msc-shopping-review')).to_have_accessible_name(f'8.5/10 Bronze Read our review · {review_title}')
     graphs = [json.loads(script) for script in visitor.locator('script[type="application/ld+json"]').all_text_contents()]
@@ -174,6 +188,13 @@ with sync_playwright() as playwright:
     page.goto(f"{base}/site-a/wp-admin/post.php?post={fixture['item']}&action=edit")
     expect(page.get_by_label('Article shortcode')).to_have_value(f'[affiliate_item id="{fixture["item"]}"]')
     expect(page.locator('.msc-amazon-lookup input[type=search]')).to_have_count(1)
+    amazon_row = page.locator('[data-msc-retailers] > [data-msc-amazon-retailer]:first-child')
+    amazon_link = amazon_row.locator('[data-msc-amazon-url]')
+    expect(amazon_link).to_be_visible()
+    expect(amazon_link).to_have_text(amazon_url)
+    expect(amazon_link).to_have_attribute('href', amazon_url)
+    expect(amazon_row.locator('img')).to_be_visible()
+    expect(amazon_row.get_by_role('link', name='Change Amazon link')).to_have_attribute('href', '#msc-amazon-lookup')
     review_search = page.get_by_role('searchbox', name='Find a published review')
     review_search.fill(review_title)
     page.get_by_role('button', name=review_title, exact=True).click()
@@ -191,6 +212,7 @@ with sync_playwright() as playwright:
     expect(page.get_by_label('Battery life')).to_be_visible()
     expect(page.get_by_alt_text('Product preview')).to_have_attribute('src', re.compile('fixture.jpg'))
     expect(page.locator('#msc-amazon-reference')).to_have_value(product_url)
+    expect(amazon_link).to_have_attribute('href', amazon_url)
 
     blurb = 'A compact pick for travelers who want a comfortable fit.'
     pros = ['Folds flat for packing', 'Cushions are easy to replace']
@@ -199,10 +221,13 @@ with sync_playwright() as playwright:
     page.get_by_label('Pros', exact=True).fill('\n\n'.join(pros))
     page.get_by_label('Cons', exact=True).fill('\n'.join(cons))
     page.get_by_role('button', name='Add retailer').click()
-    retailer = page.locator('.msc-retailer')
+    retailer = page.locator('fieldset.msc-retailer')
     tracked = 'https://shop.example/product?ref=article&sku=100%2FAB'
     retailer.get_by_label('Retailer name').fill('Audio Store')
+    open_link = retailer.get_by_role('link', name='Open link')
+    expect(open_link).to_be_hidden()
     retailer.get_by_label('Affiliate URL').fill(tracked)
+    expect(open_link).to_have_attribute('href', tracked)
     retailer.get_by_role('button', name='Choose logo').click()
     picker = page.locator('.media-modal')
     picker.get_by_text('Media Library', exact=True).click()
@@ -216,7 +241,10 @@ with sync_playwright() as playwright:
     expect(page.get_by_label('Pros', exact=True)).to_have_value('\n'.join(pros))
     expect(page.get_by_label('Cons', exact=True)).to_have_value('\n'.join(cons))
     expect(retailer.get_by_label('Affiliate URL')).to_have_value(tracked)
+    expect(open_link).to_have_attribute('href', tracked)
     expect(retailer.locator('img')).to_have_attribute('src', logo)
+    expect(page.locator('[data-msc-retailers] .msc-retailer')).to_have_count(2)
+    expect(amazon_link).to_have_attribute('href', amazon_url)
 
     def check_editorial(card):
         expect(card.locator('.msc-shopping-summary')).to_have_text(blurb)
@@ -230,6 +258,7 @@ with sync_playwright() as playwright:
     expect(custom).to_have_attribute('rel', 'sponsored nofollow')
     expect(custom.locator('img')).to_have_attribute('src', logo)
     expect(visitor.locator('.msc-shopping-guide--embed .msc-shopping-link')).to_have_count(2)
+    check_footer(visitor, mixed=True)
 
     page.goto(f"{base}/site-a/wp-admin/post.php?post={fixture['list']}&action=edit")
     welcome = page.get_by_role('dialog', name=re.compile('Welcome'))
@@ -262,6 +291,7 @@ with sync_playwright() as playwright:
     visitor.goto(f"{base}/site-a/?post_type=msc_item_list&p={fixture['list']}")
     expect(visitor.locator('.msc-shopping-list .msc-shopping-card')).to_have_count(2)
     expect(visitor.locator('.msc-shopping-list .msc-shopping-card').first).to_contain_text(speaker_title)
+    check_footer(visitor, mixed=True)
     check_editorial(visitor.locator('.msc-shopping-list .msc-shopping-card').last)
     visitor.reload()
     expect(visitor.locator('.msc-shopping-list .msc-shopping-card')).to_have_count(2)
@@ -328,8 +358,10 @@ with sync_playwright() as playwright:
     for scope in (article, visitor):
         if scope is visitor:
             visitor.goto(f"{base}/site-a/?p={fixture['article']}")
+            check_footer(visitor, mixed=True)
         groups = scope.locator('.msc-shopping-guide--inline')
         expect(groups).to_have_count(2)
+        expect(groups.locator('.msc-shopping-disclosure')).to_have_count(0)
         expect(groups.first).to_have_attribute('data-layout', 'expanded')
         expect(groups.first.locator('.msc-shopping-title')).to_have_text([travel_case, 'Our test headphones', speaker_title])
         expect(groups.first).not_to_contain_text('Test Manufacturer')
@@ -344,8 +376,16 @@ with sync_playwright() as playwright:
     with page.expect_navigation(wait_until='domcontentloaded'):
         page.locator('#publish').click()
     expect(retailer).to_have_count(0)
+    expect(amazon_link).to_have_attribute('href', amazon_url)
     visitor.reload()
+    check_footer(visitor)
     expect(visitor.locator('.msc-shopping-link img[alt="Audio Store"]')).to_have_count(0)
     expect(visitor.locator('.msc-shopping-link img[alt="Amazon"]').first).to_be_visible()
     print('PASS: Additional retailer logos and tracked links can be selected, saved and removed independently of Amazon.')
+    page.goto(f"{base}/site-a/wp-admin/post.php?post={fixture['other']}&action=edit")
+    expect(amazon_link).to_have_attribute('href', 'https://www.amazon.com/dp/B09B2SBHQK?tag=fixture-20')
+    page.get_by_label('Amazon product URL, name, or ASIN').fill(product_url)
+    expect(amazon_link).to_have_attribute('href', amazon_url)
+    expect(amazon_link).to_have_text(amazon_url)
+    print('PASS: Retailer links show saved and newly imported Amazon URLs and the article has a single final disclosure.')
     browser.close()
