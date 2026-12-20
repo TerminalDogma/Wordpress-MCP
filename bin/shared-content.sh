@@ -223,6 +223,7 @@ case "${1:-setup}" in
     cat /tmp/msc-comics-fixtures.log
     docker compose run --rm -T -e MSC_DISPOSABLE_TESTS=1 cli --url="$site_a_url" eval-file /msc-tests/upcoming-releases.php
     wp --url="$site_a_url" --user=1 eval-file /msc-tests/training-recovery.php
+    wp --url="$site_a_url" --user=1 eval-file /msc-tests/editorial-records.php
     docker compose run --rm -T -e MSC_DISPOSABLE_TESTS=1 cli --url="$site_a_url" --user=1 eval-file /msc-tests/reality-routing.php
     ;;
   stop) docker compose down ;;

@@ -33,7 +33,11 @@ sh bin/shared-content.sh catalog-from-docs "$HOME/Downloads/2026.txt" "$HOME/Dow
 
 The command matches the title headings, keeps paragraph breaks and downloads the reviewed poster for each title from IMDb’s image host. Editorial copy stays local. The importer checks the title identities and posters before writing. Append `--check` to run just those checks.
 
-The original lists cover 36 movies and 38 series with 56 rich-text recommendations. The other 18 entries have synopses and await editorial blurbs. Season-specific recommendations belong to their series. The importer publishes new entries on ComingSoon and SuperHeroHype. Matching entries keep existing copy, artwork, local overrides and publication choices. No features are generated automatically.
+The original lists cover 36 movies and 38 series with 56 rich-text recommendations. Season-specific recommendations belong to their series. The importer publishes new entries on ComingSoon and SuperHeroHype. No features are generated automatically.
+
+**Each import replaces the supplied shared details, blurbs and posters in place, including hand edits.** It leaves existing blurbs alone for the 18 titles without supplied copy. Site overrides, independent featured images, publication choices, unrelated fields and record IDs are preserved. Earlier values remain in the shared revision history.
+
+An exact source ID takes priority over title and year. An untouched training record automatically retired for rebuilding can be reused with its original ID. The command reports ambiguous matches, manually archived records and trash as skipped, with their shared record numbers. Resolve those identities or restore a record you want to keep and rerun the same command.
 
 If you already have the prepared private ZIP, use `sh bin/shared-content.sh catalog-import "$HOME/Downloads/catalog-74.zip"` to skip poster downloads. Both commands accept `--offline` to skip WordPress DNS checks and retain official website addresses in source metadata. Run again with working DNS to populate missing validated links. Verify artwork rights before using these local examples on a public site.
 

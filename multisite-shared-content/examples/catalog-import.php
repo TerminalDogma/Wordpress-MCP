@@ -1,12 +1,14 @@
 <?php
 /** Local editorial catalog. The private ZIP is piped to WP-CLI, never placed in the web root. */
-use MSC\{Database, MediaImport, NetworkSites, OpenImport, Plugin, Presentation, Schema};
+use MSC\{Database, MediaImport, NetworkSites, Plugin, Presentation, Schema};
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || 'local' !== wp_get_environment_type() || ! is_multisite()
     || ! current_user_can( 'manage_network_options' ) || ! current_user_can( 'upload_files' )
     || 'a' !== NetworkSites::key( get_site()->path ) ) {
     throw new RuntimeException( 'Run this import on the local ComingSoon site as a network administrator.' );
 }
+
+require_once __DIR__ . '/catalog-records.php';
 
 final class MSC_Editorial_Catalog {
     private const TYPES = array( 'msc_movie', 'msc_show' );
@@ -38,36 +40,6 @@ final class MSC_Editorial_Catalog {
         return $bytes;
     }
 
-    /** Strong IDs take priority. Never merge two adaptations just because their titles match. */
-    private static function match( string $type, array $fields ): ?array {
-        global $wpdb;
-        $table = Database::table( 'records' );
-        $clause = array( $wpdb->prepare( "JSON_UNQUOTE(JSON_EXTRACT(data,'$.title')) = %s", $fields['title'] ) );
-        $keys = array_intersect_key( $fields['external_ids'], array_flip( array( 'imdb', 'tmdb', 'tvmaze' ) ) );
-        foreach ( $keys as $key => $value ) {
-            $clause[] = $wpdb->prepare( "JSON_UNQUOTE(JSON_EXTRACT(data,'$.external_ids.$key')) = %s", $value );
-        }
-        $ids = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM $table WHERE type=%s AND (", $type ) . implode( ' OR ', $clause ) . ')' );
-        Database::check( '' === $wpdb->last_error );
-        $matches = array();
-        $date = 'msc_movie' === $type ? 'release_date' : 'premiere_date';
-        foreach ( $ids as $id ) {
-            $r = Plugin::store()->get( (int) $id );
-            $old = $r['data'];
-            $known = array_intersect_key( array_filter( (array) ( $old['external_ids'] ?? array() ) ), $keys );
-            $same = array_intersect_assoc( $known, $keys );
-            if ( ! $same ) {
-                if ( $known || ( ! empty( $old[ $date ] ) && substr( $old[ $date ], 0, 4 ) !== substr( $fields[ $date ], 0, 4 ) ) ) { continue; }
-                if ( empty( $old[ $date ] ) ) { throw new RuntimeException( 'Add a release year or IMDb ID to disambiguate ' . $fields['title'] ); }
-            }
-            if ( $same !== $known || $matches || 'active' !== $r['state'] ) {
-                throw new RuntimeException( 'Review duplicate, inactive or conflicting records for ' . $fields['title'] );
-            }
-            $matches[] = $r;
-        }
-        return $matches[0] ?? null;
-    }
-
     private function image( string $imdb ): string {
         return $this->read( "posters/$imdb.jpg", MediaImport::MAX_BYTES );
     }
@@ -97,7 +69,9 @@ final class MSC_Editorial_Catalog {
         $ids = get_posts( array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'fields' => 'ids',
             'meta_key' => $key, 'meta_value' => $source['sha256'], 'numberposts' => -1 ) );
         foreach ( $ids as $id ) {
-            if ( is_file( get_attached_file( $id ) ) && wp_get_attachment_metadata( $id ) ) {
+            $path = get_attached_file( $id );
+            if ( $path && is_file( $path ) && wp_get_attachment_metadata( $id ) && filesize( $path ) <= MediaImport::MAX_BYTES
+                && self::reviewed_poster( (string) file_get_contents( $path ), $source ) ) {
                 return array( 'site_id' => get_current_blog_id(), 'attachment_id' => (int) $id );
             }
         }
@@ -119,39 +93,12 @@ final class MSC_Editorial_Catalog {
         }
     }
 
-    /** Add missing fields and preserve edited copy, other imports and all per-site overrides. */
-    private static function additions( array $fields, array $old ): array {
-        $changes = array();
-        foreach ( $fields as $key => $value ) {
-            if ( in_array( $key, array( 'external_ids', 'additional_metadata' ), true ) ) {
-                $value = (array) ( $old[ $key ] ?? array() ) + $value;
-                if ( $value !== ( $old[ $key ] ?? null ) ) { $changes[ $key ] = $value; }
-            } elseif ( ! isset( $old[ $key ] ) || '' === $old[ $key ] || array() === $old[ $key ] ) {
-                $changes[ $key ] = $value;
-            }
-        }
-        $info = $fields['additional_metadata']['editorial_catalog'];
-        $sources = array(
-            'genres' => array( 'url' => $info['tmdb'], 'attribution' => 'TMDB' ),
-            'imdb_score' => array( 'url' => $info['imdb'], 'attribution' => 'IMDb' ),
-            'rotten_tomatoes_score' => array( 'url' => $fields['rotten_tomatoes_url'] ?? '', 'attribution' => 'Rotten Tomatoes' ),
-            'number_of_seasons' => array( 'url' => $info['tvmaze'] ?? '', 'attribution' => 'Season information adapted from TVmaze',
-                'license' => 'CC BY-SA', 'license_url' => 'https://www.tvmaze.com/api#licensing' ),
-        );
-        foreach ( $sources as $field => $source ) {
-            if ( ! isset( $changes[ $field ] ) || ! $source['url'] ) { continue; }
-            $changes['additional_metadata'] ??= $old['additional_metadata'] ?? array();
-            $changes['additional_metadata']['open_import']['fields'][ $field ] = array( 'source' => $source, 'hash' => OpenImport::hash( $changes[ $field ] ) );
-        }
-        return $changes;
-    }
-
     public function run( bool $check, bool $offline_mode ): void {
         $records = json_decode( file_get_contents( __DIR__ . '/catalog-data.json' ), true, 32, JSON_THROW_ON_ERROR );
         $copy = json_decode( $this->read( 'blurbs.json', 2 * MB_IN_BYTES ), true, 8, JSON_THROW_ON_ERROR );
         if ( ! is_array( $copy ) || count( $copy ) !== count( $records ) ) { throw new RuntimeException( 'Incomplete catalog package.' ); }
         $plan = array();
-        $blurbs = 0;
+        $blurbs = $skipped = 0;
         $offline = 0;
         foreach ( $records as $entry ) {
             $type = $entry['type'];
@@ -174,14 +121,21 @@ final class MSC_Editorial_Catalog {
             if ( isset( $plan[ $imdb ] ) || ! self::reviewed_poster( $this->image( $imdb ), $entry['poster'] ) ) {
                 throw new RuntimeException( "Check the identity and poster for $imdb." );
             }
-            $r = self::match( $type, $fields );
-            $changes = self::additions( $fields, $r['data'] ?? array() );
-            $plan[ $imdb ] = array( $type, $fields['title'], $r, $changes, $entry['poster'] );
+            try {
+                $r = MSC_Editorial_Catalog_Records::find( $type, $fields );
+            } catch ( DomainException $error ) {
+                WP_CLI::warning( "Skipped {$fields['title']} ($imdb). " . $error->getMessage() );
+                ++$skipped;
+                continue;
+            }
+            $rebuild = $r && 'archived' === $r['state'];
+            if ( $rebuild ) { WP_CLI::log( "Matched {$fields['title']} to retired training record #{$r['id']} for rebuild." ); }
+            $plan[ $imdb ] = array( $type, $fields, $r, $entry['poster'] );
             if ( ! empty( $fields['listical_blurb'] ) ) { ++$blurbs; }
         }
         $existing = count( array_filter( array_column( $plan, 2 ) ) );
         if ( $offline ) { WP_CLI::warning( "$offline official website links could not be validated by WordPress. Their URLs are retained in the catalog metadata." ); }
-        WP_CLI::log( sprintf( '%d titles, %d matching records, %d supplied blurbs and %d portrait posters.', count( $plan ), $existing, $blurbs, count( $plan ) ) );
+        WP_CLI::log( sprintf( '%d titles ready, %d matching records, %d supplied blurbs, %d portrait posters, %d skipped.', count( $plan ), $existing, $blurbs, count( $plan ), $skipped ) );
         if ( $check ) { WP_CLI::success( 'Preflight complete. No catalog changes made.' ); return; }
         // The queue projects the same native posts. Hold its lock only while writing.
         Database::lock( 'worker', fn() => $this->apply( $plan ) );
@@ -191,18 +145,20 @@ final class MSC_Editorial_Catalog {
         $store = Plugin::store();
         $created = $updated = 0;
         $records = array();
-        foreach ( $plan as $imdb => [ $type, $title, $r, $patch, $poster ] ) {
+        foreach ( $plan as $imdb => [ $type, $fields, $r, $poster ] ) {
             $old = $r['data'] ?? array();
-            // A failed run can leave first-revision imports awaiting their initial publication.
-            // Enriching a pre-existing record increments its version and never qualifies it.
-            $initial = ! $r || ( 1 === (int) $r['version'] && ! empty( $old['additional_metadata']['editorial_catalog'] ) );
-            if ( empty( $old['poster'] ) ) {
-                $patch['poster'] = $this->attach( $imdb, $title, $poster );
-                if ( empty( $old['featured_image'] ) ) { $patch['featured_image'] = $patch['poster']; }
-            }
+            // Only new imports and verified training rebuilds may resume initial publication.
+            $rebuild = $r && 'archived' === $r['state'];
+            $origin = $old['additional_metadata']['editorial_catalog'] ?? array();
+            $initial = ! $r || $rebuild || ( $origin && (int) ( $origin['rebuilt_version'] ?? 1 ) === (int) $r['version'] );
+            $fields['poster'] = $this->attach( $imdb, $fields['title'], $poster );
+            $patch = MSC_Editorial_Catalog_Records::changes( $fields, $rebuild ? array() : $old );
             if ( ! $r ) {
                 $r = $store->create( $type, $patch );
                 ++$created;
+            } elseif ( $rebuild ) {
+                $r = MSC_Editorial_Catalog_Records::rebuild( $r, $patch );
+                ++$updated;
             } elseif ( $patch ) {
                 $r = $store->update( $r['id'], $patch, (int) $r['version'] );
                 ++$updated;
@@ -236,7 +192,7 @@ final class MSC_Editorial_Catalog {
                 WP_CLI::log( admin_url( 'admin.php?page=msc-auto-listicals' ) );
             } finally { restore_current_blog(); }
         }
-        WP_CLI::success( sprintf( 'Created %d, enriched %d, left %d unchanged.', $created, $updated, count( $records ) - $created - $updated ) );
+        WP_CLI::success( sprintf( 'Created %d, updated %d, left %d unchanged.', $created, $updated, count( $records ) - $created - $updated ) );
     }
 }
 
