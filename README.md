@@ -23,6 +23,20 @@ Combine a genre, exact credited name and role, platform or service, minimum scor
 
 Scores, ranks and blurbs stay as approved until a confirmed refresh. Withdrawing a title hides its card while preserving the other ranks.
 
+### Import the editorial catalog locally
+
+On an existing seven-site demo network, download both editorial lists from Google Docs using **File → Download → Plain text (.txt)**. Save them as `2026.txt` and `all-time.txt` outside the checkout and web root. With Python 3 and Docker running, run this from the repository root.
+
+```sh
+sh bin/shared-content.sh catalog-from-docs "$HOME/Downloads/2026.txt" "$HOME/Downloads/all-time.txt"
+```
+
+The command matches the title headings, keeps paragraph breaks and downloads the reviewed poster for each title from IMDb’s image host. Editorial copy stays local. The importer checks the title identities and posters before writing. Append `--check` to run just those checks.
+
+The original lists cover 36 movies and 38 series with 56 rich-text recommendations. The other 18 entries have synopses and await editorial blurbs. Season-specific recommendations belong to their series. The importer publishes new entries on ComingSoon and SuperHeroHype. Matching entries keep existing copy, artwork, local overrides and publication choices. No features are generated automatically.
+
+If you already have the prepared private ZIP, use `sh bin/shared-content.sh catalog-import "$HOME/Downloads/catalog-74.zip"` to skip poster downloads. Both commands accept `--offline` to skip WordPress DNS checks and retain official website addresses in source metadata. Run again with working DNS to populate missing validated links. Verify artwork rights before using these local examples on a public site.
+
 ## TV Show editing
 
 ComingSoon, SuperHeroHype and Reality Tea share the TV Show editor. Use the same controls as Movies for the synopsis, questions and answers, linked cast and characters, crew, review scores, trailers, watch options, production budget and regional release history. Editors can override shared values on individual sites. The upgrade keeps the existing site assignments, custom field definitions and episode links.

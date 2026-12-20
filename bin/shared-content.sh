@@ -145,6 +145,27 @@ case "${1:-setup}" in
   coverage-demo) wp --user=1 eval-file /msc-examples/editorial-coverage-demo.php ;;
   comingsoon-weekly-demo) wp --user=1 eval-file /msc-examples/comingsoon-weekly-demo.php ;;
   tv-demo) wp --user=1 eval-file /msc-examples/tv-demo.php ;;
+  catalog-from-docs) shift; python3 tools/prepare-editorial-catalog.py "$@" ;;
+  catalog-import)
+    shift
+    if [ "$#" -eq 0 ] || [ ! -f "$1" ]; then
+      echo 'Usage: sh bin/shared-content.sh catalog-import path-to-catalog.zip [--check] [--offline]' >&2
+      exit 2
+    fi
+    archive=$1
+    shift
+    mode=apply
+    connection=online
+    for flag do
+      case "$flag" in
+        --check) mode=check ;;
+        --offline) connection=offline ;;
+        *) echo "Unknown option: $flag" >&2; exit 2 ;;
+      esac
+    done
+    site_a_url="$(wp site list --field=url | grep '/site-a/$')"
+    wp --url="$site_a_url" --user=1 eval-file /msc-examples/catalog-import.php "$mode" "$connection" < "$archive"
+    ;;
   affiliate-demo)
     site_a_url="$(wp site list --field=url | grep '/site-a/$')"
     wp --url="$site_a_url" --user=1 eval-file /msc-examples/affiliate-demo.php
@@ -170,6 +191,7 @@ case "${1:-setup}" in
   style) wp eval-file /msc-examples/style-demo.php ;;
   test)
     [ "${MSC_DISPOSABLE_TESTS:-}" = 1 ] || { echo 'Tests create fixtures. Use MSC_DISPOSABLE_TESTS=1 only in a disposable test network.' >&2; exit 2; }
+    python3 tests/shared-content/editorial-catalog.py
     docker compose stop shared-worker
     wp eval-file /msc-tests/worker-contention.php
     wp eval-file /msc-tests/legacy-participation.php
@@ -204,5 +226,5 @@ case "${1:-setup}" in
     docker compose run --rm -T -e MSC_DISPOSABLE_TESTS=1 cli --url="$site_a_url" --user=1 eval-file /msc-tests/reality-routing.php
     ;;
   stop) docker compose down ;;
-  *) echo 'Usage: sh bin/shared-content.sh setup|network-homepages|coverage-demo|comingsoon-weekly-demo|tv-demo|affiliate-demo|realitytea-catalog|realitytea-artwork|dogtime-demo|gamerevolution-demo|takeover-demo|star-wars-demo|comingsoon-preview|comingsoon-preview-b|comingsoon-preview-c|comingsoon-preview-d|comingsoon-abc-previews|comingsoon-detail-previews|comingsoon-research-previews|comingsoon-studio-previews|comingsoon-layout-previews|comingsoon-release-previews|restore-demo-genres|training|timeline|movie-preview|movie-portraits|iron-man-coverage|movie-spotlight-posts|franchise-demo|demo|style|queue|test|stop|syndication|crossposts|trash-uncategorized [apply]|wp [WP-CLI arguments]' >&2; exit 2 ;;
+  *) echo 'Usage: sh bin/shared-content.sh setup|network-homepages|coverage-demo|comingsoon-weekly-demo|tv-demo|catalog-from-docs|catalog-import|affiliate-demo|realitytea-catalog|realitytea-artwork|dogtime-demo|gamerevolution-demo|takeover-demo|star-wars-demo|comingsoon-preview|comingsoon-preview-b|comingsoon-preview-c|comingsoon-preview-d|comingsoon-abc-previews|comingsoon-detail-previews|comingsoon-research-previews|comingsoon-studio-previews|comingsoon-layout-previews|comingsoon-release-previews|restore-demo-genres|training|timeline|movie-preview|movie-portraits|iron-man-coverage|movie-spotlight-posts|franchise-demo|demo|style|queue|test|stop|syndication|crossposts|trash-uncategorized [apply]|wp [WP-CLI arguments]' >&2; exit 2 ;;
 esac
