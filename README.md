@@ -39,6 +39,14 @@ The original lists cover 36 movies and 38 series with 56 rich-text recommendatio
 
 An exact source ID takes priority over title and year. An untouched training record automatically retired for rebuilding can be reused with its original ID. The command reports ambiguous matches, manually archived records and trash as skipped, with their shared record numbers. Resolve those identities or restore a record you want to keep and rerun the same command.
 
+If a skipped entry has no year, verify the film or series before linking it. Append `--match=IMDB:RECORD` to update just that title using the IMDb ID and shared record number shown in the warning. For example, if you have confirmed that shared record 123 is Curry Barker’s *Obsession*, preview the match with the following command.
+
+```sh
+sh bin/shared-content.sh catalog-from-docs "$HOME/Downloads/2026.txt" "$HOME/Downloads/all-time.txt" --match=tt37287335:123 --check
+```
+
+Remove `--check` to apply it. The command downloads only the selected poster, keeps the existing post IDs and fails if the record is missing, inactive, incompatible or another record owns a matching source ID.
+
 If you already have the prepared private ZIP, use `sh bin/shared-content.sh catalog-import "$HOME/Downloads/catalog-74.zip"` to skip poster downloads. Both commands accept `--offline` to skip WordPress DNS checks and retain official website addresses in source metadata. Run again with working DNS to populate missing validated links. Verify artwork rights before using these local examples on a public site.
 
 ## TV Show editing

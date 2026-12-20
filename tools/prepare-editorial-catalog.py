@@ -88,16 +88,27 @@ def build_archive(path, records, copy, fetch=download):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exports", nargs=2, type=Path)
+    parser.add_argument("--match", metavar="IMDB:RECORD", help="Only update this confirmed shared record. Never create a new entry.")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--offline", action="store_true", help="Skip WordPress website DNS checks. Poster downloads still require internet.")
     args = parser.parse_args()
     records = json.loads(CATALOG.read_text(encoding="utf-8"))
     copy = read_exports(args.exports, records)
-    print(f"Matched {len(copy)} titles with {sum(bool(v) for v in copy.values())} blurbs. Checking poster files...", flush=True)
+    if args.match is not None:
+        match = re.fullmatch(r"(tt[0-9]{7,10}):[1-9][0-9]{0,17}", args.match)
+        if not match or match[1] not in copy:
+            parser.error("--match needs an IMDb ID in this catalog and a positive shared record number, e.g. tt37287335:123")
+        records = [r for r in records if r["fields"]["external_ids"]["imdb"] == match[1]]
+        copy = {match[1]: copy[match[1]]}
+        print(f"Checking the poster for {records[0]['fields']['title']} only.", flush=True)
+    else:
+        print(f"Matched {len(copy)} titles with {sum(bool(v) for v in copy.values())} blurbs. Checking poster files...", flush=True)
     with TemporaryDirectory(prefix="msc-catalog-") as folder:
         archive = Path(folder) / "catalog-74.zip"
         build_archive(archive, records, copy)
         command = ["sh", "bin/shared-content.sh", "catalog-import", str(archive)]
+        if args.match is not None:
+            command.append("--match=" + args.match)
         if args.check:
             command.append("--check")
         if args.offline:

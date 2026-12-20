@@ -149,22 +149,27 @@ case "${1:-setup}" in
   catalog-import)
     shift
     if [ "$#" -eq 0 ] || [ ! -f "$1" ]; then
-      echo 'Usage: sh bin/shared-content.sh catalog-import path-to-catalog.zip [--check] [--offline]' >&2
+      echo 'Usage: sh bin/shared-content.sh catalog-import path-to-catalog.zip [--match=IMDB:RECORD] [--check] [--offline]' >&2
       exit 2
     fi
     archive=$1
     shift
     mode=apply
     connection=online
+    target=all
     for flag do
       case "$flag" in
         --check) mode=check ;;
         --offline) connection=offline ;;
+        --match=tt*:*)
+          [ "$target" = all ] || { echo 'Specify only one confirmed match.' >&2; exit 2; }
+          target=${flag#--match=}
+          ;;
         *) echo "Unknown option: $flag" >&2; exit 2 ;;
       esac
     done
     site_a_url="$(wp site list --field=url | grep '/site-a/$')"
-    wp --url="$site_a_url" --user=1 eval-file /msc-examples/catalog-import.php "$mode" "$connection" < "$archive"
+    wp --url="$site_a_url" --user=1 eval-file /msc-examples/catalog-import.php "$mode" "$connection" "$target" < "$archive"
     ;;
   affiliate-demo)
     site_a_url="$(wp site list --field=url | grep '/site-a/$')"

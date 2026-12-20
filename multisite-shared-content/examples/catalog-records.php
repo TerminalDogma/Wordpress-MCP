@@ -8,7 +8,7 @@ final class MSC_Editorial_Catalog_Records {
     }
 
     /** A name and year are only a fallback. Never pick between two credible identities by row order. */
-    public static function find( string $type, array $fields ): ?array {
+    public static function find( string $type, array $fields, ?int $confirmed = null ): ?array {
         global $wpdb;
         $table = Database::table( 'records' );
         $clause = array( $wpdb->prepare( "JSON_UNQUOTE(JSON_EXTRACT(data,'$.title')) = %s", $fields['title'] ) );
@@ -38,6 +38,26 @@ final class MSC_Editorial_Catalog_Records {
             } else {
                 $active[] = $r;
             }
+        }
+
+        if ( null !== $confirmed ) {
+            // An explicit match can supply a missing year. It cannot override another identity.
+            foreach ( array_merge( $active, $inactive, $conflicts ) as $owner ) {
+                if ( (int) $owner['id'] !== $confirmed ) {
+                    throw new DomainException( "Another record #{$owner['id']} already uses a source ID for {$fields['title']}." );
+                }
+            }
+            foreach ( array_merge( $active, $by_year, $undated ) as $candidate ) {
+                if ( (int) $candidate['id'] !== $confirmed || 'active' !== $candidate['state'] ) { continue; }
+                $data = $candidate['data'];
+                if ( mb_strtolower( trim( $data['title'] ?? '' ) ) !== mb_strtolower( trim( $fields['title'] ) ) ) { break; }
+                if ( ! empty( $data[ $date ] ) && substr( $data[ $date ], 0, 4 ) !== substr( $fields[ $date ], 0, 4 ) ) { break; }
+                foreach ( array( $data['score_imdb_id'] ?? '', $data['additional_metadata']['omdb']['imdbID'] ?? '' ) as $imdb ) {
+                    if ( $imdb && $imdb !== $keys['imdb'] ) { throw new DomainException( "Record #$confirmed references a different IMDb title." ); }
+                }
+                return $candidate;
+            }
+            throw new DomainException( "Record #$confirmed is missing, inactive or incompatible with {$fields['title']}. No changes made." );
         }
 
         if ( $conflicts ) { throw new DomainException( 'Conflicting source IDs on shared records ' . self::describe( $conflicts ) ); }

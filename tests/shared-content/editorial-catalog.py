@@ -1,10 +1,12 @@
 """Exercise the local editorial importer without downloading artwork or using editorial copy."""
 import base64
+from io import BytesIO
 import json
 from pathlib import Path
 import runpy
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 import zipfile
 
 
@@ -54,6 +56,29 @@ class EditorialCatalog(unittest.TestCase):
         with zipfile.ZipFile(self.archive) as package:
             self.assertEqual(json.loads(package.read("blurbs.json")), expected)
             self.assertEqual(set(package.namelist()), {"blurbs.json"} | {f"posters/{k}.jpg" for k in expected})
+
+    def test_confirmed_match_limits_archive_and_download(self):
+        imdb = "tt37287335"
+        self.first.write_text("\n".join("- " + r["fields"]["title"] for r in records), encoding="utf-8")
+        self.second.write_text("", encoding="utf-8")
+        target = "--match=" + imdb + ":123"
+        argv = ["prepare", str(self.first), str(self.second), target, "--check"]
+
+        def inspect(command, cwd):
+            self.assertEqual(command[:3], ["sh", "bin/shared-content.sh", "catalog-import"])
+            self.assertEqual(command[4:], [target, "--check"])
+            with zipfile.ZipFile(command[3]) as archive:
+                self.assertEqual(set(archive.namelist()), {"blurbs.json", f"posters/{imdb}.jpg"})
+                self.assertEqual(json.loads(archive.read("blurbs.json")), {imdb: []})
+            return module["subprocess"].CompletedProcess(command, 0)
+
+        with patch("sys.argv", argv), patch("subprocess.run", side_effect=inspect) as run, \
+                patch("urllib.request.urlopen", return_value=BytesIO(b"\xff\xd8\xfftest\xff\xd9")) as fetch:
+            self.assertEqual(module["main"](), 0)
+            run.assert_called_once()
+            fetch.assert_called_once()
+            expected = next(r["poster"]["source"] for r in records if r["fields"]["external_ids"]["imdb"] == imdb)
+            self.assertEqual(fetch.call_args.args[0].full_url, expected.replace("_V1_.jpg", "_V1_UX600_.jpg"))
 
     def test_reject_errors(self):
         for text, error in [("- The Pitt\n- The Pitt S2", "Duplicate"), ("- Unknown title", "Unrecognized"), ("- Moana", "Missing titles")]:

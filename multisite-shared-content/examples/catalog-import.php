@@ -93,9 +93,20 @@ final class MSC_Editorial_Catalog {
         }
     }
 
-    public function run( bool $check, bool $offline_mode ): void {
+    public function run( bool $check, bool $offline_mode, string $target ): void {
         $records = json_decode( file_get_contents( __DIR__ . '/catalog-data.json' ), true, 32, JSON_THROW_ON_ERROR );
         $copy = json_decode( $this->read( 'blurbs.json', 2 * MB_IN_BYTES ), true, 8, JSON_THROW_ON_ERROR );
+        $confirmed = null;
+        if ( 'all' !== $target ) {
+            if ( ! preg_match( '/^(tt[0-9]{7,10}):([1-9][0-9]{0,17})$/D', $target, $parts ) ) {
+                throw new RuntimeException( 'Use --match=IMDB:RECORD for a single confirmed match.' );
+            }
+            $confirmed = (int) $parts[2];
+            $records = array_filter( $records, static fn( $entry ) => $entry['fields']['external_ids']['imdb'] === $parts[1] );
+            if ( 1 !== count( $records ) ) { throw new RuntimeException( 'Unknown or duplicate IMDb ID in the catalog.' ); }
+            // Accept either a single-title package or the original complete ZIP.
+            $copy = array_intersect_key( (array) $copy, array( $parts[1] => true ) );
+        }
         if ( ! is_array( $copy ) || count( $copy ) !== count( $records ) ) { throw new RuntimeException( 'Incomplete catalog package.' ); }
         $plan = array();
         $blurbs = $skipped = 0;
@@ -122,26 +133,30 @@ final class MSC_Editorial_Catalog {
                 throw new RuntimeException( "Check the identity and poster for $imdb." );
             }
             try {
-                $r = MSC_Editorial_Catalog_Records::find( $type, $fields );
+                $r = MSC_Editorial_Catalog_Records::find( $type, $fields, $confirmed );
             } catch ( DomainException $error ) {
+                if ( null !== $confirmed ) { throw $error; }
                 WP_CLI::warning( "Skipped {$fields['title']} ($imdb). " . $error->getMessage() );
                 ++$skipped;
                 continue;
             }
+            if ( null !== $confirmed ) { WP_CLI::log( "Confirmed {$fields['title']} ($imdb) on shared record #$confirmed." ); }
             $rebuild = $r && 'archived' === $r['state'];
             if ( $rebuild ) { WP_CLI::log( "Matched {$fields['title']} to retired training record #{$r['id']} for rebuild." ); }
             $plan[ $imdb ] = array( $type, $fields, $r, $entry['poster'] );
             if ( ! empty( $fields['listical_blurb'] ) ) { ++$blurbs; }
         }
         $existing = count( array_filter( array_column( $plan, 2 ) ) );
-        if ( $offline ) { WP_CLI::warning( "$offline official website links could not be validated by WordPress. Their URLs are retained in the catalog metadata." ); }
-        WP_CLI::log( sprintf( '%d titles ready, %d matching records, %d supplied blurbs, %d portrait posters, %d skipped.', count( $plan ), $existing, $blurbs, count( $plan ), $skipped ) );
+        if ( $offline ) { WP_CLI::warning( "Official website URLs kept in metadata without WordPress validation ($offline)." ); }
+        if ( null === $confirmed ) {
+            WP_CLI::log( sprintf( '%d titles ready, %d matching records, %d supplied blurbs, %d portrait posters, %d skipped.', count( $plan ), $existing, $blurbs, count( $plan ), $skipped ) );
+        }
         if ( $check ) { WP_CLI::success( 'Preflight complete. No catalog changes made.' ); return; }
         // The queue projects the same native posts. Hold its lock only while writing.
-        Database::lock( 'worker', fn() => $this->apply( $plan ) );
+        Database::lock( 'worker', fn() => $this->apply( $plan, null !== $confirmed ) );
     }
 
-    private function apply( array $plan ): void {
+    private function apply( array $plan, bool $targeted ): void {
         $store = Plugin::store();
         $created = $updated = 0;
         $records = array();
@@ -150,7 +165,7 @@ final class MSC_Editorial_Catalog {
             // Only new imports and verified training rebuilds may resume initial publication.
             $rebuild = $r && 'archived' === $r['state'];
             $origin = $old['additional_metadata']['editorial_catalog'] ?? array();
-            $initial = ! $r || $rebuild || ( $origin && (int) ( $origin['rebuilt_version'] ?? 1 ) === (int) $r['version'] );
+            $initial = ! $targeted && ( ! $r || $rebuild || ( $origin && (int) ( $origin['rebuilt_version'] ?? 1 ) === (int) $r['version'] ) );
             $fields['poster'] = $this->attach( $imdb, $fields['title'], $poster );
             $patch = MSC_Editorial_Catalog_Records::changes( $fields, $rebuild ? array() : $old );
             if ( ! $r ) {
@@ -197,7 +212,7 @@ final class MSC_Editorial_Catalog {
 }
 
 // Use the checked-in catalog and image checksums. Only plain text and JPEG bytes come from the ZIP.
-function msc_read_editorial_catalog( bool $check, bool $offline_mode ): void {
+function msc_read_editorial_catalog( bool $check, bool $offline_mode, string $target ): void {
     require_once ABSPATH . 'wp-admin/includes/file.php';
     require_once ABSPATH . 'wp-admin/includes/media.php';
     require_once ABSPATH . 'wp-admin/includes/image.php';
@@ -214,11 +229,11 @@ function msc_read_editorial_catalog( bool $check, bool $offline_mode ): void {
         }
         unset( $bytes );
         try {
-            Database::lock( 'editorial-catalog', static fn() => ( new MSC_Editorial_Catalog( $zip ) )->run( $check, $offline_mode ) );
+            Database::lock( 'editorial-catalog', static fn() => ( new MSC_Editorial_Catalog( $zip ) )->run( $check, $offline_mode, $target ) );
         } finally { $zip->close(); }
     } finally { wp_delete_file( $tmp ); }
 }
 
 if ( ! in_array( $args[0] ?? '', array( 'apply', 'check' ), true ) ) { WP_CLI::error( 'Use the catalog-import command.' ); }
-try { msc_read_editorial_catalog( 'check' === $args[0], 'offline' === ( $args[1] ?? '' ) ); }
+try { msc_read_editorial_catalog( 'check' === $args[0], 'offline' === ( $args[1] ?? '' ), $args[2] ?? 'all' ); }
 catch ( Throwable $error ) { WP_CLI::error( $error->getMessage() ); }

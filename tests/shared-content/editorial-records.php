@@ -25,6 +25,33 @@ try {
         $store->create( 'msc_movie', array( 'title' => $base['title'], 'release_date' => '2000-01-01' ) );
         $check( null === $find(), 'different adaptation' );
 
+        // A confirmed title-only match must never fall back to creating a record or picking a sibling.
+        $film = array(
+            'title' => "Undated film $tag", 'release_date' => '2026-05-15',
+            'external_ids' => array( 'imdb' => "tt5$tag", 'tmdb' => "55$tag" ),
+        );
+        $lookup = static fn( $id ) => MSC_Editorial_Catalog_Records::find( 'msc_movie', $film, $id );
+        $reject = static function ( $id ) use ( $lookup ) {
+            try { $lookup( $id ); }
+            catch ( DomainException $e ) { return; }
+            throw new RuntimeException( 'An incompatible or unconfirmed record must not be selected.' );
+        };
+        $undated = $store->create( 'msc_movie', array( 'title' => $film['title'] ) );
+        $id = (int) $undated['id'];
+        $reject( null );
+        $reject( 0 );
+        $reject( (int) $store->create( 'msc_movie', array( 'title' => 'Different film ' . $tag ) )['id'] );
+        $reject( (int) $store->create( 'msc_movie', array( 'title' => $film['title'], 'release_date' => '1976-08-01' ) )['id'] );
+        $reject( (int) $store->create( 'msc_movie', array( 'title' => $film['title'], 'score_imdb_id' => "tt6$tag" ) )['id'] );
+        $reject( (int) $store->create( 'msc_movie', array( 'title' => $film['title'], 'external_ids' => array( 'imdb' => "tt7$tag" ) ) )['id'] );
+        $check( $lookup( $id )['uuid'] === $undated['uuid'], 'selected the confirmed undated record' );
+        $store->update( $id, $film, (int) $undated['version'] );
+        $check( $lookup( $id )['uuid'] === $undated['uuid'] && $lookup( null )['uuid'] === $undated['uuid'], 'future automatic and explicit matches' );
+        $other = $store->create( 'msc_movie', $film );
+        $reject( $id );
+        $store->update( $other['id'], array(), (int) $other['version'], 'archived' );
+        $reject( $id );
+
         $seed = $base;
         $seed['external_ids'] = array( 'imdb' => "tt99$tag", 'wikidata' => "Q99$tag" );
         $seed['content'] = '<p>Original training summary</p>';
