@@ -122,6 +122,8 @@ with sync_playwright() as playwright:
     review_response = visitor.goto(fixture['review_url'])
     assert review_response.ok
     expect(visitor.get_by_role('heading', name=review_title)).to_be_visible()
+    expect(visitor.locator('.review-summary .review-score-value')).to_have_text('8.5/10')
+    expect(visitor.locator('.review-summary a')).to_have_count(0)
     graphs = [json.loads(script) for script in visitor.locator('script[type="application/ld+json"]').all_text_contents()]
     reviews = [node for graph in graphs for node in graph.get('@graph', []) if node.get('@type') == 'Review']
     assert len(reviews) == 1 and reviews[0]['reviewRating']['ratingValue'] == 8.5

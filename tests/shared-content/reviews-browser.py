@@ -23,7 +23,19 @@ async def check_score_layout(page, key):
         await page.set_viewport_size({'width':width, 'height':900})
         problems = await page.evaluate("""() => {
             const issues = [];
-            for (const el of document.querySelectorAll('.hero-art > .item-score-badge, .review-featured-image > .item-score-badge, .review-score-card, .review-score-value, .review-verdict, .review-summary')) {
+            const image = document.querySelector('.review-featured-image');
+            if (image) {
+                const picture = image.getBoundingClientRect();
+                const summary = document.querySelector('.review-summary');
+                const box = summary.getBoundingClientRect();
+                const body = document.querySelector('.review-article-body').getBoundingClientRect();
+                if (box.top < picture.bottom - 1 || body.top < box.bottom - 1 ||
+                    Math.abs(picture.width - box.width) > 1 || Math.abs(picture.width - body.width) > 1 ||
+                    getComputedStyle(summary).position === 'sticky') {
+                    issues.push('The summary must sit between the image and the full-width review.');
+                }
+            }
+            for (const el of document.querySelectorAll('.hero-art > .item-score-badge, .review-score-card, .review-score-value, .review-verdict, .review-summary, .review-summary-details')) {
                 const box = el.getBoundingClientRect(), parent = el.parentElement.getBoundingClientRect();
                 if (box.left < -1 || box.right > innerWidth + 1 || box.left < parent.left - 1 || box.right > parent.right + 1 ||
                     box.top < parent.top - 1 || box.bottom > parent.bottom + 1 || el.scrollWidth > el.clientWidth + 2) {
@@ -89,13 +101,18 @@ async def main():
             await expect(page.locator('.review-verdict h2')).to_have_text('Final Verdict')
             await expect(page.locator('.review-pros')).to_contain_text('Strong performances')
             await expect(page.locator('.review-cons')).to_contain_text('Uneven pacing')
-            await expect(page.locator('.review-featured-image > .item-score-badge')).to_have_class('item-score-badge award-'+award)
+            catalog = page.locator('.review-summary a')
+            await expect(catalog).to_be_visible()
+            await expect(catalog).to_have_attribute('href', data[key]['url'])
+            await expect(page.locator('.review-featured-image .item-score-badge')).to_have_count(0)
+            await expect(page.locator('.review-featured-image + .review-summary')).to_have_class('review-summary award-'+award)
+            await expect(page.locator('.review-summary .review-award-label')).to_have_text(award.title()+' recommendation')
             for section in ('.review-summary', '.review-verdict'):
                 score = page.locator(section+' .review-score-value')
                 await expect(score).to_have_text(label)
                 assert await score.evaluate("e => e.style.getPropertyValue('--score-fill')") == fill
             await check_score_layout(page, key)
-        print('PASS: Each publication has its own score design. Poster, catalog, summary and verdict scores agree and fit desktop, tablet and phone widths.',flush=True)
+        print('PASS: Each site links the score below the featured image to its own catalog. The review uses the full article width on desktop, tablets and phones.',flush=True)
         print('PASS: Movie, TV and game pages on all four sites show local editorial scores first and correct medal colors; linked reviews include verdicts, positives and negatives.',flush=True)
         await page.goto(data['game']['review']); await page.screenshot(path='/tmp/msc-review-desktop.png',full_page=True)
         await page.set_viewport_size({'width':390,'height':844})

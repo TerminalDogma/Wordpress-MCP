@@ -12,7 +12,7 @@ Item detail pages show the local published editorial review’s compact score bo
 
 User-requested medal tokens are independent of the reference site's grading design: gold `#EDC45B`, silver `#CBD2DC`, copper `#D69A70` on dark score boxes. Verdict panels use darker gold/silver/copper numeric variants for legibility on light surfaces. Labels state the award so meaning does not depend on color alone.
 
-Desktop review content has a readable article column with a 250px summary. At narrower widths it becomes a single column. Aggregate cards and positives/negatives lists stack on phones. These responsive rules are implementation choices, checked in Chromium at desktop and 390px mobile widths.
+The score and any recommendation appear in a compact panel below the review’s featured image. When the reviewed item has a public catalog entry, readers can click the panel to open that entry on the same site. The article uses the full width of the image. On phones the catalog link sits below the title and recommendation, and the positives and negatives stack vertically.
 
 Implementation sources: `single-msc_review.php`, `archive-msc_review.php`, `assets/reviews.css`, and the plugin's `Reviews` / `ReviewScores` classes. Source provider configuration and persistence are documented in [the editing guide](../reviews.md).
 
