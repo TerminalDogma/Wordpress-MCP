@@ -117,6 +117,11 @@ async def main():
                 await page.locator('.dog-finder-controls a').click()
                 await page.wait_for_url('**#breed-finder')
                 assert not await page.locator('.dog-matrix').count()
+                full_matrix = await page.locator('.dog-finder input[type=checkbox]').evaluate_all(
+                    "boxes => boxes.map(box => box.name + '=1').join('&')")
+                await page.goto(base + '/site-e/dog-breeds?fit_activity=low&' + full_matrix, wait_until="load")
+                assert await page.locator('.dog-matrix thead th').count() == 15
+                assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "All traits must fit the viewport"
                 print(f"PASS {engine} {width}px DogTime ratings, ranking and reset")
                 response = await page.goto(base + "/site-e/sample-page/", wait_until="load")
                 assert response and response.ok, "DogTime sample page"

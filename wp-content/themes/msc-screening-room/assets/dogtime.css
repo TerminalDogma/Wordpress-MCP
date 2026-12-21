@@ -183,7 +183,7 @@
 .dog-finder-controls a { line-height: 46px; padding-inline: .5rem; }
 .dog-results { border-top: 1px solid #ded8d0; margin-top: 1.5rem; padding-top: 1.5rem; scroll-margin-top: 5rem; }
 .dog-results nav { justify-content: center; gap: 2rem; }
-.dog-matrix { overflow: auto; margin: 1rem 0; background: white; border: 1px solid #ded8d0; border-radius: 8px; }
+.dog-matrix { position: relative; overflow: auto; margin: 1rem 0; background: white; border: 1px solid #ded8d0; border-radius: 8px; }
 .dog-matrix table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .95rem; }
 .dog-matrix td, .dog-matrix th { padding: .6rem; text-align: center; border: none; }
 .dog-matrix td { border-top: 1px solid #e7e5df; white-space: nowrap; }
