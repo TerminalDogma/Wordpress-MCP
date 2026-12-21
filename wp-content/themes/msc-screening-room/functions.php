@@ -202,7 +202,8 @@ add_action( 'wp_enqueue_scripts', static function () { if ( \MSC\CatalogArchive:
 add_action( 'wp_enqueue_scripts', static function () { if ( msc_screen_movie_view() || is_singular( array( 'msc_show', 'msc_game' ) ) ) { wp_enqueue_script( 'msc-trailers', get_template_directory_uri() . '/assets/trailers.js', array(), MSC_VERSION, true ); } } );
 
 add_action( 'wp_enqueue_scripts', static function () {
-    if ( msc_dogtime_site() ) { return; }
+    $dogtime = msc_dogtime_site();
+    if ( $dogtime && ! \MSC\Reviews::enabled() ) { return; }
     $stylesheet = '/assets/reviews.css';
-    wp_enqueue_style( 'msc-reviews', get_template_directory_uri() . $stylesheet, array( 'network-presentation' ), (string) filemtime( get_template_directory() . $stylesheet ) );
+    wp_enqueue_style( 'msc-reviews', get_template_directory_uri() . $stylesheet, array( $dogtime ? 'dogtime' : 'network-presentation' ), (string) filemtime( get_template_directory() . $stylesheet ) );
 } );

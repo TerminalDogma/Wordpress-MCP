@@ -131,9 +131,6 @@
 .screen-title-sections .episode-list li > a { gap: .65rem; padding-block: .75rem; }
 .screen-title-sections .episode-list strong { font-size: 1rem; line-height: 1.35; }
 .screen-title-sections .trailer-stage { gap: .7rem; }
-.screen-title-sections .review-score-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .65rem; }
-.screen-title-sections .review-score-card { min-width: 0; overflow-wrap: anywhere; padding: 1rem; }
-.screen-title-sections .review-score-value { font-size: clamp(1.8rem, 3.5vw, 2.6rem); }
 .screen-title-sections .image-gallery { gap: .65rem; }
 .screen-title .credit-section { padding: 0; margin: 0; border: 0; }
 .screen-title .people-grid {

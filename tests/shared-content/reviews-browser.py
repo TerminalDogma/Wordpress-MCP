@@ -17,6 +17,25 @@ data = json.loads(next(line.split(':', 1)[1] for line in log.splitlines() if lin
 for line in log.splitlines():
     if line.startswith('Success:'): print(line, flush=True)
 
+async def check_score_layout(page, key):
+    await page.evaluate('document.fonts.ready')
+    for width in (1440, 320, 390, 768):
+        await page.set_viewport_size({'width':width, 'height':900})
+        problems = await page.evaluate("""() => {
+            const issues = [];
+            for (const el of document.querySelectorAll('.hero-art > .item-score-badge, .review-featured-image > .item-score-badge, .review-score-card, .review-score-value, .review-verdict, .review-summary')) {
+                const box = el.getBoundingClientRect(), parent = el.parentElement.getBoundingClientRect();
+                if (box.left < -1 || box.right > innerWidth + 1 || box.left < parent.left - 1 || box.right > parent.right + 1 ||
+                    box.top < parent.top - 1 || box.bottom > parent.bottom + 1 || el.scrollWidth > el.clientWidth + 2) {
+                    issues.push(el.className);
+                }
+            }
+            return issues;
+        }""")
+        assert not problems, (key, width, problems)
+    await page.set_viewport_size({'width':1440, 'height':1000})
+
+
 async def main():
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=True, executable_path=os.environ.get('MSC_BROWSER_EXECUTABLE'), args=['--no-sandbox'])
@@ -41,6 +60,7 @@ async def main():
             await route.continue_()
         await context.route('**/*', route_request)
         page = await context.new_page()
+        treatments = {}
         for key, award, providers in [('movie','gold',['Rotten Tomatoes','Metacritic']),('site_b','copper',['Rotten Tomatoes','Metacritic']),('game','silver',['Metacritic','OpenCritic']),('site_d','gold',['Metacritic','OpenCritic']),('show','gold',['Rotten Tomatoes','Metacritic'])]:
             assert (await page.goto(data[key]['url'])).status == 200
             badge = page.locator('.hero-art > .item-score-badge')
@@ -52,11 +72,30 @@ async def main():
             image_box, badge_box = await page.locator('.hero-art').bounding_box(), await badge.bounding_box()
             assert badge_box['x'] >= image_box['x'] and badge_box['y'] >= image_box['y']
             assert badge_box['x']+badge_box['width'] <= image_box['x']+image_box['width']+1
+            value = cards.first.locator('.review-score-value')
+            label = await badge.locator('strong').text_content()
+            await expect(value).to_have_text(label)
+            fill = f"{float(label.split('/')[0]) * 10:g}%"
+            assert await value.evaluate("e => e.style.getPropertyValue('--score-fill')") == fill
+            treatment = await cards.first.evaluate("e => getComputedStyle(e).backgroundImage")
+            assert treatment != 'none'
+            if key == 'show':
+                assert treatments['movie'] == treatment
+            else:
+                assert treatment not in treatments.values()
+                treatments[key] = treatment
+            await check_score_layout(page, key)
             await page.goto(data[key]['review'])
             await expect(page.locator('.review-verdict h2')).to_have_text('Final Verdict')
             await expect(page.locator('.review-pros')).to_contain_text('Strong performances')
             await expect(page.locator('.review-cons')).to_contain_text('Uneven pacing')
             await expect(page.locator('.review-featured-image > .item-score-badge')).to_have_class('item-score-badge award-'+award)
+            for section in ('.review-summary', '.review-verdict'):
+                score = page.locator(section+' .review-score-value')
+                await expect(score).to_have_text(label)
+                assert await score.evaluate("e => e.style.getPropertyValue('--score-fill')") == fill
+            await check_score_layout(page, key)
+        print('PASS: Each publication has its own score design. Poster, catalog, summary and verdict scores agree and fit desktop, tablet and phone widths.',flush=True)
         print('PASS: Movie, TV and game pages on all four sites show local editorial scores first and correct medal colors; linked reviews include verdicts, positives and negatives.',flush=True)
         await page.goto(data['game']['review']); await page.screenshot(path='/tmp/msc-review-desktop.png',full_page=True)
         await page.set_viewport_size({'width':390,'height':844})
@@ -93,6 +132,8 @@ async def main():
                 async with page.expect_navigation(wait_until='domcontentloaded'): await page.get_by_role('button',name='Save shared fields globally',exact=True).click()
                 await page.goto(data['movie']['url']); await expect(page.locator('.review-score-card').nth(2).locator('.review-score-value')).to_contain_text('84')
                 await expect(page.locator('.hero-art .item-score-badge strong')).to_contain_text('9.5')
+                # Empty optional fields from the editor must not invent audience ratings or critic counts.
+                await expect(page.locator('.movie-score-context')).to_have_count(0)
                 preview_score = 83
         await page.goto(data['game']['acf'])
         await page.locator('summary').filter(has_text='Aggregate review scores').click()

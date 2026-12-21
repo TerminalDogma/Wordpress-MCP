@@ -69,14 +69,29 @@ final class ReviewScores {
     public static function badge( array $r ): string { $own = Reviews::own( $r ); return $own ? self::badge_row( $own ) : ''; }
     public static function badge_row( array $row ): string {
         if ( 'editorial' !== ( $row['provider'] ?? '' ) ) { return ''; }
-        $award = $row['award']; $suffix = ( 'rotten_tomatoes' === $row['provider'] || 'recommended' === ( $row['metric'] ?? '' ) ) ? '%' : '/' . $row['max'];
-        return '<span class="item-score-badge' . ( $award ? ' award-' . esc_attr( $award ) : '' ) . '"><span class="score-source">' . esc_html( $row['name'] ) . '</span><strong>' . esc_html( Reviews::number( $row['score'] ) ) . '<small>' . esc_html( $suffix ) . '</small></strong>' . ( $award ? '<span class="score-award">' . esc_html( ucfirst( $award ) . ' recommendation' ) . '</span>' : '' ) . '</span>';
+        $award = $row['award'];
+        return '<span class="item-score-badge' . ( $award ? ' award-' . esc_attr( $award ) : '' ) . '"><span class="score-source">' . esc_html( $row['name'] ) . '</span><strong>' . self::number_html( $row ) . '</strong>' . ( $award ? '<span class="score-award">' . esc_html( ucfirst( $award ) . ' recommendation' ) . '</span>' : '' ) . '</span>';
     }
+
+    private static function number_html( array $row ): string {
+        $percent = 'rotten_tomatoes' === $row['provider'] || 'recommended' === ( $row['metric'] ?? '' );
+        return esc_html( Reviews::number( $row['score'] ) ) . '<small>' . ( $percent ? '%' : '/' . (int) $row['max'] ) . '</small>';
+    }
+
+    /** Normalize only the decorative meter. Keep the provider's original scale in the text. */
+    public static function value_html( array $row ): string {
+        $fill = 100 * (float) $row['score'] / max( 1, (int) $row['max'] );
+        return '<p class="review-score-value" style="--score-fill:' . esc_attr( Reviews::number( min( 100, max( 0, $fill ) ) ) ) . '%">' . self::number_html( $row ) . '</p>';
+    }
+
     public static function render( array $r ): void {
         $rows = self::rows( $r ); if ( ! $rows ) { return; }
         echo '<section class="review-scores" id="review-scores"><div class="section-heading"><h2>Review Scores</h2></div><div class="review-score-grid">';
         foreach ( $rows as $row ) {
-            echo '<article class="review-score-card' . ( 'editorial' === $row['provider'] ? ' editorial-score' : '' ) . ( $row['award'] ? ' award-' . esc_attr( $row['award'] ) : '' ) . '"><p class="eyebrow">' . ( 'editorial' === $row['provider'] ? 'Our review' : 'Critic aggregate' ) . '</p><h3>' . esc_html( $row['name'] ) . '</h3><p class="review-score-value">' . esc_html( Reviews::number( $row['score'] ) ) . '<small>' . ( ( 'rotten_tomatoes' === $row['provider'] || 'recommended' === ( $row['metric'] ?? '' ) ) ? '%' : '/' . (int) $row['max'] ) . '</small></p>';
+            $editorial = 'editorial' === $row['provider'];
+            echo '<article class="review-score-card' . ( $editorial ? ' editorial-score' : '' ) . ( $row['award'] ? ' award-' . esc_attr( $row['award'] ) : '' ) . '">';
+            echo '<div class="review-score-top"><div><h3>' . esc_html( $row['name'] ) . '</h3><p>' . ( $editorial ? 'Our review' : 'Critic aggregate' ) . '</p></div>';
+            echo self::value_html( $row ) . '</div>';
             if ( ! empty( $row['platform'] ) || 'recommended' === ( $row['metric'] ?? '' ) ) { echo '<p class="score-context">' . esc_html( 'recommended' === ( $row['metric'] ?? '' ) ? 'Critics recommend' : $row['platform'] ) . '</p>'; }
             if ( $row['award'] ) { echo '<p class="review-award-label">' . esc_html( ucfirst( $row['award'] ) . ' recommendation' ) . '</p>'; }
             if ( $row['url'] ) { echo '<a class="text-link" href="' . esc_url( $row['url'] ) . '">' . ( 'editorial' === $row['provider'] ? 'Read our review' : 'View source score' ) . '</a>'; }

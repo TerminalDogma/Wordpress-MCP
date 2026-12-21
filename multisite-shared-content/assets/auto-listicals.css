@@ -63,7 +63,7 @@
 .msc-ranked-genres, .msc-ranked-details { color: #e3ecf4; font-size: 14px; margin-top: 5px; }
 .msc-ranked-details { color: #c1d3e4; font-size: 13px; }
 .msc-ranked-score { text-align: center; font-size: 12px; font-weight: 600; border-left: 1px solid #ffffff40; padding: 12px 0 12px 14px; }
-.msc-ranked-score strong { display: block; color: var(--rank-brand); font-size: clamp(26px, 5cqi, 36px); line-height: 1.1; letter-spacing: -.045em; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+.msc-ranked-score strong { display: block; color: var(--rs-light, var(--rank-brand)); font-size: clamp(26px, 5cqi, 36px); line-height: 1.1; letter-spacing: -.045em; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
 .msc-ranked-score small { font-size: .48em; font-weight: 500; letter-spacing: -.03em; }
 .msc-ranked-blurb { margin: 18px 0 0; font-size: 1.06em; line-height: 1.7; }
 .msc-ranked-blurb p { margin: 0 0 1em; }

@@ -11,6 +11,17 @@ function review_post( array $r, float $score, string $status = 'publish', array 
 foreach ( array( 1, 8.5, 9, 9.5, 10 ) as $n ) { review_check( (float) $n === Reviews::score( $n ), 'Valid half-point editorial score: ' . $n ); }
 foreach ( array( '', 0, -1, 10.5, 9.7, 'NaN', array() ) as $n ) { review_check( null === Reviews::score( $n ), 'Invalid editorial score rejected' ); }
 review_check( 'gold' === Reviews::award( 9.5 ) && 'gold' === Reviews::award( 10 ) && 'silver' === Reviews::award( 9 ) && 'copper' === Reviews::award( 8.5 ) && '' === Reviews::award( 8 ), 'Recommendation thresholds match the requested gold, silver and copper scores' );
+foreach ( array(
+    array( 'editorial', 9.5, 10, '', '9.5/10', '95%' ),
+    array( 'editorial', 10, 10, '', '10/10', '100%' ),
+    array( 'metacritic', 0, 100, '', '0/100', '0%' ),
+    array( 'rotten_tomatoes', 94, 100, '', '94%', '94%' ),
+    array( 'opencritic', 90.5, 100, 'average', '90.5/100', '90.5%' ),
+    array( 'opencritic', 98, 100, 'recommended', '98%', '98%' ),
+) as [ $provider, $score, $max, $metric, $label, $fill ] ) {
+    $value = ReviewScores::value_html( compact( 'provider', 'score', 'max', 'metric' ) );
+    review_check( $label === wp_strip_all_tags( $value ) && str_contains( $value, '--score-fill:' . $fill . '"' ), $provider . ' shows ' . $label . ' with a ' . $fill . ' meter' );
+}
 review_check( array( 'rotten_tomatoes_score' => 94.0, 'metacritic_score' => 83.0 ) === ReviewScores::omdb( array( 'Ratings' => array( array( 'Source' => 'Rotten Tomatoes', 'Value' => '94%' ), array( 'Source' => 'Metacritic', 'Value' => '83/100' ), array( 'Source' => 'Internet Movie Database', 'Value' => '9.1/10' ), array( 'Source' => array(), 'Value' => array() ) ) ) ), 'OMDb aggregates retain critic provider identity and scales and ignore malformed/IMDb rows' );
 review_check( array() === ReviewScores::omdb( array( 'Ratings' => array( array( 'Source' => 'Rotten Tomatoes', 'Value' => 'N/A' ) ), 'Metascore' => 'N/A' ) ), 'Unrated provider values stay absent' );
 review_check( '' === ReviewScores::provider_url( 'metacritic', 'https://metacritic.com.evil.test/game/x' ), 'Provider links reject lookalike hosts' );
@@ -22,6 +33,18 @@ $movie = review_at( $a, static function () use ( $a, $b, &$fixtures ) {
     $s = Plugin::store(); $r = $s->create( 'msc_movie', array( 'title' => 'Scored Movie ' . substr( wp_generate_uuid4(), 0, 6 ), 'content' => '<p>Movie overview for score display.</p>', 'rotten_tomatoes_score' => 98, 'rotten_tomatoes_url' => 'https://www.rottentomatoes.com/m/fixture', 'metacritic_score' => 92, 'metacritic_url' => 'https://www.metacritic.com/movie/fixture/' ) );
     foreach ( array( $a, $b ) as $site ) { Plugin::materializer()->sync( (int) $r['id'], $site ); review_at( $site, static function () use ( $s, $r ) { $m = $s->mapping( (int) $r['id'] ); $s->local( $r['id'], array(), array(), (int) $m['local_version'], 'publish' ); } ); }
     $id = review_post( $r, 9.5 ); $public = Presentation::record( $r['uuid'] ); $rows = ReviewScores::rows( $public );
+    $context = static function ( $value ) use ( $rows, $public ) {
+        $public['data']['rotten_tomatoes_audience_score'] = $value;
+        $public['data']['metacritic_positive_count'] = $value;
+        $public['data']['metacritic_mixed_count'] = $value;
+        ob_start();
+        get_template_part( 'parts/movie-scores', null, array( 'record' => $public, 'scores' => $rows ) );
+        return wp_strip_all_tags( ob_get_clean() );
+    };
+    $empty = $context( '' );
+    $zero = $context( 0 );
+    review_check( ! str_contains( $empty, 'Popcornmeter' ) && ! str_contains( $empty, ' positive' ), 'Blank fields do not add fictional zero ratings or review counts' );
+    review_check( str_contains( $zero, '0% Popcornmeter' ) && str_contains( $zero, '0 positive · 0 mixed' ), 'A supplied zero remains visible for audience ratings and review counts' );
     review_check( 'editorial' === $rows[0]['provider'] && 9.5 === $rows[0]['score'] && 10 === $rows[0]['max'] && 'gold' === $rows[0]['award'], 'The published site review takes precedence over higher aggregate scores' );
     review_check( array( 'editorial', 'rotten_tomatoes', 'metacritic' ) === array_column( $rows, 'provider' ), 'Movie scores list the local site first, followed by Rotten Tomatoes and Metacritic' );
     review_check( $r['uuid'] === get_post_meta( $id, '_msc_review_item', true ) && (int) $public['mapping']['post_id'] === (int) get_field( 'field_msc_review_item', $id ), 'Native ACF review links store portable UUIDs and load local post IDs' );
