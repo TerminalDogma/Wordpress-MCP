@@ -1,4 +1,4 @@
-/* Shared by the editorial homepage and its article masthead. */
+/* The homepage and all inner pages share the same masthead. */
 body {
     --csd-accent: #e7ed4c;
     --csd-masthead: #111214;

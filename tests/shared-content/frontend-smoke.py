@@ -6,6 +6,21 @@ from urllib.parse import urlsplit
 from playwright.async_api import async_playwright
 
 
+async def masthead(page):
+    """Menu links can differ, but each site's branding, typography and actions should match."""
+    header = page.locator('header.csd-masthead')
+    assert await header.is_visible() and not await page.locator('.network-masthead').count(), page.url
+    assert await header.locator('.csd-masthead-inner nav').is_visible(), page.url
+    return await header.evaluate("""bar => {
+        const logo = bar.querySelector('.csd-brand img');
+        const nav = getComputedStyle(bar.querySelector('.csd-masthead-inner nav'));
+        const actions = Array.from(bar.querySelectorAll('.csd-masthead-actions a'),
+            a => [a.textContent, a.href, getComputedStyle(a).backgroundColor]);
+        return [logo.src, logo.width, logo.closest('a').href, getComputedStyle(bar).backgroundColor,
+            nav.fontFamily, nav.fontSize, nav.fontWeight, nav.color, nav.columnGap, actions];
+    }""")
+
+
 async def verify_public_routes(request, base):
     for path, marker in {
         'a/movies': 'category-movies', 'a/tv': 'category-tv', 'a/catalog/movie': 'post-type-archive-msc_movie',
@@ -19,7 +34,10 @@ async def verify_public_routes(request, base):
     }.items():
         url = base + '/site-' + path
         response = await request.get(url, max_redirects=0)
-        assert response.status == 200 and marker in await response.text(), (url, response.status, marker)
+        html = await response.text()
+        assert response.status == 200 and marker in html, (url, response.status, marker)
+        if not path.startswith('e/'):
+            assert html.count('<header class="csd-masthead">') == 1, url
     for old, target in (
         ('a/franchises/marvel-cinematic-universe/', 'a/catalog/franchise/marvel-cinematic-universe'),
         ('b/shows/', 'b/catalog/show'), ('f/shows/weekend-bakeoff/', 'f/show/weekend-bakeoff/'),
@@ -52,6 +70,8 @@ async def main():
                 await page.route("**/*", lambda route: route.continue_()
                                  if route.request.url.startswith(base + "/")
                                  else route.abort())
+                catalogs = {"/site-a/": "catalog/movie", "/site-b/": "catalog/comic", "/site-c/": "games",
+                            "/site-d/": "catalog/game", "/site-f/": "shows/"}
                 for path in ["/"] + [f"/site-{key}/" for key in "abcdef"]:
                     url = base + path
                     response = await page.goto(url, wait_until="load")
@@ -60,6 +80,13 @@ async def main():
                     assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (engine, width, url)
                     if path == "/":
                         assert not await page.locator("nav ul > ul").count(), "Nested navigation list without a list item"
+                    if path in catalogs:
+                        home_header = await masthead(page)
+                        response = await page.goto(url + catalogs[path], wait_until="load")
+                        assert response.ok and await masthead(page) == home_header, (engine, width, page.url)
+                        assert await page.locator('.catalog-navigation input[type=search]').is_visible(), page.url
+                        assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), page.url
+                        print(f"PASS {engine} {width}px homepage header on {page.url}")
                     if path == "/site-e/" and width == 390:
                         toggle = page.locator(".xe-header-main-nav__toggle")
                         box = await toggle.bounding_box()

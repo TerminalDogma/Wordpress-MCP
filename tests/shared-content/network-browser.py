@@ -84,9 +84,10 @@ async def main():
             await page.screenshot(path=str(shots / ('site-' + key + '-calendar.png')), full_page=True)
             await page.set_viewport_size({'width':320, 'height':844})
             assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (key, 'calendar overflow')
-            await page.get_by_role('button', name='Menu').click()
-            assert await page.get_by_role('button', name='Menu').get_attribute('aria-expanded') == 'true'
-            await page.keyboard.press('Escape')
+            await expect(logo).to_be_visible()
+            await expect(page.locator('.csd-masthead-inner nav a').first).to_be_visible()
+            await expect(page.locator('.catalog-navigation input[type=search]')).to_be_visible()
+            assert await page.locator('.csd-masthead-actions a').evaluate_all('els => els.map(el => el.href)') == actions
             await page.goto(base + '/site-' + key + '/')
             assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (key, 'home overflow')
             await page.screenshot(path=str(shots / ('site-' + key + '-mobile.png')), full_page=True)

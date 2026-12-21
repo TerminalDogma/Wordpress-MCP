@@ -1,7 +1,6 @@
 document.querySelectorAll('.msc-top-menu').forEach(menu => {
     const button = menu.querySelector('.msc-menu-open');
     const root = menu.querySelector('.msc-menu-root');
-    const inner = menu.closest('.primary-nav');
     const compact = matchMedia(menu.closest('.xe-site-header__nav') ? '(max-width: 1249px)' : '(max-width: 760px)');
     const close = () => {
         menu.querySelectorAll('details[open]').forEach(item => item.open = false);
@@ -16,8 +15,7 @@ document.querySelectorAll('.msc-top-menu').forEach(menu => {
         panel.style.left = Math.max(10 - box.left, offset) + 'px';
     }
     function layout() {
-        // Inner pages already have a toggle for the menu and search field together.
-        button.hidden = !!inner || !compact.matches;
+        button.hidden = !compact.matches;
         menu.classList.toggle('has-toggle', !button.hidden);
         if (!button.hidden && button.getAttribute('aria-expanded') === 'true') contain(root);
         menu.querySelectorAll('details[open] > ul').forEach(contain);

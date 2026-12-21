@@ -39,16 +39,6 @@
 .msc-block-nav, .csd-masthead-inner nav:has(.msc-top-menu) { min-width: 0; max-width: 100%; }
 .msc-block-nav .msc-top-menu { font-size: 16px; }
 .xe-site-header__nav:has(.msc-top-menu) { min-width: 0; }
-@media (max-width: 760px) {
-    .primary-nav .msc-top-menu { width: 100%; }
-    .primary-nav .msc-menu-root { display: block; }
-    .primary-nav .msc-menu-root > li { justify-content: space-between; }
-    .primary-nav .msc-menu-root > li > details { width: 100%; }
-    .primary-nav .msc-menu-root > li > details > ul { position: static; width: 100%; margin-bottom: 10px; }
-    .primary-nav .msc-menu-root > li > a:has(+ details) { z-index: 1; margin-right: 38px; }
-    .primary-nav .msc-menu-root > li > a + details { margin-top: -36px; }
-    .primary-nav .msc-menu-root > li > a + details > summary { width: 36px; margin-left: auto; }
-}
 @media (max-width: 1249px) {
     .msc-top-menu.has-toggle { position: relative; }
     .msc-top-menu.has-toggle .msc-menu-open[aria-expanded=false] + ul { display: none; }

@@ -75,13 +75,16 @@ with sync_playwright() as pw:
     article = page.locator('#latest .csd-story a').first.get_attribute('href')
     assert article.startswith(site)
     assert page.goto(site + 'catalog/show').ok
-    original = links('.primary-nav')
+    original = links('.csd-masthead-inner nav')
     strip = links('.catalog-navigation')
     assert len(original) == 6
+    assert links('.csd-masthead-actions') == buttons
+    expect(page.locator('.catalog-navigation a', has_text='Release Calendar')).to_have_count(0)
+    expect(page.locator('.catalog-navigation .header-search')).to_be_visible()
     assert page.goto(article).ok
     assert links('.csd-masthead-actions') == buttons
     assert links('.csd-masthead-inner nav') == original
-    assert links('.catalog-navigation') == strip[:-1]
+    assert links('.catalog-navigation') == strip
     expect(page.locator('.header-search')).to_be_visible()
     expect(page.locator('.header-search')).to_have_attribute('action', site)
     endpoint = site + 'wp-admin/admin-post.php'
@@ -116,7 +119,7 @@ with sync_playwright() as pw:
     assert links('.csd-masthead-actions') == buttons
     assert page.goto(site + 'catalog/show').ok
     assert links('.catalog-navigation') == strip
-    root_menu = page.locator('.primary-nav .msc-top-menu')
+    root_menu = page.locator('.csd-masthead-inner .msc-top-menu')
     discover = root_menu.locator('summary').filter(has_text='Discover')
     discover.press('Enter')
     expect(root_menu.get_by_role('link', name='Series profile')).to_have_attribute('href', site + 'catalog/show/wandavision')
@@ -138,8 +141,14 @@ with sync_playwright() as pw:
         page.set_viewport_size({'width': width, 'height': 900})
         for path in ['', article[len(site):], 'catalog/show/wandavision']:
             assert page.goto(site + path).ok
-            if width < 760:
-                page.locator('.menu-toggle' if path.startswith('catalog/') else '.msc-menu-open').click()
+            if width <= 760:
+                toggle = page.locator('.csd-masthead .msc-menu-open')
+                toggle.click()
+                expect(toggle).to_have_attribute('aria-expanded', 'true')
+                toggle.press('Escape')
+                expect(toggle).to_have_attribute('aria-expanded', 'false')
+                expect(toggle).to_be_focused()
+                toggle.click()
             page.locator('.msc-top-menu summary').filter(has_text='Discover').click()
             expect(page.get_by_role('link', name='Series profile', exact=True)).to_be_visible()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -159,7 +168,7 @@ with sync_playwright() as pw:
     page.goto(site)
     assert links('.csd-masthead-inner nav') == homepage
     page.goto(site + 'catalog/show')
-    assert links('.primary-nav') == original
+    assert links('.csd-masthead-inner nav') == original
     assert not errors, errors
     print('PASS shared menu, mobile navigation, site isolation, preserving separate settings and restoring defaults')
     browser.close()
