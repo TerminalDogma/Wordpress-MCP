@@ -66,7 +66,9 @@
 }
 .dogtime-site .xe-breed-statistics + .dogtime-collection { margin-block-start: var(--evolve-media-theme--block-gap, 2rem); }
 .dogtime-site .wp-block-xwp-curated-content__title { --evolve-media-theme--style-underline--border-color: var(--evolve-media-theme--color--primary); }
-.dogtime-site .wp-block-xwp-curated-content__card-thumbnail { --xwp-blocks--curated-content--image--aspect-ratio: 1.5; }
+/* Keep a missing photo's intrinsic width from stretching its article grid. */
+.dogtime-site .wp-block-xwp-curated-content__card { min-width: 0; }
+.dogtime-site .wp-block-xwp-curated-content__card-thumbnail { min-width: 0; --xwp-blocks--curated-content--image--aspect-ratio: 1.5; }
 .dogtime-site .wp-block-xwp-curated-content__card-thumbnail img { object-position: center 17%; }
 .dogtime-site .wp-block-xwp-curated-content.is-layout-carousel .wp-block-xwp-curated-content__cards { overflow-x: auto; scroll-snap-type: x proximity; }
 .dogtime-site .wp-block-xwp-curated-content.is-layout-carousel .wp-block-xwp-curated-content__card { scroll-snap-align: start; }

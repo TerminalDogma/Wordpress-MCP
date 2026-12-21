@@ -13,7 +13,8 @@ async def verify_public_routes(request, base):
         'c/games': 'post-type-archive-msc_game', 'c/category/games': 'category-games',
         'd/ps5-playstation-5': 'category-ps5', 'd/catalog/game': 'post-type-archive-msc_game',
         'e/dog-breeds': 'post-type-archive-msc_dog_breed', 'e/reference/dog-training': 'category-dog-training',
-        'f/category/reality-news/': 'category-news', 'f/shows/': 'post-type-archive-msc_show',
+        'f/category/reality-news/': 'category-reality-news', 'f/category/news/': 'category-news',
+        'f/category/feature/': 'category-features', 'f/shows/': 'post-type-archive-msc_show',
         'f/show/weekend-bakeoff/': 'single-msc_show', 'f/person/alex-cho/': 'single-msc_person',
     }.items():
         url = base + '/site-' + path
@@ -66,6 +67,10 @@ async def main():
                         for expanded in ("true", "false"):
                             await toggle.click()
                             assert await toggle.get_attribute("aria-expanded") == expanded, url
+                        await page.route("**/uploads/**", lambda route: route.abort())
+                        await page.reload(wait_until="load")
+                        assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "DogTime without thumbnails"
+                        await page.unroute("**/uploads/**")
                     assert not errors, (engine, width, url, errors)
                     print(f"PASS {engine} {width}px {url}")
                 for key in ("a", "b"):
