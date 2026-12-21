@@ -95,6 +95,18 @@ Remove `--check` to apply it. The command downloads only the selected poster, ke
 
 If you already have the prepared private ZIP, use `sh bin/shared-content.sh catalog-import "$HOME/Downloads/catalog-74.zip"` to skip poster downloads. Both commands accept `--offline` to skip WordPress DNS checks and retain official website addresses in source metadata. Run again with working DNS to populate missing validated links. Verify artwork rights before using these local examples on a public site.
 
+## Compare two reviews of The Dark Knight
+
+With the local demo running and the same 2008 movie published on both sites, run the following command from the repository root.
+
+```sh
+sh bin/shared-content.sh dark-knight-reviews
+```
+
+Open the review scores on [ComingSoon](http://localhost:8080/site-a/catalog/movie/the-dark-knight#review-scores) and [SuperHeroHype](http://localhost:8080/site-b/catalog/movie/the-dark-knight#review-scores). ComingSoon gives the film 9/10 and SuperHeroHype gives it 10/10. Choose **Read our review** on each site to compare the two pieces. Each publication can edit its own copy and score under **Reviews**. Both pages still use the shared movie record for the critic scores.
+
+The command prints both review links and preserves edits on repeat runs. If it finds a conflicting review or an unpublished sample, it stops before making changes.
+
 ## TV Show editing
 
 ComingSoon, SuperHeroHype and Reality Tea share the TV Show editor. Use the same controls as Movies for the synopsis, questions and answers, linked cast and characters, crew, review scores, trailers, watch options, production budget and regional release history. Editors can override shared values on individual sites. The upgrade keeps the existing site assignments, custom field definitions and episode links.
