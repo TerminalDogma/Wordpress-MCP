@@ -300,7 +300,7 @@ A site administrator configures Yahoo, AOL, NewsBreak, and SmartNews in **Settin
 
 Under **Publishing rules**, search for and select **Excluded categories** and **Excluded tags** for each destination. A post assigned any selected term is held from that feed even if an editor opts it in. Subcategories can be selected individually. The article’s Syndication panel shows the reason.
 
-Editors can use **Syndication** in a post's settings to see each destination's status, inherit the site default, include the article, or exclude it for each partner. Inclusion requires a published, unprotected article of an allowed type and any required partner fields. Mark articles that contain affiliate links so they are held back on destinations without commerce approval. Prototype sample articles are excluded.
+Editors can use **Syndication** in a post's settings to see each destination's status, inherit the site default, include the article, or exclude it for each partner. Inclusion requires a published, unprotected article of an allowed type and any required partner fields. Partner feeds omit Affiliate Items blocks and legacy item shortcodes before checking the remaining story against partner rules, including minimum length. WordPress feeds also omit the product cards. Mark articles with separate affiliate links so they are held back on destinations without commerce approval. Prototype sample articles are excluded.
 
 Before enabling a production feed, enter the approved brand details, format, feed name, and access settings. Use the displayed HTTPS feed URL for onboarding or have the hosting team route the existing feed URL to it. Keep existing external article IDs when changing providers. The **Legacy ID** field on an article allows a partner-specific ID to be retained. Existing feed and canonical-policy fields record the partner setup for reference.
 
@@ -376,6 +376,20 @@ sh bin/shared-content.sh dogtime-demo
 Open [Site E](http://localhost:8080/site-e/) using the port in your local WordPress URL. Setup creates DogTime. The optional demo seeds 20 Dog Breed profiles, 36 fictional Dog News posts and 24 Health Guides. Repeat the command to add missing samples and upgrade previous seed profiles to the current DogTime layout and breed information. The upgrade preserves editorial edits and local overrides. The catalog uses bundled breed photos and requires no external API calls.
 
 Edit profiles from **Dog Breeds** in the Site E dashboard. Breed fields use the same Shared Content and ACF workflow as the other catalogs. Manage site participation in **Network Admin → Shared Content → Sites and Content Types**. News and health guides are ordinary WordPress posts with breed tags.
+
+### Import the full DogTime directory
+
+Run this from the local checkout with Docker running and Python 3 available. It needs internet access to DogTime and PyPI. Allow time and disk space for several thousand photos.
+
+```sh
+sh bin/shared-content.sh dogtime-breeds
+```
+
+The command reads the [DogTime breed sitemap](https://dogtime.com/sitemap-cpt-dog-breed.xml), stages the profiles and images in the ignored `dist/dogtime` directory, and imports the photos into Site E’s Media Library. It preserves captions and alt text and links breed references to the local directory. Run the same command again after an interruption. It reuses cached downloads, retries missing photos, and skips unchanged profiles. A missing photo keeps its source URL and is reported at the end.
+
+New profiles are published on Site E. Matching demo profiles keep their IDs, local overrides and publication settings. Changes to their shared fields create revisions. Unrelated records with conflicting slugs are flagged for review. The Toy Poodle demo has no exact match in the source directory and stays separate from Poodle.
+
+Open [Find your dog breed](http://localhost:8080/site-e/dog-breeds#breed-finder). Size is an exact filter. Results need at least one selected trait match when traits are selected. Ratings of 4 or 5 count for high preferences, and 1 or 2 for low ones. Missing ratings earn no points. Breeds with more matches appear first, followed by stronger ratings in the requested direction and then alphabetical order. Editors can change the results under **Dog Breeds → Breed ratings** and **Catalog details → Size**.
 
 ## Mac multisite testing
 

@@ -392,6 +392,16 @@ affiliate_check( 9 === substr_count( $article_html, 'msc-shopping-guide--inline'
 	&& 1 === substr_count( $article_html, 'msc-shopping-disclosure' ) && 1 === substr_count( $article_html, 'Amazon Associate' )
 	&& 1 === substr_count( $article_html, 'commission' ) && strpos( $article_html, 'msc-shopping-disclosure' ) > strpos( $article_html, 'Final thoughts.' ),
 	'All nine groups and a shortcode share one disclosure for both retailer types after the article text.' );
+$was_feed = $GLOBALS['wp_query']->is_feed;
+try {
+	$GLOBALS['wp_query']->is_feed = true;
+	$feed_html = apply_filters( 'the_content', '<p>Editorial lead.</p>' . $matrix . $shortcode . '<p>Final thoughts.</p>' );
+	affiliate_check( str_contains( $feed_html, 'Editorial lead.' ) && str_contains( $feed_html, 'Final thoughts.' )
+		&& ! str_contains( $feed_html, 'msc-shopping-' ) && ! str_contains( $feed_html, 'affiliate_item' ),
+		'WordPress feeds keep editorial paragraphs without product groups, shortcodes or disclosures.' );
+} finally {
+	$GLOBALS['wp_query']->is_feed = $was_feed;
+}
 affiliate_check( ! str_contains( apply_filters( 'the_content', $group( array( array( 'id' => $draft ) ), 'compact' ) ), 'msc-shopping-disclosure' ),
 	'An article with only unavailable products inherits no disclosure.' );
 $GLOBALS['post'] = $previous_post;

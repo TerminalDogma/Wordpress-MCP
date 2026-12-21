@@ -3,7 +3,7 @@ namespace MSC;
 
 final class Schema {
 	private const INDEX_VERSION = 3;
-	public const BUILTIN_VERSION = 26;
+	public const BUILTIN_VERSION = 27;
 
 	// Only these missing fields are added to a pre-24 TV schema. Keep custom definitions intact.
 	private const SHOW_ADDITIONS = array(
@@ -155,6 +155,11 @@ final class Schema {
 				if ( ! isset( $schemas[ $type ] ) ) { if ( ( DogBreeds::TYPE === $type && $previous_version < 18 ) || Timelines::TYPE === $type && $previous_version < 13 || 'msc_franchise' === $type && $previous_version < 12 || Comics::is_type( $type ) && $previous_version < 10 || 'msc_movie' === $type && $previous_version < 2 || 'msc_person' === $type && $previous_version < 3 || 'msc_game' === $type && $previous_version < 5 || isset( EntityCatalog::definitions()[ $type ] ) && $previous_version < 6 ) { $schemas[ $type ] = $default; } continue; }
 				$properties = array_column( $schemas[ $type ]['fields'], 'property' );
 				foreach ( $default['fields'] as $key => $field ) {
+					if ( DogBreeds::TYPE === $type && 'breed_group' === $key && $previous_version < 27
+						&& 'select' === ( $schemas[ $type ]['fields'][ $key ]['type'] ?? '' ) ) {
+						$options = $schemas[ $type ]['fields'][ $key ]['options'];
+						$schemas[ $type ]['fields'][ $key ]['options'] = array_values( array_unique( array_merge( $options, $field['options'] ) ) );
+					}
 					if ( ( 'listical_blurb' === $key && $previous_version < 25 ) || ( 'imdb_score' === $key && $previous_version < 26 ) ) {
 						$schemas[ $type ]['fields'][ $key ] ??= $field;
 						continue;

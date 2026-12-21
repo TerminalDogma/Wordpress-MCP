@@ -28,6 +28,10 @@ if ( preg_match( '~^https?://~i', $reference ) ) {
     <article class="wp-block-column left-panel dogtime-main-column">
         <?php if ( $photo = msc_dogtime_photo( $breed, 'large', true ) ) : ?>
             <figure class="wp-block-post-featured-image"><?php echo $photo; ?></figure>
+            <?php
+            $thumbnail = get_post_thumbnail_id( $breed );
+            $caption = $thumbnail ? wp_get_attachment_caption( $thumbnail ) : ( get_post_meta( $breed->ID, '_dogtime_linked_photo', true )['credit'] ?? '' );
+            if ( $caption ) : ?><small class="dogtime-photo-credit"><?php echo esc_html( $caption ); ?></small><?php endif; ?>
         <?php endif; ?>
         <h1 class="wp-block-post-title"><?php the_title(); ?></h1>
         <div class="entry-content wp-block-post-content is-layout-flow wp-block-post-content-is-layout-flow">

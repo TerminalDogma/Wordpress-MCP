@@ -210,6 +210,12 @@ jobs:
           /tmp/msc-smoke/bin/pip install playwright==1.62.0
           /tmp/msc-smoke/bin/python -m playwright install --with-deps "$MSC_BROWSER_ENGINE"
           /tmp/msc-smoke/bin/python tests/shared-content/frontend-smoke.py
+      - name: Verify DogTime imports, photo reuse and breed matching offline
+        if: matrix.browser == 'chromium'
+        run: |
+          /tmp/msc-smoke/bin/pip install beautifulsoup4==4.15.0
+          /tmp/msc-smoke/bin/python tests/shared-content/dogtime-import.py dist/dogtime-test
+          MSC_DISPOSABLE_TESTS=1 sh bin/shared-content.sh wp --url=http://localhost:8080/site-e/ --user=1 eval-file /msc-tests/dogtime-import.php /msc-releases/dogtime-test
       - name: Verify repeat TV demo imports and public catalog listings
         if: matrix.browser == 'chromium'
         run: |

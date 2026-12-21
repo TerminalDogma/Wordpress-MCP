@@ -10,6 +10,7 @@ $trending = msc_dogtime_stories( 'dog-news', 4 );
 ?>
 <div class="is-style-spacing-huge alignwide">
     <h1 class="wp-block-heading has-text-align-center">Dog Breeds</h1>
+    <?php get_template_part( 'parts/dogtime/finder', null, compact( 'url' ) ); ?>
     <div class="dogtime-directory-intro entry-content wp-block-post-content">
         <?php echo wp_kses_post( file_get_contents( get_template_directory() . '/assets/dogtime/directory-intro.html' ) ); ?>
     </div>

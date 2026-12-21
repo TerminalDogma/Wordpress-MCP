@@ -2,6 +2,8 @@
 use MSC\Attribution;
 use MSC\DogBreeds;
 
+require_once __DIR__ . '/dogtime-finder.php';
+
 function msc_dogtime_site(): bool {
     return 'e' === get_option( 'msc_site_identity' );
 }
@@ -53,6 +55,12 @@ function msc_dogtime_icon( string $id, string $class ): void {
 
 function msc_dogtime_photo( WP_Post $post, string $size = 'medium_large', bool $priority = false, bool $decorative = false, string $sizes = '' ): string {
     $id = get_post_thumbnail_id( $post );
+    if ( ! $id && DogBreeds::TYPE === $post->post_type ) {
+        $source = get_post_meta( $post->ID, '_dogtime_linked_photo', true );
+        if ( ! empty( $source['url'] ) ) {
+            return sprintf( '<img src="%s" alt="%s" loading="%s" decoding="async">', esc_url( $source['url'] ), esc_attr( $decorative ? '' : $source['alt'] ), $priority ? 'eager' : 'lazy' );
+        }
+    }
     if ( ! $id ) { return ''; }
     $credit = get_post_meta( $id, '_dogtime_photo_credit', true );
     if ( is_array( $credit ) ) {

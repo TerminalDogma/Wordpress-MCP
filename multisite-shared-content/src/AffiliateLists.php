@@ -307,6 +307,7 @@ final class AffiliateLists {
 	}
 
 	public static function shortcode( $attributes ): string {
+		if ( is_feed() ) { return ''; }
 		$attributes = shortcode_atts( array( 'id' => '' ), $attributes, self::SHORTCODE );
 		$id = absint( $attributes['id'] );
 		$item = $id ? get_post( $id ) : null;

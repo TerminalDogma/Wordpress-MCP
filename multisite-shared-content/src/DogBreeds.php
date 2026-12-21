@@ -151,7 +151,7 @@ final class DogBreeds {
         foreach ( self::FACTS as $key => $label ) {
             $fields[ $key ] = array( 'type' => 'text', 'label' => $label );
         }
-        $fields['breed_group'] = array( 'type' => 'select', 'label' => 'Breed group', 'options' => array( 'Herding', 'Hound', 'Non-Sporting', 'Sporting', 'Terrier', 'Toy', 'Working' ) );
+        $fields['breed_group'] = array( 'type' => 'select', 'label' => 'Breed group', 'options' => array( 'Companion', 'Herding', 'Hound', 'Hybrid', 'Mixed Breed', 'Non-Sporting', 'Purebred', 'Sporting', 'Terrier', 'Toy', 'Working' ) );
         $fields['size'] = array( 'type' => 'select', 'label' => 'Size', 'options' => array( 'Small', 'Medium', 'Large', 'Giant' ) );
         $fields += self::rating_fields();
         $fields['quick_facts'] = array( 'type' => 'richtext', 'label' => 'Quick facts' );

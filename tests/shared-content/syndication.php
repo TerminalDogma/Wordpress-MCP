@@ -30,14 +30,14 @@ $admin = get_current_user_id();
 $author = wp_insert_user( array( 'user_login' => 'syndication-author-' . $tag, 'user_pass' => wp_generate_password(), 'role' => 'author' ) );
 $editor = wp_insert_user( array( 'user_login' => 'syndication-editor-' . $tag, 'user_pass' => wp_generate_password(), 'role' => 'editor' ) );
 $body = '<p>' . str_repeat( 'The newsroom confirms the release date and shares additional background on the production. ', 15 ) . '</p>';
-$article_fields = array( 'post_content' => $body, 'post_excerpt' => 'The latest news from the editorial team.', 'post_author' => $author, 'post_status' => 'publish' );
+$product = '<!-- wp:msc/affiliate-items {"ids":[99]} --><p><a rel="sponsored" href="https://amzn.to/fixture">Product fallback</a></p><!-- /wp:msc/affiliate-items -->';
+$embed = '<!-- wp:group --><div><p>Editorial lead</p>' . $product . '<!-- wp:msc/affiliate-items /--><p>Editorial close</p></div><!-- /wp:group -->';
+$article_fields = array( 'post_content' => $body . $embed . '[affiliate_item id="99"]', 'post_excerpt' => 'The latest news from the editorial team.' . $product, 'post_author' => $author, 'post_status' => 'publish' );
 $article_id = wp_insert_post( $article_fields + array( 'post_title' => 'Syndication test article' ), true );
 $page_id = wp_insert_post( $article_fields + array( 'post_title' => 'Syndication test page', 'post_type' => 'page' ), true );
 $protected_id = wp_insert_post( $article_fields + array( 'post_title' => 'Password protected test article', 'post_password' => 'protected-fixture' ), true );
 $sample_id = wp_insert_post( $article_fields + array( 'post_title' => 'Prototype sample test article' ), true );
 $affiliate_id = wp_insert_post( $article_fields + array( 'post_title' => 'Affiliate test article' ), true );
-wp_insert_post( array( 'post_content' => $body . '<p>[affiliate_item id="99"]</p>', 'post_status' => 'publish',
-	'post_title' => 'Embedded affiliate item is held', 'post_author' => $author ) );
 for ( $i = 0; $i < 110; ++$i ) {
 	wp_insert_post( $article_fields + array( 'post_title' => 'Spotlight sample ' . $i, 'meta_input' => array( '_msc_movie_spotlight_example' => $i + 1 ) ) );
 }
@@ -134,7 +134,7 @@ syndication_check( 'existing-newsbreak-guid' === Editorial::identifier( $article
 
 $commerce_pattern = wp_insert_post( array(
 	'post_type' => 'wp_block', 'post_status' => 'publish', 'post_title' => 'Affiliate editorial pattern',
-	'post_content' => '<!-- wp:shortcode -->[affiliate_item id="99"]<!-- /wp:shortcode -->',
+	'post_content' => $product . '<!-- wp:shortcode -->[affiliate_item id="99"]<!-- /wp:shortcode -->',
 ) );
 $outer_pattern = wp_insert_post( array(
 	'post_type' => 'wp_block', 'post_status' => 'publish', 'post_title' => 'Outer editorial pattern',
@@ -145,9 +145,16 @@ wp_update_post( array( 'ID' => $pattern_article, 'post_content' => $body . '<!--
 set_post_thumbnail( $pattern_article, $attachment );
 $feed_article = new ReflectionMethod( Feed::class, 'article' );
 $config = Settings::get( 'yahoo' );
+syndication_check( (bool) $feed_article->invoke( null, get_post( $pattern_article ), 'yahoo', $config ), 'Removed items in nested patterns do not hold the entire article.' );
+wp_update_post( array( 'ID' => $commerce_pattern, 'post_content' => $product . '<a href="https://amzn.to/other">Separate sponsored link</a>' ) );
 syndication_check( null === $feed_article->invoke( null, get_post( $pattern_article ), 'yahoo', $config )
 	&& $feed_article->invoke( null, get_post( $pattern_article ), 'yahoo', array_replace( $config, array( 'allow_affiliate' => true ) ) ),
-	'A nested published pattern with an affiliate item is filtered according to the partner commerce setting.' );
+	'Independent affiliate links in patterns still follow the partner commerce setting.' );
+$allowed = $feed_article->invoke( null, $article, 'yahoo', array_replace( $config, array( 'allow_affiliate' => true ) ) );
+syndication_check( $allowed && ! str_contains( wp_json_encode( $allowed ), 'Product fallback' ) && has_block( 'msc/affiliate-items', $article ), 'Blocks stay on site and out of commerce-enabled feeds.' );
+$empty = clone $article;
+$empty->post_content = $product;
+syndication_check( null === $feed_article->invoke( null, $empty, 'newsbreak', $config ), 'Empty stories are not sent after removing products.' );
 
 $candidates = new ReflectionMethod( Feed::class, 'candidates' );
 update_post_meta( $article_id, Editorial::DEMO_META, '0' );

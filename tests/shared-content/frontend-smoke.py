@@ -92,6 +92,32 @@ async def main():
                             === el.parentElement.querySelector('h3 a');
                     }"""), url
                     print(f"PASS {engine} {width}px single poster and title link {url}")
+                response = await page.goto(base + "/site-e/dog-breeds", wait_until="load")
+                assert response and response.ok
+                await page.check('[name=fit_kid_friendliness]')
+                await page.check('[name=fit_shedding]')
+                await page.locator('.dog-finder button').click()
+                await page.wait_for_selector('.dog-matrix tbody tr')
+                assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Breed comparison overflow"
+                rows = await page.locator('.dog-matrix tbody tr').all()
+                hits = []
+                for row in rows:
+                    link = await row.locator('th a').get_attribute('href')
+                    assert link.startswith(base + '/site-e/dog-breeds/'), link
+                    count = 0
+                    for index, cell in enumerate(await row.locator('td:not(.dog-score)').all()):
+                        value = (await cell.locator('> span:last-child').inner_text()).strip()
+                        score = int(value[-3]) if value.endswith('/5') else 0
+                        match = score >= 4 if index == 0 else 0 < score <= 2
+                        assert bool(await cell.locator('.dog-hit').count()) == match, value
+                        count += match
+                    assert count and await row.locator('.dog-score').inner_text() == f"{count} of 2"
+                    hits.append(count)
+                assert hits == sorted(hits, reverse=True)
+                await page.locator('.dog-finder-controls a').click()
+                await page.wait_for_url('**#breed-finder')
+                assert not await page.locator('.dog-matrix').count()
+                print(f"PASS {engine} {width}px DogTime ratings, ranking and reset")
                 response = await page.goto(base + "/site-e/sample-page/", wait_until="load")
                 assert response and response.ok, "DogTime sample page"
                 inline = page.locator("#primary article p a")

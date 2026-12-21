@@ -42,6 +42,16 @@ case "${1:-setup}" in
     wp eval-file /msc-tests/network-sites.php
     docker compose up -d shared-worker
     ;;
+  dogtime-breeds)
+    docker compose up -d --wait db wordpress
+    wp plugin activate multisite-shared-content --network
+    ensure_dogtime
+    site_e_url="$(wp site list --field=url | grep '/site-e/$')"
+    python3 -m venv work/dogtime-env
+    work/dogtime-env/bin/python -m pip install --disable-pip-version-check beautifulsoup4==4.15.0
+    work/dogtime-env/bin/python tools/stage-dogtime-breeds.py
+    wp --url="$site_e_url" --user=1 eval-file /msc-examples/dogtime-breeds.php
+    ;;
   dogtime-demo)
     docker compose up -d --wait db wordpress
     wp plugin activate multisite-shared-content --network
@@ -232,5 +242,5 @@ case "${1:-setup}" in
     docker compose run --rm -T -e MSC_DISPOSABLE_TESTS=1 cli --url="$site_a_url" --user=1 eval-file /msc-tests/reality-routing.php
     ;;
   stop) docker compose down ;;
-  *) echo 'Usage: sh bin/shared-content.sh setup|network-homepages|coverage-demo|comingsoon-weekly-demo|tv-demo|catalog-from-docs|catalog-import|affiliate-demo|realitytea-catalog|realitytea-artwork|dogtime-demo|gamerevolution-demo|takeover-demo|star-wars-demo|comingsoon-preview|comingsoon-preview-b|comingsoon-preview-c|comingsoon-preview-d|comingsoon-abc-previews|comingsoon-detail-previews|comingsoon-research-previews|comingsoon-studio-previews|comingsoon-layout-previews|comingsoon-release-previews|restore-demo-genres|training|timeline|movie-preview|movie-portraits|iron-man-coverage|movie-spotlight-posts|franchise-demo|demo|style|queue|test|stop|syndication|crossposts|trash-uncategorized [apply]|wp [WP-CLI arguments]' >&2; exit 2 ;;
+  *) echo 'Usage: sh bin/shared-content.sh setup|network-homepages|coverage-demo|comingsoon-weekly-demo|tv-demo|catalog-from-docs|catalog-import|affiliate-demo|realitytea-catalog|realitytea-artwork|dogtime-demo|dogtime-breeds|gamerevolution-demo|takeover-demo|star-wars-demo|comingsoon-preview|comingsoon-preview-b|comingsoon-preview-c|comingsoon-preview-d|comingsoon-abc-previews|comingsoon-detail-previews|comingsoon-research-previews|comingsoon-studio-previews|comingsoon-layout-previews|comingsoon-release-previews|restore-demo-genres|training|timeline|movie-preview|movie-portraits|iron-man-coverage|movie-spotlight-posts|franchise-demo|demo|style|queue|test|stop|syndication|crossposts|trash-uncategorized [apply]|wp [WP-CLI arguments]' >&2; exit 2 ;;
 esac

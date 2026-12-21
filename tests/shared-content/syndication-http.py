@@ -9,7 +9,11 @@ BASE = "http://localhost:8080"
 
 def fetch(site, partner):
     with urlopen(f"{BASE}/{site}/?evolve_syndication=evolve-{partner}", timeout=15) as response:
-        return response.read()
+        payload = response.read()
+        for token in (b'Product fallback', b'amzn.to/fixture', b'affiliate_item', b'msc/affiliate-items'):
+            assert token not in payload, (partner, token)
+        assert b'Editorial lead' in payload and b'Editorial close' in payload, partner
+        return payload
 
 def rss(partner):
     tree = ElementTree.fromstring(fetch("site-a", partner))

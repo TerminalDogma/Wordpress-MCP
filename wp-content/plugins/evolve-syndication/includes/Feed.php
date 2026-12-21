@@ -231,9 +231,34 @@ final class Feed {
 			|| ( preg_match( '/(^|\.)amazon\.[a-z.]+$/i', $host ) && preg_match( '/(?:^|&)tag=/i', $query ) );
 	}
 
+	/** Remove the entire saved subtree, including any fallback HTML, before inspecting links. */
+	private static function editorial_markup( string $content ): string {
+		if ( has_block( 'msc/affiliate-items', $content ) ) {
+			$content = self::saved_markup( parse_blocks( $content ) );
+		}
+		// The standalone feed plugin can run without the shortcode registration.
+		if ( str_contains( $content, '[affiliate_item' ) ) {
+			$content = preg_replace( '/' . get_shortcode_regex( array( 'affiliate_item' ) ) . '/s', '', $content ) ?? '';
+		}
+		return $content;
+	}
+
+	private static function saved_markup( array $blocks ): string {
+		$html = '';
+		foreach ( $blocks as $block ) {
+			if ( 'msc/affiliate-items' === $block['blockName'] ) { continue; }
+			$index = 0;
+			foreach ( $block['innerContent'] as $part ) {
+				$html .= $part ?? self::saved_markup( array( $block['innerBlocks'][ $index++ ] ) );
+			}
+		}
+		return $html;
+	}
+
 	/** Inspect referenced content without executing dynamic blocks or shortcodes. */
 	private static function pattern_commerce( array $blocks, array &$seen, int $depth = 0 ): bool {
 		foreach ( $blocks as $block ) {
+			if ( 'msc/affiliate-items' === $block['blockName'] ) { continue; }
 			if ( 'core/block' === $block['blockName'] ) {
 				$id = absint( $block['attrs']['ref'] ?? 0 );
 				if ( ! $id || isset( $seen[ $id ] ) ) { continue; }
@@ -241,8 +266,7 @@ final class Feed {
 				$seen[ $id ] = true;
 				$pattern = get_post( $id );
 				if ( ! $pattern || 'wp_block' !== $pattern->post_type || 'publish' !== $pattern->post_status || $pattern->post_password ) { continue; }
-				if ( has_block( 'msc/affiliate-items', $pattern ) || str_contains( $pattern->post_content, '[affiliate_item' ) ) { return true; }
-				$html = new \WP_HTML_Tag_Processor( $pattern->post_content );
+				$html = new \WP_HTML_Tag_Processor( self::editorial_markup( $pattern->post_content ) );
 				while ( $html->next_tag( 'A' ) ) {
 					if ( self::affiliate_url( (string) $html->get_attribute( 'href' ), (string) $html->get_attribute( 'rel' ) ) ) { return true; }
 				}
@@ -255,9 +279,8 @@ final class Feed {
 
 	/** Keep editorial markup, without executing blocks, shortcodes, or theme content filters. */
 	private static function body( \WP_Post $post, string $url ): array {
-		$affiliate = Editorial::affiliate( $post->ID ) || 'msc_item_list' === $post->post_type
-			|| has_block( 'msc/affiliate-items', $post ) || str_contains( $post->post_content, '[affiliate_item' );
-		$html = preg_replace( '#<(script|style|iframe|object|form)\b[^>]*>.*?</\1\s*>#is', '', $post->post_content ) ?? '';
+		$affiliate = Editorial::affiliate( $post->ID ) || 'msc_item_list' === $post->post_type;
+		$html = preg_replace( '#<(script|style|iframe|object|form)\b[^>]*>.*?</\1\s*>#is', '', self::editorial_markup( $post->post_content ) ) ?? '';
 		$html = preg_replace( '/<!--.*?-->/s', '', $html ) ?? '';
 		$allowed = array_fill_keys(
 			array( 'p', 'div', 'span', 'br', 'hr', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'b', 'em', 'i', 's', 'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'blockquote', 'cite', 'figure', 'figcaption', 'table', 'caption', 'thead', 'tbody', 'tr', 'th', 'td' ),
@@ -299,7 +322,7 @@ final class Feed {
 		$text = self::plain( $body );
 		if ( '' === $text || ( $affiliate && ! $config['allow_affiliate'] ) ) { return null; }
 
-		$summary = self::plain( $post->post_excerpt ) ?: wp_trim_words( $text, 35, '' );
+		$summary = self::plain( self::editorial_markup( $post->post_excerpt ) ) ?: wp_trim_words( $text, 35, '' );
 		$thumbnail = self::thumbnail( $post, $partner );
 		$authors = self::plain( get_the_author_meta( 'display_name', (int) $post->post_author ) );
 		if ( 'yahoo' === $partner && ( self::words( $title ) < 2 || self::words( $summary ) < 4
