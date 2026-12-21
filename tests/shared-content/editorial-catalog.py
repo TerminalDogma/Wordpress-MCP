@@ -1,5 +1,6 @@
 """Exercise the local editorial importer without downloading artwork or using editorial copy."""
 import base64
+import csv
 from io import BytesIO
 import json
 from pathlib import Path
@@ -52,6 +53,17 @@ class EditorialCatalog(unittest.TestCase):
         self.second.write_text("\n\n".join([*lines[30:54], "Top 10 Movies (by rating)", *lines[54:]]), encoding="utf-8")
         result = module["read_exports"]([self.second, self.first], records)
         self.assertEqual(result, expected)
+        output = self.archive.with_suffix(".csv")
+        module["write_csv"](output, records, result)
+        with output.open(encoding="utf-8-sig", newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        self.assertEqual(len(rows), 74)
+        self.assertEqual(sum(bool(row["listical_blurb"]) for row in rows), 56)
+        self.assertNotIn("additional_metadata", rows[0])
+        self.assertIn("<p>Another &amp; more</p>", rows[0]["listical_blurb"])
+        self.assertTrue(all(row["poster"].startswith("https://") for row in rows))
+        with self.assertRaises(FileExistsError):
+            module["write_csv"](output, records, result)
         module["build_archive"](self.archive, records, result, lambda r: b"\xff\xd8\xfftest\xff\xd9")
         with zipfile.ZipFile(self.archive) as package:
             self.assertEqual(json.loads(package.read("blurbs.json")), expected)

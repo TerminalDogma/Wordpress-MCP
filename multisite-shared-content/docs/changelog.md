@@ -1,5 +1,10 @@
 # Changelog and release boundaries
 
+## Unreleased
+
+- Auto-Listicals can select the best or worst entries with optional lower and upper score limits and independent countdown order.
+- Shared Content supports CSV templates, previews, draft creation and in-place updates with restorable revisions. Editors can download a CSV prefilled with an older entry’s shared record ID.
+
 ## 2.12.1
 
 - Separate database installations on a shared server now use independent worker locks. Cron and background polling yield to an active worker.

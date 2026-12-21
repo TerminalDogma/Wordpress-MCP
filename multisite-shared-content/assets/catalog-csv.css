@@ -1,0 +1,45 @@
+.msc-csv {
+    max-width: 1140px;
+    --border: #d5dce5;
+    --ink: #122338;
+}
+.msc-csv .msc-csv-lead { font-size: 15px; margin: 6px 0 23px; }
+.msc-csv-columns { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; align-items: start; }
+.msc-csv-card {
+    background: white;
+    border: 1px solid var(--border);
+    box-shadow: 0 2px 4px #15375c08;
+    border-radius: 8px;
+    padding: clamp(16px, 3vw, 28px);
+    color: var(--ink);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.msc-csv-card h2 { font-size: 20px; line-height: 1.25; margin: 0 0 14px; }
+.msc-csv-card h3 { margin: 24px 0 8px; }
+.msc-csv-card p, .msc-csv-card li { color: #41546a; font-size: 14px; line-height: 1.55; }
+.msc-csv-card ul { margin: 0 0 0 18px; list-style: disc; }
+.msc-csv-card label, .msc-csv-card legend { display: block; margin-top: 12px; font-size: 14px; font-weight: 600; }
+.msc-csv-card fieldset label { font-weight: 400; }
+.msc-csv-card .msc-csv-file { margin: 20px 0; background: #f4f8fd; border: 1px dashed #849ab0; padding: 18px; border-radius: 6px; }
+.msc-csv-card .msc-csv-file input { display: block; width: 100%; margin: 14px 0; }
+.msc-csv-card small { font-size: 13px; font-weight: 400; }
+.msc-csv-card select { display: block; width: 100%; max-width: none; margin: 6px 0; }
+.msc-csv-actions, .msc-csv-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
+.msc-csv-counts span { padding: 12px 18px; border-radius: 6px; background: #eef5fc; }
+.msc-csv-counts b { font-size: 20px; margin-right: 5px; }
+.msc-csv-reference { margin-top: 20px; }
+.msc-csv-row { border-top: 1px solid var(--border); }
+.msc-csv-row summary { cursor: pointer; padding: 14px 0; font-size: 14px; }
+.msc-csv-row summary span { color: #506784; margin-right: 8px; }
+.msc-csv-row summary b { font-weight: 500; margin-left: 12px; color: #105681; }
+.msc-csv-row summary:focus-visible { outline: 2px solid #2271b1; }
+.msc-csv-card table { table-layout: fixed; margin-bottom: 12px; }
+.msc-csv-row td { white-space: pre-wrap; }
+.msc-csv-card th:first-child { width: 19%; }
+.msc-csv-card progress { width: 100%; }
+@media (max-width: 960px) {
+    .msc-csv-columns { grid-template-columns: minmax(0,1fr); }
+    .msc-csv-card th:first-child { width: 23%; }
+    .msc-csv-card table th, .msc-csv-card table td { padding: 7px; }
+}

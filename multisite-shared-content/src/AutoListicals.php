@@ -176,7 +176,8 @@ final class AutoListicals {
 		$c = $snapshot['criteria'];
 		$type = AutoListicalCatalog::TYPES[ $c['type'] ] ?? 'Movies & TV Shows';
 		$source = AutoListicalCatalog::sources( $c['type'] )[ $c['source'] ] ?? 'Internal reviews';
-		echo esc_html( count( $snapshot['entries'] ) . ' · ' . $type . ' · ' . $source );
+		$label = 'worst' === ( $c['ranking'] ?? 'best' ) ? 'Worst' : 'Best';
+		echo esc_html( $label . ' ' . count( $snapshot['entries'] ) . ' · ' . $type . ' · ' . $source );
 		echo '<br><a href="' . esc_url( self::url( $id ) ) . '">Preview a refresh</a>';
 	}
 

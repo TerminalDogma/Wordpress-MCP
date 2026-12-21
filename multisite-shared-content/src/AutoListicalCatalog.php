@@ -48,7 +48,8 @@ final class AutoListicalCatalog {
 		$defaults = array(
 			'type' => $type, 'source' => array_key_first( $sources ), 'genre' => '', 'person' => '', 'role' => '',
 			'service' => '', 'platform' => '', 'year' => '', 'decade' => '', 'release' => 'original',
-			'window' => 'all', 'start' => '', 'end' => '', 'limit' => '10', 'minimum' => '', 'order' => 'best',
+			'window' => 'all', 'start' => '', 'end' => '', 'limit' => '10', 'minimum' => '', 'maximum' => '',
+			'ranking' => 'best', 'order' => 'best',
 		);
 		$c = array();
 		foreach ( $defaults as $key => $default ) {
@@ -57,6 +58,7 @@ final class AutoListicalCatalog {
 			$c[ $key ] = mb_substr( trim( sanitize_text_field( (string) $value ) ), 0, 180 );
 		}
 		if ( ! isset( $sources[ $c['source'] ], self::WINDOWS[ $c['window'] ] )
+			|| ! in_array( $c['ranking'], array( 'best', 'worst' ), true )
 			|| ! in_array( $c['order'], array( 'best', 'countdown' ), true )
 			|| ! in_array( $c['release'], array( 'original', 'streaming' ), true )
 			|| ( $c['role'] && ! isset( self::ROLES[ $c['role'] ] ) ) ) {
@@ -70,8 +72,13 @@ final class AutoListicalCatalog {
 			throw new \InvalidArgumentException( 'Choose between 1 and 50 entries.' );
 		}
 		$max = in_array( $c['source'], array( 'imdb', 'editorial' ), true ) ? 10 : 100;
-		if ( '' !== $c['minimum'] && ( ! is_numeric( $c['minimum'] ) || $c['minimum'] < 0 || $c['minimum'] > $max ) ) {
-			throw new \InvalidArgumentException( "Enter a minimum score between 0 and $max." );
+		foreach ( array( 'minimum', 'maximum' ) as $bound ) {
+			if ( '' !== $c[ $bound ] && ( ! is_numeric( $c[ $bound ] ) || $c[ $bound ] < 0 || $c[ $bound ] > $max ) ) {
+				throw new \InvalidArgumentException( "Enter a $bound score between 0 and $max." );
+			}
+		}
+		if ( '' !== $c['minimum'] && '' !== $c['maximum'] && $c['minimum'] > $c['maximum'] ) {
+			throw new \InvalidArgumentException( 'The minimum score cannot exceed the maximum.' );
 		}
 		if ( ( $c['year'] && ! preg_match( '/^[12]\d{3}$/D', $c['year'] ) )
 			|| ( $c['decade'] && ! preg_match( '/^[12]\d{2}0$/D', $c['decade'] ) ) || ( $c['year'] && $c['decade'] ) ) {
@@ -189,7 +196,8 @@ final class AutoListicalCatalog {
 		$total = $written = $scored = $matches = 0;
 		$best = array();
 		$limit = (int) $c['limit'];
-		$compare = static fn( $a, $b ) => $b['score']['score'] <=> $a['score']['score']
+		$direction = 'worst' === $c['ranking'] ? 1 : -1;
+		$compare = static fn( $a, $b ) => $direction * ( $a['score']['score'] <=> $b['score']['score'] )
 			?: strnatcasecmp( $a['title'], $b['title'] ) ?: $a['id'] <=> $b['id'];
 		foreach ( CatalogArchive::published( $types, array_merge( self::FIELDS, array_keys( self::ROLES ) ) ) as $r ) {
 			++$total;
@@ -203,7 +211,8 @@ final class AutoListicalCatalog {
 			$genres = (array) ( $d['genres'] ?? array() );
 			$platforms = (array) ( $d['platforms'] ?? array() );
 			if ( ! self::contains( $genres, $c['genre'] ) || ! self::contains( $platforms, $c['platform'] )
-				|| ( '' !== $c['minimum'] && $score['score'] < (float) $c['minimum'] ) ) { continue; }
+				|| ( '' !== $c['minimum'] && $score['score'] < (float) $c['minimum'] )
+				|| ( '' !== $c['maximum'] && $score['score'] > (float) $c['maximum'] ) ) { continue; }
 			$credit = '';
 			if ( $c['person'] || $c['role'] ) {
 				$credit = self::credit( $r, $c );

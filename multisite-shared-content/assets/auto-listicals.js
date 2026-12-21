@@ -14,19 +14,29 @@
         if (fields.source.selectedOptions[0]?.disabled) fields.source.value = 'metacritic';
         const max = ['imdb', 'editorial'].includes(fields.source.value) ? 10 : 100;
         document.getElementById('msc-scale').textContent = '/ ' + max;
-        fields.minimum.max = max;
+        document.getElementById('msc-max-scale').textContent = '/ ' + max;
+        fields.minimum.max = fields.maximum.max = max;
     };
     const confirm = document.getElementById('msc-listical-confirm');
-    form.addEventListener('input', ({target}) => {
+    const invalidate = () => {
+        if (!confirm) return;
+        confirm.querySelector('button').disabled = true;
+        document.querySelector('.msc-listical-stale').hidden = false;
+    };
+    const changed = ({target}) => {
         if (target === fields.year && fields.year.value) fields.decade.value = '';
         if (target === fields.decade && fields.decade.value) fields.year.value = '';
-        if (confirm) {
-            confirm.querySelector('button').disabled = true;
-            document.querySelector('.msc-listical-stale').hidden = false;
-        }
+        invalidate();
         sync();
-    });
-    form.addEventListener('change', sync);
+    };
+    form.addEventListener('input', changed);
+    form.addEventListener('change', changed);
+    // A field can change while the admin footer and this script are still loading.
+    if (confirm && [...form.querySelectorAll('select, input:not([type=hidden])')].some(field =>
+        field.value !== (field.options
+            ? ([...field.options].find(option => option.defaultSelected) || field.options[0])?.value
+            : field.defaultValue)
+    )) invalidate();
     sync();
     confirm?.addEventListener('submit', () => { confirm.querySelector('button').disabled = true; });
 })();

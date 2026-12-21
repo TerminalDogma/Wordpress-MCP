@@ -56,10 +56,14 @@ $ten = in_array( $c['source'], array( 'editorial', 'imdb' ), true );
 				<?php $select( 'type', 'Catalog', $types ); ?>
 				<?php $select( 'source', 'Rank by', $sources ); ?>
 				<div class="msc-listical-pair">
+					<?php $select( 'ranking', 'Ranking', array( 'best' => 'Best', 'worst' => 'Worst' ) ); ?>
 					<label>Entries<input type="number" min="1" max="50" name="limit" required value="<?php echo esc_attr( $c['limit'] ); ?>"></label>
-					<label>Min. score <span id="msc-scale">/ <?php echo $ten ? 10 : 100; ?></span><input type="number" step="0.1" min="0" max="<?php echo $ten ? 10 : 100; ?>" name="minimum" placeholder="Any" value="<?php echo esc_attr( $c['minimum'] ); ?>"></label>
 				</div>
-				<?php $select( 'order', 'Reading order', array( 'best' => 'Highest score first', 'countdown' => 'Countdown to #1' ) ); ?>
+				<div class="msc-listical-pair">
+					<label>Min. score <span id="msc-scale">/ <?php echo $ten ? 10 : 100; ?></span><input type="number" step="0.1" min="0" max="<?php echo $ten ? 10 : 100; ?>" name="minimum" placeholder="Any" value="<?php echo esc_attr( $c['minimum'] ); ?>"></label>
+					<label>Max. score <span id="msc-max-scale">/ <?php echo $ten ? 10 : 100; ?></span><input type="number" step="0.1" min="0" max="<?php echo $ten ? 10 : 100; ?>" name="maximum" placeholder="Any" value="<?php echo esc_attr( $c['maximum'] ); ?>"></label>
+				</div>
+				<?php $select( 'order', 'Reading order', array( 'best' => '#1 first', 'countdown' => 'Countdown to #1' ) ); ?>
 			</fieldset>
 			<fieldset>
 				<legend>Narrow the list</legend>

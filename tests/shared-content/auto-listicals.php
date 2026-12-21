@@ -85,6 +85,19 @@ listical_create( 'msc_movie', array( 'title' => 'No score ' . $stamp, 'genres' =
 $filter = array( 'type' => 'screen', 'source' => 'metacritic', 'genre' => $genre );
 $ids = static fn( array $args ) => array_column( AutoListicalCatalog::rank( $args + $filter )['entries'], 'uuid' );
 listical_check( $ids( array() ) === array( $show['uuid'], $movie['uuid'] ), 'Mixed rankings exclude blanks, drafts and missing scores.' );
+$worst = array( 'ranking' => 'worst' );
+listical_check( $ids( $worst + array( 'limit' => 1 ) ) === array( $movie['uuid'] )
+	&& $ids( $worst + array( 'source' => 'imdb', 'maximum' => 8 ) ) === array( $show['uuid'] )
+	&& $ids( $worst + array( 'source' => 'rotten_tomatoes', 'limit' => 1 ) ) === array( $show['uuid'] ), 'Worst selects the lowest scores before limiting, on each source scale.' );
+$countdown = AutoListicalCatalog::rank( $worst + array( 'order' => 'countdown' ) + $filter )['entries'];
+listical_check( array_column( $countdown, 'rank' ) === array( 2, 1 ) && $countdown[1]['uuid'] === $movie['uuid'], 'Worst countdown ends on the lowest-scoring title.' );
+$low = AutoListicals::confirm( listical_preview( $worst + array( 'maximum' => '90', 'order' => 'countdown' ) + $filter ), "Lowest rated $stamp" );
+$saved = get_post_meta( $low, '_msc_listical_snapshot', true );
+listical_check( 'worst' === $saved['criteria']['ranking'] && '90' === $saved['criteria']['maximum'] && 'countdown' === $saved['criteria']['order']
+	&& array_column( $saved['entries'], 'uuid' ) === array( $movie['uuid'] ), 'Worst and score ceiling persist with the approved feature.' );
+listical_reject( static fn() => $ids( array( 'ranking' => 'other' ) ), 'Unknown rankings are rejected.' );
+listical_reject( static fn() => $ids( array( 'maximum' => '70', 'minimum' => '80' ) ), 'Inverted score ranges are rejected.' );
+listical_reject( static fn() => $ids( array( 'maximum' => '11', 'source' => 'imdb' ) ), 'Maximum respects source scale.' );
 listical_check( $ids( array( 'order' => 'countdown' ) ) === array( $movie['uuid'], $show['uuid'] )
 	&& $ids( array( 'order' => 'countdown', 'limit' => 1 ) ) === array( $show['uuid'] ), 'Limit applies before countdown.' );
 listical_check( $ids( array( 'source' => 'imdb', 'minimum' => '8' ) ) === array( $movie['uuid'] )
@@ -154,6 +167,8 @@ switch_to_blog( $sites['c'] );
 try {
 	$game = listical_create( 'msc_game', array( 'title' => 'Rally ' . $stamp, 'genres' => array( $genre ), 'listical_blurb' => 'Tight corners.', 'platforms' => array( 'PlayStation 5' ), 'metacritic_score' => 88, 'release_date' => '2018-02-01' ) );
 	listical_check( $ids( array( 'type' => 'msc_game', 'platform' => 'PlayStation 5' ) ) === array( $game['uuid'] ), 'Game rankings use local platform eligibility.' );
+	$zero = listical_create( 'msc_game', array( 'title' => "Zero $stamp", 'genres' => array( $genre ), 'listical_blurb' => 'Critic response.', 'platforms' => array( 'PlayStation 5' ), 'metacritic_score' => 0 ) );
+	listical_check( $ids( $worst + array( 'type' => 'msc_game', 'maximum' => 0 ) ) === array( $zero['uuid'] ), 'Worst games allow a real zero score and a zero ceiling.' );
 	listical_reject( static fn() => $ids( array( 'type' => 'msc_game', 'source' => 'rotten_tomatoes' ) ), 'Unsupported game sources are rejected.' );
 } finally { restore_current_blog(); }
 echo 'LISTICAL=' . wp_json_encode( array( 'genre' => $genre, 'person' => $name, 'movie' => $movie['uuid'], 'feature' => get_permalink( $feature ) ) ) . PHP_EOL;

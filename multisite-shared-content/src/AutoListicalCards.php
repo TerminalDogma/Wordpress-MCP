@@ -5,7 +5,7 @@ namespace MSC;
 final class AutoListicalCards {
 	public static function headline( array $c, int $count ): string {
 		$subject = AutoListicalCatalog::types()[ $c['type'] ];
-		$head = ( $count > 1 ? $count . ' ' : '' ) . 'Best ';
+		$head = ( $count > 1 ? $count . ' ' : '' ) . ( 'worst' === ( $c['ranking'] ?? 'best' ) ? 'Worst ' : 'Best ' );
 		if ( 'all' !== $c['window'] && 'custom' !== $c['window'] ) { $head .= 'New '; }
 		if ( $c['genre'] ) { $head .= $c['genre'] . ' '; }
 		if ( 'streaming' === $c['release'] ) { $head .= 'Streaming '; }
@@ -37,7 +37,7 @@ final class AutoListicalCards {
 		?>
 		<div class="msc-ranked">
 			<div class="msc-ranked-summary">
-				<span>Ranked by <?php echo esc_html( $source ); ?></span>
+				<span><?php echo 'worst' === ( $c['ranking'] ?? 'best' ) ? 'Lowest rated by ' : 'Ranked by '; ?><?php echo esc_html( $source ); ?></span>
 				<span><?php echo esc_html( mysql2date( 'M j, Y', $stamp ) ); ?></span>
 			</div>
 			<?php foreach ( $entries as $entry ) { self::card( $entry, $c, $admin ); } ?>

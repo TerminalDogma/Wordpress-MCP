@@ -17,13 +17,49 @@ Editors can turn catalog recommendations into feature drafts. ComingSoon and Sup
 3. Review the cards, adjust the headline and choose **Generate feature draft**. Add the introduction, featured image and excerpt in WordPress. Publish when ready. The feature appears in [All Auto-Listicals](http://localhost:8080/site-a/wp-admin/edit.php?post_type=msc_auto_listical) and published features have their own archive at `/auto-listicals/`.
 4. Use **Preview a refresh** to rerun the saved filters or change them. Confirming replaces the entries and preserves the headline and introduction. The change goes live immediately on a published feature. Previews expire after 30 minutes and must be repeated if the proposed entries change.
 
-Rankings use the latest scored, published review on that site or a saved Metacritic score. Movies and TV Shows also support Rotten Tomatoes critics’ scores and IMDb user ratings. Enter scores under **Aggregate review scores** or use the existing import tools. IMDb also reads ratings already stored by OMDb. Generating a list never fetches external scores. Titles without the selected score are skipped. Ties sort by title. Countdown mode reverses the selected top entries.
+Choose **Best** for the highest scores or **Worst** for the lowest. Set an optional minimum and maximum. Ranking selects the entries before reading order is applied. A Worst list with **Countdown to #1** saves the lowest score for last.
+
+Rankings use the latest scored, published review on that site or a saved Metacritic score. Movies and TV Shows also support Rotten Tomatoes critics’ scores and IMDb user ratings. Enter scores under **Aggregate review scores** or use the existing import tools. IMDb also reads ratings already stored by OMDb. Generating a list never fetches external scores. Titles without the selected score are skipped. Ties sort by title.
 
 Combine a genre, exact credited name and role, platform or service, minimum score, and original year or decade. For recent arrivals, choose an original or streaming release and a rolling or custom date range. Ranges include both endpoints in the site time zone. A streaming date applies to the title’s assigned services unless release history names a service, such as “Streaming on Hulu”. A TV premiere is the fallback when a streaming service is known and no streaming date is recorded.
 
 Scores, ranks and blurbs stay as approved until a confirmed refresh. Withdrawing a title hides its card while preserving the other ranks.
 
-### Import the editorial catalog locally
+## Import catalog entries from CSV
+
+Open **Shared Content → CSV Import** on a site that carries the catalog, such as [ComingSoon](http://localhost:8080/site-a/wp-admin/admin.php?page=msc-catalog-csv) for movies or [GameRevolution](http://localhost:8080/site-c/wp-admin/admin.php?page=msc-catalog-csv) for games. You need permission to upload files and to create or edit shared records. Download a template or example from that page. Expand **Column reference** to see the fields, formats and choices for each enabled type.
+
+1. Choose **Create new drafts only**, **Update existing records only** or **Create drafts and update matches**. New entries start as drafts on every eligible site.
+2. Upload a UTF-8, comma-separated CSV with a header, up to 500 data rows and 2 MB. Click **Preview import** and expand rows to compare values. Fix any row errors and upload again.
+3. Click **Confirm import** within 30 minutes. Keep the tab open while images download. If the records have changed, review a fresh preview. Catalog writes succeed or fail together. Images downloaded before a failure can remain in the Media Library.
+
+**To update an older entry**, open its global editor and click **Download update CSV**. This fills in the type and shared `record_id`. Fill only the fields you want to change. A shared UUID also works in `record_id`. Without it, the importer checks source IDs such as `imdb_id`, then looks for a unique title match. Include the release or premiere year as a full date for movies, shows and games, or the birth date for people. Use the shared record number to resolve uncertain matches.
+
+Supplied values replace the corresponding shared fields, including hand edits and whole lists. Blank cells and omitted columns leave fields unchanged. Changes to published entries go live as sites sync. Each changed record keeps its ID, publication settings, local overrides and previous version in **revision history**. You can restore the earlier version there. An identical upload creates no extra revision.
+
+### CSV example
+
+Use a `type` on every row and a `title` for new entries. You can mix types enabled on the same site. The movie below links to a person in the next row using `@riley`. You can also reference existing records by unique name, shared ID or UUID.
+
+```csv
+type,key,title,release_date,genres,actors,imdb_score,listical_blurb
+movie,river,The Last Ferry,2026-05-15,Drama|Mystery,@riley,5.2,"<p>A quiet start, followed by a twist.</p>"
+person,riley,Riley Green,,,,,
+```
+
+Separate list items with `|`. Use YYYY-MM-DD dates, direct HTTPS image URLs or local Media Library attachment IDs, and JSON arrays or objects for JSON fields. Quote cells containing commas, quotes or line breaks and double any quotes inside them. The `listical_blurb` column accepts basic HTML.
+
+### Convert the two editorial lists to CSV
+
+Save both Google Docs as plain text in Downloads. With Python 3 installed, run this from the repository root to create a new CSV with the reviewed poster URLs. This only writes a file and leaves WordPress untouched.
+
+```sh
+sh bin/shared-content.sh catalog-from-docs "$HOME/Downloads/2026.txt" "$HOME/Downloads/all-time.txt" --csv "$HOME/Downloads/catalog.csv"
+```
+
+Upload the file on ComingSoon. If you previously imported the lists, use **Create drafts and update matches** and check the record numbers in the preview.
+
+## Import the editorial demo directly and publish new entries locally
 
 On an existing seven-site demo network, download both editorial lists from Google Docs using **File → Download → Plain text (.txt)**. Save them as `2026.txt` and `all-time.txt` outside the checkout and web root. With Python 3 and Docker running, run this from the repository root.
 

@@ -2,6 +2,8 @@
 
 import argparse
 import concurrent.futures
+import csv
+from html import escape
 import json
 from pathlib import Path
 import re
@@ -85,15 +87,48 @@ def build_archive(path, records, copy, fetch=download):
                 archive.writestr(f"posters/{imdb}.jpg", image)
 
 
+def write_csv(path, records, copy):
+    """Make a local upload for Shared Content. Never send editorial text to the artwork host."""
+    fields = ["type", "record_id", "title", "imdb_id", "tmdb_id", "tvmaze_id", "listical_blurb", "poster"]
+    rows = []
+    for record in records:
+        row = dict(record["fields"])
+        row["type"] = record["type"].removeprefix("msc_")
+        ids = row.pop("external_ids")
+        row.update({key + "_id": value for key, value in ids.items()})
+        row.pop("additional_metadata", None)
+        row["listical_blurb"] = "\n".join(f"<p>{escape(p, quote=False)}</p>" for p in copy[ids["imdb"]])
+        row["poster"] = record["poster"]["source"].replace("_V1_.jpg", "_V1_UX600_.jpg")
+        for key, value in row.items():
+            if key == "genres":
+                row[key] = "|".join(value)
+            elif isinstance(value, (list, dict)):
+                row[key] = json.dumps(value, ensure_ascii=False)
+            if key not in fields:
+                fields.append(key)
+        rows.append(row)
+    with path.open("x", newline="", encoding="utf-8-sig") as output:
+        writer = csv.DictWriter(output, fields)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exports", nargs=2, type=Path)
+    parser.add_argument("--csv", type=Path, metavar="FILE", help="Write a new local CSV for the admin importer without changing WordPress.")
     parser.add_argument("--match", metavar="IMDB:RECORD", help="Only update this confirmed shared record. Never create a new entry.")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--offline", action="store_true", help="Skip WordPress website DNS checks. Poster downloads still require internet.")
     args = parser.parse_args()
     records = json.loads(CATALOG.read_text(encoding="utf-8"))
     copy = read_exports(args.exports, records)
+    if args.csv:
+        if args.match is not None or args.offline or args.check:
+            parser.error("--csv is a separate export and cannot be combined with import flags.")
+        write_csv(args.csv, records, copy)
+        print(f"Wrote {len(records)} catalog entries to {args.csv}. No WordPress changes made.")
+        return 0
     if args.match is not None:
         match = re.fullmatch(r"(tt[0-9]{7,10}):[1-9][0-9]{0,17}", args.match)
         if not match or match[1] not in copy:

@@ -109,6 +109,9 @@ final class Admin {
 		$import = OpenImport::allowed() && isset( OpenImport::TYPES[ $type ] );
 		if ( $import || ( $list && 'msc_episode' !== $type ) ) {
 			echo '<div class="msc-workspace-actions">';
+			if ( $list && CatalogCsvImport::allowed() ) {
+				echo '<a class="button" href="' . esc_url( add_query_arg( 'catalog', $type, CatalogCsvAdmin::url() ) ) . '">Import CSV</a>';
+			}
 			if ( $list && 'msc_episode' !== $type && current_user_can( 'msc_create_global' ) ) {
 				echo '<a class="button button-primary" href="' . esc_url( admin_url( 'admin.php?page=msc&type=' . $type . '&new=1' ) ) . '">Create global record</a>';
 			}
@@ -134,6 +137,9 @@ final class Admin {
 		if ( ! $r ) { EpisodeAdmin::new_context( $type ); }
 		if ( $r ) {
 			PersonReview::notice( $r );
+			if ( $global && CatalogCsvImport::allowed() && 'active' === $r['state'] ) {
+				echo '<p>Shared record #' . (int) $r['id'] . ' &nbsp; <a class="button" href="' . esc_url( CatalogCsvAdmin::update_url( $r ) ) . '">Download update CSV</a></p>';
+			}
 			EpisodeAdmin::context( $r, $global ); ComicAdmin::context( $r, $global );
 			if ( function_exists( 'acf_form' ) ) { echo '<p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=msc-acf&record=' . $r['uuid'] . '&scope=' . ( $global ? 'global' : 'local' ) ) ) . '">Edit supported fields with ACF</a></p>'; }
 			echo '<p><code>' . esc_html( $r['uuid'] ) . '</code> · Global revision ' . esc_html( $r['version'] ) . '</p><p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=msc&record=' . $r['uuid'] . '&mode=' . ( $global ? 'local' : 'global' ) ) ) . '">' . ( $global ? 'Switch to local overrides' : 'Switch to global editing' ) . '</a></p>';
