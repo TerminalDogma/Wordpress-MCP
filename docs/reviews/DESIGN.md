@@ -6,13 +6,13 @@ The source page's content and branding extraction establish the article title/by
 
 ## Implementation
 
-Retain each existing site's own logo, font and accent variables. Use a large title, author/date, wide editorial image, readable article column, a compact score summary, and a final verdict with separate positives/negatives lists. The review archive uses image-led cards with overlaid scores and no excerpts. Review imagery uses the editor's featured image, falling back to the linked catalog image or the existing placeholder; no reference-site editorial images are copied.
+Retain each existing site's own logo, font and accent variables. Use a large title, author/date, wide editorial image, readable article column, a score badge on the image, and a final verdict with separate positives/negatives lists. The review archive uses image-led cards with overlaid scores and no excerpts. Review imagery uses the editor's featured image, falling back to the linked catalog image or the existing placeholder; no reference-site editorial images are copied.
 
 Item detail pages show the local published editorial review’s compact score box on the featured image and a three-card score section. The local site's published review appears first with its name; applicable critic aggregates follow in their original units. Catalog image cards use a smaller version of the same editorial badge. Aggregate scores appear only in item-page score sections.
 
 User-requested medal tokens are independent of the reference site's grading design: gold `#EDC45B`, silver `#CBD2DC`, copper `#D69A70` on dark score boxes. Verdict panels use darker gold/silver/copper numeric variants for legibility on light surfaces. Labels state the award so meaning does not depend on color alone.
 
-The score and any recommendation appear in a compact panel below the review’s featured image. When the reviewed item has a public catalog entry, readers can click the panel to open that entry on the same site. The article uses the full width of the image. On phones the catalog link sits below the title and recommendation, and the positives and negatives stack vertically.
+When the reviewed item has a public catalog entry on the same site, the title and “View in catalog” appear in a single link below the featured image. The score and recommendation stay on the image. The review text uses the full width of the image. The link wraps on narrow screens, and the positives and negatives stack vertically.
 
 Implementation sources: `single-msc_review.php`, `archive-msc_review.php`, `assets/reviews.css`, and the plugin's `Reviews` / `ReviewScores` classes. Source provider configuration and persistence are documented in [the editing guide](../reviews.md).
 
