@@ -15,14 +15,16 @@ add_filter( 'block_core_navigation_listable_blocks', static function ( array $bl
 add_action( 'wp_enqueue_scripts', static function (): void {
     if ( 'local' === wp_get_environment_type() && is_multisite() && is_main_site() && is_singular( 'post' ) ) {
         wp_add_inline_style( 'wp-block-post-terms', '
-            .single-post .taxonomy-post_tag.is-style-post-terms-1 a {
-                display: inline-block;
+            .single-post .wp-block-post-terms.taxonomy-post_tag a {
                 box-sizing: border-box;
                 max-width: 100%;
-                margin-block: .3em;
-                line-height: 1.35;
                 white-space: normal;
                 overflow-wrap: anywhere;
+            }
+            .single-post .taxonomy-post_tag.is-style-post-terms-1 a {
+                display: inline-block;
+                margin-block: .3em;
+                line-height: 1.35;
             }' );
     }
 }, 20 );
