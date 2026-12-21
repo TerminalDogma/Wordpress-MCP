@@ -51,6 +51,9 @@ Database::lock( 'dogtime-demo-' . $site, static function () use ( $site, $seed_d
     foreach ( $profiles as $slug => $profile ) {
         $title = $profile[0];
         $existing = $find_seed( DogBreeds::TYPE, '_dogtime_seed_breed', $slug ) ?: (int) ( get_page_by_path( $slug, OBJECT, DogBreeds::TYPE )->ID ?? 0 );
+        if ( 'toy-poodle' === $slug && ! $existing ) {
+            $existing = $find_seed( DogBreeds::TYPE, '_dogtime_import_url', 'https://dogtime.com/dog-breeds/poodle' );
+        }
         $reference = $reference_profiles[ $slug ];
         if ( $existing && ( $record = $store->by_post( $existing ) ) && $slug === get_post_meta( $existing, '_dogtime_seed_breed', true ) && ! get_post_meta( $existing, '_dogtime_reference_version', true ) ) {
             $legacy = $legacy_values( $profile );

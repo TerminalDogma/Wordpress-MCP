@@ -11,8 +11,9 @@ cache.mkdir(parents=True, exist_ok=True)
 cache.chmod(0o755)
 slugs = tool["directory"]("""<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 <url><loc>https://dogtime.com/dog-breeds/beagle</loc></url>
-<url><loc>https://dogtime.com/dog-breeds/fixture-dog</loc></url></urlset>""")
-assert slugs == ["beagle", "fixture-dog"]
+<url><loc>https://dogtime.com/dog-breeds/fixture-dog</loc></url>
+<url><loc>https://dogtime.com/dog-breeds/poodle</loc></url></urlset>""")
+assert slugs == ["beagle", "fixture-dog", "poodle"]
 base = "https://dogtime.com/wp-content/uploads/sites/12/"
 hero = base + "one.jpg?w=1024"
 image = base + "two.jpg"
@@ -28,7 +29,7 @@ classic = f"""
 <div class="xe-breed-card__description-field-content"><p>Health section</p></div></div></div>"""
 editorial = '<h2>What is a fixture dog?</h2><p>Editorial overview</p>'
 tool["save"](cache / "directory.json", json.dumps(slugs).encode())
-for slug, title, sections in zip(slugs, ("Beagle", "Fixture Dog"), (classic, editorial)):
+for slug, title, sections in zip(slugs, ("Beagle", "Fixture Dog", "Poodle"), (classic, editorial, editorial)):
     page = f"""<figure class="wp-block-post-featured-image"><img src="{hero}" alt="Lead"><figcaption>Photo credit</figcaption></figure>
         <h1 class="wp-block-post-title">{title}</h1><div class="entry-content">
         <p>Introduction <a href="/dog-breeds/beagle">Beagle</a></p>

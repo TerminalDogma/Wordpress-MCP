@@ -97,6 +97,33 @@ Database::lock( 'dogtime-demo-' . $site, static function () use ( $site, $read, 
                     throw new RuntimeException( 'Review conflicting, inactive or independently edited records.' );
                 }
             }
+            // The Toy Poodle demo used the general Poodle page as its source.
+            $duplicate = null;
+            $convert_seed = false;
+            if ( 'poodle' === $slug && isset( $existing['toy-poodle'] ) ) {
+                $seed = get_page_by_path( 'toy-poodle', OBJECT, DogBreeds::TYPE );
+                if ( $seed && 'toy-poodle' === get_post_meta( $seed->ID, '_dogtime_seed_breed', true ) ) {
+                    $original = $store->by_post( $seed->ID );
+                    if ( ! $original || 'active' !== $original['state'] || 'trash' === $seed->post_status
+                        || $existing['toy-poodle'] !== array( (int) $original['id'] )
+                        || array_intersect_key( $store->overrides( $original['id'] ), array_flip( array( 'slug', 'title' ) ) ) ) {
+                        throw new RuntimeException( 'Review the original Toy Poodle record and its local title and slug.' );
+                    }
+                    if ( $record ) {
+                        if ( $url !== get_post_meta( $native->ID, '_dogtime_import_url', true ) || 1 !== (int) $record['version']
+                            || 'publish' !== $native->post_status || $native->post_password || $store->overrides( $record['id'] )
+                            || 2 !== (int) $store->mapping( $record['id'] )['local_version'] ) {
+                            throw new RuntimeException( 'Review the separate Poodle record before combining it with the demo.' );
+                        }
+                        $duplicate = $record;
+                    }
+                    $native = $seed;
+                    $record = $original;
+                    $convert_seed = true;
+                    // Do not describe all three varieties using the toy-only size and training notes.
+                    $fields += array( 'size' => '', 'training' => '', 'breed_ratings' => array() );
+                }
+            }
             $digest = hash( 'sha256', wp_json_encode( array( $item, $linked, $archive ) ) );
             if ( $native && get_post_meta( $native->ID, '_dogtime_import_hash', true ) === $digest ) {
                 ++$unchanged;
@@ -140,13 +167,24 @@ Database::lock( 'dogtime-demo-' . $site, static function () use ( $site, $read, 
                 }
                 $fields[ $key ] = $html->get_updated_html();
             }
-            Database::transaction( static function () use ( $store, $site, $record, $fields, $native, $digest, $lead, $url ) {
+            Database::transaction( static function () use ( $store, $site, $record, $fields, $native, $digest, $lead, $url, $duplicate, $convert_seed ) {
+                if ( $duplicate ) {
+                    $other = (int) $duplicate['id'];
+                    Database::lock_records( array( $other, (int) $record['id'] ) );
+                    $map = $store->mapping( $other, $site, true );
+                    if ( 2 !== (int) $map['local_version'] ) { throw new RuntimeException( 'Poodle changed during import.' ); }
+                    $store->update( $other, array( 'slug' => 'poodle-archived-' . $other ), (int) $duplicate['version'], 'archived' );
+                    Plugin::materializer()->sync( $other, $site );
+                }
                 $saved = $record ? $store->update( (int) $record['id'], $fields, (int) $record['version'] ) : $store->create( DogBreeds::TYPE, $fields );
                 $id = (int) $saved['id'];
                 Plugin::materializer()->sync( $id, $site );
                 $mapping = $store->mapping( $id, $site );
                 $post = (int) ( $mapping['post_id'] ?? 0 );
                 if ( ! $post || ( $native && $post !== $native->ID ) ) { throw new RuntimeException( 'Failed to map original post.' ); }
+                if ( $convert_seed && ( 'poodle' !== get_post_field( 'post_name', $post, 'raw' ) || $fields['title'] !== get_post_field( 'post_title', $post, 'raw' ) ) ) {
+                    throw new RuntimeException( 'Could not assign the Poodle title and slug to the original post.' );
+                }
                 if ( ! $record ) { $store->local( $id, array(), array(), (int) $mapping['local_version'], 'publish' ); }
                 update_post_meta( $post, '_dogtime_import_url', $url );
                 update_post_meta( $post, '_dogtime_import_hash', $digest );

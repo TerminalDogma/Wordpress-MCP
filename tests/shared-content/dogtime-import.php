@@ -11,6 +11,14 @@ $check = static function ( $ok, $message ) {
 };
 $find = static fn( $slug ) => get_page_by_path( $slug, OBJECT, 'msc_dog_breed' );
 $store = Plugin::store();
+$toy = $find( 'toy-poodle' );
+$seed = $store->by_post( $toy->ID );
+// Model a previous full import, where the general Poodle had a second record.
+$copy = $store->create( 'msc_dog_breed', array( 'title' => 'Poodle', 'slug' => 'poodle' ) );
+Plugin::materializer()->sync( $copy['id'], get_current_blog_id() );
+$store->local( $copy['id'], array(), array(), (int) $store->mapping( $copy['id'] )['local_version'], 'publish' );
+$extra = $find( 'poodle' );
+update_post_meta( $extra->ID, '_dogtime_import_url', 'https://dogtime.com/dog-breeds/poodle' );
 $original = $find( 'beagle' );
 $prior = $store->by_post( $original->ID );
 $store->local( $prior['id'], array( 'origin' => 'Keep local' ), array(), (int) $store->mapping( $prior['id'] )['local_version'] );
@@ -28,6 +36,13 @@ $check( $photo && get_post_thumbnail_id( $beagle ) === $photo && is_file( get_at
     && str_contains( $current['data']['breed_before_ratings'], '/wp-content/uploads/' ), 'Media, credits and gallery are stored locally and shared photos are reused.' );
 $import( $args );
 $check( $store->by_post( $beagle->ID )['version'] === $current['version'] && $find( 'fixture-dog' )->ID === $new->ID, 'Repeat import is a no-op.' );
+$poodle = $find( 'poodle' );
+$converted = $store->by_post( $poodle->ID );
+$check( ! $find( 'toy-poodle' ) && $toy->ID === $poodle->ID && 'Poodle' === $poodle->post_title
+    && 'publish' === $poodle->post_status && $converted['id'] === $seed['id']
+    && (int) $converted['version'] === (int) $seed['version'] + 1 && '' === $converted['data']['size']
+    && 'archived' === $store->get( $copy['id'] )['state'] && 'draft' === get_post_status( $extra->ID ),
+    'Poodle keeps the original Toy Poodle post and shared record, with one revision and no second live copy.' );
 $matches = static function () {
     return array_column( msc_dogtime_matches( array( 'kid_friendliness' => array( 'Kids', 1 ), 'shedding' => array( 'Shedding', -1 ) ), 'Small' ), 'hits', 'id' );
 };
