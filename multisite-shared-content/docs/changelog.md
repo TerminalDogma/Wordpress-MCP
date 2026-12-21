@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Publication History shows each article’s editor, action and local time in the editor sidebar. Network database version 6 adds a site-specific event log.
 - Auto-Listicals can select the best or worst entries with optional lower and upper score limits and independent countdown order.
 - Shared Content supports CSV templates, previews, draft creation and in-place updates with restorable revisions. Editors can download a CSV prefilled with an older entry’s shared record ID.
 

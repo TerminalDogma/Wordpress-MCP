@@ -18,6 +18,7 @@ The shared-content Compose file mounts the plugin and theme from this checkout. 
 | Task | Entry point |
 | --- | --- |
 | Follow plugin startup, route registration, and post hooks | [Plugin.php](../multisite-shared-content/src/Plugin.php) |
+| Trace article saves, scheduled publication and the editor history panel | [PublicationHistory.php](../multisite-shared-content/src/PublicationHistory.php), [PublicationHistoryPanel.php](../multisite-shared-content/src/PublicationHistoryPanel.php), [publication-history.js](../multisite-shared-content/assets/publication-history.js) |
 | Add or change a supported field | [Schema.php](../multisite-shared-content/src/Schema.php), [EditorLayout.php](../multisite-shared-content/src/EditorLayout.php), [Acf.php](../multisite-shared-content/src/Acf.php), and [content field reference](../multisite-shared-content/docs/content-fields.md) |
 | Trace a shared record to a public page | [Store.php](../multisite-shared-content/src/Store.php), [Queue.php](../multisite-shared-content/src/Queue.php), [Materializer.php](../multisite-shared-content/src/Materializer.php), then the relevant [theme template](../wp-content/themes/msc-screening-room) |
 | Change site branding, supported catalogs, or catalog filters | [NetworkSites.php](../multisite-shared-content/src/NetworkSites.php), [GamePolicy.php](../multisite-shared-content/src/GamePolicy.php), and [CatalogArchive.php](../multisite-shared-content/src/CatalogArchive.php) |

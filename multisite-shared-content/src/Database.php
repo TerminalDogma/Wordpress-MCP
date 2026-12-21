@@ -2,7 +2,7 @@
 namespace MSC;
 
 final class Database {
-	public const VERSION = 5;
+	public const VERSION = 6;
 	private static int $transaction_depth = 0;
 	private static bool $rollback_only = false;
 	private static array $after_commit = array();
@@ -116,6 +116,7 @@ final class Database {
 		$r = self::table( 'records' ); $o = self::table( 'overrides' ); $m = self::table( 'maps' );
 		$v = self::table( 'revisions' ); $j = self::table( 'jobs' ); $i = self::table( 'lookup' );
 		$b = self::table( 'bulk_publications' );
+		$history = self::table( 'publication_history' );
 		$sql = array(
 			"CREATE TABLE $r (
  id bigint unsigned NOT NULL AUTO_INCREMENT,
@@ -197,9 +198,23 @@ final class Database {
  PRIMARY KEY  (token),
  KEY expires (expires_at)
 ) ENGINE=InnoDB $c;",
+			"CREATE TABLE $history (
+ id bigint unsigned NOT NULL AUTO_INCREMENT,
+ site_id bigint unsigned NOT NULL,
+ post_id bigint unsigned NOT NULL,
+ actor bigint unsigned NOT NULL,
+ actor_name varchar(250) NOT NULL,
+ occurred_gmt datetime NOT NULL,
+ action varchar(32) NOT NULL,
+ previous_status varchar(20) NOT NULL,
+ status varchar(20) NOT NULL,
+ prior_revision bigint unsigned NOT NULL DEFAULT 0,
+ PRIMARY KEY  (id),
+ KEY article (site_id,post_id,id)
+) ENGINE=InnoDB $c;",
 		);
 		foreach ( $sql as $statement ) { dbDelta( $statement ); }
-		foreach ( array( $r, $o, $m, $v, $j, $i, $b ) as $table ) {
+		foreach ( array( $r, $o, $m, $v, $j, $i, $b, $history ) as $table ) {
 			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) !== $table ) {
 				throw new \RuntimeException( 'Could not initialize MSC tables.' );
 			}

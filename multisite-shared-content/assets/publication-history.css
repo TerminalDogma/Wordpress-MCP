@@ -1,0 +1,61 @@
+.msc-history {
+    width: 100%;
+    min-width: 0;
+    color: #1e1e1e;
+    font-size: 13px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+.msc-history ol {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+.msc-history .msc-history-event {
+    position: relative;
+    margin: 0;
+    padding: 0 0 16px 19px;
+}
+.msc-history .msc-history-event:last-child { padding-bottom: 0; }
+.msc-history-event:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    inset: 9px auto -9px 4px;
+    width: 1px;
+    background: #dcdcde;
+}
+.msc-history-event::after {
+    content: "";
+    position: absolute;
+    top: 6px;
+    left: 1px;
+    height: 7px;
+    width: 7px;
+    border-radius: 50%;
+    background: #787c82;
+    box-shadow: 0 0 0 3px white;
+}
+.msc-history-event[data-action^="Published"]::after { background: #008a20; }
+.msc-history-event[data-action="Moved to trash"]::after { background: #b32d2e; }
+.msc-history-event[data-action="Scheduled"]::after,
+.msc-history-event[data-action="Submitted for review"]::after { background: #996800; }
+.msc-history-event[data-action="Updated"]::after,
+.msc-history-event[data-action^="Restored"]::after { background: var(--wp-admin-theme-color, #2271b1); }
+.msc-history-heading {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    align-items: center;
+}
+.msc-history-heading span {
+    background: #f0f0f1;
+    color: #50575e;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 11px;
+}
+.msc-history .msc-history-actor { margin-top: 1px; }
+.msc-history time, .msc-history p, .msc-history [role="status"] { color: #50575e; font-size: 12px; }
+.msc-history p { margin: 0 0 12px; }
+.msc-history ol + p { margin-top: 16px; }
+.msc-history .button, .msc-history ol ~ [role="status"]:not(:empty) { margin-top: 12px; }

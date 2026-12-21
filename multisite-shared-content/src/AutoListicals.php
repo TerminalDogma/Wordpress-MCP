@@ -136,6 +136,7 @@ final class AutoListicals {
 				if ( ! update_post_meta( $id, self::META, wp_slash( $snapshot ) ) && get_post_meta( $id, self::META, true ) !== $snapshot ) {
 					throw new \RuntimeException( 'The ranking could not be saved.' );
 				}
+				PublicationHistory::ranking_refreshed( $id );
 				wp_save_post_revision( $id );
 				clean_post_cache( $id );
 				return $id;

@@ -40,6 +40,7 @@ final class Plugin {
 		TestSitePermalinks::boot();
 		AffiliateLists::boot();
 		AutoListicals::boot();
+		PublicationHistory::boot();
 		CatalogCsvAdmin::boot();
 		ComingSoonArticleLinks::boot();
 		ArticleMentions::boot();

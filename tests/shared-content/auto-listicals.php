@@ -158,6 +158,7 @@ wp_update_post( array( 'ID' => $feature, 'post_content' => 'Retain this introduc
 $token = listical_preview( $filter, $feature );
 listical_check( $feature === AutoListicals::confirm( $token, '' ) && 'Retain this introduction.' === get_post_field( 'post_content', $feature )
 	&& $show['uuid'] === get_post_meta( $feature, '_msc_listical_snapshot', true )['entries'][0]['uuid'], 'Confirmed refresh keeps the article, publication state and introduction.' );
+listical_check( array_column( \MSC\PublicationHistory::page( $feature, '' )['entries'], 'action' ) === array( 'Ranking refreshed', 'Published', 'Draft created' ), 'Each feature action, including a ranking-only refresh, appears once in publication history.' );
 $author = wp_insert_user( array( 'user_login' => 'list-author-' . $stamp, 'role' => 'author', 'user_pass' => wp_generate_password() ) );
 wp_set_current_user( $author );
 listical_check( ! current_user_can( 'edit_post', $feature ), 'Authors cannot edit generated features.' );

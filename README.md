@@ -8,6 +8,16 @@ Start with the [maintainer guide](docs/maintainer-guide.md) for the code map, da
 
 The [site URL guide](docs/site-permalinks.md) lists each brand’s editorial paths, catalog paths and redirects. On ComingSoon, use [Movies](http://localhost:8080/site-a/movies) for articles and the [Movie catalog](http://localhost:8080/site-a/catalog/movie) for titles. Each subsite refreshes its routes on the first request after an update.
 
+## Publication History
+
+Open any article and expand **Publication History** in the editor’s right sidebar. The block editor shows it under the **Post** tab. The classic editor uses a side box. Anyone who can edit that article can see the history. Readers never see it on the public page.
+
+The newest event appears first, with the editor’s display name and the date and time in the site’s time zone. Select **Show older changes** for the next ten entries. Draft saves, review submissions, scheduling, publication, updates, visibility changes, trash and restores all appear here. An automatic publication is attributed to WordPress separately from the editor who scheduled it. Autosaves are omitted.
+
+Tracking starts when the update is installed. Retained older WordPress revisions show their author and save time where available. They do not establish who originally published an article. New events survive revision pruning and stay with the article until permanent deletion.
+
+This works on all seven sites for posts and for Reviews, Affiliate Posts, Auto-Listicals and Coverage Timelines where enabled. The plugin sets up the history table automatically.
+
 ## Auto-Listicals
 
 Editors can turn catalog recommendations into feature drafts. ComingSoon and SuperHeroHype can rank Movies, TV Shows or both. Reality Tea uses its Reality TV catalog. GameRevolution and PlayStation LifeStyle rank their own eligible games. The main site and DogTime have no matching catalog.
