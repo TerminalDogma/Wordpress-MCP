@@ -130,6 +130,31 @@ with sync_playwright() as pw:
             await wp.apiFetch({path: '/wp/v2/posts/' + id, method: 'DELETE'});
         }
     }""", [news['id'], feature['id']])
+    # The root uses the WordPress post terms block instead of the branded article template.
+    page.goto(base + '/wp-admin/post-new.php')
+    page.wait_for_function("window.wp?.data?.select('core/editor')?.getCurrentPostId()")
+    tag, article = page.evaluate("""async () => {
+        const tag = await wp.apiFetch({path: '/wp/v2/tags', method: 'POST',
+            data: {name: 'Editorial' + Date.now() + 'Sample'.repeat(12)}});
+        const article = await wp.apiFetch({path: '/wp/v2/posts', method: 'POST',
+            data: {title: 'Main site tag layout', status: 'publish', tags: [tag.id]}});
+        return [tag, article];
+    }""")
+    try:
+        assert public.goto(article['link']).ok
+        link = public.locator('.taxonomy-post_tag a[rel="tag"]').filter(has_text=tag['name']).first
+        expect(link).to_have_attribute('href', tag['link'])
+        for width in (320, 390, 1440):
+            public.set_viewport_size({'width': width, 'height': 900})
+            public.evaluate('document.fonts.ready')
+            assert public.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            assert link.evaluate('el => el.getBoundingClientRect().right <= innerWidth')
+    finally:
+        page.evaluate("""async ([post, tag]) => {
+            await wp.apiFetch({path: '/wp/v2/posts/' + post + '?force=true', method: 'DELETE'});
+            await wp.apiFetch({path: '/wp/v2/tags/' + tag + '?force=true', method: 'DELETE'});
+        }""", [article['id'], tag['id']])
+    print('PASS long article tags wrap on the main site')
     assert not errors, errors
     browser.close()
     print('PASS editor type selection, topic labels, News and Features links, hubs and canonicals')
