@@ -59,7 +59,17 @@ async def main():
         assert await page.evaluate('window.comicSessionMarker')==456
         await expect(page.locator('.comic-list-number')).to_have_text('#51')
         await go(info['calendar']);await expect(page.locator('.calendar-event-show').filter(has_text=info['query'])).to_contain_text(info['query'])
-        response=await page.goto(base+'/site-a/comics/',wait_until='domcontentloaded');assert response.status==404
+        # The Comics news category is independent of the Comic Books catalog.
+        for site in ('site-a', 'site-b'):
+            url=f'{base}/{site}/comics'
+            await go(url+'/')
+            await expect(page).to_have_url(url)
+            await expect(page.locator('body.category-comics .archive-heading h1')).to_have_text('Comics')
+        catalog=base+'/site-a/catalog/comic'
+        response=await page.goto(catalog,wait_until='domcontentloaded')
+        assert response.status==404 and page.url==catalog,(catalog,response.status,page.url)
+        await go(base+'/site-b/catalog/comic')
+        await expect(page.locator('body.post-type-archive-msc_comic .archive-heading h1')).to_have_text('Comic Books')
         await go(base+'/wp-login.php');await page.fill('#user_login',cfg['WORDPRESS_ADMIN_USER']);await page.fill('#user_pass',cfg['WORDPRESS_ADMIN_PASSWORD'])
         await page.click('#wp-submit');await page.wait_for_url('**/wp-admin/**')
         await go(info['admin']);await expect(page.locator('h2').filter(has_text=info['query'])).to_be_visible()
@@ -85,6 +95,6 @@ async def main():
         await expect(page.locator('.msc-job-status')).to_contain_text('2 issues processed',timeout=45000)
         assert not errors,errors
         await browser.close()
-    print('PASS: comic templates, arc order, AJAX filtering/pagination, mobile layout, calendar, Site A exclusion, ACF fields and selectable batch import')
+    print('PASS: comic templates, arc order, AJAX filtering/pagination, mobile layout, calendar, Comics categories, site-specific catalogs, ACF fields and selectable batch import')
 
 asyncio.run(main())
