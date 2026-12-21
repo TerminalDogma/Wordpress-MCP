@@ -23,12 +23,9 @@ while ( have_posts() ) : the_post();
     }
     if ( $row ) { echo \MSC\ReviewScores::badge_row( $row ); } ?>
 </div>
-<?php if ( $catalog_url ) : ?>
-    <a class="review-catalog-link" href="<?php echo esc_url( $catalog_url ); ?>">
-        <span class="review-catalog-title"><?php echo esc_html( $subject ); ?></span>
-        <span class="review-catalog-action">View in catalog</span>
-    </a>
-<?php endif; ?>
+<?php if ( $catalog_url ) {
+    get_template_part( 'parts/review-catalog', null, array( 'record' => $item, 'url' => $catalog_url ) );
+} ?>
 <div class="review-article-body story-copy"><div class="prose"><?php the_content(); ?></div></div>
 <section class="review-verdict<?php echo $row && $row['award'] ? ' award-' . esc_attr( $row['award'] ) : ''; ?>"><div class="review-verdict-heading"><div><p class="eyebrow"><?php echo esc_html( msc_screen_identity()['name'] ); ?></p><h2>Final Verdict</h2></div><?php if ( null !== $score ) { echo \MSC\ReviewScores::value_html( $row ); } ?></div><?php if ( $verdict ) { ?><div class="prose"><?php echo wpautop( esc_html( $verdict ) ); ?></div><?php } ?><div class="review-pros-cons"><?php foreach ( array( 'pros' => 'Positives', 'cons' => 'Negatives' ) as $key => $label ) { $lines = array_filter( array_map( 'trim', preg_split( '/\R/u', get_post_meta( $id, '_msc_review_' . $key, true ) ) ) ); if ( ! $lines ) { continue; } ?><div class="review-<?php echo esc_attr( $key ); ?>"><h3><?php echo esc_html( $label ); ?></h3><ul><?php foreach ( $lines as $line ) { echo '<li>' . esc_html( $line ) . '</li>'; } ?></ul></div><?php } ?></div></section>
 <?php if ( $item ) { get_template_part( 'parts/recent-articles', null, array( 'record' => $item ) ); } ?>

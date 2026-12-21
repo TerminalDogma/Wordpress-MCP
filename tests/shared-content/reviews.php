@@ -30,9 +30,29 @@ try { foreach ( $legacy as $type => &$schema ) { foreach ( array_keys( ReviewSco
 finally { update_network_option( get_current_network_id(), 'msc_schemas', $schemas ); update_network_option( get_current_network_id(), 'msc_builtin_schema_version', $version ); }
 $sites = array(); foreach ( get_sites( array( 'number' => 0 ) ) as $site ) { $sites[ $site->path ] = (int) $site->blog_id; } $a = $sites['/site-a/']; $b = $sites['/site-b/']; $c = $sites['/site-c/']; $d = $sites['/site-d/']; $fixtures = array();
 $movie = review_at( $a, static function () use ( $a, $b, &$fixtures ) {
-    $s = Plugin::store(); $r = $s->create( 'msc_movie', array( 'title' => 'Scored Movie ' . substr( wp_generate_uuid4(), 0, 6 ), 'content' => '<p>Movie overview for score display.</p>', 'rotten_tomatoes_score' => 98, 'rotten_tomatoes_url' => 'https://www.rottentomatoes.com/m/fixture', 'metacritic_score' => 92, 'metacritic_url' => 'https://www.metacritic.com/movie/fixture/' ) );
+    $s = Plugin::store(); $r = $s->create( 'msc_movie', array( 'title' => 'Scored Movie ' . substr( wp_generate_uuid4(), 0, 6 ), 'content' => '<p>Movie overview for score display.</p>',
+        'release_date' => '2008-07-18', 'content_rating' => 'PG-13', 'runtime' => 152,
+        'genres' => array( 'Action', 'Drama' ), 'director' => 'Test Director',
+        'rotten_tomatoes_score' => 98, 'rotten_tomatoes_url' => 'https://www.rottentomatoes.com/m/fixture', 'metacritic_score' => 92, 'metacritic_url' => 'https://www.metacritic.com/movie/fixture/' ) );
     foreach ( array( $a, $b ) as $site ) { Plugin::materializer()->sync( (int) $r['id'], $site ); review_at( $site, static function () use ( $s, $r ) { $m = $s->mapping( (int) $r['id'] ); $s->local( $r['id'], array(), array(), (int) $m['local_version'], 'publish' ); } ); }
     $id = review_post( $r, 9.5 ); $public = Presentation::record( $r['uuid'] ); $rows = ReviewScores::rows( $public );
+    $catalog_card = static function ( string $type, array $data ) {
+        $record = array( 'type' => $type, 'data' => $data, 'version' => 1, 'global' => array() );
+        ob_start();
+        get_template_part( 'parts/review-catalog', null, array( 'record' => $record, 'url' => home_url( '/' ) ) );
+        return wp_strip_all_tags( ob_get_clean() );
+    };
+    $episode = $catalog_card( 'msc_episode', array( 'title' => 'Special', 'season_number' => 0, 'episode_number' => 1, 'runtime' => 45 ) );
+    review_check( str_contains( $episode, 'Season 0' ) && str_contains( $episode, 'Episode 1' ) && str_contains( $episode, '45m' ), 'The card identifies a special by season and episode and includes the runtime' );
+    $console = $catalog_card( 'msc_console', array( 'title' => 'PlayStation 5', 'platform_kind' => 'Home console', 'manufacturer' => 'Sony' ) );
+    review_check( str_contains( $console, 'Home console' ) && str_contains( $console, 'Manufacturer Sony' ), 'A console card includes the platform type and manufacturer' );
+    $legacy = $catalog_card( 'msc_movie', array( 'title' => 'Legacy movie', 'content' => '<p>A short overview.</p>' ) );
+    review_check( str_contains( $legacy, 'A short overview.' ) && ! str_contains( $legacy, 'Directed by' ), 'Older records can show their overview without empty credit labels' );
+    $credits = $catalog_card( 'msc_movie', array(
+        'title' => 'Movie with imported credits',
+        'additional_metadata' => array( 'credit_names' => array( 'actors' => array( 'Actor One', 'Actor Two', 'Actor Three', 'Actor Four' ) ) ),
+    ) );
+    review_check( str_contains( $credits, 'Starring Actor One, Actor Two, Actor Three' ) && ! str_contains( $credits, 'Actor Four' ), 'Movie cards show the first three imported cast members' );
     $context = static function ( $value ) use ( $rows, $public ) {
         $public['data']['rotten_tomatoes_audience_score'] = $value;
         $public['data']['metacritic_positive_count'] = $value;
@@ -65,7 +85,7 @@ $game = review_at( $c, static function () use ( $c, $d, &$fixtures ) {
     $fixtures['game'] = array( 'uuid' => $r['uuid'], 'url' => Presentation::url( $public ), 'review' => get_permalink( $id ), 'acf' => admin_url( 'admin.php?page=msc-acf&record=' . $r['uuid'] ), 'archive' => get_post_type_archive_link( 'msc_review' ) ); return $r;
 } );
 review_at( $d, static function () use ( $game, &$fixtures ) { $r = Presentation::record( $game['uuid'] ); $id = review_post( $game, 10 ); review_check( 'gold' === Reviews::own( $r )['award'], 'Site D has its own gold 10/10 review for an eligible Sony game' ); $fixtures['site_d'] = array( 'url' => Presentation::url( $r ), 'review' => get_permalink( $id ) ); } );
-review_at( $a, static function () use ( $a, &$fixtures ) { $s = Plugin::store(); $show = $s->create( 'msc_show', array( 'title' => 'Scored TV Show', 'metacritic_score' => 85, 'rotten_tomatoes_score' => 96 ) ); Plugin::materializer()->sync( (int) $show['id'], $a ); $m = $s->mapping( (int) $show['id'] ); $s->local( $show['id'], array(), array(), (int) $m['local_version'], 'publish' ); $id = review_post( $show, 10 ); $r = Presentation::record( $show['uuid'] ); review_check( 'gold' === Reviews::own( $r )['award'], 'TV Shows support linked reviews and aggregate scores' ); $fixtures['show'] = array( 'url' => Presentation::url( $r ), 'review' => get_permalink( $id ) ); } );
+review_at( $a, static function () use ( $a, &$fixtures ) { $s = Plugin::store(); $show = $s->create( 'msc_show', array( 'title' => 'Scored TV Show', 'number_of_seasons' => 1, 'network' => 'Fixture Network', 'metacritic_score' => 85, 'rotten_tomatoes_score' => 96 ) ); Plugin::materializer()->sync( (int) $show['id'], $a ); $m = $s->mapping( (int) $show['id'] ); $s->local( $show['id'], array(), array(), (int) $m['local_version'], 'publish' ); $id = review_post( $show, 10 ); $r = Presentation::record( $show['uuid'] ); review_check( 'gold' === Reviews::own( $r )['award'], 'TV Shows support linked reviews and aggregate scores' ); $fixtures['show'] = array( 'url' => Presentation::url( $r ), 'review' => get_permalink( $id ) ); } );
 $omdb_env = getenv( 'OMDB_API_KEY' ); putenv( 'OMDB_API_KEY=fixture-review-omdb-key' );
 $mock = static function ( $pre, $args, $url ) {
     if ( ! str_starts_with( $url, 'https://www.omdbapi.com/' ) ) { return $pre; } parse_str( wp_parse_url( $url, PHP_URL_QUERY ), $query );

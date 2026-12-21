@@ -12,7 +12,9 @@ Item detail pages show the local published editorial review’s compact score bo
 
 User-requested medal tokens are independent of the reference site's grading design: gold `#EDC45B`, silver `#CBD2DC`, copper `#D69A70` on dark score boxes. Verdict panels use darker gold/silver/copper numeric variants for legibility on light surfaces. Labels state the award so meaning does not depend on color alone.
 
-When the reviewed item has a public catalog entry on the same site, the title and “View in catalog” appear in a single link below the featured image. The score and recommendation stay on the image. The review text uses the full width of the image. The link wraps on narrow screens, and the positives and negatives stack vertically.
+When a reviewed item has a public catalog page on the same site, a card below the featured image links to that page. It uses the site's artwork, release date and available catalog details. For example, a movie card can show its rating, runtime, genres, director and cast. A game card can show the developer and the platforms covered by that publication. If credits or other details are missing, the card can use a short excerpt from the catalog overview.
+
+The score and recommendation stay on the image. The review text uses the full width of the image. On narrow screens the details and catalog link move below the artwork, and the positives and negatives stack vertically.
 
 Implementation sources: `single-msc_review.php`, `archive-msc_review.php`, `assets/reviews.css`, and the plugin's `Reviews` / `ReviewScores` classes. Source provider configuration and persistence are documented in [the editing guide](../reviews.md).
 
