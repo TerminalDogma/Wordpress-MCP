@@ -40,12 +40,16 @@ final class SidebarContent {
 			if ( is_wp_error( $categories ) || ! $categories ) { return array(); }
 			$posts = get_posts( $query + array( 'category__in' => $categories ) );
 		} elseif ( 'movies' === $type ) {
-			$posts = get_posts( $query + array( 'category_name' => 'movies' ) );
+			$filter = taxonomy_exists( ArticleTypes::TAXONOMY ) ? array( 'tax_query' => TestSiteSections::hub_filter( 'movie-news' ) )
+				: array( 'category_name' => 'movies' );
+			$posts = get_posts( $query + $filter );
 		} elseif ( 'category' === $type ) {
 			$term = get_term( $row['category'], 'category' );
 			if ( ! $term || is_wp_error( $term ) ) { return array(); }
 			$heading = $term->name;
-			$posts = get_posts( $query + array( 'cat' => $term->term_id ) );
+			$filter = taxonomy_exists( ArticleTypes::TAXONOMY ) && TestSiteSections::hub( $term->slug )
+				? array( 'tax_query' => TestSiteSections::hub_filter( $term->slug ) ) : array( 'cat' => $term->term_id );
+			$posts = get_posts( $query + $filter );
 		} elseif ( 'latest' === $type ) {
 			$posts = get_posts( $query );
 		} else {

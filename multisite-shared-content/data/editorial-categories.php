@@ -1,0 +1,90 @@
+<?php
+/** Selected live categories by public path, including the parents of nested sections. */
+defined( 'ABSPATH' ) || exit;
+return array(
+	// https://www.comingsoon.net
+	'a' => array(
+		'anime' => 'Anime',
+		'books' => 'Books',
+		'comics' => 'Comics',
+		'documentaries' => 'Documentaries',
+		'family' => 'Family',
+		'games' => 'Games',
+		'guides' => 'Guides',
+		'horror' => 'Horror',
+		'movies' => 'Movies',
+		'music' => 'Music',
+		'sports' => 'Sports',
+		'toys' => 'Toys',
+		'tv' => 'TV',
+		'wrestling' => 'Wrestling',
+	),
+	// https://www.superherohype.com
+	'b' => array(
+		'comics' => 'Comics',
+		'cosplay' => 'Cosplay',
+		'features' => 'Features',
+		'geek-culture' => 'Geek Culture',
+		'guides' => 'Guides',
+		'movies' => 'Movies',
+		'news' => 'News',
+		'tv' => 'TV',
+		'video-games' => 'Video Games',
+	),
+	// https://www.gamerevolution.com
+	'c' => array(
+		'film' => 'Film',
+		'games' => 'Games',
+		'news' => 'News',
+		'tech' => 'Tech',
+		'tv' => 'TV',
+	),
+	// https://www.playstationlifestyle.net
+	'd' => array(
+		'deals' => 'Deals',
+		'dlc-patches' => 'DLC & Patches',
+		'features-2' => 'Features',
+		'features-2/opinion' => 'Opinion',
+		'news' => 'News',
+		'news/industry-events' => 'Industry Events',
+		'playstation-plus' => 'PlayStation Plus News - PS4, PS3, PS Vita',
+		'products' => 'Deals and Picks',
+		'ps4-playstation-4' => 'PS4 News, Trophies, Reviews, and More',
+		'ps5-playstation-5' => 'PS5 News, Rumors, Trophies, Reviews, and More',
+		'ps6' => 'PS6 News, Rumors, Trophies, Reviews, and More',
+		'psls-originals' => 'PSLS Originals',
+		'psn-playstation-network-games' => 'PSN',
+		'psvr' => 'PlayStation VR: News, Rumors, Specs',
+		'review' => 'Reviews',
+	),
+	// https://dogtime.com
+	'e' => array(
+		'dog-health' => 'Dog Health',
+		'dog-health/canine-cancer' => 'Canine Cancer',
+		'dog-health/dog-ages-and-dog-stages' => 'Dog Ages & Dog Stages',
+		'dog-health/dog-behavior' => 'Dog Behavior',
+		'dog-health/dog-dental-care' => 'Dog Dental Care',
+		'dog-health/dog-food-dog-nutrition' => 'Dog Nutrition',
+		'dog-health/spay-neuter' => 'Spay & Neuter',
+		'dog-names' => 'Dog Names',
+		'how-to' => 'How To',
+		'how-to/pet-safety' => 'Pet Safety',
+		'lifestyle' => 'Lifestyle',
+		'lifestyle/dog-activities' => 'Dog Activities',
+		'news' => 'News',
+		'products' => 'Dog Essentials',
+		'puppies' => 'Puppies',
+		'reference' => 'Reference',
+		'reference/dog-training' => 'Dog Training',
+		'reference/dog-travel' => 'Dog Travel',
+	),
+	// https://www.realitytea.com
+	'f' => array(
+		'celebrities' => 'Celebrities',
+		'exclusives' => 'Exclusives',
+		'feature' => 'Features',
+		'news' => 'News',
+		'reality-news' => 'Reality News',
+		'recaps' => 'Recaps',
+	),
+);

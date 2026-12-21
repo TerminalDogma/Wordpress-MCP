@@ -83,6 +83,7 @@ with sync_playwright() as pw:
     assert admin.request.post(endpoint, form=data).status == 400
     admin.locator('[data-area=home]').click()
     add('anchor', 'Jump to news', value='latest')
+    add('tax:article_type', 'All features', search='Features')
     admin.locator('[data-area=main]').click()
     add('section', 'Discover')
     add('post:msc_show', 'Series profile', 'Discover', search='WandaVision')
@@ -98,6 +99,8 @@ with sync_playwright() as pw:
     assert 'result=changed' in admin.request.post(endpoint, form=data).url
     assert page.goto(site).ok
     expect(page.locator('.msc-top-menu a', has_text='Jump to news')).to_have_attribute('href', site + '#latest')
+    expect(page.locator('.msc-top-menu a', has_text='All features')).to_have_attribute(
+        'href', site + '?taxonomy=article_type&term=features')
     assert links('.csd-masthead-actions') == buttons
     assert page.goto(site + 'catalog/show').ok
     assert links('.catalog-navigation') == strip

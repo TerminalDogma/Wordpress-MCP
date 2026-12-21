@@ -71,20 +71,15 @@ final class TopMenu {
 				if ( 'b' === $identity && post_type_exists( 'msc_comic' ) ) { $labels[] = 'Comics'; }
 			}
 			foreach ( $labels as $label ) {
-				if ( $home && 'News' === $label && isset( MenuLinks::anchors()['latest'] ) ) {
-					$items[] = self::item( $label, 'anchor', 'latest' );
-				} elseif ( $home && 'a' === $identity && 'Features' === $label && isset( MenuLinks::anchors()['featured'] )
-					&& msc_cs_d_posts( msc_cs_d_featured_ids(), array( 'post' ), 1 ) ) {
-					$items[] = self::item( $label, 'anchor', 'featured' );
-				} elseif ( $home && 'Comics' === $label ) { $items[] = self::item( $label, 'archive', 'msc_comic' ); }
+				if ( $home && 'Comics' === $label ) { $items[] = self::item( $label, 'archive', 'msc_comic' ); }
 				elseif ( 'Home' === $label ) { $items[] = self::item( $label, 'home' ); }
 				elseif ( 'Reviews' === $label ) {
 					if ( Reviews::enabled() ) { $items[] = self::item( $label, 'archive', 'msc_review' ); }
 				} elseif ( 'f' === $identity && 'Shows' === $label ) {
 					if ( post_type_exists( 'msc_show' ) ) { $items[] = self::item( $label, 'archive', 'msc_show' ); }
 				} else {
-					$term = get_term_by( 'slug', sanitize_title( $label ), 'category' );
-					$items[] = $term ? self::item( $label, 'tax:category', (string) $term->term_id )
+					$term = TestSiteSections::menu_term( $label );
+					$items[] = $term ? self::item( $label, 'tax:' . $term->taxonomy, (string) $term->term_id )
 						: self::item( $label, 'url', msc_news_category_url( $label ) );
 				}
 			}

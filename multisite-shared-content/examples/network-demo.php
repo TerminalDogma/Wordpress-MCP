@@ -13,15 +13,22 @@ foreach ( get_sites( array( 'number' => 0 ) ) as $site ) {
     $key = \MSC\NetworkSites::key( $site->path ); if ( ! isset( $headlines[ $key ] ) ) { continue; } $sites[ $key ] = (int) $site->blog_id;
     switch_to_blog( (int) $site->blog_id );
     try {
-        $categories = array_values( array_filter( \MSC\NetworkSites::profiles()[ $key ]['nav'], static fn( $name ) => 'Home' !== $name ) );
-        $terms = array(); foreach ( $categories as $name ) { $term = term_exists( sanitize_title( $name ), 'category' ); if ( ! $term ) { $term = wp_insert_term( $name, 'category', array( 'slug' => sanitize_title( $name ) ) ); } if ( is_wp_error( $term ) ) { throw new RuntimeException( $term->get_error_message() ); } $terms[] = (int) ( is_array( $term ) ? $term['term_id'] : $term ); }
+        $sections = \MSC\DemoSections::SECTIONS[ $key ];
+        $definitions = \MSC\TestSiteSections::definitions( $key );
+        $terms = array();
+        foreach ( array_unique( $sections ) as $section ) {
+            $name = $definitions[ $section ][0] ?? ucfirst( $section );
+            $term = term_exists( $section, 'category' ) ?: wp_insert_term( $name, 'category', array( 'slug' => $section ) );
+            if ( is_wp_error( $term ) ) { throw new RuntimeException( $term->get_error_message() ); }
+            $terms[ $section ] = (int) $term['term_id'];
+        }
         foreach ( $headlines[ $key ] as $i => $headline ) {
             $slug = 'network-' . $key . '-' . $i;
             if ( get_posts( array( 'post_type' => 'post', 'post_status' => 'any', 'meta_key' => '_msc_network_demo_slug', 'meta_value' => $slug, 'posts_per_page' => 1, 'fields' => 'ids' ) ) ) { continue; }
             $summary = 'A fictional editorial feature created to demonstrate this network site’s news layout, categories and release calendar.';
             $art = in_array( $key, array( 'a', 'b' ), true ) ? ( $i + ( 'b' === $key ? 2 : 0 ) ) % 4 : 4 + $i % 4;
             $art_names = array( 'Meridian' => 0, 'Harbor' => 1, 'Aegis' => 2, 'Crystal' => 3, 'Skyward' => 4, 'Neon Circuit' => 5, 'Quiet Summit' => 6, 'Controller' => 7 ); foreach ( $art_names as $needle => $tile ) { if ( str_contains( $headline, $needle ) ) { $art = $tile; break; } }
-            $id = wp_insert_post( array( 'post_type' => 'post', 'post_status' => 'publish', 'post_title' => $headline, 'post_excerpt' => $summary, 'post_content' => '<p>' . esc_html( $summary ) . '</p><p>' . esc_html( $headline ) . ' is an original presentation scenario. The projects, release announcements and review scores in these sample articles are invented.</p><p>Use the catalog navigation to explore structured titles, or open the release calendar to see how exact dates appear across the network. News posts are local to this site, while catalog information can be shared between participating sites.</p>', 'post_category' => array( $terms[ $i % count( $terms ) ] ), 'menu_order' => $i, 'meta_input' => array( '_msc_network_demo_slug' => $slug, '_msc_demo_art' => $art, '_msc_review_score' => (string) ( 7 + $i % 3 ) ) ), true );
+            $id = wp_insert_post( array( 'post_type' => 'post', 'post_status' => 'publish', 'post_title' => $headline, 'post_excerpt' => $summary, 'post_content' => '<p>' . esc_html( $summary ) . '</p><p>' . esc_html( $headline ) . ' is an original presentation scenario. The projects, release announcements and review scores in these sample articles are invented.</p><p>Use the catalog navigation to explore structured titles, or open the release calendar to see how exact dates appear across the network. News posts are local to this site, while catalog information can be shared between participating sites.</p>', 'post_category' => array( $terms[ $sections[ $i ] ] ), 'menu_order' => $i, 'meta_input' => array( '_msc_network_demo_slug' => $slug, '_msc_demo_art' => $art, '_msc_review_score' => (string) ( 7 + $i % 3 ) ) ), true );
             if ( is_wp_error( $id ) ) { throw new RuntimeException( $id->get_error_message() ); }
         }
     } finally { restore_current_blog(); }

@@ -3,7 +3,7 @@ namespace MSC;
 
 /** Per-brand public routes for the local presentation network. */
 final class TestSitePermalinks {
-	private const ROUTES_VERSION = 3;
+	private const ROUTES_VERSION = 4;
 	private const CATALOGS = array(
 		'msc_movie' => 'movie', 'msc_show' => 'show', 'msc_episode' => 'episode', 'msc_person' => 'person',
 		'msc_franchise' => 'franchise', 'msc_timeline' => 'timeline', 'msc_studio' => 'production-company',
@@ -13,8 +13,8 @@ final class TestSitePermalinks {
 		'msc_console' => 'game-platform',
 	);
 	private const ID_SECTIONS = array(
-		'a' => '(?:movies|tv|games|guides|anime|toys|horror|books|comics|family|documentaries)/(?:news|features|reviews|trailers)',
-		'b' => 'movies|tv|comics|video-games|features|news|geek-culture|cosplay',
+		'a' => '(?:movies|tv|games|guides|anime|toys|horror|books|comics|family|documentaries|music|sports|wrestling)/(?:news|features|reviews|trailers)',
+		'b' => 'movies|tv|comics|video-games|features|news|geek-culture|cosplay|guides',
 		'c' => 'news|guides|features|originals|review|games|film|tv|tech|videos',
 		'e' => 'dog-health/general',
 	);
@@ -35,6 +35,10 @@ final class TestSitePermalinks {
 	}
 
 	public static function boot(): void {
+		add_action( 'init', array( ArticleTypes::class, 'register' ), 12 );
+		add_action( 'wp_loaded', array( TestSiteSections::class, 'upgrade' ), 21 );
+		add_action( 'added_post_meta', array( DemoSections::class, 'seeded' ), 10, 3 );
+		add_action( 'wp_loaded', array( DemoSections::class, 'upgrade' ), 23 );
 		add_action( 'init', array( self::class, 'ensure_pretty_links' ), 7 );
 		add_action( 'init', array( self::class, 'register' ), 15 );
 		add_action( 'wp_loaded', array( self::class, 'flush' ), 26 );
@@ -128,20 +132,12 @@ final class TestSitePermalinks {
 	}
 
 	private static function category_slugs( \WP_Post $post ): array {
-		$categories = get_the_category( $post->ID );
-		$primary = (int) get_post_meta( $post->ID, '_yoast_wpseo_primary_category', true );
-		foreach ( $categories as $category ) {
-			if ( $primary === (int) $category->term_id ) {
-				$categories = array( $category );
-				break;
-			}
-		}
-		$slugs = wp_list_pluck( $categories, 'slug' );
-		foreach ( $categories as $category ) {
-			foreach ( get_ancestors( $category->term_id, 'category', 'taxonomy' ) as $id ) {
-				$parent = get_term( $id, 'category' );
-				if ( $parent instanceof \WP_Term ) { $slugs[] = $parent->slug; }
-			}
+		$category = TestSiteSections::primary( $post );
+		if ( ! $category ) { return array(); }
+		$slugs = array( $category->slug );
+		foreach ( get_ancestors( $category->term_id, 'category', 'taxonomy' ) as $id ) {
+			$parent = get_term( $id, 'category' );
+			if ( $parent instanceof \WP_Term ) { $slugs[] = $parent->slug; }
 		}
 		return array_unique( $slugs );
 	}
@@ -151,7 +147,7 @@ final class TestSitePermalinks {
 		$slugs = implode( ' ', $categories );
 		$matches = static fn( string $terms ): bool => 1 === preg_match( '/(?:^|[- ])(?:' . $terms . ')(?:[- ]|$)/', $slugs );
 		if ( 'a' === $site ) {
-			$topics = array_intersect( $categories, array( 'anime', 'toys', 'horror', 'books', 'comics', 'family', 'documentaries' ) );
+			$topics = array_intersect( $categories, array( 'anime', 'toys', 'horror', 'books', 'comics', 'family', 'documentaries', 'music', 'sports', 'wrestling' ) );
 			$topic = match ( true ) {
 				$matches( 'guides?' ) => 'guides',
 				(bool) $topics => reset( $topics ),
@@ -159,16 +155,12 @@ final class TestSitePermalinks {
 				$matches( 'tv|television|streaming' ) => 'tv',
 				default => 'movies',
 			};
-			$format = match ( true ) {
-				$matches( 'trailers?|teasers?' ) => 'trailers',
-				$matches( 'reviews?' ) => 'reviews',
-				$matches( 'features?|interviews?|first-look|recaps?' ) => 'features',
-				default => 'news',
-			};
+			$format = ArticleTypes::assigned( $post->ID ) ?: ArticleTypes::infer_post( $post->ID );
 			return $topic . '/' . $format;
 		}
 		if ( 'b' === $site ) {
 			return match ( true ) {
+				$matches( 'guides?' ) => 'guides',
 				$matches( 'geek-culture' ) => 'geek-culture',
 				$matches( 'cosplay' ) => 'cosplay',
 				$matches( 'comics?' ) => 'comics',

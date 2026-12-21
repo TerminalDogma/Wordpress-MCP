@@ -210,6 +210,7 @@ Database::lock( 'network-homepage-examples', static function () use ( $site_id )
             $key = 'network-f-' . $index;
             $id = $find( 'post', $key );
             if ( ! $id ) {
+                if ( 'News' === $category ) { $category = 'Reality News'; }
                 $term = term_exists( $category, 'category' ) ?: $check( wp_insert_term( $category, 'category' ) );
                 $thumbnail = $media( $image, $title )['attachment_id'];
                 $original_story = is_int( $index );

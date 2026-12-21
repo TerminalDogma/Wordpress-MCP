@@ -1,52 +1,208 @@
 <?php
 namespace MSC;
 
-/** Public editorial paths keyed by the local term slugs. Never rename imported terms. */
+/** Live editorial sections on the local network. Preserve the IDs used in menus and existing stories. */
 final class TestSiteSections {
-	private const CATEGORIES = array(
+	private const VERSION = 1;
+	private const OPTION = 'msc_editorial_sections';
+	private const ALIASES = array(
+		'd' => array( 'features-2' => 'features', 'ps5-playstation-5' => 'ps5', 'ps4-playstation-4' => 'ps4', 'review' => 'reviews' ),
+		'e' => array( 'news' => 'dog-news', 'dog-health' => 'health-guides', 'products' => 'dog-essentials' ),
+		'f' => array( 'feature' => 'features' ),
+	);
+	private const HUBS = array(
+		'movie-news' => array( 'movies', 'news' ), 'movie-features' => array( 'movies', 'features' ),
+		'movie-reviews' => array( 'movies', 'reviews' ), 'tv-news' => array( 'tv', 'news' ),
+		'tv-features' => array( 'tv', 'features' ), 'video-game-news' => array( 'games', 'news' ),
+		'video-game-features' => array( 'games', 'features' ), 'video-game-reviews' => array( 'games', 'reviews' ),
+	);
+	private const EXTRA_PATHS = array(
 		'a' => array(
-			'movies' => 'movies', 'tv' => 'tv', 'games' => 'games', 'trailers' => 'trailers',
-			'anime' => 'anime', 'toys' => 'toys', 'guides' => 'guides', 'horror' => 'horror',
-			'documentaries' => 'documentaries', 'family' => 'family',
-			'movie-news' => 'hub/movie-news', 'movie-features' => 'hub/movie-features',
-			'movie-reviews' => 'hub/movie-reviews', 'tv-news' => 'hub/tv-news', 'tv-features' => 'hub/tv-features',
-			'video-game-news' => 'hub/video-game-news', 'video-game-features' => 'hub/video-game-features',
-			'video-game-reviews' => 'hub/video-game-reviews', 'sci-fi' => 'hub/sci-fi',
-			'marvel-and-dc-news' => 'hub/marvel-and-dc-news',
+			'trailers' => 'trailers', 'sci-fi' => 'hub/sci-fi', 'marvel-and-dc-news' => 'hub/marvel-and-dc-news',
 			'netflix' => 'hub/netflix', 'apple-tv-plus' => 'hub/apple-tv-plus', 'disney-plus' => 'hub/disney-plus',
 			'hulu' => 'hub/hulu', 'hbo-max' => 'hub/hbo-max', 'amazon-prime-video' => 'hub/amazon-prime-video',
 			'paramount' => 'hub/paramount', 'peacock' => 'hub/peacock',
 		),
-		'b' => array(
-			'movies' => 'movies', 'tv' => 'tv', 'comics' => 'comics', 'news' => 'news',
-			'geek-culture' => 'geek-culture', 'cosplay' => 'cosplay', 'video-games' => 'video-games',
-			'features' => 'features',
-		),
-		'c' => array(
-			'news' => 'news', 'guides' => 'guides', 'videos' => 'videos', 'features' => 'originals',
-			'games' => 'category/games', 'film' => 'category/film', 'tv' => 'category/tv', 'tech' => 'category/tech',
-		),
-		'd' => array(
-			'news' => 'news', 'ps5' => 'ps5-playstation-5', 'ps4' => 'ps4-playstation-4',
-			'psvr' => 'psvr', 'features' => 'features-2', 'opinion' => 'features-2/opinion', 'deals' => 'deals',
-		),
-		'e' => array(
-			'dog-news' => 'news', 'health-guides' => 'dog-health', 'dog-training' => 'reference/dog-training',
-			'dog-essentials' => 'products', 'dog-behavior' => 'dog-health/dog-behavior',
-			'dog-food-dog-nutrition' => 'dog-health/dog-food-dog-nutrition',
-			'dog-dental-care' => 'dog-health/dog-dental-care', 'canine-cancer' => 'dog-health/canine-cancer',
-			'spay-neuter' => 'dog-health/spay-neuter', 'dog-ages-and-dog-stages' => 'dog-health/dog-ages-and-dog-stages',
-			'dog-travel' => 'reference/dog-travel', 'dog-activities' => 'lifestyle/dog-activities',
-			'pet-safety' => 'how-to/pet-safety', 'dog-blog' => 'dog-blog', 'puppies' => 'puppies',
-			'dog-names-by-breed' => 'dog-names/dog-names-by-breed', 'dog-rescue' => 'advocacy/dog-rescue',
-			'lifestyle' => 'lifestyle', 'dog-names' => 'dog-names', 'dog-parties' => 'dog-parties',
-			'reference' => 'reference', 'flea-control' => 'flea-control',
-		),
-		'f' => array( 'news' => 'category/reality-news', 'features' => 'category/feature', 'recaps' => 'category/recaps' ),
+		'c' => array( 'guides' => 'guides', 'videos' => 'videos', 'features' => 'originals', 'originals' => 'originals' ),
+		'e' => array( 'dog-parties' => 'dog-parties', 'flea-control' => 'flea-control', 'dog-blog' => 'dog-blog',
+			'dog-rescue' => 'advocacy/dog-rescue', 'dog-names-by-breed' => 'dog-names/dog-names-by-breed' ),
 	);
 
+	/** Parent paths precede their children in the snapshot. */
+	public static function definitions( string $site ): array {
+		static $live, $definitions = array();
+		if ( isset( $definitions[ $site ] ) ) { return $definitions[ $site ]; }
+		$live ??= require dirname( MSC_FILE ) . '/data/editorial-categories.php';
+		$aliases = self::ALIASES[ $site ] ?? array();
+		$terms = array();
+		foreach ( $live[ $site ] ?? array() as $path => $name ) {
+			$slug = $aliases[ basename( $path ) ] ?? basename( $path );
+			$parent = str_contains( $path, '/' ) ? basename( dirname( $path ) ) : '';
+			// Preserve public CPT archives and GameRevolution's menu links.
+			if ( 'f' === $site || ( 'c' === $site && in_array( $slug, array( 'games', 'film', 'tv', 'tech' ), true ) ) ) {
+				$path = 'category/' . $path;
+			} elseif ( 'd' === $site && 'reviews' === $slug ) {
+				$path = 'category/reviews';
+			}
+			$terms[ $slug ] = array( $name, $path, $aliases[ $parent ] ?? $parent );
+		}
+		if ( 'a' === $site ) {
+			foreach ( self::HUBS as $slug => $pair ) {
+				$name = str_replace( 'Tv ', 'TV ', ucwords( str_replace( '-', ' ', $slug ) ) );
+				$terms[ $slug ] = array( $name, 'hub/' . $slug, '' );
+			}
+		}
+		$definitions[ $site ] = $terms;
+		return $terms;
+	}
+
 	public static function categories( string $site ): array {
-		return self::CATEGORIES[ $site ] ?? array();
+		static $paths = array();
+		if ( ! isset( $paths[ $site ] ) ) {
+			$paths[ $site ] = self::EXTRA_PATHS[ $site ] ?? array();
+			foreach ( self::definitions( $site ) as $slug => $term ) { $paths[ $site ][ $slug ] = $term[1]; }
+		}
+		return $paths[ $site ];
+	}
+
+	public static function upgrade(): void {
+		$site = TestSitePermalinks::site();
+		if ( ! $site || (int) get_option( self::OPTION ) >= self::VERSION ) { return; }
+		Database::lock( 'editorial-sections-' . get_current_blog_id(), static function () use ( $site ) {
+			if ( (int) get_option( self::OPTION ) >= self::VERSION ) { return; }
+			$ids = array();
+			foreach ( self::definitions( $site ) as $slug => list( $name, $path, $parent ) ) {
+				$term = get_term_by( 'slug', $slug, 'category' );
+				$parent_id = $parent ? ( $ids[ $parent ] ?? 0 ) : 0;
+				// An explicit new slug can bypass WordPress's duplicate-name check.
+				$existing = get_term_by( 'name', $name, 'category' );
+				if ( $existing && ! $term && (int) $existing->parent === $parent_id ) {
+					$ids[ $slug ] = $existing->term_id;
+					continue;
+				}
+				if ( $term ) {
+					$ids[ $slug ] = $term->term_id;
+					// Change only known starter labels and the original flat demo hierarchy.
+					$starter = array(
+						'd' => array( 'ps4' => 'PS4', 'ps5' => 'PS5', 'psvr' => 'PSVR' ),
+						'e' => array( 'dog-news' => 'Dog News', 'health-guides' => 'Health Guides', 'dog-training' => 'Dog Training' ),
+					);
+					if ( ! $term->parent && ! $term->description && ( ! $existing || $existing->term_id === $term->term_id )
+						&& ( $starter[ $site ][ $slug ] ?? '' ) === $term->name ) {
+						$result = wp_update_term( $term->term_id, 'category', array( 'name' => $name, 'parent' => $parent_id, 'slug' => $slug ) );
+						if ( is_wp_error( $result ) ) { error_log( $result->get_error_message() ); }
+					}
+					continue;
+				}
+				$result = wp_insert_term( $name, 'category', array( 'slug' => $slug, 'parent' => $parent_id ) );
+				if ( is_wp_error( $result ) ) {
+					// A name already in use by an editor is not permission to replace that category.
+					if ( 'term_exists' === $result->get_error_code() ) { $ids[ $slug ] = (int) $result->get_error_data(); continue; }
+					error_log( $result->get_error_message() );
+					return;
+				}
+				$ids[ $slug ] = (int) $result['term_id'];
+			}
+			if ( ! ArticleTypes::install( $site ) ) { return; }
+			update_option( self::OPTION, self::VERSION );
+			self::invalidate();
+		} );
+	}
+
+	public static function menu_term( string $label ): ?\WP_Term {
+		$slug = sanitize_title( $label );
+		$site = TestSitePermalinks::site();
+		if ( 'a' === $site && in_array( $slug, array( 'news', 'features' ), true ) ) {
+			return get_term_by( 'slug', $slug, ArticleTypes::TAXONOMY ) ?: null;
+		}
+		if ( 'f' === $site && 'news' === $slug ) { $slug = 'reality-news'; }
+		return get_term_by( 'slug', $slug, 'category' ) ?: null;
+	}
+
+	public static function hub( string $slug ): array {
+		return self::HUBS[ $slug ] ?? array();
+	}
+
+	/** Show the same related destinations on the topic and its individual hubs. */
+	public static function related_hubs( \WP_Term $term ): array {
+		if ( 'a' !== TestSitePermalinks::site() ) { return array(); }
+		$topic = self::hub( $term->slug )[0] ?? $term->slug;
+		$links = array();
+		foreach ( self::HUBS as $slug => list( $section, $type ) ) {
+			if ( $section !== $topic ) { continue; }
+			$hub = get_term_by( 'slug', $slug, 'category' );
+			if ( $hub ) { $links[ ucfirst( $type ) ] = $hub; }
+		}
+		if ( ! $links ) { return array(); }
+		return array_filter( array( 'All' => get_term_by( 'slug', $topic, 'category' ) ) + $links );
+	}
+
+	/** Resolve the editorial section once for breadcrumbs, cards and URL generation. */
+	public static function primary( \WP_Post $post ): ?\WP_Term {
+		$site = TestSitePermalinks::site();
+		$terms = get_the_category( $post->ID );
+		$primary = (int) get_post_meta( $post->ID, '_yoast_wpseo_primary_category', true );
+		$by_slug = array();
+		$selected = null;
+		foreach ( $terms as $term ) {
+			if ( 'uncategorized' === $term->slug ) { continue; }
+			$by_slug[ $term->slug ] = $term;
+			if ( $primary === (int) $term->term_id ) { $selected = $term; }
+		}
+		if ( ! $selected ) {
+			// A selected child should carry its parents in the trail.
+			foreach ( $terms as $term ) {
+				foreach ( $by_slug as $slug => $candidate ) {
+					if ( (int) $candidate->term_id === (int) $term->parent ) { unset( $by_slug[ $slug ] ); }
+				}
+			}
+			$priority = match ( $site ) {
+				'a' => array_keys( self::definitions( 'a' ) ),
+				'b', 'd', 'f' => array( 'recaps', 'features', 'reality-news', 'news' ),
+				'e' => array( 'dog-training', 'dog-essentials' ),
+				'c' => array( 'reviews', 'news', 'guides', 'originals', 'features' ),
+				default => array(),
+			};
+			foreach ( $priority as $slug ) {
+				if ( isset( $by_slug[ $slug ] ) ) { $selected = $by_slug[ $slug ]; break; }
+			}
+			$selected ??= reset( $by_slug ) ?: null;
+		}
+		if ( 'a' === $site ) {
+			$topic = self::hub( $selected->slug ?? '' )[0] ?? '';
+			if ( $topic ) { $selected = get_term_by( 'slug', $topic, 'category' ) ?: $selected; }
+		}
+		return $selected;
+	}
+
+	/** Topic hubs include typed stories as well as posts assigned directly to the original hub term. */
+	public static function hub_query( \WP_Query $query ): void {
+		if ( is_admin() || ! $query->is_main_query() || ! $query->is_category() || 'a' !== TestSitePermalinks::site() ) { return; }
+		$term = $query->get_queried_object();
+		if ( ! self::hub( $term->slug ?? '' ) ) { return; }
+		$query->set( 'cat', '' );
+		$query->set( 'category_name', '' );
+		$query->set( 'tax_query', self::hub_filter( $term->slug ) );
+	}
+
+	public static function hub_filter( string $slug ): array {
+		list( $topic, $type ) = self::HUBS[ $slug ];
+		return array(
+			// Keep the requested archive as the first term for WordPress and Yoast.
+			array(
+				'relation' => 'OR',
+				array( 'taxonomy' => 'category', 'field' => 'slug', 'terms' => $slug ),
+				array( 'taxonomy' => 'category', 'field' => 'slug', 'terms' => $topic ),
+			),
+			array(
+				'relation' => 'OR',
+				array( 'taxonomy' => ArticleTypes::TAXONOMY, 'field' => 'slug', 'terms' => $type ),
+				array(
+					array( 'taxonomy' => 'category', 'field' => 'slug', 'terms' => $slug ),
+					array( 'taxonomy' => ArticleTypes::TAXONOMY, 'operator' => 'NOT EXISTS' ),
+				),
+			),
+		);
 	}
 
 	/** Prepend only real sections, ahead of generic page and catalog rules. */

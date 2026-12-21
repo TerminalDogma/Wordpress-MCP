@@ -42,11 +42,10 @@ $week_url = add_query_arg( array( 'calendar_view' => 'week', 'calendar_date' => 
 $catalog = array_filter( array( $settings['catalog'] => get_post_type_archive_link( $release_type ) ) );
 if ( $catalog && 'msc_game' === $release_type ) { $week_url = add_query_arg( 'release_type', $release_type, $week_url ); }
 if ( $is_realitytea && ( $people = get_post_type_archive_link( 'msc_person' ) ) ) { $catalog['People'] = $people; }
-$nav = array( 'News' => $latest ? '#latest' : msc_news_category_url( 'News' ) );
+$nav = array( 'News' => msc_news_category_url( 'News' ) );
 foreach ( $settings['nav'] as $label ) {
 	$nav[ $label ] = match ( true ) {
 		'Reviews' === $label && Reviews::enabled() => get_post_type_archive_link( 'msc_review' ),
-		'a' === $identity && 'Features' === $label && (bool) $featured => '#featured',
 		default => msc_news_category_url( $label ),
 	};
 }
@@ -66,7 +65,7 @@ if ( $preview ) {
 }
 
 $label_for = static function ( WP_Post $post ): string {
-	return msc_cs_preview_meta( $post, 'label' ) ?: ( get_the_category( $post->ID )[0]->name ?? '' );
+	return \MSC\TestSiteSections::primary( $post )->name ?? msc_cs_preview_meta( $post, 'label' );
 };
 $grid_sizes = '(max-width: 360px) calc(100vw - 30px), (max-width: 650px) calc(50vw - 22px), (max-width: 1168px) calc(33.33vw - 27px), 363px';
 $list_sizes = '(max-width: 650px) 30vw, 192px';

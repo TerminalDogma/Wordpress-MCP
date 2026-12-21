@@ -136,7 +136,12 @@ function msc_network_switcher(): void {
     if ( ! is_multisite() ) { return; }
     foreach ( get_sites( array( 'number' => 100 ) ) as $site ) { $key = \MSC\NetworkSites::key( $site->path ); if ( $key ) { echo '<a href="' . esc_url( get_home_url( (int) $site->blog_id, '/' ) ) . '"' . ( (int) $site->blog_id === get_current_blog_id() ? ' aria-current="page"' : '' ) . '>Site ' . esc_html( strtoupper( $key ) ) . '</a>'; } }
 }
-function msc_news_category_url( string $name ): string { $term = get_term_by( 'slug', sanitize_title( $name ), 'category' ); return $term ? (string) get_category_link( $term->term_id ) : add_query_arg( 's', $name, home_url( '/' ) ); }
+function msc_news_category_url( string $name ): string {
+    $term = \MSC\TestSiteSections::menu_term( $name );
+    $url = $term ? get_term_link( $term ) : false;
+    return $url && ! is_wp_error( $url ) ? $url : add_query_arg( 's', $name, home_url( '/' ) );
+}
+
 function msc_news_art( WP_Post $post, string $class = '', string $sizes = '', bool $priority = false ): void {
     $art = min( 7, max( 0, (int) get_post_meta( $post->ID, '_msc_demo_art', true ) ) );
     if ( '' === $sizes ) {
@@ -153,7 +158,7 @@ function msc_news_art( WP_Post $post, string $class = '', string $sizes = '', bo
     );
 }
 function msc_news_card( WP_Post $post, string $class = '', bool $score = false ): void {
-    $category = get_the_category( $post->ID ); $label = get_post_meta( $post->ID, '_msc_release_page_key', true ) ? 'Release guide' : ( $category[0]->name ?? 'News' );
+    $label = get_post_meta( $post->ID, '_msc_release_page_key', true ) ? 'Release guide' : ( \MSC\TestSiteSections::primary( $post )->name ?? 'News' );
     echo '<article class="news-card ' . esc_attr( $class ) . '"><a href="' . esc_url( get_permalink( $post ) ) . '"><div class="news-art-wrap">';
     $art = min( 7, max( 0, (int) get_post_meta( $post->ID, '_msc_demo_art', true ) ) ); echo '<span class="news-art art-' . $art . '" role="img" aria-label="Original artwork for ' . esc_attr( $post->post_title ) . '">'; if ( $score ) { echo '<span class="review-score" aria-label="Demo review score ' . esc_attr( get_post_meta( $post->ID, '_msc_review_score', true ) ?: '8' ) . ' out of 10">' . esc_html( get_post_meta( $post->ID, '_msc_review_score', true ) ?: '8' ) . '</span>'; } echo '</span></div><div class="news-copy"><span class="news-category">' . esc_html( $label ) . '</span><h3>' . esc_html( $post->post_title ) . '</h3>';
     if ( 'list-card' === $class ) { echo '<p class="news-excerpt">' . esc_html( wp_trim_words( $post->post_excerpt, 22 ) ) . '</p>'; }

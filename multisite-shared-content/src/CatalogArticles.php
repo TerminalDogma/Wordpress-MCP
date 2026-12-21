@@ -36,10 +36,18 @@ final class CatalogArticles {
         if ( isset( self::COVERAGE[ $kind ] ) ) {
             $news = 'news' === $kind;
             $slugs = $news ? array( 'reviews', 'review', 'interviews', 'interview', 'features', 'feature' ) : array( $kind, rtrim( $kind, 's' ) );
-            $tax[] = array( 'relation' => $news ? 'AND' : 'OR',
+            $coverage = array( 'relation' => $news ? 'AND' : 'OR',
                 array( 'taxonomy' => 'category', 'field' => 'slug', 'terms' => $slugs, 'operator' => $news ? 'NOT IN' : 'IN' ),
                 array( 'taxonomy' => 'post_tag', 'field' => 'slug', 'terms' => $slugs, 'operator' => $news ? 'NOT IN' : 'IN' ),
             );
+            if ( 'a' === TestSitePermalinks::site() && taxonomy_exists( ArticleTypes::TAXONOMY ) && 'interviews' !== $kind ) {
+                $coverage = array(
+                    'relation' => 'OR',
+                    array( 'taxonomy' => ArticleTypes::TAXONOMY, 'field' => 'slug', 'terms' => $kind ),
+                    array( array( 'taxonomy' => ArticleTypes::TAXONOMY, 'operator' => 'NOT EXISTS' ), $coverage ),
+                );
+            }
+            $tax[] = $coverage;
         }
         $order = 'ASC' === $order ? 'ASC' : 'DESC';
         $args = array(
@@ -113,6 +121,7 @@ final class CatalogArticles {
 
     public static function coverage_kind( \WP_Post $post ): string {
         if ( 'msc_review' === $post->post_type ) { return 'Reviews'; }
+        if ( 'a' === TestSitePermalinks::site() && ( $type = ArticleTypes::assigned( $post->ID ) ) ) { return ucfirst( $type ); }
         $terms = wp_get_post_terms( $post->ID, array( 'category', 'post_tag' ), array( 'fields' => 'slugs' ) );
         foreach ( self::COVERAGE as $slug => $label ) {
             if ( is_array( $terms ) && array_intersect( $terms, array( $slug, rtrim( $slug, 's' ) ) ) ) { return $label; }

@@ -8,6 +8,7 @@ final class MenuLinks {
 			'section' => 'Section with submenu', 'home' => 'Homepage', 'url' => 'Custom URL',
 			'tax:category' => 'Category', 'tax:post_tag' => 'Tag',
 		);
+		if ( taxonomy_exists( ArticleTypes::TAXONOMY ) ) { $types['tax:article_type'] = 'Article Type'; }
 		if ( self::anchors() ) { $types['anchor'] = 'Homepage section'; }
 		if ( self::archives() ) { $types['archive'] = 'Post type archive'; }
 		foreach ( self::posts() as $name => $type ) {
@@ -81,7 +82,7 @@ final class MenuLinks {
 			return $url ? array( 'url' => $url, 'name' => $name ) : null;
 		}
 		if ( ! ctype_digit( $value ) || (int) $value < 1 ) { return null; }
-		if ( in_array( $type, array( 'tax:category', 'tax:post_tag' ), true ) ) {
+		if ( in_array( $type, array( 'tax:category', 'tax:post_tag', 'tax:article_type' ), true ) ) {
 			$term = get_term( (int) $value, substr( $type, 4 ) );
 			if ( ! $term instanceof \WP_Term ) { return null; }
 			$url = get_term_link( $term );
@@ -101,7 +102,7 @@ final class MenuLinks {
 		$type = is_string( $_GET['kind'] ?? null ) ? wp_unslash( $_GET['kind'] ) : '';
 		$text = is_string( $_GET['q'] ?? null ) ? sanitize_text_field( wp_unslash( $_GET['q'] ) ) : '';
 		$results = array();
-		if ( in_array( $type, array( 'tax:category', 'tax:post_tag' ), true ) ) {
+		if ( in_array( $type, array( 'tax:category', 'tax:post_tag', 'tax:article_type' ), true ) ) {
 			$terms = get_terms( array( 'taxonomy' => substr( $type, 4 ), 'search' => $text, 'number' => 30, 'hide_empty' => false ) );
 			if ( is_wp_error( $terms ) ) { wp_send_json_error(); }
 			foreach ( $terms as $term ) {

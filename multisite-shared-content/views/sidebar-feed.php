@@ -9,7 +9,7 @@ $cards = 'cards' === $section['style'];
 	<?php foreach ( $section['items'] as $item ) {
 		$post = $item['post'] ?? null;
 		$detail = $item['detail'];
-		if ( $post && ! $detail ) { $detail = get_the_category( $post->ID )[0]->name ?? ''; }
+		if ( $post && ! $detail ) { $detail = TestSiteSections::primary( $post )->name ?? ''; }
 		?>
 		<li>
 			<a href="<?php echo esc_url( $item['url'] ); ?>">

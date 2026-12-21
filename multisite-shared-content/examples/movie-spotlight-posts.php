@@ -155,7 +155,8 @@ try {
 				}
 
 				if ( ! $post_id ) {
-					$category = term_exists( $article['category'], 'category' ) ?: $check( wp_insert_term( $article['category'], 'category' ) );
+					$topic = 'Features' === $article['category'] ? 'Movies' : $article['category'];
+					$category = term_exists( $topic, 'category' ) ?: $check( wp_insert_term( $topic, 'category' ) );
 					$sources = array_map( static fn( string $url ): array => array( 'attribution' => 'Marvel', 'url' => $url ), $article['sources'] ?? array( $group['source'] ) );
 					$post_id = $check( wp_insert_post( wp_slash( array(
 						'post_type' => 'post', 'post_status' => 'draft', 'post_name' => $slug,

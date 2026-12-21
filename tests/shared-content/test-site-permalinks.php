@@ -47,7 +47,7 @@ $cases = array(
 	'c' => array( 'Guides', '/guides/%d-' . $slug, '/guides' ),
 	'd' => array( 'Features', '/2020/06/03/' . $slug, '/features-2' ),
 	'e' => array( 'Health Guides', '/dog-health/%d-' . $slug, '/dog-health' ),
-	'f' => array( 'News', '/2020/06/03/' . $slug . '/', '/category/reality-news/' ),
+	'f' => array( 'Reality News', '/2020/06/03/' . $slug . '/', '/category/reality-news/' ),
 );
 $results = array();
 foreach ( $cases as $key => list( $category, $pattern, $section ) ) {
@@ -77,7 +77,7 @@ foreach ( $cases as $key => list( $category, $pattern, $section ) ) {
 			if ( home_url( $path ) !== $url ) { throw new RuntimeException( "Wrong archive URL for $section or tag: $url" ); }
 			$results[] = array(
 				'url' => $url, 'canonical' => $url, 'title' => $marker, 'old_url' => '',
-				'legacy_url' => add_query_arg( 'utm_source', 'test', home_url( $legacy ) ),
+				'legacy_url' => $legacy === $path ? '' : add_query_arg( 'utm_source', 'test', home_url( $legacy ) ),
 			);
 		}
 		if ( 'a' === $key ) { $original = $id; }
