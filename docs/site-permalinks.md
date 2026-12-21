@@ -18,7 +18,7 @@ Paths in the table start after the local site prefix. Article IDs, dates, and sl
 
 ## Article categories and types
 
-On ComingSoon, choose a topic under **Categories** and a format under **Article Types**. Use **Movies** for both a movie announcement and a film essay. Choose **News** for the announcement and **Features** for the essay. Both pages link to Movies above the headline and show Home » Movies » Article title. The stories appear in different places.
+On ComingSoon, choose a topic under **Categories** and a format under **Article Types**. Use **Movies** for both a movie announcement and a film essay. Choose **News** for the announcement and **Features** for the essay. Both pages link to Movies above the headline and show Home / Movies in the breadcrumb. The stories appear in different places.
 
 | Article type | Local archive | Local movie hub | Public reference |
 | --- | --- | --- | --- |
@@ -29,7 +29,7 @@ Reviews and Trailers are also available as formats. News is the default for new 
 
 The [category snapshot](../multisite-shared-content/data/editorial-categories.php) includes 67 live categories across six brands. It combines current navigation with recurring recent coverage, including parents needed for nested paths. The eight ComingSoon topic hubs are additional archive destinations. The snapshot omits default, accidental and retired categories. Review new additions against the public menu and recent publishing history. A historical category count alone is insufficient.
 
-SuperHeroHype uses a slash between breadcrumb links. The other brands use » and include the current title. DogTime preserves nested paths such as Reference » Dog Training. Reality Tea links the News menu to [Reality News](https://www.realitytea.com/category/reality-news/) and keeps [general News](https://www.realitytea.com/category/news/) separate.
+Article breadcrumbs contain Home and category links only. Never include the article title. DogTime preserves nested paths such as Reference / Dog Training. Assigned tags appear below the article and link to their archives. DogTime keeps its breed profile links. Reality Tea links the News menu to [Reality News](https://www.realitytea.com/category/reality-news/) and keeps [general News](https://www.realitytea.com/category/news/) separate.
 
 ## Integration notes
 

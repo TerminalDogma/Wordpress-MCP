@@ -109,9 +109,10 @@
 .dogtime-directory-pagination [aria-busy="true"] { opacity: .6; }
 .dogtime-site .dogtime-directory-intro details { padding: .5em 0; }
 .dogtime-site .dogtime-directory-intro summary { cursor: pointer; font-weight: 600; }
-.dogtime-breadcrumbs, .dogtime-breed-tags { display: flex; flex-wrap: wrap; gap: .45rem .8rem; }
+.dogtime-breadcrumbs, .dogtime-breed-tags, .article-tags { display: flex; flex-wrap: wrap; gap: .45rem .8rem; }
 .dogtime-breadcrumbs { margin-block-end: 1rem; font-size: .875rem; }
-.dogtime-breed-tags { margin-block-start: 1.6rem; }
+.dogtime-breed-tags, .article-tags { margin-block-start: 1.6rem; }
+.article-tags a { overflow-wrap: anywhere; }
 .dogtime-breed-tags strong { width: 100%; }
 .dogtime-site .xe-site-footer__logo { width: 9rem; height: 2.25rem; }
 .dogtime-site .nav-links { display: flex; flex-wrap: wrap; gap: 1rem; margin-block: 1.25rem; }

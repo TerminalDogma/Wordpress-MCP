@@ -18,15 +18,34 @@ site = base + '/site-a/'
 errors = []
 
 
-def check_heading(url, title, label, separator='»'):
+def check_article(url, title, label, tag_url=None):
     assert public.goto(url).ok
-    heading = public.locator('.article-heading')
-    expect(heading.locator('.eyebrow a')).to_have_text(label)
-    expect(heading.locator('h1')).to_have_text(title)
-    expect(heading.locator('nav')).to_have_text(f'Home {separator} {label} {separator} {title}')
-    expect(heading.locator('nav a').last).to_have_attribute('href', heading.locator('.eyebrow a').get_attribute('href'))
-    expect(heading.locator('time')).to_have_attribute('datetime', re.compile(r'^\d{4}-'))
-    expect(heading.locator('a[rel=author]')).to_be_visible()
+    article = public.locator('article.news-article, article.dogtime-article')
+    trail = article.locator('nav[aria-label="Breadcrumb"]')
+    expect(trail).to_have_text(f'Home / {label}')
+    expect(trail.locator('a')).to_have_text(['Home', label])
+    expect(trail).not_to_contain_text(title)
+    expect(article.locator('h1')).to_have_text(title)
+    if '/site-e/' in url:
+        expect(article.locator('.dogtime-breadcrumbs + .dogtime-article-heading h1')).to_have_text(title)
+    else:
+        section = article.locator('.breadcrumbs + .eyebrow a')
+        expect(section).to_have_text(label)
+        expect(section).to_have_attribute('href', trail.locator('a').last.get_attribute('href'))
+        expect(article.locator('.eyebrow + h1 + .article-byline')).to_contain_text(' · ')
+    tags = article.locator('nav.article-tags')
+    if tag_url:
+        expect(tags.locator('a[rel=tag]')).to_have_count(1)
+        expect(tags.locator('a')).to_have_attribute('href', tag_url)
+        expect(tags.locator('a')).to_have_text(tag_url.rstrip('/').split('/')[-1])
+        assert tags.evaluate("el => el === el.parentElement.lastElementChild")
+        assert article.evaluate("""el => {
+            const tags = el.querySelector('.article-tags');
+            const copy = el.querySelector('.prose p, .entry-content p');
+            return copy && tags.getBoundingClientRect().top >= copy.getBoundingClientRect().bottom;
+        }""")
+    else:
+        expect(tags).to_have_count(0)
     assert public.evaluate('document.documentElement.scrollWidth <= innerWidth'), url
 
 
@@ -47,8 +66,9 @@ with sync_playwright() as pw:
         tab.on('pageerror', lambda error: errors.append(str(error)))
     for brand, label in zip('abcdef', ['TV', 'Comics', 'Guides', 'Features', 'Dog Health', 'Reality News']):
         article = next(f for f in fixtures if f['url'].startswith(base + f'/site-{brand}/'))
-        check_heading(article['url'], article['title'], label, '/' if brand == 'b' else '»')
-    print('PASS mobile headings, category links and breadcrumb syntax on six sites', flush=True)
+        tag = next(f for f in fixtures if f['url'].startswith(base + f'/site-{brand}/tag/'))
+        check_article(article['url'], article['title'], label, tag['url'])
+    print('PASS mobile article layout, category-only breadcrumbs and linked footer tags on six sites', flush=True)
 
     editor = site + 'wp-admin/post-new.php'
     page.goto(base + '/wp-login.php?' + urlencode({'redirect_to': editor}))
@@ -93,7 +113,7 @@ with sync_playwright() as pw:
     assert len(feature['article_type']) == 1 and '/movies/features/' in feature['link'], feature['link']
     assert news['categories'] == feature['categories']
     for story in (news, feature):
-        check_heading(story['link'], story['title']['rendered'], 'Movies')
+        check_article(story['link'], story['title']['rendered'], 'Movies')
     assert public.goto(site).ok
     for name, story, other in [('News', news, feature), ('Features', feature, news)]:
         slug = name.lower()

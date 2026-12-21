@@ -78,6 +78,7 @@ async def main():
         await expect(page.locator('.msc-coverage--full li')).to_have_count(4)
         await expect(page.locator('#more-coverage .msc-coverage-hub-list li')).to_have_count(4)
         await page.goto(fixture['article'])
+        await expect(page.locator('.news-article > h1 + .article-byline ~ img.article-art + .prose')).to_have_count(1)
         await assert_widescreen_frames(page.locator('.news-article > img.article-art'), 1)
         await expect(page.locator('.msc-coverage--embed li')).to_have_count(3)
         await expect(page.locator('head link[id="msc-editorial-coverage-css"]')).to_have_count(1)

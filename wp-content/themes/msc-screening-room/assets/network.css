@@ -278,13 +278,8 @@ body.single-msc_streaming .detail-hero{grid-template-columns:minmax(180px,300px)
     .archive-grid .catalog-card h2 { overflow-wrap: anywhere; }
 }
 
-.article-heading { overflow-wrap: anywhere; }
-.article-heading .eyebrow { margin: 1rem 0 0; }
-.article-heading .breadcrumbs { padding: .6rem 0 0; font-size: .8125rem; gap: .5rem; }
-.article-heading .article-byline { font-size: .875rem; }
-.article-heading .article-byline time { display: block; margin-bottom: .25rem; }
-.article-heading .article-byline a, .article-heading nav a:hover { text-decoration: underline; }
-.news-article .article-credit { font-size: .8125rem; color: var(--muted); margin: -1.5rem 0 1rem; }
+.article-tags { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1rem; margin-top: 1.5rem; font-size: .875rem; }
+.article-tags a { text-decoration: underline; text-underline-offset: .2em; overflow-wrap: anywhere; }
 .article-sections { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-top: 1rem; font-weight: 700; }
 .article-sections a { padding: .5rem 0; border-bottom: 3px solid transparent; }
 .article-sections a[aria-current], .article-sections a:hover { border-color: currentColor; }
