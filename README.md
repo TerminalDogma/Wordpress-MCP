@@ -145,10 +145,15 @@ Each dashboard has its own **Layouts** menu. Changes stay on the current site.
 
 - **Homepage Layout** keeps the existing homepage builder on ComingSoon, SuperHeroHype, GameRevolution, PlayStation LifeStyle and Reality Tea. The main site and DogTime keep their own homepages.
 - **Article Sidebar** is available to editors on all seven sites. Choose modules from the library and drag the handles or use the arrows to set the order. Open **Edit** to set a heading, choose one to six items, or switch between thumbnail cards and headlines. Category feeds can be added multiple times. Related Stories uses the current article’s categories. Other feeds depend on the site’s existing editorial and catalog features.
+- **Hub Pages** lets editors on all seven sites design a custom first page for any existing tag. Search by name or slug and click **Create Hub Page**. Use the WordPress block editor to add columns, images and text. Move the **Tagged Articles** block anywhere and choose cards, a list or headlines only. It updates as articles are published. **Publish** applies the design at the existing tag URL. Subsequent archive pages and RSS feeds keep their usual behavior.
 - **Top Menu** controls the primary navigation on each site. Choose **Match main menu** to use the main links on the homepage too, or **Separate menu** to edit the homepage independently. Switching to a shared menu keeps your separate homepage links for later. The database buttons and catalog strip stay independent.
 - **Ads** manages each site’s ad code and sizes. The dashboard checks both `manage_options` and `unfiltered_html`. On multisite this requires a network super admin.
 
 The default article sidebar places Movie News on ComingSoon and Latest News elsewhere between right rails A and B. Each ad can appear once. Empty feeds, disabled placements, password-protected stories and the current article are skipped. Use **Save sidebar** to apply edits or an empty sidebar. **Restore defaults** loads the starting order for review before saving. The sidebar appears below the article on narrow screens. Article settings do not rearrange archives, catalogs or homepages.
+
+#### Removing a custom tag layout
+
+Go to **Layouts → Hub Pages → Custom layouts** and click **Restore tag layout**. The standard archive returns immediately. The tag, its description and its articles stay intact. The design remains a draft that you can reopen with **Edit layout** and publish again. You can also reach a tag’s layout from **Posts → Tags → Hub Page**.
 
 #### Editing the top menu
 

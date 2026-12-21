@@ -41,6 +41,7 @@ final class Plugin {
 		AffiliateLists::boot();
 		AutoListicals::boot();
 		PublicationHistory::boot();
+		HubPages::boot();
 		CatalogCsvAdmin::boot();
 		ComingSoonArticleLinks::boot();
 		ArticleMentions::boot();
