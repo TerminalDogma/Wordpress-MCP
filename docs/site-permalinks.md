@@ -18,12 +18,14 @@ Paths in the table start after the local site prefix. Article IDs, dates, and sl
 
 ## Article categories and types
 
-On ComingSoon, choose a topic under **Categories** and a format under **Article Types**. Use **Movies** for both a movie announcement and a film essay. Choose **News** for the announcement and **Features** for the essay. Both pages link to Movies above the headline and show Home / Movies in the breadcrumb. The stories appear in different places.
+On ComingSoon, choose a topic under **Categories** and a format under **Article Types**. Use **Movies** for both a movie announcement and a film essay. Choose **News** for the announcement and **Features** for the essay. The labels above the headlines read **Movie News** and **Movie Feature**. Both link to Movies and show Home / Movies in the breadcrumb. The stories appear in different places.
 
 | Article type | Local archive | Local movie hub | Public reference |
 | --- | --- | --- | --- |
 | News | [News](http://localhost:8080/site-a/?taxonomy=article_type&term=news) | [Movie News](http://localhost:8080/site-a/hub/movie-news) | [Movie News](https://www.comingsoon.net/hub/movie-news) |
 | Features | [Features](http://localhost:8080/site-a/?taxonomy=article_type&term=features) | [Movie Features](http://localhost:8080/site-a/hub/movie-features) | [Movie Features](https://www.comingsoon.net/hub/movie-features) |
+
+A TV article follows the same pattern with **TV News** or **TV Feature**. Sites that use categories for both topic and format combine them when both are clear. A topic or format on its own keeps its original label.
 
 Reviews and Trailers are also available as formats. News is the default for new articles. The Movies, TV and Games archives link to the relevant hubs. To add a sitewide News or Features link to a custom menu, choose **Layouts → Top Menu → Article Type**. Existing saved menus keep their destinations.
 

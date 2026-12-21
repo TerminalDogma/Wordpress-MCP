@@ -3,6 +3,8 @@ get_header();
 while ( have_posts() ) :
     the_post();
     $entry = get_post();
+    $section = \MSC\TestSiteSections::primary( $entry );
+    $headline_label = \MSC\ArticleTypes::headline_label( $entry, $section );
     $kind = get_post_meta( $entry->ID, '_dogtime_article_kind', true );
     $sources = get_post_meta( $entry->ID, '_dogtime_guide_sources', true );
     foreach ( (array) $sources as $label => $url ) {
@@ -11,8 +13,9 @@ while ( have_posts() ) :
     }
     ?>
     <article class="dogtime-article is-style-spacing-huge">
-        <?php get_template_part( 'parts/article-breadcrumbs', null, array( 'section' => \MSC\TestSiteSections::primary( $entry ) ) ); ?>
+        <?php get_template_part( 'parts/article-breadcrumbs', null, array( 'section' => $section ) ); ?>
         <header class="dogtime-article-heading">
+            <?php if ( $headline_label ) : ?><p class="eyebrow"><?php echo esc_html( $headline_label ); ?></p><?php endif; ?>
             <h1 class="wp-block-post-title"><?php the_title(); ?></h1>
             <p><?php echo esc_html( get_the_date() ); ?><?php if ( 'sample-news' === $kind ) : ?> · Fictional sample story<?php endif; ?></p>
         </header>

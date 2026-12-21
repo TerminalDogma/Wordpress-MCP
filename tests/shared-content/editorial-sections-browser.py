@@ -18,7 +18,7 @@ site = base + '/site-a/'
 errors = []
 
 
-def check_article(url, title, label, tag_url=None):
+def check_article(url, title, label, tag_url=None, headline_label=None):
     assert public.goto(url).ok
     article = public.locator('article.news-article, article.dogtime-article')
     trail = article.locator('nav[aria-label="Breadcrumb"]')
@@ -30,7 +30,7 @@ def check_article(url, title, label, tag_url=None):
         expect(article.locator('.dogtime-breadcrumbs + .dogtime-article-heading h1')).to_have_text(title)
     else:
         section = article.locator('.breadcrumbs + .eyebrow a')
-        expect(section).to_have_text(label)
+        expect(section).to_have_text(headline_label or label)
         expect(section).to_have_attribute('href', trail.locator('a').last.get_attribute('href'))
         expect(article.locator('.eyebrow + h1 + .article-byline')).to_contain_text(' · ')
     tags = article.locator('nav.article-tags')
@@ -67,7 +67,7 @@ with sync_playwright() as pw:
     for brand, label in zip('abcdef', ['TV', 'Comics', 'Guides', 'Features', 'Dog Health', 'Reality News']):
         article = next(f for f in fixtures if f['url'].startswith(base + f'/site-{brand}/'))
         tag = next(f for f in fixtures if f['url'].startswith(base + f'/site-{brand}/tag/'))
-        check_article(article['url'], article['title'], label, tag['url'])
+        check_article(article['url'], article['title'], label, tag['url'], 'TV News' if brand == 'a' else None)
     print('PASS mobile article layout, category-only breadcrumbs and linked footer tags on six sites', flush=True)
 
     editor = site + 'wp-admin/post-new.php'
@@ -112,8 +112,8 @@ with sync_playwright() as pw:
     feature = saved.value.json()
     assert len(feature['article_type']) == 1 and '/movies/features/' in feature['link'], feature['link']
     assert news['categories'] == feature['categories']
-    for story in (news, feature):
-        check_article(story['link'], story['title']['rendered'], 'Movies')
+    for story, kind in [(news, 'News'), (feature, 'Feature')]:
+        check_article(story['link'], story['title']['rendered'], 'Movies', headline_label='Movie ' + kind)
     assert public.goto(site).ok
     for name, story, other in [('News', news, feature), ('Features', feature, news)]:
         slug = name.lower()
@@ -125,6 +125,14 @@ with sync_playwright() as pw:
         public.goto(site)
     page.goto(editor)
     page.wait_for_function("window.wp?.apiFetch && window.mscArticleTypes")
+    television = page.evaluate("""async ids => {
+        const [topic] = await wp.apiFetch({path: '/wp/v2/categories?slug=tv'});
+        return Promise.all(ids.map(id => wp.apiFetch({
+            path: '/wp/v2/posts/' + id, method: 'POST', data: {categories: [topic.id]}
+        })));
+    }""", [news['id'], feature['id']])
+    for story, kind in zip(television, ['News', 'Feature']):
+        check_article(story['link'], story['title']['rendered'], 'TV', headline_label='TV ' + kind)
     page.evaluate("""async ids => {
         for (const id of ids) {
             await wp.apiFetch({path: '/wp/v2/posts/' + id, method: 'DELETE'});

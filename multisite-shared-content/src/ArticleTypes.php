@@ -7,6 +7,9 @@ final class ArticleTypes {
 	private const OPTIONS = array( 'news' => 'News', 'features' => 'Features', 'reviews' => 'Reviews', 'trailers' => 'Trailers' );
 
 	public static function register(): void {
+		if ( is_multisite() && is_main_site() && in_array( wp_get_environment_type(), array( 'local', 'development', 'staging' ), true ) ) {
+			add_filter( 'render_block_core/post-title', array( self::class, 'main_title' ), 10, 3 );
+		}
 		if ( 'a' !== TestSitePermalinks::site() ) { return; }
 		register_taxonomy( self::TAXONOMY, 'post', array(
 			'labels' => array( 'name' => 'Article Types', 'singular_name' => 'Article Type' ),
@@ -18,6 +21,53 @@ final class ArticleTypes {
 		add_filter( 'rest_pre_insert_post', array( self::class, 'validate' ), 10, 2 );
 		add_action( 'wp_after_insert_post', array( self::class, 'ensure_type' ), 7, 2 );
 		add_action( 'pre_get_posts', array( TestSiteSections::class, 'hub_query' ) );
+	}
+
+	/** Combine explicit assignments only. A permalink's default format is not an editorial choice. */
+	public static function headline_label( \WP_Post $post, ?\WP_Term $section ): ?string {
+		if ( ! $section || 'post' !== $post->post_type ) { return null; }
+		$comingsoon = 'a' === TestSitePermalinks::site();
+		$type = $comingsoon ? self::assigned( $post->ID ) : '';
+		$formats = array();
+		$topics = array();
+		foreach ( get_the_category( $post->ID ) as $term ) {
+			$hub = $comingsoon ? TestSiteSections::hub( $term->slug ) : array();
+			if ( $hub ) {
+				$formats[ $hub[1] ] = true;
+				// primary() resolves legacy hub categories to their topic.
+				if ( $section->slug === $hub[0] ) { $topics[ $section->slug ] = $section->name; }
+			} elseif ( in_array( $term->slug, array( 'news', 'dog-news', 'reality-news' ), true ) ) {
+				$formats['news'] = true;
+			} elseif ( in_array( $term->slug, array( 'feature', 'features', 'features-2' ), true ) ) {
+				$formats['features'] = true;
+			} elseif ( ! in_array( $term->slug, array( 'uncategorized', 'reviews', 'trailers', 'recaps', 'interviews' ), true ) ) {
+				$topics[ $term->slug ] = $term->name;
+			}
+		}
+		if ( ! $type && 1 === count( $formats ) ) { $type = array_key_first( $formats ); }
+		$topic = $topics[ $section->slug ] ?? ( 1 === count( $topics ) ? reset( $topics ) : '' );
+		if ( ! $topic || ! in_array( $type, array( 'news', 'features' ), true ) ) { return null; }
+
+		// PlayStation's full archive names already include "News" and a list of coverage.
+		if ( preg_match( '/^(PS[456]|PlayStation Plus|PlayStation VR):? News\b/', $topic, $platform ) ) {
+			$topic = $platform[1];
+		}
+		// Only singularize known topics. Sports and editor-created names keep their spelling.
+		$prefix = array(
+			'movies' => 'Movie', 'tv' => 'TV', 'games' => 'Game', 'video games' => 'Video Game',
+			'comics' => 'Comic', 'books' => 'Book', 'toys' => 'Toy', 'documentaries' => 'Documentary',
+			'guides' => 'Guide', 'celebrities' => 'Celebrity', 'deals' => 'Deal',
+		)[ strtolower( $topic ) ] ?? $topic;
+		return $prefix . ( 'news' === $type ? ' News' : ' Feature' );
+	}
+
+	/** The network root uses the WordPress title block instead of the shared article template. */
+	public static function main_title( string $html, array $block, \WP_Block $instance ): string {
+		if ( ! is_singular( 'post' ) || 1 !== ( $block['attrs']['level'] ?? 2 )
+			|| get_queried_object_id() !== (int) ( $instance->context['postId'] ?? 0 ) ) { return $html; }
+		$post = get_queried_object();
+		$label = self::headline_label( $post, TestSiteSections::primary( $post ) );
+		return $label ? '<p class="eyebrow">' . esc_html( $label ) . '</p>' . $html : $html;
 	}
 
 	public static function install( string $site ): bool {

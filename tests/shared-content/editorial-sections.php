@@ -1,5 +1,5 @@
 <?php
-use MSC\{ArticleTypes, CatalogArticles, DemoSections, TestSitePermalinks};
+use MSC\{ArticleTypes, CatalogArticles, DemoSections, TestSitePermalinks, TestSiteSections};
 
 if ( '1' !== getenv( 'MSC_DISPOSABLE_TESTS' ) || ! is_super_admin() || 'a' !== TestSitePermalinks::site() ) {
 	throw new RuntimeException( 'Use ComingSoon on the disposable test network.' );
@@ -48,9 +48,53 @@ try {
 	delete_option( 'msc_demo_sections' );
 	DemoSections::upgrade();
 	if ( ! has_category( 'movies', $ids['legacy'] ) ) { throw new RuntimeException( 'A rerun undid an editorial choice.' ); }
+	$article = get_post( $ids['feature'] );
+	$section = TestSiteSections::primary( $article );
+	foreach ( array( 'reviews', 'trailers', '' ) as $type ) {
+		if ( $type ) { ArticleTypes::set( $article->ID, $type ); }
+		else { wp_set_object_terms( $article->ID, array(), ArticleTypes::TAXONOMY ); }
+		if ( null !== ArticleTypes::headline_label( $article, $section ) ) {
+			throw new RuntimeException( 'Reviews, trailers and untyped topics must keep their original label.' );
+		}
+	}
 	WP_CLI::success( 'Curated sections, repeatable upgrades, preserved editor choices and separate catalog coverage.' );
 } finally {
 	foreach ( $ids as $id ) { wp_delete_post( $id, true ); }
 	$term = get_term_by( 'slug', sanitize_title( $tag ), 'post_tag' );
 	if ( $term ) { wp_delete_term( $term->term_id, 'post_tag' ); }
 }
+
+// Other brands assign topic and format through categories. Never guess between two possible topics.
+foreach ( array(
+	'b' => array(
+		'tv' => null, 'features' => null, 'movies,news' => 'Movie News', 'tv,features' => 'TV Feature',
+		'movies,tv,features' => null,
+	),
+	'd' => array( 'ps5,news' => 'PS5 News', 'ps4,features' => 'PS4 Feature' ),
+	'e' => array( 'dog-training,dog-news' => 'Dog Training News', 'health-guides' => null ),
+	'f' => array( 'reality-news' => null, 'celebrities,features' => 'Celebrity Feature' ),
+) as $brand => $cases ) {
+	$site = get_sites( array( 'path' => "/site-$brand/", 'number' => 1 ) )[0];
+	switch_to_blog( $site->blog_id );
+	$id = 0;
+	try {
+		$id = wp_insert_post( array( 'post_title' => 'Article label check', 'post_status' => 'draft' ) );
+		$article = get_post( $id );
+		foreach ( $cases as $slugs => $expected_label ) {
+			$categories = array();
+			foreach ( explode( ',', $slugs ) as $slug ) {
+				$term = get_term_by( 'slug', $slug, 'category' );
+				if ( ! $term ) { throw new RuntimeException( "Missing $slug on $brand" ); }
+				$categories[] = $term->term_id;
+			}
+			wp_set_post_categories( $id, $categories );
+			if ( $expected_label !== ArticleTypes::headline_label( $article, TestSiteSections::primary( $article ) ) ) {
+				throw new RuntimeException( "Unexpected headline label on $brand for $slugs" );
+			}
+		}
+	} finally {
+		if ( $id ) { wp_delete_post( $id, true ); }
+		restore_current_blog();
+	}
+}
+WP_CLI::success( 'Explicit category pairs and single-category label fallbacks.' );
