@@ -44,14 +44,18 @@ async def main():
             partners = await page.locator('.csd-network-story').evaluate_all('(links) => links.map(link => link.pathname)')
             assert all(not path.startswith(f'/site-{key}/') for path in partners), partners
             colors.append(await page.locator('.csd-masthead').evaluate('(el) => getComputedStyle(el).backgroundColor'))
+            actions = await page.locator('.csd-masthead-actions a').evaluate_all('els => els.map(el => el.href)')
             fonts.append(await page.locator('.csd-story h3').first.evaluate('(el) => getComputedStyle(el).fontFamily'))
             await page.screenshot(path=str(shots / ('site-' + key + '-desktop.png')), full_page=True)
             href = await page.locator('#latest .csd-story a').first.get_attribute('href')
             assert (await page.goto(href)).status == 200
             assert await page.locator('.news-article h1').count() == 1
+            assert await logo.get_attribute('alt') == brand
+            assert await page.locator('.csd-masthead').evaluate('(el) => getComputedStyle(el).backgroundColor') == colors[-1]
+            assert await page.locator('.csd-masthead-actions a').evaluate_all('els => els.map(el => el.href)') == actions
             links = await page.locator('.catalog-navigation a').all_text_contents()
-            assert links[:-1] == types + ['Upcoming Releases'], (key, links)
-            await page.locator('.primary-nav a').nth(1).click()
+            assert links == types + ['Upcoming Releases'], (key, links)
+            await page.locator('.csd-masthead-inner nav a').nth(1).click()
             await expect(page.locator('.archive-heading h1')).to_be_visible()
             await page.goto(base + '/site-' + key + '/release-calendar/')
             assert await page.locator('.calendar-event').count() > 0

@@ -18,6 +18,20 @@ site = base + '/site-a/'
 errors = []
 
 
+def masthead():
+    bar = public.locator('header.csd-masthead')
+    expect(bar).to_be_visible()
+    public.evaluate('document.fonts.ready')
+    return bar.evaluate("""bar => {
+        const logo = bar.querySelector('.csd-brand img');
+        const nav = getComputedStyle(bar.querySelector('.csd-masthead-inner nav'));
+        const buttons = Array.from(bar.querySelectorAll('.csd-masthead-actions a'),
+            a => [a.textContent, a.href, getComputedStyle(a).backgroundColor]);
+        return [logo.src, logo.width, bar.querySelector('.csd-brand').href,
+            getComputedStyle(bar).backgroundColor, nav.font, nav.color, nav.columnGap, buttons];
+    }""")
+
+
 def check_article(url, title, label, tag_url=None, headline_label=None):
     assert public.goto(url).ok
     article = public.locator('article.news-article, article.dogtime-article')
@@ -67,7 +81,15 @@ with sync_playwright() as pw:
     for brand, label in zip('abcdef', ['TV', 'Comics', 'Guides', 'Features', 'Dog Health', 'Reality News']):
         article = next(f for f in fixtures if f['url'].startswith(base + f'/site-{brand}/'))
         tag = next(f for f in fixtures if f['url'].startswith(base + f'/site-{brand}/tag/'))
+        assert public.goto(base + f'/site-{brand}/').ok
+        if brand != 'e':
+            home_bar = masthead()
         check_article(article['url'], article['title'], label, tag['url'], 'TV News' if brand == 'a' else None)
+        if brand == 'e':
+            expect(public.locator('header#masthead')).to_be_visible()
+        else:
+            assert masthead() == home_bar, brand
+    print('PASS site-specific mobile article headers', flush=True)
     print('PASS mobile article layout, category-only breadcrumbs and linked footer tags on six sites', flush=True)
 
     editor = site + 'wp-admin/post-new.php'

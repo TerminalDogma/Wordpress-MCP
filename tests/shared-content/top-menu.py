@@ -25,7 +25,7 @@ def local(route):
 
 
 def links(selector):
-    return page.locator(selector + ' a').evaluate_all('els => els.map(el => [el.innerText, el.href])')
+    return page.locator(selector + ' a').evaluate_all('els => els.map(el => [el.textContent.trim(), el.href])')
 
 
 def add(kind, label, parent='', search='', value=''):
@@ -70,12 +70,20 @@ with sync_playwright() as pw:
         expect(admin.locator('#msc-menu-save button')).to_be_enabled()
         assert admin.locator('#msc-menu-tree li').count() > 0
     assert page.goto(site).ok
-    homepage = links('.csd-masthead nav')
+    homepage = links('.csd-masthead-inner nav')
     buttons = links('.csd-masthead-actions')
+    article = page.locator('#latest .csd-story a').first.get_attribute('href')
+    assert article.startswith(site)
     assert page.goto(site + 'catalog/show').ok
     original = links('.primary-nav')
     strip = links('.catalog-navigation')
     assert len(original) == 6
+    assert page.goto(article).ok
+    assert links('.csd-masthead-actions') == buttons
+    assert links('.csd-masthead-inner nav') == original
+    assert links('.catalog-navigation') == strip[:-1]
+    expect(page.locator('.header-search')).to_be_visible()
+    expect(page.locator('.header-search')).to_have_attribute('action', site)
     endpoint = site + 'wp-admin/admin-post.php'
     data = admin.locator('#msc-menu-save').evaluate('el => Object.fromEntries(new FormData(el))')
     assert admin.request.post(endpoint, form={'action': data['action']}).status == 403
@@ -102,6 +110,10 @@ with sync_playwright() as pw:
     expect(page.locator('.msc-top-menu a', has_text='All features')).to_have_attribute(
         'href', site + '?taxonomy=article_type&term=features')
     assert links('.csd-masthead-actions') == buttons
+    assert page.goto(article).ok
+    expect(page.locator('.csd-masthead summary', has_text='Discover')).to_be_visible()
+    expect(page.locator('.csd-masthead a', has_text='Jump to news')).to_have_count(0)
+    assert links('.csd-masthead-actions') == buttons
     assert page.goto(site + 'catalog/show').ok
     assert links('.catalog-navigation') == strip
     root_menu = page.locator('.primary-nav .msc-top-menu')
@@ -124,10 +136,10 @@ with sync_playwright() as pw:
     save()
     for width in (1440, 390, 320):
         page.set_viewport_size({'width': width, 'height': 900})
-        for path in ['', 'catalog/show/wandavision']:
+        for path in ['', article[len(site):], 'catalog/show/wandavision']:
             assert page.goto(site + path).ok
             if width < 760:
-                page.locator('.menu-toggle' if path else '.msc-menu-open').click()
+                page.locator('.menu-toggle' if path.startswith('catalog/') else '.msc-menu-open').click()
             page.locator('.msc-top-menu summary').filter(has_text='Discover').click()
             expect(page.get_by_role('link', name='Series profile', exact=True)).to_be_visible()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -145,7 +157,7 @@ with sync_playwright() as pw:
     save()
     page.set_viewport_size({'width': 1440, 'height': 900})
     page.goto(site)
-    assert links('.csd-masthead nav') == homepage
+    assert links('.csd-masthead-inner nav') == homepage
     page.goto(site + 'catalog/show')
     assert links('.primary-nav') == original
     assert not errors, errors

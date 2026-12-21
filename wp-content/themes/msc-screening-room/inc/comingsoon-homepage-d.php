@@ -34,6 +34,33 @@ function msc_network_homepage_sections( string $identity ): array {
 	};
 }
 
+/** The main menu is independent of the homepage links, even when they share a masthead. */
+function msc_network_main_links(): array {
+	$nav = array();
+	foreach ( msc_screen_identity()['nav'] as $label ) {
+		$url = match ( $label ) {
+			'Home' => home_url( '/' ),
+			'Reviews' => Reviews::enabled() ? get_post_type_archive_link( 'msc_review' ) : false,
+			'Shows' => 'f' === msc_network_homepage_identity() ? get_post_type_archive_link( 'msc_show' ) : msc_news_category_url( $label ),
+			default => msc_news_category_url( $label ),
+		};
+		if ( $url ) { $nav[ $label ] = $url; }
+	}
+	return $nav;
+}
+
+function msc_network_masthead_styles(): void {
+	$asset = '/assets/comingsoon/masthead.css';
+	wp_enqueue_style( 'cs-masthead', get_template_directory_uri() . $asset, array( 'network-presentation' ), (string) filemtime( get_template_directory() . $asset ) );
+}
+
+function msc_network_masthead_catalog( string $identity ): array {
+	$settings = msc_network_homepage_sections( $identity );
+	$catalog = array_filter( array( $settings['catalog'] => get_post_type_archive_link( $settings['type'] ) ) );
+	if ( 'f' === $identity && ( $people = get_post_type_archive_link( 'msc_person' ) ) ) { $catalog['People'] = $people; }
+	return $catalog;
+}
+
 function msc_cs_d_featured_admin_url( string $section = 'featured' ): string {
 	return admin_url( 'admin.php?page=' . ( 'get-the-tea' === $section ? 'msc-get-the-tea' : 'msc-comingsoon-featured-posts' ) );
 }

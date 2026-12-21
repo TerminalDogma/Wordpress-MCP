@@ -2,11 +2,8 @@
     --csd-dark: #151619;
     --csd-ink: #191c20;
     --csd-paper: #f3f1e5;
-    --csd-accent: #e7ed4c;
     --csd-red: #ed514c;
     --csd-line: #d9dcdf;
-    --csd-masthead: #111214;
-    --csd-masthead-ink: #fff;
     --csd-week: #21252e;
     --csd-image-ratio: 16 / 9;
     margin: 0;
@@ -17,44 +14,28 @@
 
 .csd-home[data-identity="b"] {
     --csd-dark: #1a2130;
-    --csd-masthead: #f7f8fb;
-    --csd-masthead-ink: #182334;
     --csd-paper: #f4eeef;
-    --csd-accent: #ffd16b;
     --csd-red: #db2c31;
     --csd-week: #212f43;
 }
 .csd-home[data-identity="c"] {
     --csd-dark: #181520;
-    --csd-masthead: #fff;
-    --csd-masthead-ink: #191821;
     --csd-paper: #fbf0f5;
-    --csd-accent: #ff72a6;
     --csd-red: #df1362;
     --csd-week: #272031;
 }
 .csd-home[data-identity="d"] {
     --csd-dark: #091a35;
-    --csd-masthead: #030c1b;
     --csd-paper: #edf4fe;
-    --csd-accent: #78c2ff;
     --csd-red: #207fe1;
     --csd-week: #142b50;
 }
 .csd-home[data-identity="f"] {
     --csd-dark: #312235;
-    --csd-masthead: #fff;
-    --csd-masthead-ink: #282827;
     --csd-paper: #fdf0f7;
-    --csd-accent: #f7b9df;
     --csd-red: #cc3d91;
     --csd-week: #47263d;
     --csd-editorial-heading: Unna, Georgia, serif;
-}
-
-.csd-home .csd-frame {
-    width: min(1120px, calc(100% - 48px));
-    margin-inline: auto;
 }
 
 .csd-home-row {
@@ -147,81 +128,6 @@
     letter-spacing: -.045em;
 }
 
-.csd-home a {
-    color: inherit;
-}
-
-.csd-home a:focus-visible,
-.csd-releases:focus-visible {
-    outline: 2px solid #fff;
-    outline-offset: 2px;
-    box-shadow: 0 0 0 6px #173454;
-}
-
-.csd-masthead {
-    color: var(--csd-masthead-ink);
-    background: var(--csd-masthead);
-    border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-}
-
-.csd-masthead-inner,
-.csd-masthead-inner nav,
-.csd-masthead-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: .6rem 1.35rem;
-}
-
-.csd-masthead-inner {
-    min-height: 62px;
-    padding-block: .35rem;
-    gap: .6rem 2.65rem;
-}
-
-.csd-brand img {
-    display: block;
-    width: 160px;
-    height: auto;
-}
-.csd-home:is([data-identity="b"], [data-identity="c"], [data-identity="f"]) .csd-brand img { width: 192px; }
-.csd-home[data-identity="d"] .csd-brand img { width: 112px; }
-
-.csd-masthead-inner nav {
-    font-size: .8rem;
-    font-weight: 700;
-}
-
-.csd-nav-news {
-    color: var(--csd-accent) !important;
-}
-.csd-home:is([data-identity="b"], [data-identity="c"], [data-identity="f"]) .csd-nav-news { color: var(--accent) !important; }
-
-.csd-masthead-actions {
-    gap: .5rem;
-    margin-inline-start: auto;
-}
-
-.csd-home .csd-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: .45rem .7rem;
-    border: 1px solid transparent;
-    border-radius: 4px;
-    font-size: .74rem;
-    font-weight: 750;
-    line-height: 1.2;
-    text-align: center;
-}
-
-.csd-home .csd-button:hover {
-    text-decoration: underline;
-    text-underline-offset: .2em;
-}
-
-.csd-home .csd-button--accent { background: var(--csd-accent); color: #171819; }
-.csd-home .csd-button--outline { border-color: color-mix(in srgb, currentColor 30%, transparent); color: var(--csd-masthead-ink); }
 .csd-home .csd-button--dark { background: #151619; color: #fff; }
 .csd-home .csd-button--light { background: #fff; color: #20242c; border-radius: 999px; }
 
@@ -574,7 +480,6 @@
 .csd-footer .msc-footer-credits { margin-top: .7rem; }
 
 @media (max-width: 850px) {
-    .csd-masthead-inner { gap: .6rem 1.4rem; }
     .csd-home .csd-network-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .csd-trending-grid[data-count="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .csd-trending-grid[data-count="3"] > :first-child { grid-column: 1 / -1; grid-row: auto; }
@@ -592,9 +497,6 @@
 }
 
 @media (max-width: 650px) {
-    .csd-home .csd-frame { width: calc(100% - 30px); }
-    .csd-masthead-inner { padding-block: .6rem; }
-    .csd-masthead-actions { margin-inline-start: 0; }
     .csd-trending-grid,
     .csd-trending-grid[data-count="3"] { grid-template-columns: minmax(0, 1fr); }
     .csd-story--trending .csd-story-copy { grid-area: auto; margin-top: 0; }

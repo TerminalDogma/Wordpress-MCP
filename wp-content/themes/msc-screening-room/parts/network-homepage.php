@@ -39,9 +39,8 @@ $releases = in_array( 'releases', $layout, true ) ? array_slice( msc_cs_releases
 $week = in_array( 'weekly', $layout, true ) ? msc_cs_d_week( $release_type ) : array( 'date' => wp_date( 'Y-m-d' ) );
 $calendar = NetworkSites::calendar_url();
 $week_url = add_query_arg( array( 'calendar_view' => 'week', 'calendar_date' => $week['date'] ), $calendar );
-$catalog = array_filter( array( $settings['catalog'] => get_post_type_archive_link( $release_type ) ) );
+$catalog = msc_network_masthead_catalog( $identity );
 if ( $catalog && 'msc_game' === $release_type ) { $week_url = add_query_arg( 'release_type', $release_type, $week_url ); }
-if ( $is_realitytea && ( $people = get_post_type_archive_link( 'msc_person' ) ) ) { $catalog['People'] = $people; }
 $nav = array( 'News' => msc_news_category_url( 'News' ) );
 foreach ( $settings['nav'] as $label ) {
 	$nav[ $label ] = match ( true ) {
@@ -50,8 +49,9 @@ foreach ( $settings['nav'] as $label ) {
 	};
 }
 if ( 'b' === $identity && ( $comics = get_post_type_archive_link( 'msc_comic' ) ) ) { $nav['Comics'] = $comics; }
+msc_network_masthead_styles();
 $asset = '/assets/comingsoon/homepage-d.css';
-wp_enqueue_style( 'cs-homepage-d', get_template_directory_uri() . $asset, array( 'network-presentation' ), (string) filemtime( get_template_directory() . $asset ) );
+wp_enqueue_style( 'cs-homepage-d', get_template_directory_uri() . $asset, array( 'cs-masthead' ), (string) filemtime( get_template_directory() . $asset ) );
 // The homepage controls its own head, so load timeline styles only for layouts that use them.
 if ( array_filter( $layout, static fn( string $section ): bool => str_starts_with( $section, 'coverage:' ) ) ) {
 	wp_enqueue_style( EditorialCoverage::STYLESHEET );
@@ -313,23 +313,7 @@ if ( $spotlight_preview ) {
 <?php wp_body_open(); ?>
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="csd-masthead">
-	<div class="csd-frame csd-masthead-inner">
-		<a href="<?php echo esc_url( home_url( '/' ) ); ?>" class="csd-brand">
-			<img src="<?php echo esc_url( get_template_directory_uri() . '/assets/network/logo-' . $identity . '.svg' ); ?>" alt="<?php echo esc_attr( $brand ); ?>">
-		</a>
-		<nav aria-label="Editorial">
-			<?php if ( ! $preview && \MSC\TopMenu::custom() ) { \MSC\TopMenu::render(); } else { ?>
-			<?php foreach ( array_filter( $nav ) as $label => $url ) { ?>
-				<a href="<?php echo esc_url( $url ); ?>"<?php if ( 'News' === $label ) { ?> class="csd-nav-news"<?php } ?>><?php echo esc_html( $label ); ?></a>
-			<?php } } ?>
-		</nav>
-		<div class="csd-masthead-actions">
-			<?php $primary = true; foreach ( $catalog as $label => $url ) { ?>
-				<a class="csd-button csd-button--<?php echo $primary ? 'accent' : 'outline'; ?>" href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $label ); ?></a>
-			<?php $primary = false; } ?>
-			<a class="csd-button csd-button--outline" href="<?php echo esc_url( $calendar ); ?>">Release Calendar</a>
-		</div>
-	</div>
+	<?php get_template_part( 'parts/network-masthead', null, compact( 'identity', 'nav', 'catalog', 'preview' ) ); ?>
 </header>
 <?php do_action( 'msc_screening_room_after_header' ); ?>
 <main id="main">
