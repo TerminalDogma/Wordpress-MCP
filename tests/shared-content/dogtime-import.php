@@ -55,3 +55,21 @@ $check( 1 === $matches()[ $beagle->ID ], 'Editor changes affect the comparison.'
 $override( array(), 'draft' );
 $check( ! isset( $matches()[ $beagle->ID ] ), 'Draft breeds are excluded.' );
 $override( array(), 'publish' );
+
+$import( array( $args[0], 'snapshot' ) );
+$recovered = $find( 'snapshot-dog' );
+$check( $recovered && 'publish' === $recovered->post_status && get_post_meta( $recovered->ID, '_dogtime_linked_photo', true )['url'],
+    'Snapshot profiles publish with their source photo links.' );
+$check( 'Beagle' === $find( 'beagle' )->post_title && get_post_thumbnail_id( $beagle ) === $photo && get_post_thumbnail_id( $poodle ) === $photo,
+    'An older snapshot cannot overwrite an imported profile or drop its local photos.' );
+$snapshot_version = $store->by_post( $recovered->ID )['version'];
+$import( array( $args[0], 'snapshot' ) );
+$check( $find( 'snapshot-dog' )->ID === $recovered->ID && $snapshot_version === $store->by_post( $recovered->ID )['version'],
+    'Repeating offline recovery keeps the same post and revision.' );
+$edited = $store->by_post( $find( 'edited-dog' )->ID );
+$store->update( $edited['id'], array( 'origin' => 'Edited after recovery' ), (int) $edited['version'] );
+$import( array( $args[0], 'snapshot-photos' ) );
+$check( get_post_thumbnail_id( $recovered ) === $photo && ! get_post_meta( $recovered->ID, '_dogtime_linked_photo', true )
+    && 'Beagle' === $find( 'beagle' )->post_title, 'Previously linked photos can be imported later without replacing newer records.' );
+$check( 'Edited after recovery' === $store->get( $edited['id'] )['data']['origin'],
+    'Retrying photos preserves shared edits made since the offline import.' );

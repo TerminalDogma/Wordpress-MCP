@@ -12,12 +12,18 @@ NetworkSites::setup_dogtime( $site );
 if ( ! Schema::enabled( DogBreeds::TYPE ) ) { WP_CLI::error( 'Enable Dog Breeds on Site E first.' ); }
 Plugin::register_posts();
 $directory = $args[0] ?? '/msc-releases/dogtime';
-$linked = 'linked' === ( $args[1] ?? '' );
-$read = static function ( string $key ) use ( $directory ): array {
-    if ( ! preg_match( '/^[a-z0-9-]+$/D', $key ) || ! is_readable( "$directory/$key.json" ) ) {
+$mode = $args[1] ?? 'live';
+if ( ! in_array( $mode, array( 'live', 'linked', 'snapshot', 'snapshot-photos' ), true ) ) {
+    WP_CLI::error( 'Unknown DogTime import mode.' );
+}
+$snapshot = in_array( $mode, array( 'snapshot', 'snapshot-photos' ), true );
+$linked = in_array( $mode, array( 'linked', 'snapshot' ), true );
+$profiles = $snapshot ? "$directory/snapshot" : $directory;
+$read = static function ( string $key ) use ( $profiles ): array {
+    if ( ! preg_match( '/^[a-z0-9-]+$/D', $key ) || ! is_readable( "$profiles/$key.json" ) ) {
         throw new RuntimeException( "Missing or invalid staged profile $key." );
     }
-    return json_decode( file_get_contents( "$directory/$key.json" ), true, 32, JSON_THROW_ON_ERROR );
+    return json_decode( file_get_contents( "$profiles/$key.json" ), true, 32, JSON_THROW_ON_ERROR );
 };
 $slugs = $read( 'directory' );
 if ( ! $slugs || count( array_unique( $slugs ) ) !== count( $slugs ) ) { WP_CLI::error( 'Check directory for missing or duplicate breeds.' ); }
@@ -66,7 +72,7 @@ $attach = static function ( array $photo, string $slug ) use ( $directory ): int
     }
 };
 
-Database::lock( 'dogtime-demo-' . $site, static function () use ( $site, $read, $catalog, $linked, $attach, $archive, $rating_keys ) {
+Database::lock( 'dogtime-demo-' . $site, static function () use ( $site, $read, $catalog, $linked, $snapshot, $attach, $archive, $rating_keys ) {
     global $wpdb;
     $store = Plugin::store();
     $existing = array();
@@ -125,9 +131,18 @@ Database::lock( 'dogtime-demo-' . $site, static function () use ( $site, $read, 
                 }
             }
             $digest = hash( 'sha256', wp_json_encode( array( $item, $linked, $archive ) ) );
-            if ( $native && get_post_meta( $native->ID, '_dogtime_import_hash', true ) === $digest ) {
+            $prior = $native ? get_post_meta( $native->ID, '_dogtime_import_hash', true ) : '';
+            if ( $prior === $digest ) {
                 ++$unchanged;
                 continue;
+            }
+            // Only retry photos for the same, still unedited snapshot. Never downgrade a live import.
+            if ( $native && ! $convert_seed && ( $linked || $snapshot ) && get_post_meta( $native->ID, '_dogtime_import_url', true ) ) {
+                $pending = get_post_meta( $native->ID, '_dogtime_pending_photos', true );
+                if ( $linked || $pending !== $digest . ':' . $record['version'] ) {
+                    ++$unchanged;
+                    continue;
+                }
             }
             foreach ( $item['ratings'] as $label => $score ) {
                 if ( ! isset( $rating_keys[ $label ] ) ) { throw new RuntimeException( "Unknown rating $label." ); }
@@ -146,6 +161,7 @@ Database::lock( 'dogtime-demo-' . $site, static function () use ( $site, $read, 
                     WP_CLI::warning( $slug . ': ' . $e->getMessage() . ' Keeping the source link.' );
                 }
             }
+            $retry = $snapshot && ( $linked || $incomplete ) ? hash( 'sha256', wp_json_encode( array( $item, false, $archive ) ) ) : '';
             if ( $incomplete ) { $digest = ''; }
             $lead = $item['lead'];
             if ( ! isset( $photos[ $lead['url'] ] ) ) { throw new RuntimeException( 'Missing featured photo.' ); }
@@ -167,7 +183,7 @@ Database::lock( 'dogtime-demo-' . $site, static function () use ( $site, $read, 
                 }
                 $fields[ $key ] = $html->get_updated_html();
             }
-            Database::transaction( static function () use ( $store, $site, $record, $fields, $native, $digest, $lead, $url, $duplicate, $convert_seed ) {
+            Database::transaction( static function () use ( $store, $site, $record, $fields, $native, $digest, $retry, $lead, $url, $duplicate, $convert_seed ) {
                 if ( $duplicate ) {
                     $other = (int) $duplicate['id'];
                     Database::lock_records( array( $other, (int) $record['id'] ) );
@@ -188,6 +204,8 @@ Database::lock( 'dogtime-demo-' . $site, static function () use ( $site, $read, 
                 if ( ! $record ) { $store->local( $id, array(), array(), (int) $mapping['local_version'], 'publish' ); }
                 update_post_meta( $post, '_dogtime_import_url', $url );
                 update_post_meta( $post, '_dogtime_import_hash', $digest );
+                if ( $retry ) { update_post_meta( $post, '_dogtime_pending_photos', $retry . ':' . $saved['version'] ); }
+                else { delete_post_meta( $post, '_dogtime_pending_photos' ); }
                 if ( ! $fields['featured_image'] ) { update_post_meta( $post, '_dogtime_linked_photo', wp_slash( $lead ) ); }
                 else { delete_post_meta( $post, '_dogtime_linked_photo' ); }
             } );
@@ -203,6 +221,7 @@ Database::lock( 'dogtime-demo-' . $site, static function () use ( $site, $read, 
         }
     }
     $message = "DogTime breeds: $created published, $updated refreshed, $unchanged unchanged, $failures failed.";
+    if ( $linked ) { $message .= ' Imported photos use DogTime URLs. No image downloads are required for the breed finder.'; }
     if ( $missing ) { $message .= " $missing images still use source links. Rerun to retry."; }
     if ( $failures || $missing ) { WP_CLI::error( $message ); }
     WP_CLI::success( $message );

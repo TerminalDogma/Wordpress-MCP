@@ -1,19 +1,25 @@
-"""Collect DogTime's published breed directory and photos for the local WP-CLI importer."""
+"""Prepare DogTime profiles and photos for the local WordPress importer."""
+import argparse
 from concurrent.futures import ThreadPoolExecutor
+import gzip
 from hashlib import sha256
 import json
 from pathlib import Path
 import re
+import sys
+from threading import Event
 import time
+from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from xml.etree import ElementTree
-
-from bs4 import BeautifulSoup, Comment
+import zlib
 
 ROOT = "https://dogtime.com"
 SITEMAP = ROOT + "/sitemap-cpt-dog-breed.xml"
 CACHE = Path("dist/dogtime")
+SNAPSHOT = "dogtime-breeds-2026-12-21.json.gz"
+SNAPSHOT_SHA256 = "745d529ee402c8773b4125aaafaf6423027b6c7f3c5a289a14493470eadbde77"
 SECTIONS = {
     "overview": "breed_overview", "highlights": "highlights", "history": "history",
     "size": "breed_size", "personality": "temperament", "health": "health",
@@ -39,7 +45,7 @@ def text(node):
 def directory(xml):
     urls = [node.text for node in ElementTree.fromstring(xml).findall("{*}url/{*}loc")]
     if not urls or len(set(urls)) != len(urls) or not all(
-            re.fullmatch(r"https://dogtime\.com/dog-breeds/[a-z0-9-]+/?", u) for u in urls):
+            re.fullmatch(r"https://dogtime\.com/dog-breeds/[a-z0-9-]+/?", u or "") for u in urls):
         raise ValueError("Unexpected DogTime breed sitemap. Check the sitemap before importing.")
     return [u.rstrip("/").split("/")[-1] for u in urls]
 
@@ -69,6 +75,8 @@ def facts(block, fields):
 
 
 def parse(slug, html):
+    from bs4 import BeautifulSoup, Comment
+
     page = BeautifulSoup(html, "html.parser")
     url = ROOT + "/dog-breeds/" + slug
     title = text(page.select_one("h1.wp-block-post-title"))
@@ -182,6 +190,10 @@ class DogTimeOnly(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+class AccessDenied(RuntimeError):
+    """Stop making requests when DogTime or the network denies access."""
+
+
 def download(url, image=False):
     for attempt in range(4):
         try:
@@ -195,6 +207,9 @@ def download(url, image=False):
                     raise ValueError("Empty or oversized response")
                 return data
         except (OSError, ValueError) as exc:
+            if ((isinstance(exc, HTTPError) and exc.code == 403) or
+                    (isinstance(exc, URLError) and "403 Forbidden" in str(exc.reason))):
+                raise AccessDenied(f"{url}: access denied (HTTP 403)") from exc
             if attempt == 3:
                 raise RuntimeError(f"{url}: {exc}") from exc
             time.sleep(2 ** (attempt + 1))
@@ -215,13 +230,15 @@ def stage_profile(slug):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def stage_image(url, cache=CACHE, fetch=download):
-    path = cache / sha256(url.encode()).hexdigest()
+def stage_image(url, cache=None, fetch=download):
+    path = (cache or CACHE) / sha256(url.encode()).hexdigest()
     if not path.is_file() or not path.stat().st_size:
         # Limit very large gallery originals to the same width as DogTime's featured images.
         source = url if "?" in url else url + "?w=1024"
         try:
             data = fetch(source, True)
+        except AccessDenied:
+            raise
         except RuntimeError:
             if source == url:
                 raise
@@ -230,30 +247,98 @@ def stage_image(url, cache=CACHE, fetch=download):
 
 
 def collect(pool, task, entries):
+    denied = Event()
+
     def run(entry):
+        if denied.is_set():
+            return False
         try:
             return task(entry)
+        except AccessDenied:
+            denied.set()
+            raise
         except Exception as exc:
-            print(f"Failed {entry}: {exc}", flush=True)
+            print(f"Failed {entry}: {exc}", file=sys.stderr, flush=True)
             return False
     results = []
     for index, result in enumerate(pool.map(run, entries), 1):
         if not index % 25 or index == len(entries):
-            print(f"{task.__name__} {index}/{len(entries)}", flush=True)
+            print(f"{task.__name__} {index}/{len(entries)}", file=sys.stderr, flush=True)
         results.append(result)
     return results
 
 
-if __name__ == "__main__":
+def live_profiles(pool):
+    slugs = directory(download(SITEMAP))
+    records = collect(pool, stage_profile, slugs)
+    if False in records:
+        raise RuntimeError("Incomplete directory. Rerun to retry the failed profiles.")
+    save(CACHE / "directory.json", json.dumps(slugs).encode())
+    return records
+
+
+def stage_snapshot(path):
+    # Safari can unpack .gz downloads. Check the same uncompressed content either way.
+    if not path.exists() and path.suffix == ".gz" and path.with_suffix("").is_file():
+        path = path.with_suffix("")
+    with path.open("rb") as file:
+        opener = gzip.open if file.read(2) == b"\x1f\x8b" else open
+    with opener(path, "rb") as stream:
+        raw = stream.read(16 * 1024 * 1024)
+    if sha256(raw).hexdigest() != SNAPSHOT_SHA256:
+        raise ValueError(f"Invalid or incomplete DogTime snapshot: {path}. Download {SNAPSHOT} again.")
+    records = json.loads(raw)
+    cached = CACHE / SNAPSHOT
+    if path != cached:
+        save(cached, gzip.compress(raw, compresslevel=5, mtime=0))
+    # Keep saved live profiles separate so a later live refresh never reads older copy.
+    folder = CACHE / "snapshot"
+    folder.mkdir(exist_ok=True)
+    folder.chmod(0o755)
+    for slug, record in records.items():
+        save(folder / (slug + ".json"), json.dumps(record, ensure_ascii=False).encode())
+    save(folder / "directory.json", json.dumps(list(records)).encode())
+    print(f"Loaded {len(records)} verified DogTime profiles from {path}.", file=sys.stderr)
+    return list(records.values())
+
+
+def prepare(snapshot=None, photos=False):
     CACHE.mkdir(parents=True, exist_ok=True)
     CACHE.chmod(0o755)
-    slugs = directory(download(SITEMAP))
     with ThreadPoolExecutor(max_workers=3) as pool:
-        records = collect(pool, stage_profile, slugs)
-        if False in records:
-            raise SystemExit("Incomplete directory. Rerun to retry the failed profiles.")
+        if snapshot is None:
+            try:
+                records = live_profiles(pool)
+            except (RuntimeError, ElementTree.ParseError, ValueError) as exc:
+                print(f"Could not load the live breed directory: {exc}", file=sys.stderr)
+                snapshot = CACHE / SNAPSHOT
+                if not snapshot.is_file() and not snapshot.with_suffix("").is_file():
+                    raise RuntimeError(
+                        "No profiles were imported. To use the saved directory, run:\n"
+                        f'sh bin/shared-content.sh dogtime-breeds --snapshot "$HOME/Downloads/{SNAPSHOT}"'
+                    ) from exc
+        if snapshot is not None:
+            records = stage_snapshot(snapshot)
+            if not photos:
+                print("Using photo links without downloading images.", file=sys.stderr)
+                return "snapshot"
         images = sorted({m["url"] for r in records for m in r["media"]})
-        save(CACHE / "directory.json", json.dumps(slugs).encode())
-        failures = collect(pool, stage_image, images).count(False)
+        try:
+            failures = collect(pool, stage_image, images).count(False)
+        except AccessDenied as exc:
+            print(f"{exc}. Keeping photo links for unavailable files.", file=sys.stderr)
+            return "snapshot" if snapshot else "linked"
         if failures:
-            print(f"{failures} photos unavailable. Keeping their source URLs until the next retry.")
+            print(f"{failures} photos unavailable. Keeping their source URLs until the next retry.", file=sys.stderr)
+        return "snapshot-photos" if snapshot else "live"
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--snapshot", type=Path, help="Import the verified DogTime directory without contacting DogTime")
+    parser.add_argument("--photos", action="store_true", help="Also fetch photos when using a snapshot")
+    args = parser.parse_args()
+    try:
+        print(prepare(args.snapshot, args.photos))
+    except (OSError, EOFError, RuntimeError, ValueError, zlib.error) as exc:
+        raise SystemExit(f"DogTime import stopped: {exc}") from exc

@@ -391,7 +391,17 @@ Edit profiles from **Dog Breeds** in the Site E dashboard. Breed fields use the 
 
 ### Import the full DogTime directory
 
-Run this from the local checkout with Docker running and Python 3 available. It needs internet access to DogTime and PyPI. Allow time and disk space for several thousand photos.
+Run the import from the local checkout with Docker running and Python 3 available. If DogTime returns **403 Forbidden** or you want to prepare the demo without contacting DogTime, save the supplied breed directory in Downloads and run this command.
+
+```sh
+sh bin/shared-content.sh dogtime-breeds --snapshot "$HOME/Downloads/dogtime-breeds-2026-12-21.json.gz"
+```
+
+The importer verifies the file before it touches WordPress. It accepts the original download or the `.json` file Safari may unpack automatically. The saved directory has 556 profiles, including Poodle. It includes ratings for 510 breeds and links to the original photos. The profiles and breed finder work without DogTime access. The photos still need to load from DogTime.
+
+The importer keeps a verified copy in `dist/dogtime` for future runs if the live directory is unavailable. To copy photos into the Media Library when DogTime is reachable, repeat the snapshot command with `--photos`. That step skips profiles edited since recovery.
+
+To fetch the live directory and images, use the following command. It requires access to DogTime and, on first use, PyPI. Allow time and disk space for several thousand photos.
 
 ```sh
 sh bin/shared-content.sh dogtime-breeds

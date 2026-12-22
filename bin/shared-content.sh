@@ -43,14 +43,23 @@ case "${1:-setup}" in
     docker compose up -d shared-worker
     ;;
   dogtime-breeds)
+    shift
+    case " $* " in
+      *" -h "*|*" --help "*) exec python3 tools/stage-dogtime-breeds.py --help ;;
+      *" --snapshot "*|*" --snapshot="*) python=python3 ;;
+      *)
+        python3 -m venv work/dogtime-env
+        python=work/dogtime-env/bin/python
+        "$python" -c 'import bs4' 2>/dev/null || "$python" -m pip install --disable-pip-version-check beautifulsoup4==4.15.0
+        ;;
+    esac
+    # Validate the entire directory before changing WordPress. Snapshot mode needs only Python.
+    mode=$("$python" tools/stage-dogtime-breeds.py "$@")
     docker compose up -d --wait db wordpress
     wp plugin activate multisite-shared-content --network
     ensure_dogtime
     site_e_url="$(wp site list --field=url | grep '/site-e/$')"
-    python3 -m venv work/dogtime-env
-    work/dogtime-env/bin/python -m pip install --disable-pip-version-check beautifulsoup4==4.15.0
-    work/dogtime-env/bin/python tools/stage-dogtime-breeds.py
-    wp --url="$site_e_url" --user=1 eval-file /msc-examples/dogtime-breeds.php
+    wp --url="$site_e_url" --user=1 eval-file /msc-examples/dogtime-breeds.php /msc-releases/dogtime "$mode"
     ;;
   dogtime-demo)
     docker compose up -d --wait db wordpress

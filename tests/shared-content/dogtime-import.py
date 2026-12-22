@@ -1,11 +1,19 @@
-"""Build two offline import fixtures using the same parser and photo cache as the live command."""
+"""Build offline import fixtures using the same parser and photo cache as the live command."""
+import gzip
+from hashlib import sha256
+from importlib.util import module_from_spec, spec_from_file_location
 import json
 from pathlib import Path
-import runpy
 import sys
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from urllib.error import HTTPError, URLError
 
 root = Path(__file__).resolve().parents[2]
-tool = runpy.run_path(str(root / "tools/stage-dogtime-breeds.py"))
+spec = spec_from_file_location("stage", root / "tools/stage-dogtime-breeds.py")
+stage = module_from_spec(spec)
+spec.loader.exec_module(stage)
+tool = vars(stage)
 cache = Path(sys.argv[1])
 cache.mkdir(parents=True, exist_ok=True)
 cache.chmod(0o755)
@@ -51,3 +59,52 @@ sample = (root / "multisite-shared-content/examples/dogtime/photos/beagle.jpg").
 for url in (hero, image):
     tool["stage_image"](url, cache, lambda url, image: sample)
 print("PASS DogTime sitemap, classic and editorial templates, ratings, photo selection and captions")
+
+# Exercise the actual Mac failure without contacting DogTime. The pinned data in this test
+# uses small sample profiles so the CI fixture does not depend on a live directory.
+snapshot = {slug: json.loads((cache / f"{slug}.json").read_text()) for slug in ("poodle", "beagle")}
+snapshot["beagle"]["fields"]["title"] = "Older Beagle"
+for slug in ("snapshot-dog", "edited-dog"):
+    snapshot[slug] = json.loads((cache / "fixture-dog.json").read_text())
+    snapshot[slug]["fields"].update(title=slug.replace("-", " ").title(), slug=slug,
+        breed_reference="https://dogtime.com/dog-breeds/" + slug)
+raw = json.dumps(snapshot).encode()
+with TemporaryDirectory() as temp, patch.object(stage, "CACHE", cache), \
+        patch.object(stage, "SNAPSHOT_SHA256", sha256(raw).hexdigest()), \
+        patch.object(stage, "build_opener") as opener, patch.object(stage.time, "sleep"):
+    offline = Path(temp) / stage.SNAPSHOT
+    offline.write_bytes(gzip.compress(raw))
+    with patch.object(stage, "CACHE", Path(temp) / "empty"):
+        opener.return_value.open.side_effect = HTTPError(stage.SITEMAP, 403, "Forbidden", {}, None)
+        try:
+            stage.prepare()
+            raise AssertionError("A 403 without a snapshot must stop the import")
+        except RuntimeError as error:
+            assert "--snapshot" in str(error) and not (stage.CACHE / "directory.json").exists()
+        opener.return_value.open.assert_called_once()
+        opener.reset_mock()
+    assert stage.prepare(offline) == "snapshot"
+    opener.assert_not_called()
+    # Safari's automatic decompression leaves a .json file on disk.
+    offline.with_suffix("").write_bytes(raw)
+    offline.unlink()
+    assert stage.prepare(offline) == "snapshot"
+    for error in (HTTPError(stage.SITEMAP, 403, "Forbidden", {}, None),
+                  URLError("Tunnel connection failed: 403 Forbidden")):
+        opener.return_value.open.side_effect = error
+        assert stage.prepare() == "snapshot"
+        opener.return_value.open.assert_called_once()
+        opener.reset_mock()
+    assert json.loads((cache / "snapshot/directory.json").read_text()) == list(snapshot)
+    assert json.loads((cache / "beagle.json").read_text())["fields"]["title"] == "Beagle"
+    with patch.object(stage, "CACHE", Path(temp) / "photos"):
+        assert stage.prepare(offline, photos=True) == "snapshot"
+        assert 1 <= opener.return_value.open.call_count <= 2
+    offline.write_bytes(gzip.compress(b"{}"))
+    try:
+        stage.prepare(offline)
+        raise AssertionError("Unverified snapshot accepted")
+    except ValueError as error:
+        assert "Invalid or incomplete" in str(error)
+    assert json.loads((cache / "snapshot/poodle.json").read_text()) == snapshot["poodle"]
+print("PASS DogTime blocked sitemap, photo denial, offline staging, Safari downloads and snapshot integrity")
