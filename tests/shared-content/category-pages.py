@@ -18,15 +18,15 @@ sections = {
 }
 
 
-def navigate(path):
+def navigate(page, path):
     url = base + '/site-' + path
-    response = page.goto(url)
+    response = page.goto(url, wait_until='domcontentloaded')
     assert response and response.ok and page.url == url, (url, page.url)
     page.evaluate('document.fonts.ready')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (url, page.viewport_size)
 
 
-def cards():
+def cards(page):
     stories = page.locator('.section-story a')
     urls = stories.evaluate_all('links => links.map(a => a.href)')
     assert len(urls) == len(set(urls)) and urls, (page.url, urls)
@@ -34,25 +34,34 @@ def cards():
     return urls
 
 
+def check_artwork(page, count):
+    photos = page.locator('.section-photo img')
+    expect(photos).to_have_count(count)
+    # Trigger lazy loading as a reader would. Wait for each image at the current width.
+    for photo in photos.all():
+        photo.scroll_into_view_if_needed()
+        photo.evaluate('img => img.decode()')
+
+
 with sync_playwright() as pw:
     browser = getattr(pw, engine).launch(executable_path=os.getenv('MSC_BROWSER_BINARY'))
-    page = browser.new_page()
-    page.route('**/*', lambda r: r.continue_() if r.request.url.startswith(base + '/') else r.abort())
+    # Keep responsive image requests at a stable size while navigating in WebKit.
+    page = browser.new_page(viewport={'width': 1440, 'height': 1024})
+    phone = browser.new_page(viewport={'width': 320, 'height': 820})
     errors = []
-    page.on('pageerror', lambda error: errors.append(str(error)))
+    for tab in (page, phone):
+        tab.route('**/*', lambda r: r.continue_() if r.request.url.startswith(base + '/') else r.abort())
+        tab.on('pageerror', lambda error: errors.append(str(error)))
     for site, paths in sections.items():
         for path in paths:
-            page.set_viewport_size({'width': 1440, 'height': 1024})
-            navigate(site + '/' + path)
+            navigate(page, site + '/' + path)
             expect(page.locator('.editorial-section h1')).to_have_count(1)
             expect(page.locator('.section-story--lead')).to_be_visible()
             for slot in ('top', 'rail_a', 'rail_b'):
                 expect(page.locator(f'[data-placement="{slot}"]')).to_have_count(1)
-            urls = cards()
+            urls = cards(page)
             assert len(urls) >= 4, (page.url, urls)
-            assert page.locator('.section-photo img').count() == len(urls)
-            page.locator('.section-photo img').evaluate_all("imgs => imgs.forEach(i => i.loading = 'eager')")
-            page.wait_for_function("Array.from(document.querySelectorAll('.section-photo img')).every(i => i.naturalWidth)")
+            check_artwork(page, len(urls))
             if site in ('a', 'b') and path in ('movies', 'tv'):
                 expect(page.locator('.section-story--pick')).to_have_count(3)
                 expect(page.locator('nav[aria-label=Editorial] a', has_text='Genres')).to_have_count(0)
@@ -60,9 +69,9 @@ with sync_playwright() as pw:
                 expect(page.locator('article.news-article h1')).to_be_visible()
                 assert page.url == urls[0]
                 expect(page.locator('.editorial-section')).to_have_count(0)
-            page.set_viewport_size({'width': 320, 'height': 820})
-            navigate(site + '/' + path)
-            assert cards() == urls
+            navigate(phone, site + '/' + path)
+            assert cards(phone) == urls
+            check_artwork(phone, len(urls))
         print(f'PASS {engine} Site {site.upper()} desktop and mobile editorial sections', flush=True)
 
     for topic in ('movie', 'tv', 'video-game'):
@@ -70,19 +79,19 @@ with sync_playwright() as pw:
         for kind in ('news', 'features', 'reviews'):
             if topic == 'tv' and kind == 'reviews':
                 continue
-            navigate(f'a/hub/{topic}-{kind}')
-            expect(page.locator('.article-sections [aria-current]')).to_have_text(kind.title())
-            groups[kind] = cards()
+            navigate(phone, f'a/hub/{topic}-{kind}')
+            expect(phone.locator('.article-sections [aria-current]')).to_have_text(kind.title())
+            groups[kind] = cards(phone)
         assert len({url for group in groups.values() for url in group}) == sum(map(len, groups.values()))
-    navigate('a/movies')
-    first = cards()
-    page.locator('.pagination .next').click()
-    assert '/movies/page/2' in page.url
-    assert not set(first).intersection(cards())
-    expect(page.locator('.section-story--lead')).to_have_count(0)
+    navigate(phone, 'a/movies')
+    first = cards(phone)
+    phone.locator('.pagination .next').click()
+    assert '/movies/page/2' in phone.url
+    assert not set(first).intersection(cards(phone))
+    expect(phone.locator('.section-story--lead')).to_have_count(0)
     for path in ('a/catalog/movie', 'a/catalog/show', 'a/', 'e/news'):
-        navigate(path)
-        expect(page.locator('.editorial-section')).to_have_count(0)
+        navigate(phone, path)
+        expect(phone.locator('.editorial-section')).to_have_count(0)
     assert not errors, errors
     browser.close()
     print('PASS distinct hubs, paginated stories and unchanged catalog, homepage and DogTime templates')
