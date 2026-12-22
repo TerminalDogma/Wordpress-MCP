@@ -210,6 +210,14 @@ jobs:
           /tmp/msc-smoke/bin/pip install playwright==1.62.0
           /tmp/msc-smoke/bin/python -m playwright install --with-deps "$MSC_BROWSER_ENGINE"
           /tmp/msc-smoke/bin/python tests/shared-content/frontend-smoke.py
+      - name: Verify editorial category layouts, artwork, topic filters and pagination
+        run: |
+          sh bin/shared-content.sh category-demo
+          if [ "$MSC_BROWSER_ENGINE" = chromium ]; then
+            sh bin/shared-content.sh category-demo | tee /tmp/msc-category-rerun.log
+            test "$(grep -c 'added 0 section stories' /tmp/msc-category-rerun.log)" = 5
+          fi
+          /tmp/msc-smoke/bin/python tests/shared-content/category-pages.py
       - name: Verify DogTime imports, photo reuse and breed matching offline
         if: matrix.browser == 'chromium'
         run: |

@@ -77,7 +77,7 @@ with sync_playwright() as pw:
     assert page.goto(site + 'catalog/show').ok
     original = links('.csd-masthead-inner nav')
     strip = links('.catalog-navigation')
-    assert len(original) == 6
+    assert [label for label, _ in original] == ['Streaming', 'Movies', 'TV', 'Games', 'Trailers']
     assert links('.csd-masthead-actions') == buttons
     expect(page.locator('.catalog-navigation a', has_text='Release Calendar')).to_have_count(0)
     expect(page.locator('.catalog-navigation .header-search')).to_be_visible()

@@ -224,18 +224,21 @@ final class AdPlacements {
         return 'news' === self::layout() && ( self::enabled( 'rail_a' ) || self::enabled( 'rail_b' ) );
     }
 
-    public static function sidebar(): void {
+    public static function sidebar( ?array $section_ids = null ): void {
         if ( 'article' === self::layout() ) { ArticleSidebar::render(); return; }
         echo '<aside class="cs-news-rail" aria-label="Article sidebar">';
         self::render( 'rail_a' );
         if ( self::enabled( 'rail_a' ) && self::enabled( 'rail_b' ) ) {
+            $uncategorized = null !== $section_ids ? get_category_by_slug( 'uncategorized' ) : false;
             $stories = get_posts( array(
                 'numberposts' => 5, 'post_status' => 'publish', 'has_password' => false,
-                'exclude' => is_singular() ? array( get_queried_object_id() ) : array(),
+                'exclude' => $section_ids ?? ( is_singular() ? array( get_queried_object_id() ) : array() ),
+                'category__not_in' => $uncategorized ? array( $uncategorized->term_id ) : array(),
+                'msc_section_more' => null !== $section_ids,
                 'suppress_filters' => false,
             ) );
             if ( $stories ) {
-                echo '<section class="cs-rail-news"><h2>Latest news</h2>';
+                echo '<section class="cs-rail-news"><h2>' . ( null === $section_ids ? 'Latest news' : 'More stories' ) . '</h2>';
                 foreach ( $stories as $story ) {
                     echo '<a href="' . esc_url( get_permalink( $story ) ) . '">' . esc_html( get_the_title( $story ) ) . '</a>';
                 }

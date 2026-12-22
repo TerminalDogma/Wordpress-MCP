@@ -24,4 +24,4 @@ msc_network_masthead_styles();
 <?php get_template_part( 'parts/header-search' ); ?>
 </nav></div>
 <?php do_action( 'msc_screening_room_after_header' ); ?><main id="main" class="container">
-<?php if ( \MSC\AdPlacements::has_sidebar() ) { ?><div class="cs-news-layout"><div class="cs-news-body"><?php } ?>
+<?php if ( empty( $args[ 'section_layout' ] ) && \MSC\AdPlacements::has_sidebar() ) { ?><div class="cs-news-layout"><div class="cs-news-body"><?php } ?>

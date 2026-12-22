@@ -167,6 +167,18 @@ The default article sidebar places Movie News on ComingSoon and Latest News else
 
 Go to **Layouts → Hub Pages → Custom layouts** and click **Restore tag layout**. The standard archive returns immediately. The tag, its description and its articles stay intact. The design remains a draft that you can reopen with **Edit layout** and publish again. You can also reach a tag’s layout from **Posts → Tags → Hub Page**.
 
+#### Editorial category pages
+
+ComingSoon, SuperHeroHype, GameRevolution, PlayStation LifeStyle and Reality Tea use the same responsive layout for editorial sections. The newest story leads the first page. Busier sections show three more headlines beside it. Editors can change the artwork with the post’s featured image. ComingSoon’s [Movies](http://localhost:8080/site-a/movies) and [TV](http://localhost:8080/site-a/tv) pages keep their separate news and feature archives. The default ComingSoon menu omits Genres. Saved custom menus remain editable under **Layouts → Top Menu**.
+
+To populate the local seven-site demo, start Docker and run the following command from the checkout.
+
+```sh
+sh bin/shared-content.sh category-demo
+```
+
+This adds 106 fictional sample articles with bundled artwork across the five publications. They are published locally and editable under **Posts**. They appear in category pages, article type archives and their sidebars. The homepage and RSS queries skip them. Running the command again leaves installed stories and editorial changes alone.
+
 #### Editing the top menu
 
 Open **Layouts → Top Menu** and choose the menu you want to edit. Select a link type and a destination, customize the label and choose **Add item**. **Section with submenu** creates a heading. Choose it as the parent of other items to build a dropdown. Any link can also have children. Drag to reorder within a level, use the arrows to change levels, or select a different parent under **Edit**. Removing a parent moves its children up one level.

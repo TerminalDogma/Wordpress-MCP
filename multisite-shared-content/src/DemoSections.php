@@ -33,7 +33,9 @@ final class DemoSections {
 		if ( preg_match( '/^network-' . $site . '-(\d+)$/', $key, $matches ) ) {
 			$index = (int) $matches[1];
 			if ( isset( self::SECTIONS[ $site ][ $index ] ) ) {
-				$original = array_values( array_diff( NetworkSites::profiles()[ $site ]['nav'], array( 'Home' ) ) );
+				// Older ComingSoon demos rotated through six categories, including Genres.
+				$original = 'a' === $site ? array( 'Streaming', 'Movies', 'TV', 'Games', 'Trailers', 'Genres' )
+					: array_values( array_diff( NetworkSites::profiles()[ $site ]['nav'], array( 'Home' ) ) );
 				return array( sanitize_title( $original[ $index % count( $original ) ] ), self::SECTIONS[ $site ][ $index ], self::TYPES[ $index ] );
 			}
 		}

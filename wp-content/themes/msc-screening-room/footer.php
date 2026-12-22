@@ -1,4 +1,4 @@
 <?php if ( msc_dogtime_site() ) { get_template_part( 'parts/dogtime/footer' ); return; } ?>
-<?php if ( \MSC\AdPlacements::has_sidebar() ) { ?></div><?php \MSC\AdPlacements::sidebar(); ?></div><?php } ?>
+<?php if ( empty( $args[ 'section_layout' ] ) && \MSC\AdPlacements::has_sidebar() ) { ?></div><?php \MSC\AdPlacements::sidebar(); ?></div><?php } ?>
 <?php get_template_part( 'parts/timeline-links' ); ?>
 </main><footer class="site-footer"><div class="container footer-inner"><a class="brand" href="<?php echo esc_url( home_url( '/' ) ); ?>"><img src="<?php echo esc_url( get_template_directory_uri() . '/assets/network/logo-' . get_option( 'msc_site_identity', 'a' ) . '.svg' ); ?>" alt="<?php echo esc_attr( msc_screen_identity()['name'] ); ?>"></a><p>Network presentation · Sample and archival coverage</p><nav aria-label="Footer navigation"><a href="<?php echo esc_url( \MSC\NetworkSites::calendar_url() ); ?>">Release Calendar</a><?php msc_network_switcher(); ?></nav><div id="msc-source-footer"><?php echo \MSC\Attribution::footer(); ?></div></div></footer><?php wp_footer(); ?></body></html>

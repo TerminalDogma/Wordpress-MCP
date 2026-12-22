@@ -26,6 +26,15 @@ add_action( 'pre_get_posts', static function ( WP_Query $query ): void {
     if ( is_admin() || $query->is_singular() || $query->get( 'post__in' ) ) { return; }
     $previews = get_option( 'msc_comingsoon_detail_previews', array() ) + get_option( 'msc_comingsoon_studio_previews', array() );
     if ( ! $query->get( 'msc_cs_d_include_samples' ) ) { $previews += get_option( 'msc_cs_d_sample_posts', array() ); }
+    $section = $query->is_main_query() && ( $query->is_category() || $query->is_tax( 'article_type' ) );
+    // Posts imported together often share a timestamp. Keep page boundaries stable.
+    if ( $section && ! $query->is_feed() && ! $query->get( 'orderby' ) && msc_network_homepage_identity() ) {
+        $query->set( 'orderby', 'date ID' );
+    }
+    // Limit the optional local examples to editorial sections and their sidebars.
+    if ( ( ! $section && ! $query->get( 'msc_section_more' ) ) || $query->is_feed() ) {
+        $previews += get_option( 'msc_section_samples', array() );
+    }
     if ( $previews ) { $query->set( 'post__not_in', array_merge( (array) $query->get( 'post__not_in' ), array_values( $previews ) ) ); }
 } );
 add_filter( 'wp_robots', static function ( array $robots ): array {
