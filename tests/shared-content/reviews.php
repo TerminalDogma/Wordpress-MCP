@@ -47,7 +47,9 @@ $movie = review_at( $a, static function () use ( $a, $b, &$fixtures ) {
     $console = $catalog_card( 'msc_console', array( 'title' => 'PlayStation 5', 'platform_kind' => 'Home console', 'manufacturer' => 'Sony' ) );
     review_check( str_contains( $console, 'Home console' ) && str_contains( $console, 'Manufacturer Sony' ), 'A console card includes the platform type and manufacturer' );
     $legacy = $catalog_card( 'msc_movie', array( 'title' => 'Legacy movie', 'content' => '<p>A short overview.</p>' ) );
-    review_check( str_contains( $legacy, 'A short overview.' ) && ! str_contains( $legacy, 'Directed by' ), 'Older records can show their overview without empty credit labels' );
+    review_check( str_contains( $legacy, 'Legacy movie' ) && str_contains( $legacy, 'View in catalog' )
+        && ! str_contains( $legacy, 'A short overview.' ) && ! str_contains( $legacy, 'Directed by' ),
+        'Older records keep the catalog link without an excerpt or empty credit labels' );
     $credits = $catalog_card( 'msc_movie', array(
         'title' => 'Movie with imported credits',
         'additional_metadata' => array( 'credit_names' => array( 'actors' => array( 'Actor One', 'Actor Two', 'Actor Three', 'Actor Four' ) ) ),

@@ -18,7 +18,6 @@ $cut_editorial = 'cut' === $design && 'movie-page' !== $kind;
 $ids = get_option( 'msc_comingsoon_studio_previews', array() );
 $password = post_password_required( $post );
 $title = $designs[ $design ];
-$deck = '';
 $release = $facts = array();
 $scenes = array();
 if ( ! $password ) {
@@ -36,7 +35,6 @@ if ( ! $password ) {
 		}
 	} else {
 		$title = get_the_title( $post );
-		$deck = $post->post_excerpt;
 		if ( ! $cut_editorial ) { $scenes = msc_studio_article( $post, $design ); }
 	}
 }
@@ -99,7 +97,6 @@ $frame_marks = array( 'trailers' => '▶', 'watch' => '◉', 'scores' => '★', 
 	<header class="studio-title">
 		<?php if ( 'homepage' !== $kind && ! $password ) { ?><p class="studio-kicker"><?php echo 'article' === $kind ? 'Movie News · Fictional Sample' : 'Movie Guide'; ?></p><?php } ?>
 		<h1><?php echo esc_html( $password ? 'Protected Preview' : $title ); ?></h1>
-		<?php if ( $deck ) { ?><p class="studio-deck"><?php echo esc_html( $deck ); ?></p><?php } ?>
 		<?php if ( $cut_editorial && 'article' === $kind && ! $password ) { ?><p class="cut-byline"><strong>ComingSoon</strong> <time datetime="<?php echo esc_attr( get_the_date( DATE_W3C, $post ) ); ?>"><?php echo esc_html( get_the_date( 'F j, Y', $post ) ); ?></time></p><?php } ?>
 		<?php if ( ! empty( $release['date'] ) || $facts ) { ?>
 			<div class="studio-facts">
@@ -143,7 +140,7 @@ $frame_marks = array( 'trailers' => '▶', 'watch' => '◉', 'scores' => '★', 
 						<?php if ( isset( $scene['body'] ) ) { echo $scene['body']; } else { ?>
 							<p class="studio-kicker"><?php echo esc_html( $scene['category'] ); ?></p>
 							<h2><?php echo esc_html( $scene['title'] ); ?></h2>
-							<p class="studio-deck"><?php echo esc_html( $scene['text'] ); ?></p>
+							<?php if ( ! empty( $scene['text'] ) ) : ?><p class="studio-deck"><?php echo esc_html( $scene['text'] ); ?></p><?php endif; ?>
 							<a class="studio-action" href="<?php echo esc_url( $scene['url'] ); ?>"><?php echo esc_html( $scene['action'] ); ?> <span aria-hidden="true">↗</span></a>
 						<?php } ?>
 					</div>

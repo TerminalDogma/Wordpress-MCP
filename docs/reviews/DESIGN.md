@@ -12,7 +12,7 @@ Item detail pages show the local published editorial review’s compact score bo
 
 User-requested medal tokens are independent of the reference site's grading design: gold `#EDC45B`, silver `#CBD2DC`, copper `#D69A70` on dark score boxes. Verdict panels use darker gold/silver/copper numeric variants for legibility on light surfaces. Labels state the award so meaning does not depend on color alone.
 
-When a reviewed item has a public catalog page on the same site, a card below the featured image links to that page. It uses the site's artwork, release date and available catalog details. For example, a movie card can show its rating, runtime, genres, director and cast. A game card can show the developer and the platforms covered by that publication. If credits or other details are missing, the card can use a short excerpt from the catalog overview.
+When a reviewed item has a public catalog page on the same site, a card below the featured image links to that page. It uses the site's artwork, release date and available catalog details. For example, a movie card can show its rating, runtime, genres, director and cast. A game card can show the developer and the platforms covered by that publication. The card skips any missing details.
 
 The score and recommendation stay on the image. The review text uses the full width of the image. On narrow screens the details and catalog link move below the artwork, and the positives and negatives stack vertically.
 

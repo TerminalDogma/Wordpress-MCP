@@ -33,7 +33,6 @@ $seen_art = array();
 						<div class="msc-hub-story-copy">
 							<time datetime="<?php echo esc_attr( get_post_time( DATE_W3C, true, $story ) ); ?>"><?php echo esc_html( get_the_date( 'M j, Y', $story ) ); ?></time>
 							<h3><?php echo esc_html( Presentation::text( $story->post_title ) ); ?></h3>
-							<?php if ( $story->post_excerpt ) { ?><p><?php echo esc_html( wp_trim_words( wp_strip_all_tags( $story->post_excerpt ), 24 ) ); ?></p><?php } ?>
 						</div>
 					</a>
 				</li>

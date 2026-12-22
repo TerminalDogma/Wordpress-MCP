@@ -48,6 +48,14 @@ async def verify_public_routes(request, base):
     print('PASS live sections, separate catalogs, detail pages and bookmark redirects')
 
 
+async def verify_search_results(page, base):
+    response = await page.goto(base + "/site-f/?s=weekend+bakeoff", wait_until="domcontentloaded")
+    assert response.ok and await page.locator(".catalog-card h3").count(), page.url
+    assert await page.locator(".catalog-card h2").count(), page.url
+    assert not await page.locator(".catalog-card p, .wp-block-post-excerpt").count(), page.url
+    print("PASS search cards show matching titles without summaries")
+
+
 async def main():
     engine = os.environ["MSC_BROWSER_ENGINE"]
     config = Path(__file__).resolve().parents[2] / ".env"
@@ -70,6 +78,7 @@ async def main():
                 await page.route("**/*", lambda route: route.continue_()
                                  if route.request.url.startswith(base + "/")
                                  else route.abort())
+                await verify_search_results(page, base)
                 catalogs = {"/site-a/": "catalog/movie", "/site-b/": "catalog/comic", "/site-c/": "games",
                             "/site-d/": "catalog/game", "/site-f/": "shows/"}
                 for path in ["/"] + [f"/site-{key}/" for key in "abcdef"]:
@@ -77,6 +86,10 @@ async def main():
                     response = await page.goto(url, wait_until="load")
                     assert response and response.ok and page.url == url, (url, page.url)
                     assert await page.locator("h1").count() >= 1, url
+                    assert not await page.locator(
+                        ".news-excerpt, .wp-block-post-excerpt, .wp-block-latest-posts__post-excerpt, "
+                        ".wp-block-xwp-curated-content__card-excerpt, .wp-block-query .wp-block-post-content"
+                    ).count(), url
                     assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (engine, width, url)
                     if path == "/":
                         assert not await page.locator("nav ul > ul").count(), "Nested navigation list without a list item"

@@ -23,7 +23,7 @@ function msc_studio_home( array $ids, string $design ): array {
 		if ( ! $story ) { continue; }
 		$scenes[ $key ] = array(
 			'title' => get_the_title( $story ), 'label' => array( 'orbit' => 'Black Noon', 'cut' => 'Spin Cycle', 'tower' => 'Thirteenth Landing' )[ $key ],
-			'category' => 'Movie News', 'image' => msc_studio_art( $key ), 'text' => $story->post_excerpt,
+			'category' => 'Movie News', 'image' => msc_studio_art( $key ),
 			'url' => get_permalink( $story ), 'action' => 'Read the article',
 		);
 	}

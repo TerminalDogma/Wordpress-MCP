@@ -32,7 +32,6 @@
     letter-spacing: -.035em;
     overflow-wrap: anywhere;
 }
-.msc-hub-deck { max-width: 46ch; margin: 1rem 0 0; color: #f5e4ef; font-size: clamp(1rem, 1.5vw, 1.2rem); }
 .msc-hub-status {
     display: inline-block;
     margin: 1rem 0 0;
@@ -67,15 +66,12 @@
 .msc-hub-latest h2 { margin: 0 0 .65rem; font-size: 1.25rem; }
 .msc-hub-latest h3 { margin: .35rem 0; font-size: clamp(1.2rem, 2.45vw, 1.75rem); line-height: 1.14; }
 .msc-hub-latest time, .msc-hub-story-copy time { color: #69495e; font: 700 .75rem/1.4 system-ui, sans-serif; }
-.msc-hub-latest p { margin: 0; }
 .msc-hub-latest a, .msc-hub-story-copy h3 { color: var(--hub-ink); overflow-wrap: anywhere; }
 .msc-hub-latest a:hover, .msc-coverage-hub-list a:hover h3 { text-decoration: underline; text-underline-offset: .18em; }
 .msc-coverage-page :is(#coverage-latest, #coverage-timeline, #more-coverage) { scroll-margin-block-start: 2rem; }
 .msc-coverage-page .msc-coverage--full { margin: 0; padding: clamp(.9rem, 2.7vw, 1.75rem); border-top: 3px solid #a63873; }
 .msc-coverage-page .msc-coverage--full h2, .msc-coverage-hub-stories h2 { font-size: clamp(1.65rem, 3vw, 2.25rem); margin-block: 0 .95rem; }
 .msc-coverage-page .msc-coverage--full .msc-coverage-event a { font-size: clamp(1.05rem, 1.6vw, 1.3rem); }
-.msc-coverage-page .msc-coverage--full .msc-coverage-event p { grid-area: 2 / 3; margin: .15rem 0 0; color: #584850; font-size: .9rem; }
-.msc-coverage-page .msc-coverage--full .msc-coverage-marker { grid-row: 1 / span 2; }
 .msc-coverage-hub-stories { margin-block-start: clamp(1.8rem, 4vw, 2.8rem); }
 .msc-coverage-hub-list {
     display: grid;
@@ -93,7 +89,6 @@
 .msc-hub-story-art { background: var(--hub-paper); }
 .msc-hub-story-copy { padding: .85rem; }
 .msc-hub-story-copy h3 { margin: .3rem 0; font-size: 1.24rem; line-height: 1.17; }
-.msc-hub-story-copy p { color: #4a3944; margin: .4rem 0 0; font-size: .9rem; line-height: 1.45; }
 .msc-coverage-hub-pages { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; }
 
 @media (max-width: 720px) {

@@ -35,7 +35,6 @@ get_template_part( 'parts/comingsoon-cut-filmstrip', null, array( 'stops' => $st
 				<div class="cut-lead-copy">
 					<p class="cut-tag">Movie News</p>
 					<h3><?php echo esc_html( get_the_title( $lead ) ); ?></h3>
-					<?php if ( $lead->post_excerpt ) { ?><p class="cut-lead-deck"><?php echo esc_html( $lead->post_excerpt ); ?></p><?php } ?>
 					<span class="cut-link">Read the story <span aria-hidden="true">↗</span></span>
 				</div>
 			</a>

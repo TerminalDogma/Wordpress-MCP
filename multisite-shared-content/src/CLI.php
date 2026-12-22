@@ -5,6 +5,21 @@ final class CLI {
 	public function sites(): void { NetworkSites::setup(); \WP_CLI::success( 'Configured the installed site profiles and their content types.' ); }
 	/** One-time Site A catch-up. Promotes source overrides and resets conflicting destination overrides. */
 	public function reconcile(): void { \WP_CLI::success( 'Site A catch-up: ' . wp_json_encode( SiteAUpdate::run() ) ); }
+	/**
+	 * Copy legacy catalog descriptions into empty Overview and Biography fields.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--dry-run]
+	 * : Count changes without writing records.
+	 *
+	 * @subcommand migrate-overviews
+	 */
+	public function migrate_overviews( $args, $assoc ): void {
+		$preview = isset( $assoc['dry-run'] );
+		$totals = OverviewMigration::run( $preview );
+		\WP_CLI::success( sprintf( '%s %d shared descriptions and %d site-specific descriptions.', $preview ? 'Would transfer' : 'Transferred', $totals['shared'], $totals['local'] ) );
+	}
 	/** Process durable jobs. ## OPTIONS
 	 * [--limit=<number>]
 	 * : Maximum jobs; runtime is capped at 20 seconds.

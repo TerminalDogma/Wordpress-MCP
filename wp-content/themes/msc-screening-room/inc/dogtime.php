@@ -88,11 +88,11 @@ function msc_dogtime_stories( string $category, int $count, array $extra = array
     ) );
 }
 
-function msc_dogtime_story( WP_Post $post, bool $with_image = true, bool $excerpt = false, bool $priority = false ): void {
+function msc_dogtime_story( WP_Post $post, bool $priority = false ): void {
     $title = get_the_title( $post );
     $permalink = get_permalink( $post );
     $sizes = $priority ? '(max-width: 479px) calc(100vw - 32px), (max-width: 781px) calc(50vw - 28px), (max-width: 1232px) calc(33.33vw - 27px), 384px' : '';
-    $photo = $with_image ? msc_dogtime_photo( $post, 'medium_large', $priority, true, $sizes ) : '';
+    $photo = msc_dogtime_photo( $post, 'medium_large', $priority, true, $sizes );
     ?>
     <article class="wp-block-xwp-curated-content__card is-image-style-default">
         <?php if ( $photo ) : ?>
@@ -101,14 +101,13 @@ function msc_dogtime_story( WP_Post $post, bool $with_image = true, bool $excerp
         <div class="wp-block-xwp-curated-content__card-header">
             <div class="h3 wp-block-xwp-curated-content__card-title"><a rel="bookmark" href="<?php echo esc_url( $permalink ); ?>"><?php echo esc_html( $title ); ?></a></div>
         </div>
-        <?php if ( $excerpt ) : ?><div class="wp-block-xwp-curated-content__card-excerpt"><?php echo esc_html( wp_trim_words( get_the_excerpt( $post ), 24 ) ); ?></div><?php endif; ?>
     </article>
     <?php
 }
 
-function msc_dogtime_collection( string $label, array $posts, string $layout, bool $excerpt = false, bool $priority = false ): void {
+function msc_dogtime_collection( string $label, array $posts, string $layout, bool $priority = false ): void {
     if ( ! $posts ) { return; }
-    get_template_part( 'parts/dogtime/cards', null, compact( 'label', 'posts', 'layout', 'excerpt', 'priority' ) );
+    get_template_part( 'parts/dogtime/cards', null, compact( 'label', 'posts', 'layout', 'priority' ) );
 }
 
 function msc_dogtime_breed_link( WP_Term $tag ): string {

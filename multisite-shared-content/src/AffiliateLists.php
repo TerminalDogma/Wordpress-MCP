@@ -467,8 +467,7 @@ final class AffiliateLists {
 
 	private static function summary( \WP_Post $item, array $data, array $notes ): string {
 		if ( ! empty( $notes['blurb'] ) ) { return $notes['blurb']; }
-		$summary = trim( wp_strip_all_tags( strip_shortcodes( $item->post_excerpt ) ) );
-		if ( '' === $summary ) { $summary = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $item->post_content ) ), 65 ); }
+		$summary = trim( wp_strip_all_tags( strip_shortcodes( $item->post_content ) ) );
 		return $summary ?: ( $data['description'] ?? '' );
 	}
 

@@ -15,6 +15,7 @@ final class Presentation {
 		$key = get_option( 'msc_site_identity', 'a' ); return self::identities()[ $key ] ?? self::identities()['a'];
 	}
 	public static function boot(): void {
+		add_action( 'template_redirect', array( self::class, 'reader_excerpts' ) );
 		add_action( 'admin_bar_menu', static function ( $bar ) {
 			if ( ! get_option( 'msc_site_identity' ) ) { return; }
 			$i = self::identity(); $bar->add_node( array( 'id' => 'msc-identity', 'title' => esc_html( $i['label'] ), 'href' => home_url( '/' ) ) );
@@ -24,6 +25,26 @@ final class Presentation {
 			$i = self::identity(); echo '<style>#wpadminbar #wp-admin-bar-msc-identity>.ab-item{background:' . esc_html( $i['color'] ) . ';color:' . esc_html( $i['ink'] ) . ';font-weight:700}body.wp-admin #wpadminbar{border-bottom:4px solid ' . esc_html( $i['color'] ) . '}</style>';
 		};
 		add_action( 'admin_head', $style ); add_action( 'wp_head', $style );
+	}
+	/** Suppress visible teasers without filtering the data used by feeds, editors or SEO. */
+	public static function reader_excerpts(): void {
+		if ( is_feed() || is_admin() || wp_is_serving_rest_request() ) { return; }
+		add_filter( 'the_excerpt', '__return_empty_string', PHP_INT_MAX );
+		add_filter( 'the_excerpt_embed', '__return_empty_string', PHP_INT_MAX );
+		add_filter( 'pre_render_block', static function ( $html, $block ) {
+			$name = $block['blockName'];
+			if ( 'core/post-excerpt' === $name ) { return ''; }
+			// Twenty Twenty-Five uses Post Content for the main site's listing previews.
+			if ( 'core/post-content' === $name && is_main_site() && ( is_home() || is_archive() || is_search() ) ) { return ''; }
+			return $html;
+		}, 10, 2 );
+		add_filter( 'render_block_data', static function ( $block ) {
+			if ( 'core/latest-posts' === $block['blockName'] && 'excerpt' === ( $block['attrs']['displayPostContentRadio'] ?? 'excerpt' ) ) {
+				$block['attrs']['displayPostContent'] = false;
+			}
+			if ( 'core/rss' === $block['blockName'] ) { $block['attrs']['displayExcerpt'] = false; }
+			return $block;
+		} );
 	}
 	/** Limit memoization to one anonymous page render, with separate snapshots per network and site. */
 	public static function public_render_scope(): string {
@@ -150,7 +171,6 @@ final class Presentation {
 	}
 	public static function card( array $r, bool $filmography = false ): void {
 		$label = array( 'msc_movie' => 'Movie', 'msc_show' => 'TV Show', 'msc_episode' => 'Episode', 'msc_person' => 'Person', 'msc_game' => 'Video Game' )[ $r['type'] ] ?? ( EntityCatalog::definitions()[ $r['type'] ][1] ?? ( Comics::singular( $r['type'] ) ?: 'Content' ) );
-		$fields = array( 'title' );
 		echo '<article class="catalog-card type-' . esc_attr( $r['type'] ) . ( $filmography ? ' filmography-card' : '' ) . '"><a href="' . esc_url( self::url( $r ) ) . '">';
 		echo '<span class="catalog-card-media">' . self::image( $r, 'card-art', $filmography ? 'medium' : 'medium_large' ) . ReviewScores::badge( $r ) . '</span>';
 		echo '<div class="card-copy"><span class="eyebrow">' . esc_html( $label ) . '</span><h3>' . esc_html( $r['data']['title'] ?? '' ) . '</h3>';
@@ -159,11 +179,8 @@ final class Presentation {
 				echo '<p class="credit-character">' . esc_html( $r['credit_character'] ) . '</p>';
 			}
 			echo '<p class="credit-roles">' . esc_html( implode( ' · ', $r['credit_roles'] ) ) . '</p>';
-		} else {
-			echo '<p>' . esc_html( Overview::summary( $r, 16 ) ) . '</p>';
-			$fields[] = Overview::source( $r['type'], $r['data'] );
 		}
-		echo '</div></a>' . Attribution::collect( $r, $fields ) . Attribution::collect_image( $r ) . '</article>';
+		echo '</div></a>' . Attribution::collect( $r, array( 'title' ) ) . Attribution::collect_image( $r ) . '</article>';
 	}
 	/** Include imported names when the originating site does not publish Person records. */
 	public static function people( array $record, string $field ): array {

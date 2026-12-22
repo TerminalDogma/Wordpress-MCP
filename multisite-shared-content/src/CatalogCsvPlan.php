@@ -127,7 +127,8 @@ final class CatalogCsvPlan {
 				$schema = CatalogCsv::fields( $type );
 				$input = $raw[ $n ];
 				$target = $input['record_id'] ?? '';
-				unset( $input['type'], $input['key'], $input['record_id'] );
+				$synopsis = $input['synopsis'] ?? null;
+				unset( $input['type'], $input['key'], $input['record_id'], $input['synopsis'] );
 				$ids = CatalogCsv::ids( $input, $schema );
 				$values = $dependencies = array();
 				foreach ( $input as $column => $cell ) {
@@ -152,6 +153,14 @@ final class CatalogCsvPlan {
 				}
 				$column = '';
 				$r = self::match( $type, $target, $values, $ids );
+				if ( null !== $synopsis ) {
+					$column = 'synopsis';
+					// Older exports can supply both a full description and a separate short synopsis.
+					$field = isset( $values['content'] ) || isset( $values['editorial_synopsis'] ) ? 'excerpt' : Overview::source( $type, $r['data'] ?? array() );
+					if ( ! isset( $schema[ $field ] ) || isset( $values[ $field ] ) ) { throw new \InvalidArgumentException( 'Invalid or duplicate synopsis column.' ); }
+					$values[ $field ] = CatalogCsv::value( $type, $field, $schema[ $field ], $synopsis );
+					$column = '';
+				}
 				$rows[ $n ]['uuid'] = $r['uuid'] ?? '';
 				if ( $r && 'create' === $mode ) { throw new \InvalidArgumentException( "Already matches #{$r['id']}. Choose an update mode to replace fields." ); }
 				if ( ! $r && 'update' === $mode ) { throw new \InvalidArgumentException( 'No matching record. Supply record_id or a source ID.' ); }

@@ -82,7 +82,6 @@ function msc_cs_preview_art_url( string $art ): string {
 }
 
 function msc_cs_preview_card( WP_Post $story, string $style, bool $hidden = false ): void {
-	$deck = get_post_field( 'post_excerpt', $story );
 	$byline = msc_cs_preview_meta( $story, 'byline' );
 	$feed = 'feed' === $style;
 	$url = get_permalink( $story );
@@ -99,7 +98,6 @@ function msc_cs_preview_card( WP_Post $story, string $style, bool $hidden = fals
 					<?php if ( 'brief' === $style || $feed ) { ?><time datetime="<?php echo esc_attr( get_post_time( DATE_W3C, true, $story ) ); ?>"><?php echo esc_html( get_the_time( $feed ? 'M j · g:i a' : 'g:i a', $story ) ); ?></time><?php } ?>
 				</p>
 				<h3><?php echo esc_html( get_the_title( $story ) ); ?></h3>
-				<?php if ( $deck && in_array( $style, array( 'lead', 'movie-feature', 'tv-feature', 'recap-feature', 'recap-item', 'watch-feature', 'interview-feature', 'trailer-feature', 'grid-lead', 'grid-guide', 'grid-review', 'feed' ), true ) ) { ?><p class="cs-deck"><?php echo esc_html( $deck ); ?></p><?php } ?>
 				<?php if ( $byline && in_array( $style, array( 'lead', 'movie-feature', 'tv-feature', 'interview-feature', 'grid-lead', 'grid-review' ), true ) ) { ?><p class="cs-byline">By <?php echo esc_html( $byline ); ?></p><?php } ?>
 			</div>
 		</a>

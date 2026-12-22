@@ -18,7 +18,6 @@ $checked = ReleaseCalendar::date( substr( (string) ( $data['score_updated_at'] ?
             $tomatoes = 'rotten_tomatoes' === $provider;
             $reviews = (int) ( $data[ $provider . '_review_count' ] ?? 0 );
             $quote = $editorial ? (string) get_post_meta( $row['review_id'], '_msc_review_verdict', true ) : '';
-            if ( $editorial && ! $quote ) { $quote = get_the_excerpt( $row['review_id'] ); }
             if ( ! $editorial && $row['url'] ) { Attribution::collect_html( $data['title'] . ' — ' . $row['name'], '<a href="' . esc_url( $row['url'] ) . '">' . esc_html( $row['name'] ) . '</a>' ); }
             ?>
             <article class="review-score-card<?php echo $editorial ? ' editorial-score' : ''; ?><?php if ( $row['award'] ) { echo ' award-' . esc_attr( $row['award'] ); } ?>" id="<?php echo esc_attr( 'movie-score-' . $provider ); ?>">

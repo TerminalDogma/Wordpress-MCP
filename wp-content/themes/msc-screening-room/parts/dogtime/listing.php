@@ -10,7 +10,7 @@ $heading = is_search() ? 'Search Results' : ( single_cat_title( '', false ) ?: (
             <div class="wp-block-xwp-curated-content__cards">
                 <?php while ( have_posts() ) : the_post();
                     if ( \MSC\DogBreeds::TYPE === get_post_type() ) { msc_dogtime_breed_card( get_post() ); }
-                    else { msc_dogtime_story( get_post(), true, true ); }
+                    else { msc_dogtime_story( get_post() ); }
                 endwhile; ?>
             </div>
         </div>

@@ -102,16 +102,6 @@
 	font: 500 13px/1.3 var(--font-body);
 	color: #58626b;
 }
-.section-copy p {
-	font-size: 15px;
-	line-height: 1.5;
-	color: #47505a;
-	margin-bottom: 12px;
-	display: -webkit-box;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 3;
-	overflow: hidden;
-}
 .section-story a:hover h2, .section-story a:focus-visible h2 {
 	text-decoration: underline;
 	text-decoration-thickness: .065em;

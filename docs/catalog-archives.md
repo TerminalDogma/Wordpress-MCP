@@ -20,7 +20,18 @@ The Screening Room theme now gives each catalog family its own listing design:
 
 Headings use the catalog name, such as **Movies**, without an “Archives:” prefix. Category pages for catalog taxonomies use the same browsing system. Layouts inherit each site's brand colors and fonts. Upcoming dated catalogs highlight their next release and link to the Release Calendar; profile directories link to related catalogs.
 
-Listings show metadata without excerpts or description paragraphs. Existing synopsis/description data is retained, and detail-page overviews and editorial homepage excerpts continue to use it.
+Listings show metadata without excerpts or description paragraphs. Readers can see the full Overview or Biography on each catalog entry. Public article pages, search results, homepages and coverage hubs also omit excerpts. WordPress retains the saved text for editors and feeds.
+
+On an existing installation, run the following commands from the repository root to check for and transfer older descriptions stored only as excerpts.
+
+```sh
+sh bin/shared-content.sh wp --user=1 msc migrate-overviews --dry-run
+sh bin/shared-content.sh wp --user=1 msc migrate-overviews
+```
+
+The command copies the text to the empty Overview or Biography field on active catalog records. It keeps existing descriptions, local variations, source credits, publication settings and the original excerpt. Shared changes create revisions and use the normal background worker to update local posts. You can repeat the check to confirm there are no transfers left.
+
+A CSV column named `synopsis` now supplies the visible overview. If the row also provides a full description or editorial synopsis, that longer field remains the overview and the separate short synopsis is retained as a saved excerpt.
 
 Use the archive's title/name search, relevant category filter, release year, platform filter and sorting controls. Available options come from eligible published records on the current site. Undated items sort after dated items when sorting by release date. Archive pages show up to 20 entries, with pagination. Applying a filter starts at page one. Filters and pagination update through AJAX, support Back/Forward and can be bookmarked; ordinary forms and links work when JavaScript is disabled.
 

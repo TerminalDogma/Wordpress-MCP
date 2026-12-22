@@ -1,5 +1,5 @@
 <?php
-use MSC\{Attribution, CatalogArchive, EntityCatalog, Overview, Presentation};
+use MSC\{Attribution, CatalogArchive, EntityCatalog, Presentation};
 
 // Reviews::item() has already applied the publication's visibility rules and overrides.
 $record = $args['record'];
@@ -68,7 +68,6 @@ switch ( $type ) {
         break;
 }
 $details = array_slice( array_unique( array_filter( $details ) ), 0, 2, true );
-$summary = $details ? '' : Overview::summary( $record, 24 );
 ?>
 <div class="review-catalog-card">
     <div class="review-catalog-grid">
@@ -88,12 +87,11 @@ $summary = $details ? '' : Overview::summary( $record, 24 );
                 </div>
             <?php endif; ?>
         </div>
-        <?php if ( $details || $summary ) : ?>
+        <?php if ( $details ) : ?>
             <div class="review-catalog-details">
                 <?php foreach ( $details as $label => $value ) : ?>
                     <div><strong><?php echo esc_html( $label ); ?></strong> <?php echo esc_html( $value ); ?></div>
                 <?php endforeach; ?>
-                <?php echo esc_html( $summary ); ?>
             </div>
         <?php endif; ?>
         <a class="review-catalog-link" href="<?php echo esc_url( $args['url'] ); ?>" aria-labelledby="review-catalog-action review-catalog-title">
@@ -108,5 +106,4 @@ $fields = array(
     'directors', 'director', 'actors', 'creators', 'network', 'streaming_service', 'parent_show', 'season_number',
     'episode_number', 'developers', 'platforms', 'publishers', 'manufacturer', 'country', 'platform_kind',
 );
-if ( $summary ) { $fields[] = Overview::source( $type, $data ); }
 Attribution::collect( $record, $fields );

@@ -170,7 +170,6 @@ function msc_news_card( WP_Post $post, string $class = '', bool $score = false )
     $label = get_post_meta( $post->ID, '_msc_release_page_key', true ) ? 'Release guide' : ( \MSC\TestSiteSections::primary( $post )->name ?? 'News' );
     echo '<article class="news-card ' . esc_attr( $class ) . '"><a href="' . esc_url( get_permalink( $post ) ) . '"><div class="news-art-wrap">';
     $art = min( 7, max( 0, (int) get_post_meta( $post->ID, '_msc_demo_art', true ) ) ); echo '<span class="news-art art-' . $art . '" role="img" aria-label="Original artwork for ' . esc_attr( $post->post_title ) . '">'; if ( $score ) { echo '<span class="review-score" aria-label="Demo review score ' . esc_attr( get_post_meta( $post->ID, '_msc_review_score', true ) ?: '8' ) . ' out of 10">' . esc_html( get_post_meta( $post->ID, '_msc_review_score', true ) ?: '8' ) . '</span>'; } echo '</span></div><div class="news-copy"><span class="news-category">' . esc_html( $label ) . '</span><h3>' . esc_html( $post->post_title ) . '</h3>';
-    if ( 'list-card' === $class ) { echo '<p class="news-excerpt">' . esc_html( wp_trim_words( $post->post_excerpt, 22 ) ) . '</p>'; }
     echo '<p class="news-byline">Network demo editorial · ' . esc_html( get_the_date( 'M j', $post ) ) . '</p></div></a></article>';
 }
 

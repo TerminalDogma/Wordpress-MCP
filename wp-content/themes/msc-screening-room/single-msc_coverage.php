@@ -44,7 +44,6 @@ while ( have_posts() ) {
 			<div class="msc-hub-hero-copy">
 				<?php if ( $kind ) { ?><p class="msc-hub-kind"><?php echo esc_html( $kind ); ?></p><?php } ?>
 				<h1><?php the_title(); ?></h1>
-				<?php if ( has_excerpt() ) { ?><p class="msc-hub-deck"><?php echo esc_html( wp_strip_all_tags( get_the_excerpt() ) ); ?></p><?php } ?>
 				<?php if ( $status ) { ?><p class="msc-hub-status"><?php echo esc_html( $status ); ?></p><?php } ?>
 			</div>
 		</header>
@@ -63,7 +62,6 @@ while ( have_posts() ) {
 					<h2 id="coverage-latest-title">Latest development</h2>
 					<time datetime="<?php echo esc_attr( get_post_time( DATE_W3C, true, $latest ) ); ?>"><?php echo esc_html( get_the_date( 'M j, Y', $latest ) ); ?></time>
 					<h3><a href="<?php echo esc_url( get_permalink( $latest ) ); ?>"><?php echo esc_html( Presentation::text( $latest->post_title ) ); ?></a></h3>
-					<?php if ( $latest->post_excerpt ) { ?><p><?php echo esc_html( wp_trim_words( wp_strip_all_tags( $latest->post_excerpt ), 33 ) ); ?></p><?php } ?>
 				</aside>
 			<?php } ?>
 			<?php if ( trim( get_post_field( 'post_content', $topic_id, 'raw' ) ) ) { ?>

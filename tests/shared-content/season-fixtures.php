@@ -27,6 +27,10 @@ $records = season_at( $sites['a'], static function () use ( $store, $tag, $seed,
             'poster' => $wide,
             'additional_metadata' => array( 'seasons' => array( array( 'number' => 1, 'overview' => 'The first season opens.' ) ) ),
         ) : array() ) );
+        if ( 'fallback' === $key ) {
+            MSC\OverviewMigration::run( false, (int) $records[ $key ]['id'] );
+            $records[ $key ] = $store->get( $records[ $key ]['id'] );
+        }
         $records[ $key ]['expected_text'] = $text;
     }
     $episodes = array();

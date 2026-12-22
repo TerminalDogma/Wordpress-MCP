@@ -27,7 +27,6 @@
                     <?php wp_link_pages(); ?>
                 <?php else : ?>
                     <h2><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h2>
-                    <?php the_excerpt(); ?>
                 <?php endif; ?>
             </article>
         <?php endwhile; ?>

@@ -35,7 +35,7 @@ async def main():
             assert await page.locator('.hero-synopsis').count() == 0, key
             assert record['text'] not in await page.locator('.hero-copy, .movie-hero-copy').inner_text(), key
             await expect(page.locator('.catalog-description').first).to_contain_text(record['text'])
-        print('PASS: One overview/biography on all five catalog types, including an excerpt-only fallback.', flush=True)
+        print('PASS: All five catalog types show their overview or biography, including a migrated synopsis.', flush=True)
 
         for site, url in data['parity'].items():
             assert (await page.goto(url)).status == 200, site

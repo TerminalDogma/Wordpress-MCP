@@ -76,8 +76,8 @@ $update = csv_apply( "type,record_id,synopsis,blurb,country\nmovie,{$older['id']
 $updated = $store->get( $older['id'] );
 $prior = json_decode( $store->revisions( $older['id'] )[1]['snapshot'], true )['data'];
 csv_check( 'Updated' === $update[2]['action'] && $older['uuid'] === $updated['uuid'] && $prior === $older['data']
-	&& $updated['data'] === array_replace( $prior, array( 'excerpt' => 'New synopsis', 'listical_blurb' => 'New copy' ) ),
-	'Older record keeps a revision of both handwritten fields, with blank and omitted fields intact' );
+	&& $updated['data'] === array_replace( $prior, array( 'content' => 'New synopsis', 'listical_blurb' => 'New copy' ) ),
+	'CSV synopsis updates the Overview, preserving the legacy excerpt, previous revision and omitted fields' );
 
 $tv = "type,key,title,parent_show,season_number,episode_number,premiere_date,genres\nepisode,ep,Episode $tag,@tv,1,3,,\nshow,tv,Series $tag,,,,2018-05-01,Drama";
 $created = csv_apply( $tv, 'create' );

@@ -176,8 +176,8 @@ final class Plugin {
 			$r = Presentation::record( $a['uuid'] ?? '' );
 			// Public embeds must not copy protected content into an independently cacheable page.
 			if ( ! $r || '' !== get_post_field( 'post_password', (int) $r['mapping']['post_id'], 'raw' ) || ! NetworkSites::show_in_catalog( $r ) ) { return ''; }
-			Attribution::collect( $r, array( 'title', Overview::source( $r['type'], $r['data'] ) ) );
-			return '<aside ' . get_block_wrapper_attributes( array( 'class' => 'msc-record' ) ) . '><h3><a href="' . esc_url( get_permalink( (int) $r['mapping']['post_id'] ) ) . '">' . esc_html( $r['data']['title'] ?? '' ) . '</a></h3><p>' . esc_html( Overview::summary( $r, 55 ) ) . '</p></aside>';
+			Attribution::collect( $r, array( 'title' ) );
+			return '<aside ' . get_block_wrapper_attributes( array( 'class' => 'msc-record' ) ) . '><h3><a href="' . esc_url( get_permalink( (int) $r['mapping']['post_id'] ) ) . '">' . esc_html( $r['data']['title'] ?? '' ) . '</a></h3></aside>';
 		} ) );
 	}
 }

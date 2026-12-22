@@ -12,7 +12,7 @@ final class CatalogCsv {
 	);
 	public const PROVIDERS = array( 'imdb', 'tmdb', 'tvmaze', 'wikidata', 'igdb', 'gcd' );
 	private const ALIASES = array(
-		'record_uuid' => 'record_id', 'uuid' => 'record_id', 'name' => 'title', 'synopsis' => 'excerpt',
+		'record_uuid' => 'record_id', 'uuid' => 'record_id', 'name' => 'title',
 		'description' => 'content', 'biography' => 'content', 'blurb' => 'listical_blurb', 'poster_url' => 'poster',
 		'headshot_url' => 'headshot', 'featured_image_url' => 'featured_image', 'row_key' => 'key',
 	);

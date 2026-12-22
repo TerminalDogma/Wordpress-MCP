@@ -18,7 +18,7 @@ $cards_id = wp_unique_id( 'dogtime-cards-' );
     <div class="wp-block-xwp-curated-content__cards wp-block-xwp-curated-content__scroll-row" id="<?php echo esc_attr( $cards_id ); ?>"<?php if ( $carousel ) : ?> tabindex="0" aria-label="<?php echo esc_attr( $label ); ?>"<?php endif; ?>>
         <?php foreach ( $args['posts'] as $card_post ) {
             $lead = $priority && has_post_thumbnail( $card_post );
-            msc_dogtime_story( $card_post, true, $args['excerpt'], $lead );
+            msc_dogtime_story( $card_post, $lead );
             if ( $lead ) { $priority = false; }
         } ?>
     </div>

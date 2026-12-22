@@ -17,8 +17,6 @@ $sizes = match ( $position ) {
 	default => '(max-width: 600px) 100vw, 450px',
 };
 $title = get_the_title( $story ) ?: 'Untitled';
-$summary = 'latest' === $position && has_excerpt( $story ) && ! post_password_required( $story )
-	&& ! get_post_meta( $story->ID, '_msc_network_demo_slug', true ) ? wp_strip_all_tags( get_the_excerpt( $story ) ) : '';
 ?>
 <article class="section-story section-story--<?php echo esc_attr( $position ); ?>">
 	<a href="<?php echo esc_url( get_permalink( $story ) ); ?>">
@@ -39,7 +37,6 @@ $summary = 'latest' === $position && has_excerpt( $story ) && ! post_password_re
 		<div class="section-copy">
 			<?php if ( $label ) : ?><span class="section-label"><?php echo esc_html( $label ); ?></span><?php endif; ?>
 			<h2><?php echo esc_html( $title ); ?></h2>
-			<?php if ( $summary ) : ?><p><?php echo esc_html( $summary ); ?></p><?php endif; ?>
 			<time datetime="<?php echo esc_attr( get_the_date( DATE_W3C, $story ) ); ?>"><?php echo esc_html( get_the_date( 'M j, Y', $story ) ); ?></time>
 		</div>
 	</a>

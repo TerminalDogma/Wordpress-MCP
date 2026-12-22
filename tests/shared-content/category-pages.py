@@ -28,6 +28,7 @@ def navigate(page, path):
 
 def cards(page):
     stories = page.locator('.section-story a')
+    expect(page.locator('.section-copy p, .news-excerpt, .wp-block-post-excerpt')).to_have_count(0)
     urls = stories.evaluate_all('links => links.map(a => a.href)')
     assert len(urls) == len(set(urls)) and urls, (page.url, urls)
     assert not set(urls).intersection(page.locator('.cs-rail-news a').evaluate_all('links => links.map(a => a.href)'))
