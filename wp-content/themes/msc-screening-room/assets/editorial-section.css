@@ -230,3 +230,9 @@
 	.section-story--latest h2 { font-size: 23px; }
 	.section-label { font-size: 10px; }
 }
+@media (max-width: 375px) {
+	/* Keep five topic filters together on a narrow phone without shrinking the text or tap height. */
+	.editorial-section .article-sections:has(> a:nth-child(5)) a {
+		padding-inline: clamp(5px, 10vw - 27px, 11px);
+	}
+}

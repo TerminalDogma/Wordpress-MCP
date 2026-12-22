@@ -85,6 +85,10 @@ with sync_playwright() as pw:
             if kind == 'guides':
                 prefix = {'movie': 'Movie', 'tv': 'TV', 'video-game': 'Game'}[topic]
                 expect(phone.locator('.section-story .section-label')).to_have_text([prefix + ' Guide'] * 4)
+                filters = phone.locator('.article-sections a')
+                labels = ['All', 'News', 'Features'] + ([] if topic == 'tv' else ['Reviews']) + ['Guides']
+                expect(filters).to_have_text(labels)
+                assert filters.evaluate_all("links => new Set(links.map(a => a.offsetTop)).size === 1"), phone.url
                 phone.locator('.section-story--lead a').click()
                 expect(phone.locator('.news-article .eyebrow a')).to_have_text(prefix + ' Guide')
         assert len({url for group in groups.values() for url in group}) == sum(map(len, groups.values()))
