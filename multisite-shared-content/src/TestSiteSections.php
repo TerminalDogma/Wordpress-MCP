@@ -3,7 +3,7 @@ namespace MSC;
 
 /** Live editorial sections on the local network. Preserve the IDs used in menus and existing stories. */
 final class TestSiteSections {
-	private const VERSION = 1;
+	private const VERSION = 2;
 	private const OPTION = 'msc_editorial_sections';
 	private const ALIASES = array(
 		'd' => array( 'features-2' => 'features', 'ps5-playstation-5' => 'ps5', 'ps4-playstation-4' => 'ps4', 'review' => 'reviews' ),
@@ -12,9 +12,11 @@ final class TestSiteSections {
 	);
 	private const HUBS = array(
 		'movie-news' => array( 'movies', 'news' ), 'movie-features' => array( 'movies', 'features' ),
-		'movie-reviews' => array( 'movies', 'reviews' ), 'tv-news' => array( 'tv', 'news' ),
-		'tv-features' => array( 'tv', 'features' ), 'video-game-news' => array( 'games', 'news' ),
+		'movie-reviews' => array( 'movies', 'reviews' ), 'movie-guides' => array( 'movies', 'guides' ),
+		'tv-news' => array( 'tv', 'news' ), 'tv-features' => array( 'tv', 'features' ),
+		'tv-guides' => array( 'tv', 'guides' ), 'video-game-news' => array( 'games', 'news' ),
 		'video-game-features' => array( 'games', 'features' ), 'video-game-reviews' => array( 'games', 'reviews' ),
+		'video-game-guides' => array( 'games', 'guides' ),
 	);
 	private const EXTRA_PATHS = array(
 		'a' => array(
@@ -23,7 +25,7 @@ final class TestSiteSections {
 			'hulu' => 'hub/hulu', 'hbo-max' => 'hub/hbo-max', 'amazon-prime-video' => 'hub/amazon-prime-video',
 			'paramount' => 'hub/paramount', 'peacock' => 'hub/peacock',
 		),
-		'c' => array( 'guides' => 'guides', 'videos' => 'videos', 'features' => 'originals', 'originals' => 'originals' ),
+		'c' => array( 'videos' => 'videos', 'features' => 'originals', 'originals' => 'originals' ),
 		'e' => array( 'dog-parties' => 'dog-parties', 'flea-control' => 'flea-control', 'dog-blog' => 'dog-blog',
 			'dog-rescue' => 'advocacy/dog-rescue', 'dog-names-by-breed' => 'dog-names/dog-names-by-breed' ),
 	);
@@ -46,6 +48,10 @@ final class TestSiteSections {
 			}
 			$terms[ $slug ] = array( $name, $path, $aliases[ $parent ] ?? $parent );
 		}
+		// Guides is a network-wide addition to the curated live categories.
+		if ( isset( $live[ $site ] ) || 'main' === $site ) {
+			$terms['guides'] ??= array( 'Guides', 'f' === $site ? 'category/guides' : 'guides', '' );
+		}
 		if ( 'a' === $site ) {
 			foreach ( self::HUBS as $slug => $pair ) {
 				$name = str_replace( 'Tv ', 'TV ', ucwords( str_replace( '-', ' ', $slug ) ) );
@@ -67,11 +73,15 @@ final class TestSiteSections {
 
 	public static function upgrade(): void {
 		$site = TestSitePermalinks::site();
+		if ( TestSitePermalinks::demo_network() && is_main_site() ) { $site = 'main'; }
 		if ( ! $site || (int) get_option( self::OPTION ) >= self::VERSION ) { return; }
 		Database::lock( 'editorial-sections-' . get_current_blog_id(), static function () use ( $site ) {
-			if ( (int) get_option( self::OPTION ) >= self::VERSION ) { return; }
+			$version = (int) get_option( self::OPTION );
+			if ( $version >= self::VERSION ) { return; }
 			$ids = array();
 			foreach ( self::definitions( $site ) as $slug => list( $name, $path, $parent ) ) {
+				// Don't recreate unrelated categories an editor may have removed since setup.
+				if ( $version && 'guides' !== $slug && 'guides' !== ( self::hub( $slug )[1] ?? '' ) ) { continue; }
 				$term = get_term_by( 'slug', $slug, 'category' );
 				$parent_id = $parent ? ( $ids[ $parent ] ?? 0 ) : 0;
 				// An explicit new slug can bypass WordPress's duplicate-name check.
@@ -150,6 +160,10 @@ final class TestSiteSections {
 			if ( $primary === (int) $term->term_id ) { $selected = $term; }
 		}
 		if ( ! $selected ) {
+			// A format shouldn't displace its topic. GameRevolution uses /guides/ for article URLs.
+			if ( isset( $by_slug['guides'] ) && count( $by_slug ) > 1 && 'c' !== $site && ( 'a' !== $site || 'guides' === ArticleTypes::assigned( $post->ID ) ) ) {
+				unset( $by_slug['guides'] );
+			}
 			// A selected child should carry its parents in the trail.
 			foreach ( $terms as $term ) {
 				foreach ( $by_slug as $slug => $candidate ) {
@@ -179,13 +193,21 @@ final class TestSiteSections {
 	public static function hub_query( \WP_Query $query ): void {
 		if ( is_admin() || ! $query->is_main_query() || ! $query->is_category() || 'a' !== TestSitePermalinks::site() ) { return; }
 		$term = $query->get_queried_object();
-		if ( ! self::hub( $term->slug ?? '' ) ) { return; }
+		if ( ! $term || ( 'guides' !== $term->slug && ! self::hub( $term->slug ) ) ) { return; }
 		$query->set( 'cat', '' );
 		$query->set( 'category_name', '' );
 		$query->set( 'tax_query', self::hub_filter( $term->slug ) );
 	}
 
 	public static function hub_filter( string $slug ): array {
+		// Keep the original /guides archive and its direct assignments alongside typed guides.
+		if ( 'guides' === $slug ) {
+			return array(
+				'relation' => 'OR',
+				array( 'taxonomy' => 'category', 'field' => 'slug', 'terms' => $slug ),
+				array( 'taxonomy' => ArticleTypes::TAXONOMY, 'field' => 'slug', 'terms' => $slug ),
+			);
+		}
 		list( $topic, $type ) = self::HUBS[ $slug ];
 		return array(
 			// Keep the requested archive as the first term for WordPress and Yoast.

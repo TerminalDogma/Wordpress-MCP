@@ -99,7 +99,7 @@ with sync_playwright() as pw:
     page.click('#wp-submit')
     page.wait_for_url(editor, wait_until='domcontentloaded', timeout=60000)
     page.wait_for_function("window.wp?.data?.select('core/editor')?.getCurrentPostId()")
-    page.wait_for_function("window.mscArticleTypes?.length === 4")
+    page.wait_for_function("window.mscArticleTypes?.length === 5")
     news, feature = page.evaluate("""async () => {
         const [topic] = await wp.apiFetch({path: '/wp/v2/categories?slug=movies'});
         const stories = [];
@@ -124,7 +124,7 @@ with sync_playwright() as pw:
     if button.get_attribute('aria-expanded') != 'true':
         button.click()
     control = page.locator('.components-panel__body').filter(has=button).locator('select')
-    expect(control.locator('option')).to_have_text(['News', 'Features', 'Reviews', 'Trailers'])
+    expect(control.locator('option')).to_have_text(['News', 'Features', 'Reviews', 'Guides', 'Trailers'])
     expect(control.locator('option:checked')).to_have_text('News')
     control.select_option(label='Features')
     with page.expect_response(lambda response: response.request.method == 'POST' and
@@ -145,6 +145,22 @@ with sync_playwright() as pw:
         check_archive(site + 'hub/movie-' + slug, 'Movie ' + name, story, other)
         expect(public.locator('.article-sections [aria-current]')).to_have_text(name)
         public.goto(site)
+    control.select_option(label='Guides')
+    with page.expect_response(lambda response: response.request.method == 'POST' and
+                              urlsplit(response.url).path.endswith(f"/wp/v2/posts/{feature['id']}")) as saved:
+        page.evaluate("void wp.data.dispatch('core/editor').savePost()")
+    assert saved.value.ok
+    guide = saved.value.json()
+    assert guide['categories'] == news['categories'] and len(guide['article_type']) == 1
+    assert '/movies/guides/' in guide['link']
+    check_article(guide['link'], guide['title']['rendered'], 'Movies', headline_label='Movie Guide')
+    check_archive(site + 'guides', 'Guides', guide, news)
+    check_archive(site + '?taxonomy=article_type&term=guides', 'Guides', guide, news)
+    check_archive(site + 'hub/movie-guides', 'Movie Guides', guide, news)
+    expect(public.locator('.article-sections [aria-current]')).to_have_text('Guides')
+    for archive in ('movie-news', 'movie-features', 'movie-reviews'):
+        assert public.goto(site + 'hub/' + archive).ok
+        expect(public.locator('.archive-grid')).not_to_contain_text(guide['title']['rendered'])
     page.goto(editor)
     page.wait_for_function("window.wp?.apiFetch && window.mscArticleTypes")
     television = page.evaluate("""async ids => {
@@ -152,14 +168,21 @@ with sync_playwright() as pw:
         return Promise.all(ids.map(id => wp.apiFetch({
             path: '/wp/v2/posts/' + id, method: 'POST', data: {categories: [topic.id]}
         })));
-    }""", [news['id'], feature['id']])
-    for story, kind in zip(television, ['News', 'Feature']):
+    }""", [news['id'], guide['id']])
+    for story, kind in zip(television, ['News', 'Guide']):
         check_article(story['link'], story['title']['rendered'], 'TV', headline_label='TV ' + kind)
+    check_archive(site + 'hub/tv-guides', 'TV Guides', television[1], television[0])
+    tv_feature = page.evaluate("""post => wp.apiFetch({
+        path: '/wp/v2/posts/' + post.id, method: 'POST', data: {article_type: post.article_type}
+    })""", feature)
+    check_article(tv_feature['link'], tv_feature['title']['rendered'], 'TV', headline_label='TV Feature')
+    assert public.goto(site + 'hub/tv-guides').ok
+    expect(public.locator('.archive-grid')).not_to_contain_text(tv_feature['title']['rendered'])
     page.evaluate("""async ids => {
         for (const id of ids) {
             await wp.apiFetch({path: '/wp/v2/posts/' + id, method: 'DELETE'});
         }
-    }""", [news['id'], feature['id']])
+    }""", [news['id'], guide['id']])
     # The root uses the WordPress post terms block instead of the branded article template.
     page.goto(base + '/wp-admin/post-new.php')
     page.wait_for_function("window.wp?.data?.select('core/editor')?.getCurrentPostId()")
@@ -187,4 +210,4 @@ with sync_playwright() as pw:
     print('PASS long article tags wrap on the main site')
     assert not errors, errors
     browser.close()
-    print('PASS editor type selection, topic labels, News and Features links, hubs and canonicals')
+    print('PASS editor type selection, topic labels, News, Features and Guides archives and canonicals')

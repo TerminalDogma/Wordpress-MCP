@@ -5,11 +5,11 @@ $story = $args['story'];
 $position = $args['position'];
 $lead = 'lead' === $position;
 $primary = TestSiteSections::primary( $story );
-$label = ArticleTypes::headline_label( $story, $primary ) ?: ( $primary->name ?? '' );
-$label = match ( ArticleTypes::assigned( $story->ID ) ) {
+$label = ArticleTypes::headline_label( $story, $primary ) ?? match ( ArticleTypes::assigned( $story->ID ) ) {
 	'trailers' => 'Trailer',
 	'reviews' => 'Review',
-	default => $label,
+	'guides' => 'Guide',
+	default => $primary->name ?? '',
 };
 $sizes = match ( $position ) {
 	'lead' => '(max-width: 969px) 100vw, 800px',

@@ -18,18 +18,22 @@ Paths in the table start after the local site prefix. Article IDs, dates, and sl
 
 ## Article categories and types
 
-On ComingSoon, choose a topic under **Categories** and a format under **Article Types**. Use **Movies** for both a movie announcement and a film essay. Choose **News** for the announcement and **Features** for the essay. The labels above the headlines read **Movie News** and **Movie Feature**. Both link to Movies and show Home / Movies in the breadcrumb. The stories appear in different places.
+On ComingSoon, choose a topic under **Categories** and a format under **Article Types**. For example, keep **Movies** selected and choose **News**, **Features**, **Reviews** or **Guides**. The label above the headline reads **Movie News**, **Movie Feature**, **Movie Review** or **Movie Guide**. All four link to Movies and show Home / Movies in the breadcrumb.
 
 | Article type | Local archive | Local movie hub | Public reference |
 | --- | --- | --- | --- |
 | News | [News](http://localhost:8080/site-a/?taxonomy=article_type&term=news) | [Movie News](http://localhost:8080/site-a/hub/movie-news) | [Movie News](https://www.comingsoon.net/hub/movie-news) |
 | Features | [Features](http://localhost:8080/site-a/?taxonomy=article_type&term=features) | [Movie Features](http://localhost:8080/site-a/hub/movie-features) | [Movie Features](https://www.comingsoon.net/hub/movie-features) |
+| Reviews | [Reviews](http://localhost:8080/site-a/?taxonomy=article_type&term=reviews) | [Movie Reviews](http://localhost:8080/site-a/hub/movie-reviews) | |
+| Guides | [Guides](http://localhost:8080/site-a/?taxonomy=article_type&term=guides) | [Movie Guides](http://localhost:8080/site-a/hub/movie-guides) | Added for this network |
 
-A TV article follows the same pattern with **TV News** or **TV Feature**. Sites that use categories for both topic and format combine them when both are clear. A topic or format on its own keeps its original label.
+A movie guide uses the path /movies/guides/ID-slug. The [TV Guides](http://localhost:8080/site-a/hub/tv-guides) and [Video Game Guides](http://localhost:8080/site-a/hub/video-game-guides) hubs work the same way. The original [Guides archive](http://localhost:8080/site-a/guides) lists both older articles filed under the Guides category and posts with the Guides article type.
 
-Reviews and Trailers are also available as formats. News is the default for new articles. The Movies, TV and Games archives link to the relevant hubs. To add a sitewide News or Features link to a custom menu, choose **Layouts → Top Menu → Article Type**. Existing saved menus keep their destinations.
+News is the default for new articles. Trailers remain available. To add a sitewide link to a custom menu, choose **Layouts → Top Menu → Article Type**. Existing saved menus keep their destinations.
 
-The [category snapshot](../multisite-shared-content/data/editorial-categories.php) includes 67 live categories across six brands. It combines current navigation with recurring recent coverage, including parents needed for nested paths. The eight ComingSoon topic hubs are additional archive destinations. The snapshot omits default, accidental and retired categories. Review new additions against the public menu and recent publishing history. A historical category count alone is insufficient.
+On the other six sites, select **Guides** alongside the topic in **Categories**. For example, choosing **PS5** and **Guides** gives you **PS5 Guide** on PlayStation LifeStyle. Each publication keeps its own permalink structure. DogTime’s Dog Health category remains separate.
+
+The [category snapshot](../multisite-shared-content/data/editorial-categories.php) includes 67 live categories across six brands. It combines current navigation with recurring recent coverage, including parents needed for nested paths. The network adds Guides where needed and eleven ComingSoon topic hubs. The snapshot omits default, accidental and retired categories. Review new additions against the public menu and recent publishing history. A historical category count alone is insufficient.
 
 Article breadcrumbs contain Home and category links only. Never include the article title. DogTime preserves nested paths such as Reference / Dog Training. Assigned tags appear below the article and link to their archives. DogTime keeps its breed profile links. Reality Tea links the News menu to [Reality News](https://www.realitytea.com/category/reality-news/) and keeps [general News](https://www.realitytea.com/category/news/) separate.
 

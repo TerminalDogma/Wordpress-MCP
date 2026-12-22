@@ -213,9 +213,12 @@ jobs:
       - name: Verify editorial category layouts, artwork, topic filters and pagination
         run: |
           sh bin/shared-content.sh category-demo
+          sh bin/shared-content.sh guides-demo
           if [ "$MSC_BROWSER_ENGINE" = chromium ]; then
             sh bin/shared-content.sh category-demo | tee /tmp/msc-category-rerun.log
             test "$(grep -c 'added 0 section stories' /tmp/msc-category-rerun.log)" = 5
+            sh bin/shared-content.sh guides-demo | tee /tmp/msc-guides-rerun.log
+            test "$(grep -c 'added 0 section stories' /tmp/msc-guides-rerun.log)" = 6
           fi
           /tmp/msc-smoke/bin/python tests/shared-content/category-pages.py
       - name: Verify DogTime imports, photo reuse and breed matching offline

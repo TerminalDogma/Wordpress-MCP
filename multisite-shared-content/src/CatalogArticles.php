@@ -3,7 +3,7 @@ namespace MSC;
 
 /** Find editorial coverage through tags and selected titles. */
 final class CatalogArticles {
-    public const COVERAGE = array( 'reviews' => 'Reviews', 'interviews' => 'Interviews', 'features' => 'Features', 'news' => 'News' );
+    public const COVERAGE = array( 'reviews' => 'Reviews', 'interviews' => 'Interviews', 'features' => 'Features', 'guides' => 'Guides', 'news' => 'News' );
 
     /** Keep featured coverage and catalog pages on the same tag and title matching rules. */
     public static function topic_tax_query( array $record ): array {
@@ -35,17 +35,13 @@ final class CatalogArticles {
         $tax = self::topic_tax_query( $record );
         if ( isset( self::COVERAGE[ $kind ] ) ) {
             $news = 'news' === $kind;
-            $slugs = $news ? array( 'reviews', 'review', 'interviews', 'interview', 'features', 'feature' ) : array( $kind, rtrim( $kind, 's' ) );
+            $slugs = $news ? array( 'reviews', 'review', 'interviews', 'interview', 'features', 'feature', 'guides', 'guide' ) : array( $kind, rtrim( $kind, 's' ) );
             $coverage = array( 'relation' => $news ? 'AND' : 'OR',
                 array( 'taxonomy' => 'category', 'field' => 'slug', 'terms' => $slugs, 'operator' => $news ? 'NOT IN' : 'IN' ),
                 array( 'taxonomy' => 'post_tag', 'field' => 'slug', 'terms' => $slugs, 'operator' => $news ? 'NOT IN' : 'IN' ),
             );
-            if ( 'a' === TestSitePermalinks::site() && taxonomy_exists( ArticleTypes::TAXONOMY ) && 'interviews' !== $kind ) {
-                $coverage = array(
-                    'relation' => 'OR',
-                    array( 'taxonomy' => ArticleTypes::TAXONOMY, 'field' => 'slug', 'terms' => $kind ),
-                    array( array( 'taxonomy' => ArticleTypes::TAXONOMY, 'operator' => 'NOT EXISTS' ), $coverage ),
-                );
+            if ( 'a' === TestSitePermalinks::site() && 'interviews' !== $kind ) {
+                $coverage = self::typed_coverage( $kind, $coverage );
             }
             $tax[] = $coverage;
         }
@@ -67,6 +63,24 @@ final class CatalogArticles {
         add_filter( 'posts_orderby', $orderby, 10, 2 );
         try { $query->query( $args ); } finally { remove_filter( 'posts_orderby', $orderby, 10 ); }
         return $query;
+    }
+
+    private static function typed_coverage( string $kind, array $fallback ): array {
+        if ( taxonomy_exists( ArticleTypes::TAXONOMY ) ) {
+            $match = array( 'taxonomy' => ArticleTypes::TAXONOMY, 'field' => 'slug', 'terms' => $kind );
+            $untyped = array( 'taxonomy' => ArticleTypes::TAXONOMY, 'operator' => 'NOT EXISTS' );
+        } else {
+            // A SuperHeroHype movie can include ComingSoon posts. Switching blogs doesn't register taxonomies.
+            global $wpdb;
+            $types = $wpdb->get_results( $wpdb->prepare(
+                "SELECT t.slug, x.term_taxonomy_id FROM $wpdb->term_taxonomy x JOIN $wpdb->terms t ON t.term_id=x.term_id WHERE x.taxonomy=%s",
+                ArticleTypes::TAXONOMY
+            ) );
+            $ids = wp_list_pluck( $types, 'term_taxonomy_id', 'slug' );
+            $match = array( 'field' => 'term_taxonomy_id', 'terms' => array( $ids[ $kind ] ?? 0 ) );
+            $untyped = array( 'field' => 'term_taxonomy_id', 'terms' => array_values( $ids ), 'operator' => 'NOT IN' );
+        }
+        return array( 'relation' => 'OR', $match, array( $untyped, $fallback ) );
     }
 
     /** Merge local reviews and articles with coverage from the other entertainment site. */

@@ -3,7 +3,7 @@ namespace MSC;
 
 /** Per-brand public routes for the local presentation network. */
 final class TestSitePermalinks {
-	private const ROUTES_VERSION = 4;
+	private const ROUTES_VERSION = 5;
 	private const CATALOGS = array(
 		'msc_movie' => 'movie', 'msc_show' => 'show', 'msc_episode' => 'episode', 'msc_person' => 'person',
 		'msc_franchise' => 'franchise', 'msc_timeline' => 'timeline', 'msc_studio' => 'production-company',
@@ -13,15 +13,19 @@ final class TestSitePermalinks {
 		'msc_console' => 'game-platform',
 	);
 	private const ID_SECTIONS = array(
-		'a' => '(?:movies|tv|games|guides|anime|toys|horror|books|comics|family|documentaries|music|sports|wrestling)/(?:news|features|reviews|trailers)',
+		'a' => 'guides|(?:movies|tv|games|guides|anime|toys|horror|books|comics|family|documentaries|music|sports|wrestling)/(?:news|features|reviews|guides|trailers)',
 		'b' => 'movies|tv|comics|video-games|features|news|geek-culture|cosplay|guides',
 		'c' => 'news|guides|features|originals|review|games|film|tv|tech|videos',
 		'e' => 'dog-health/general',
 	);
 	private const ID_QUERY = 'post_type[]=post&post_type[]=msc_review&p=$matches[1]';
 
+	public static function demo_network(): bool {
+		return is_multisite() && in_array( wp_get_environment_type(), array( 'local', 'development', 'staging' ), true );
+	}
+
 	public static function site(): string {
-		if ( ! is_multisite() || ! in_array( wp_get_environment_type(), array( 'local', 'development', 'staging' ), true ) ) { return ''; }
+		if ( ! self::demo_network() ) { return ''; }
 		return NetworkSites::key( get_site()->path ?? '' );
 	}
 
@@ -156,6 +160,7 @@ final class TestSitePermalinks {
 				default => 'movies',
 			};
 			$format = ArticleTypes::assigned( $post->ID ) ?: ArticleTypes::infer_post( $post->ID );
+			if ( 'guides' === $topic && 'guides' === $format ) { return 'guides'; }
 			return $topic . '/' . $format;
 		}
 		if ( 'b' === $site ) {

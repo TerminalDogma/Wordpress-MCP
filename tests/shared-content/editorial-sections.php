@@ -50,11 +50,31 @@ try {
 	if ( ! has_category( 'movies', $ids['legacy'] ) ) { throw new RuntimeException( 'A rerun undid an editorial choice.' ); }
 	$article = get_post( $ids['feature'] );
 	$section = TestSiteSections::primary( $article );
-	foreach ( array( 'reviews', 'trailers', '' ) as $type ) {
+	foreach ( array( 'news' => 'Movie News', 'features' => 'Movie Feature', 'reviews' => 'Movie Review',
+		'guides' => 'Movie Guide', 'trailers' => null, '' => null ) as $type => $expected_label ) {
 		if ( $type ) { ArticleTypes::set( $article->ID, $type ); }
 		else { wp_set_object_terms( $article->ID, array(), ArticleTypes::TAXONOMY ); }
-		if ( null !== ArticleTypes::headline_label( $article, $section ) ) {
-			throw new RuntimeException( 'Reviews, trailers and untyped topics must keep their original label.' );
+		if ( $expected_label !== ArticleTypes::headline_label( $article, $section ) ) {
+			throw new RuntimeException( 'Wrong movie label for ' . $type );
+		}
+		if ( 'guides' === $type ) {
+			foreach ( array( 'guides', 'news', 'features', 'reviews' ) as $kind ) {
+				$results = CatalogArticles::query( $record, 1, $kind )->posts;
+				if ( ( 'guides' === $kind ) !== in_array( $article->ID, wp_list_pluck( $results, 'ID' ), true ) ) {
+					throw new RuntimeException( 'Wrong guide coverage for ' . $kind );
+				}
+			}
+			$module = \MSC\HomepageModules::read( 'guides', \MSC\HomepageModules::available( 'a' )['guides'] );
+			if ( ! in_array( get_permalink( $article ), wp_list_pluck( $module['items'], 'url' ), true ) || home_url( '/guides' ) !== $module['url'] ) {
+				throw new RuntimeException( 'The Guides module missed a typed guide.' );
+			}
+		}
+	}
+	foreach ( array( 'movie' => 'movies', 'tv' => 'tv', 'video-game' => 'games' ) as $hub => $topic ) {
+		$slug = $hub . '-guides';
+		if ( 'guides' !== ArticleTypes::infer( array( $slug ) ) ||
+			$slug !== ( TestSiteSections::related_hubs( get_term_by( 'slug', $topic, 'category' ) )['Guides']->slug ?? null ) ) {
+			throw new RuntimeException( 'Missing guides hub for ' . $topic );
 		}
 	}
 	WP_CLI::success( 'Curated sections, repeatable upgrades, preserved editor choices and separate catalog coverage.' );
@@ -68,16 +88,22 @@ try {
 foreach ( array(
 	'b' => array(
 		'tv' => null, 'features' => null, 'movies,news' => 'Movie News', 'tv,features' => 'TV Feature',
-		'movies,tv,features' => null,
+		'movies,tv,features' => null, 'movies,guides' => 'Movie Guide', 'guides' => null,
 	),
-	'd' => array( 'ps5,news' => 'PS5 News', 'ps4,features' => 'PS4 Feature' ),
-	'e' => array( 'dog-training,dog-news' => 'Dog Training News', 'health-guides' => null ),
-	'f' => array( 'reality-news' => null, 'celebrities,features' => 'Celebrity Feature' ),
+	'c' => array( 'games,guides' => 'Game Guide', 'tv,guides' => 'TV Guide', 'games,reviews' => 'Game Review' ),
+	'd' => array( 'ps5,news' => 'PS5 News', 'ps4,features' => 'PS4 Feature', 'ps5,guides' => 'PS5 Guide' ),
+	'e' => array( 'dog-training,dog-news' => 'Dog Training News', 'health-guides' => null, 'dog-training,guides' => 'Dog Training Guide' ),
+	'f' => array( 'reality-news' => null, 'celebrities,features' => 'Celebrity Feature', 'celebrities,guides' => 'Celebrity Guide' ),
+	'main' => array( 'guides' => null ),
 ) as $brand => $cases ) {
-	$site = get_sites( array( 'path' => "/site-$brand/", 'number' => 1 ) )[0];
+	$site = get_sites( array( 'path' => 'main' === $brand ? '/' : "/site-$brand/", 'number' => 1 ) )[0];
 	switch_to_blog( $site->blog_id );
 	$id = 0;
 	try {
+		$guides = get_term_by( 'slug', 'guides', 'category' );
+		if ( ! $guides || $guides->parent || 'Guides' !== $guides->name ) {
+			throw new RuntimeException( "Missing top-level Guides on $brand" );
+		}
 		$id = wp_insert_post( array( 'post_title' => 'Article label check', 'post_status' => 'draft' ) );
 		$article = get_post( $id );
 		foreach ( $cases as $slugs => $expected_label ) {

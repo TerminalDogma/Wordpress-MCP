@@ -47,7 +47,7 @@ final class SidebarContent {
 			$term = get_term( $row['category'], 'category' );
 			if ( ! $term || is_wp_error( $term ) ) { return array(); }
 			$heading = $term->name;
-			$filter = taxonomy_exists( ArticleTypes::TAXONOMY ) && TestSiteSections::hub( $term->slug )
+			$filter = taxonomy_exists( ArticleTypes::TAXONOMY ) && ( 'guides' === $term->slug || TestSiteSections::hub( $term->slug ) )
 				? array( 'tax_query' => TestSiteSections::hub_filter( $term->slug ) ) : array( 'cat' => $term->term_id );
 			$posts = get_posts( $query + $filter );
 		} elseif ( 'latest' === $type ) {

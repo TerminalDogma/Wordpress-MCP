@@ -1,4 +1,4 @@
-"""Read-only checks for shared-theme editorial sections after category-demo."""
+"""Read-only checks for editorial sections after category-demo and guides-demo."""
 import os
 from urllib.parse import urlsplit
 
@@ -9,12 +9,12 @@ if urlsplit(base).hostname not in ('localhost', '127.0.0.1'):
     raise SystemExit('Use the local seven-site network.')
 engine = os.getenv('MSC_BROWSER_ENGINE', 'chromium')
 sections = {
-    'a': ['movies', 'tv', 'category/streaming', 'games', 'trailers',
-          '?taxonomy=article_type&term=news', '?taxonomy=article_type&term=features'],
-    'b': ['movies', 'tv', 'comics', 'news', 'geek-culture', 'features'],
+    'a': ['movies', 'tv', 'category/streaming', 'games', 'trailers', 'guides',
+          '?taxonomy=article_type&term=news', '?taxonomy=article_type&term=features', '?taxonomy=article_type&term=guides'],
+    'b': ['movies', 'tv', 'comics', 'news', 'geek-culture', 'features', 'guides'],
     'c': ['category/games', 'category/film', 'category/tv', 'news', 'guides', 'videos', 'category/best-products'],
-    'd': ['ps5-playstation-5', 'ps4-playstation-4', 'psvr', 'news', 'features-2'],
-    'f': ['category/reality-news/', 'category/feature/', 'category/recaps/'],
+    'd': ['ps5-playstation-5', 'ps4-playstation-4', 'psvr', 'news', 'features-2', 'guides'],
+    'f': ['category/reality-news/', 'category/feature/', 'category/recaps/', 'category/guides/'],
 }
 
 
@@ -76,12 +76,17 @@ with sync_playwright() as pw:
 
     for topic in ('movie', 'tv', 'video-game'):
         groups = {}
-        for kind in ('news', 'features', 'reviews'):
+        for kind in ('news', 'features', 'reviews', 'guides'):
             if topic == 'tv' and kind == 'reviews':
                 continue
             navigate(phone, f'a/hub/{topic}-{kind}')
             expect(phone.locator('.article-sections [aria-current]')).to_have_text(kind.title())
             groups[kind] = cards(phone)
+            if kind == 'guides':
+                prefix = {'movie': 'Movie', 'tv': 'TV', 'video-game': 'Game'}[topic]
+                expect(phone.locator('.section-story .section-label')).to_have_text([prefix + ' Guide'] * 4)
+                phone.locator('.section-story--lead a').click()
+                expect(phone.locator('.news-article .eyebrow a')).to_have_text(prefix + ' Guide')
         assert len({url for group in groups.values() for url in group}) == sum(map(len, groups.values()))
     navigate(phone, 'a/movies')
     first = cards(phone)
@@ -92,6 +97,11 @@ with sync_playwright() as pw:
     for path in ('a/catalog/movie', 'a/catalog/show', 'a/', 'e/news'):
         navigate(phone, path)
         expect(phone.locator('.editorial-section')).to_have_count(0)
+    navigate(phone, 'e/guides')
+    dog_guides = phone.locator('.wp-block-xwp-curated-content__card-title a')
+    expect(dog_guides).to_have_count(4)
+    dog_guides.first.click()
+    expect(phone.locator('.dogtime-article-heading .eyebrow')).to_have_text('Dog Training Guide')
     assert not errors, errors
     browser.close()
     print('PASS distinct hubs, paginated stories and unchanged catalog, homepage and DogTime templates')

@@ -4,10 +4,11 @@ namespace MSC;
 /** ComingSoon uses separate topic categories and an article_type taxonomy. */
 final class ArticleTypes {
 	public const TAXONOMY = 'article_type';
-	private const OPTIONS = array( 'news' => 'News', 'features' => 'Features', 'reviews' => 'Reviews', 'trailers' => 'Trailers' );
+	private const OPTIONS = array( 'news' => 'News', 'features' => 'Features', 'reviews' => 'Reviews', 'guides' => 'Guides', 'trailers' => 'Trailers' );
+	private const LABELS = array( 'news' => 'News', 'features' => 'Feature', 'reviews' => 'Review', 'guides' => 'Guide' );
 
 	public static function register(): void {
-		if ( is_multisite() && is_main_site() && in_array( wp_get_environment_type(), array( 'local', 'development', 'staging' ), true ) ) {
+		if ( TestSitePermalinks::demo_network() && is_main_site() ) {
 			add_filter( 'render_block_core/post-title', array( self::class, 'main_title' ), 10, 3 );
 		}
 		if ( 'a' !== TestSitePermalinks::site() ) { return; }
@@ -36,17 +37,19 @@ final class ArticleTypes {
 				$formats[ $hub[1] ] = true;
 				// primary() resolves legacy hub categories to their topic.
 				if ( $section->slug === $hub[0] ) { $topics[ $section->slug ] = $section->name; }
-			} elseif ( in_array( $term->slug, array( 'news', 'dog-news', 'reality-news' ), true ) ) {
+			} elseif ( in_array( $term->slug, array( 'dog-news', 'reality-news' ), true ) ) {
 				$formats['news'] = true;
-			} elseif ( in_array( $term->slug, array( 'feature', 'features', 'features-2' ), true ) ) {
+			} elseif ( in_array( $term->slug, array( 'feature', 'features-2' ), true ) ) {
 				$formats['features'] = true;
-			} elseif ( ! in_array( $term->slug, array( 'uncategorized', 'reviews', 'trailers', 'recaps', 'interviews' ), true ) ) {
+			} elseif ( isset( self::LABELS[ $term->slug ] ) ) {
+				$formats[ $term->slug ] = true;
+			} elseif ( ! in_array( $term->slug, array( 'uncategorized', 'trailers', 'recaps', 'interviews' ), true ) ) {
 				$topics[ $term->slug ] = $term->name;
 			}
 		}
 		if ( ! $type && 1 === count( $formats ) ) { $type = array_key_first( $formats ); }
 		$topic = $topics[ $section->slug ] ?? ( 1 === count( $topics ) ? reset( $topics ) : '' );
-		if ( ! $topic || ! in_array( $type, array( 'news', 'features' ), true ) ) { return null; }
+		if ( ! $topic || ! isset( self::LABELS[ $type ] ) ) { return null; }
 
 		// PlayStation's full archive names already include "News" and a list of coverage.
 		if ( preg_match( '/^(PS[456]|PlayStation Plus|PlayStation VR):? News\b/', $topic, $platform ) ) {
@@ -56,9 +59,9 @@ final class ArticleTypes {
 		$prefix = array(
 			'movies' => 'Movie', 'tv' => 'TV', 'games' => 'Game', 'video games' => 'Video Game',
 			'comics' => 'Comic', 'books' => 'Book', 'toys' => 'Toy', 'documentaries' => 'Documentary',
-			'guides' => 'Guide', 'celebrities' => 'Celebrity', 'deals' => 'Deal',
+			'celebrities' => 'Celebrity', 'deals' => 'Deal',
 		)[ strtolower( $topic ) ] ?? $topic;
-		return $prefix . ( 'news' === $type ? ' News' : ' Feature' );
+		return $prefix . ' ' . self::LABELS[ $type ];
 	}
 
 	/** The network root uses the WordPress title block instead of the shared article template. */
@@ -150,6 +153,9 @@ final class ArticleTypes {
 	}
 
 	public static function infer( array $categories ): string {
+		foreach ( $categories as $slug ) {
+			if ( 'guides' === $slug || 'guides' === ( TestSiteSections::hub( $slug )[1] ?? '' ) ) { return 'guides'; }
+		}
 		$slugs = implode( ' ', $categories );
 		return match ( true ) {
 			(bool) preg_match( '/\b(trailers?|teasers?)\b/', $slugs ) => 'trailers',

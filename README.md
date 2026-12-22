@@ -179,6 +179,18 @@ sh bin/shared-content.sh category-demo
 
 This adds 106 fictional sample articles with bundled artwork across the five publications. They are published locally and editable under **Posts**. They appear in category pages, article type archives and their sidebars. The homepage and RSS queries skip them. Running the command again leaves installed stories and editorial changes alone.
 
+#### Publishing guides
+
+On ComingSoon, choose a category such as **Movies** and select **Guides** under **Article Types**. The article will show **Movie Guide** above its headline. On the other sites, select **Guides** and a topic under **Categories**. See the [article types and archive links](docs/site-permalinks.md#article-categories-and-types).
+
+You can add just the 32 sample guides to your local installation with the following command.
+
+```sh
+sh bin/shared-content.sh guides-demo
+```
+
+This publishes 12 guides on ComingSoon and four on each of the other five publications. The main site gets the Guides category without sample posts. The examples use bundled artwork and stay out of the homepages and RSS feeds. Running the command again preserves edits and skips previously installed guides.
+
 #### Editing the top menu
 
 Open **Layouts → Top Menu** and choose the menu you want to edit. Select a link type and a destination, customize the label and choose **Add item**. **Section with submenu** creates a heading. Choose it as the parent of other items to build a dropdown. Any link can also have children. Drag to reorder within a level, use the arrows to change levels, or select a different parent under **Edit**. Removing a parent moves its children up one level.

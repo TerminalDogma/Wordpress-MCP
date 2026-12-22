@@ -53,11 +53,15 @@ final class HomepageModules {
 			'numberposts' => self::LIMIT, 'orderby' => array( 'date' => 'DESC', 'ID' => 'DESC' ),
 			'msc_cs_d_include_samples' => true,
 		);
-		$posts = get_posts( $query + array( 'post_type' => 'post', 'tax_query' => array(
+		$tax = array(
 			'relation' => 'OR',
 			array( 'taxonomy' => 'category', 'field' => 'slug', 'terms' => $terms, 'include_children' => false ),
 			array( 'taxonomy' => 'post_tag', 'field' => 'slug', 'terms' => $terms ),
-		) ) );
+		);
+		if ( 'guides' === $terms[0] && 'a' === TestSitePermalinks::site() && taxonomy_exists( ArticleTypes::TAXONOMY ) ) {
+			$tax[] = array( 'taxonomy' => ArticleTypes::TAXONOMY, 'field' => 'slug', 'terms' => 'guides' );
+		}
+		$posts = get_posts( $query + array( 'post_type' => 'post', 'tax_query' => $tax ) );
 		$url = '';
 		if ( $reviews && Reviews::enabled() ) {
 			$native = get_posts( $query + array( 'post_type' => 'msc_review' ) );
@@ -78,6 +82,9 @@ final class HomepageModules {
 	}
 
 	private static function editorial_archive( array $slugs ): string {
+		if ( 'guides' === $slugs[0] && 'a' === TestSitePermalinks::site() && ( $guides = get_term_by( 'slug', 'guides', 'category' ) ) ) {
+			return get_category_link( $guides );
+		}
 		$terms = get_terms( array( 'taxonomy' => array( 'category', 'post_tag' ), 'slug' => $slugs, 'hide_empty' => true ) );
 		if ( is_wp_error( $terms ) ) { return ''; }
 		foreach ( array( 'category', 'post_tag' ) as $taxonomy ) {
