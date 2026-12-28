@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cornerstone content across ten publications | WordPress demo</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172f38;--link:#075d63;--line:#c8d5d1;--paper:#fcfbf7;--soft:#edf3ef;--accent:#8e4024}
+body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.55 system-ui,sans-serif}
+header{padding:3.5rem 0 2.6rem;background:#142f39;color:white;border-bottom:5px solid #d8a56e}
+.wrap{width:min(68rem,92%);margin:auto}
+h1,h2,h3,p{margin:0}
+h1,h2{font:normal clamp(2.4rem,5vw,4.1rem)/1.08 Georgia,serif;letter-spacing:-.035em}
+h1{max-width:20ch}
+header p{margin-top:1.2rem;max-width:76ch;color:#ebf5f4;font-size:1.07rem}
+nav,.links{display:flex;gap:.5rem 1.2rem;flex-wrap:wrap}
+nav{margin-top:1.5rem}
+a{color:var(--link);text-decoration-thickness:1px;text-underline-offset:.2em}
+a:hover{color:var(--accent);text-decoration-thickness:2px}
+a:focus-visible,summary:focus-visible{outline:3px solid #cc751e;outline-offset:4px}
+nav a,nav a:hover{color:#ffe2bb}
+aside{padding:1.6rem 0;border-bottom:1px solid var(--line)}
+aside p{max-width:88ch}
+aside p+p{margin-top:.6rem}
+section{padding:2.6rem 0;border-bottom:1px solid var(--line);scroll-margin-top:.5rem}
+h2{font-size:clamp(2rem,5vw,3.1rem)}
+h3{font-size:1.15rem;margin:.6rem 0}
+.links,.meta{font-size:.9rem}
+.links{margin:.85rem 0 1.2rem}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:1.8rem}
+.examples{background:var(--soft);border-left:4px solid #27756d;margin:1.5rem 0 .9rem;padding:1rem 1.2rem}
+.examples a{font-weight:600}
+small{font-size:.82rem;display:block;color:#6e402e;font-weight:700;margin-bottom:.3rem}
+summary{color:var(--link);cursor:pointer;font-weight:650;padding:.65rem 0}
+ol{margin:0;padding:0;list-style:none}
+li{border-top:1px solid var(--line);padding:.85rem 0}
+.meta{display:flex;gap:.25rem .6rem;flex-wrap:wrap;margin-top:.4rem;color:#4d605d}
+time{white-space:nowrap}
+footer{padding:2rem 0 3rem}
+@media(max-width:44rem){header{padding:2rem 0}.cols{grid-template-columns:1fr;gap:1rem}section{padding:2rem 0}.examples{margin-top:1.2rem}h2{overflow-wrap:anywhere}}
+@media print{body{font-size:10pt}header{background:white;color:var(--ink);padding:1rem 0}header p{color:inherit}nav,summary,footer{display:none}section{break-inside:avoid}a{color:inherit}}
+</style>
+</head>
+<body>
+<header id="top"><div class="wrap">
+<h1>What each publication does best</h1>
+<p>The first 40 posts on CatTime and WrestleZone were all news. Every Momtastic post was about celebrities. To see what those feeds left out, I reviewed the ten live homepages, their section archives and individual articles. I picked six features and six guides per site for the demo.</p>
+<nav aria-label="Jump to a publication">
+<a href="#cattime">CatTime</a>
+<a href="#musicfeeds">Music Feeds</a>
+<a href="#wrestlezone">WrestleZone</a>
+<a href="#thefashionspot">theFashionSpot</a>
+<a href="#liveoutdoors">LiveOutdoors</a>
+<a href="#cafemom">CafeMom</a>
+<a href="#littlethings">LittleThings</a>
+<a href="#mamaslatinas">MamásLatinas</a>
+<a href="#momtastic">Momtastic</a>
+<a href="#mandatory">Mandatory</a>
+</nav></div></header>
+<main class="wrap">
+<aside>
+<p><strong>Where I would start.</strong> CatTime’s breed directory and Music Feeds’ local concert coverage give readers reasons to search by breed or city. WrestleZone can help new fans follow a promotion. The strongest reason to visit theFashionSpot is the discussion that accompanies the editorial coverage. Those four are my first choices for a custom layout.</p>
+<p>These recommendations come from reviewing the coverage. I didn’t use traffic data or change any layouts. The article titles open the local demo on port 8080. Each list also links to the original articles. The selections span 2017 to 2026, so check dates on schedules, rosters and seasonal advice.</p>
+</aside>
+<section id="cattime">
+<h2>CatTime</h2>
+<h3>Breed information and everyday cat care</h3>
+<div class="links"><a href="http://localhost:8080/cattime/">Demo homepage</a><a href="http://localhost:8080/cattime/features">Demo features</a><a href="http://localhost:8080/cattime/guides">Demo guides</a><a href="https://cattime.com/">Live homepage</a><a href="https://cattime.com/cat-facts/how-to">Live section · How To</a></div>
+<div class="cols"><p>CatTime has a breed directory and separate archives for names, behavior and care. The Maine Coon article answers a question about life expectancy. The grooming guide covers what owners can do at home. The original 40 articles were all filed under News, so neither use was obvious.</p><p>I would put a breed lookup first and use the breed page to connect those answers. For a Maine Coon, show life expectancy and coat care together, with links to the full articles. Keep the kitten guides grouped by age so they also work for readers who don’t know their cat’s breed.</p></div>
+<div class="cols examples"><div><small>Feature</small><a href="http://localhost:8080/cattime/cat-facts/52614-maine-coon-lifespan-years-how-long-do-they-live">Maine Coon Lifespan: How Long Do the Cats Live?</a></div><div><small>Guide</small><a href="http://localhost:8080/cattime/grooming/26283-cat-grooming-mistakes-avoid">The Most Common Cat Grooming Mistakes Pet Parents Make</a></div></div>
+<details><summary>All 12 CatTime articles and their sources</summary>
+<div class="cols">
+<div><h3>Features</h3><ol>
+<li><a href="http://localhost:8080/cattime/features/52376-shanghai-china-cat-island-is-the-feline-equivalent-of-disneyland">Shanghai’s Cat Island Is the Feline Equivalent of Disneyland</a>
+<div class="meta"><span>Zahrah Patel</span><time datetime="2024-03-01">01 Mar 2024</time><a href="https://cattime.com/features/52376-shanghai-china-cat-island-is-the-feline-equivalent-of-disneyland" aria-label="View the original article on CatTime — Shanghai’s Cat Island Is the Feline Equivalent of Disneyland">Original</a></div></li>
+<li><a href="http://localhost:8080/cattime/features/50866-story-of-smokey-colorado-rockies-coors-field-cat">The Story of Smokey, the Coors Field Cat</a>
+<div class="meta"><span>Vishnu Warrier</span><time datetime="2024-02-29">29 Feb 2024</time><a href="https://cattime.com/features/50866-story-of-smokey-colorado-rockies-coors-field-cat" aria-label="View the original article on CatTime — The Story of Smokey, the Coors Field Cat">Original</a></div></li>
+<li><a href="http://localhost:8080/cattime/features/50761-how-simon-heroic-cat-saved-british-royal-navy-food-supply">How Simon, a Heroic Cat, Saved Royal Navy’s Food Supply</a>
+<div class="meta"><span>Vishnu Warrier</span><time datetime="2024-02-29">29 Feb 2024</time><a href="https://cattime.com/features/50761-how-simon-heroic-cat-saved-british-royal-navy-food-supply" aria-label="View the original article on CatTime — How Simon, a Heroic Cat, Saved Royal Navy’s Food Supply">Original</a></div></li>
+<li><a href="http://localhost:8080/cattime/features/50775-larry-the-cat-and-his-life-with-5-british-prime-ministers">Larry the Cat and His Storied Life With 5 Prime Ministers</a>
+<div class="meta"><span>Vishnu Warrier</span><time datetime="2024-02-01">01 Feb 2024</time><a href="https://cattime.com/features/50775-larry-the-cat-and-his-life-with-5-british-prime-ministers" aria-label="View the original article on CatTime — Larry the Cat and His Storied Life With 5 Prime Ministers">Original</a></div></li>
+<li><a href="http://localhost:8080/cattime/cat-facts/52614-maine-coon-lifespan-years-how-long-do-they-live">Maine Coon Lifespan: How Long Do the Cats Live?</a>
+<div class="meta"><span>Zahrah Patel</span><time datetime="2024-03-13">13 Mar 2024</time><a href="https://cattime.com/cat-facts/52614-maine-coon-lifespan-years-how-long-do-they-live" aria-label="View the original article on CatTime — Maine Coon Lifespan: How Long Do the Cats Live?">Original</a></div></li>
+<li><a href="http://localhost:8080/cattime/cat-names/47657-top-cat-names-in-every-u-s-state">Top Cat Names in Every U.S. State</a>
+<div class="meta"><span>Erica Rivera</span><time datetime="2023-05-03">03 May 2023</time><a href="https://cattime.com/cat-names/47657-top-cat-names-in-every-u-s-state" aria-label="View the original article on CatTime — Top Cat Names in Every U.S. State">Original</a></div></li>
+</ol></div>
+<div><h3>Guides</h3><ol>
+<li><a href="http://localhost:8080/cattime/lifestyle/93-dealing-with-cat-hair">How to Effectively Deal With Cat Hair</a>
+<div class="meta"><span>CatTime</span><time datetime="2023-08-25">25 Aug 2023</time><a href="https://cattime.com/lifestyle/93-dealing-with-cat-hair" aria-label="View the original article on CatTime — How to Effectively Deal With Cat Hair">Original</a></div></li>
+<li><a href="http://localhost:8080/cattime/grooming/26283-cat-grooming-mistakes-avoid">The Most Common Cat Grooming Mistakes Pet Parents Make</a>
+<div class="meta"><span>CatTime</span><time datetime="2023-08-18">18 Aug 2023</time><a href="https://cattime.com/grooming/26283-cat-grooming-mistakes-avoid" aria-label="View the original article on CatTime — The Most Common Cat Grooming Mistakes Pet Parents Make">Original</a></div></li>
+<li><a href="http://localhost:8080/cattime/cat-facts/how-to/48105-how-to-handle-jealous-cat">How to Handle a Jealous Cat</a>
+<div class="meta"><span>Erica Rivera</span><time datetime="2023-06-19">19 Jun 2023</time><a href="https://cattime.com/cat-facts/how-to/48105-how-to-handle-jealous-cat" aria-label="View the original article on CatTime — How to Handle a Jealous Cat">Original</a></div></li>
+<li><a href="http://localhost:8080/cattime/cat-facts/kittens/335-help-my-kitten-bites">So Your Kitten Bites? Here’s What To Do</a>
+<div class="meta"><span>Dog Time</span><time datetime="2022-06-09">09 Jun 2022</time><a href="https://cattime.com/cat-facts/kittens/335-help-my-kitten-bites" aria-label="View the original article on CatTime — So Your Kitten Bites? Here’s What To Do">Original</a></div></li>
+<li><a href="http://localhost:8080/cattime/cat-facts/kittens/16159-kitten-season-what-to-do-find-kittens">Kitten Season: What To Do If You Find Kittens</a>
+<div class="meta"><span>CatTime</span><time datetime="2022-03-21">21 Mar 2022</time><a href="https://cattime.com/cat-facts/kittens/16159-kitten-season-what-to-do-find-kittens" aria-label="View the original article on CatTime — Kitten Season: What To Do If You Find Kittens">Original</a></div></li>
+<li><a href="http://localhost:8080/cattime/cat-names/cat-names-by-theme/48228-theme-kitten-cat-names">Themed Cat Names for Litters of Kittens</a>
+<div class="meta"><span>Erica Rivera</span><time datetime="2023-06-26">26 Jun 2023</time><a href="https://cattime.com/cat-names/cat-names-by-theme/48228-theme-kitten-cat-names" aria-label="View the original article on CatTime — Themed Cat Names for Litters of Kittens">Original</a></div></li>
+</ol></div>
+</div></details>
+</section>
+<section id="musicfeeds">
+<h2>Music Feeds</h2>
+<h3>Australian shows and artists’ own recommendations</h3>
+<div class="links"><a href="http://localhost:8080/musicfeeds/">Demo homepage</a><a href="http://localhost:8080/musicfeeds/features/">Demo features</a><a href="http://localhost:8080/musicfeeds/guides/">Demo guides</a><a href="https://musicfeeds.com.au/">Live homepage</a><a href="https://musicfeeds.com.au/features/">Live section · Features</a></div>
+<div class="cols"><p>Ben Walsh tells readers about touring Australia with Tigers Jaw. Zion Garcia names places he likes in Rooty Hill, Mount Druitt and Blacktown. Cyril does the same for Darwin around BASSINTHEGRASS. The artists themselves get the bylines, which gives these guides a reason to be on a music site.</p><p>I would start with a city and show the next gig, venue, set times and an artist’s nearby recommendations. Keep the city guide available year round. After the event, put that year’s timetable in the archive and bring the gig review forward.</p></div>
+<div class="cols examples"><div><small>Feature</small><a href="http://localhost:8080/musicfeeds/features/tigers-jaws-ben-walsh-shares-his-top-5-aussie-tour-memories/">Tigers Jaw’s Ben Walsh Shares His Top 5 Aussie Tour Memories</a></div><div><small>Guide</small><a href="http://localhost:8080/musicfeeds/features/zion-garcias-personal-guide-to-western-sydney/">Zion Garcia’s Personal Guide To Western Sydney</a></div></div>
+<details><summary>All 12 Music Feeds articles and their sources</summary>
+<div class="cols">
+<div><h3>Features</h3><ol>
+<li><a href="http://localhost:8080/musicfeeds/features/tigers-jaws-ben-walsh-shares-his-top-5-aussie-tour-memories/">Tigers Jaw’s Ben Walsh Shares His Top 5 Aussie Tour Memories</a>
+<div class="meta"><span>Ben Walsh</span><time datetime="2026-11-10">10 Nov 2026</time><a href="https://musicfeeds.com.au/features/tigers-jaws-ben-walsh-shares-his-top-5-aussie-tour-memories/" aria-label="View the original article on Music Feeds — Tigers Jaw’s Ben Walsh Shares His Top 5 Aussie Tour Memories">Original</a></div></li>
+<li><a href="http://localhost:8080/musicfeeds/features/urthboy-takes-aim-at-tech-billionaires-ai-on-new-album-reckless-bloom/">Urthboy Takes Aim At Tech Billionaires &amp; AI On New Album ‘Reckless Bloom’</a>
+<div class="meta"><span>Music Feeds</span><time datetime="2026-10-31">31 Oct 2026</time><a href="https://musicfeeds.com.au/features/urthboy-takes-aim-at-tech-billionaires-ai-on-new-album-reckless-bloom/" aria-label="View the original article on Music Feeds — Urthboy Takes Aim At Tech Billionaires &amp; AI On New Album ‘Reckless Bloom’">Original</a></div></li>
+<li><a href="http://localhost:8080/musicfeeds/features/mastodons-brann-dailor-takes-us-track-by-track-through-their-cathartic-new-album-marrow-deep/">Mastodon’s Brann Dailor Takes Us Track-By-Track Through Their Cathartic New Album ‘Marrow Deep’</a>
+<div class="meta"><span>Brann Dailor</span><time datetime="2026-09-04">04 Sep 2026</time><a href="https://musicfeeds.com.au/features/mastodons-brann-dailor-takes-us-track-by-track-through-their-cathartic-new-album-marrow-deep/" aria-label="View the original article on Music Feeds — Mastodon’s Brann Dailor Takes Us Track-By-Track Through Their Cathartic New Album ‘Marrow Deep’">Original</a></div></li>
+<li><a href="http://localhost:8080/musicfeeds/features/skindreds-benji-webbe-reveals-the-surprisingly-simple-way-they-build-their-setlists/">Skindred’s Benji Webbe Reveals The Surprisingly Simple Way They Build Their Setlists</a>
+<div class="meta"><span>Benji Webbe</span><time datetime="2026-08-28">28 Aug 2026</time><a href="https://musicfeeds.com.au/features/skindreds-benji-webbe-reveals-the-surprisingly-simple-way-they-build-their-setlists/" aria-label="View the original article on Music Feeds — Skindred’s Benji Webbe Reveals The Surprisingly Simple Way They Build Their Setlists">Original</a></div></li>
+<li><a href="http://localhost:8080/musicfeeds/features/hammers-on-the-bands-who-inspired-their-debut-album-death-wobbles/">HAMMERS On The Bands Who Inspired Their Debut Album ‘DEATH WOBBLES’</a>
+<div class="meta"><span>HAMMERS</span><time datetime="2026-01-19">19 Jan 2026</time><a href="https://musicfeeds.com.au/features/hammers-on-the-bands-who-inspired-their-debut-album-death-wobbles/" aria-label="View the original article on Music Feeds — HAMMERS On The Bands Who Inspired Their Debut Album ‘DEATH WOBBLES’">Original</a></div></li>
+<li><a href="http://localhost:8080/musicfeeds/features/fox-lake-talk-australian-debut-touring-with-paleface-swiss-counterparts-and-whats-next/">Fox Lake Talk Australian Debut, Touring With Paleface Swiss &amp; Counterparts, And What’s Next</a>
+<div class="meta"><span>Music Feeds</span><time datetime="2026-11-09">09 Nov 2026</time><a href="https://musicfeeds.com.au/features/fox-lake-talk-australian-debut-touring-with-paleface-swiss-counterparts-and-whats-next/" aria-label="View the original article on Music Feeds — Fox Lake Talk Australian Debut, Touring With Paleface Swiss &amp; Counterparts, And What’s Next">Original</a></div></li>
+</ol></div>
+<div><h3>Guides</h3><ol>
+<li><a href="http://localhost:8080/musicfeeds/features/zion-garcias-personal-guide-to-western-sydney/">Zion Garcia’s Personal Guide To Western Sydney</a>
+<div class="meta"><span>Zion Garcia</span><time datetime="2025-08-28">28 Aug 2025</time><a href="https://musicfeeds.com.au/features/zion-garcias-personal-guide-to-western-sydney/" aria-label="View the original article on Music Feeds — Zion Garcia’s Personal Guide To Western Sydney">Original</a></div></li>
+<li><a href="http://localhost:8080/musicfeeds/features/cyrils-guide-to-darwin-for-bassinthegrass-virgins/">Cyril’s Guide To Darwin For Bassinthegrass Virgins</a>
+<div class="meta"><span>Cyril</span><time datetime="2025-05-16">16 May 2025</time><a href="https://musicfeeds.com.au/features/cyrils-guide-to-darwin-for-bassinthegrass-virgins/" aria-label="View the original article on Music Feeds — Cyril’s Guide To Darwin For Bassinthegrass Virgins">Original</a></div></li>
+<li><a href="http://localhost:8080/musicfeeds/features/may-a-heaps-good-guide-to-touring/">MAY-A’s Heaps Good Guide to Touring – “You Can Never Predict What’s Going to Happen”</a>
+<div class="meta"><span>Music Feeds</span><time datetime="2023-12-20">20 Dec 2023</time><a href="https://musicfeeds.com.au/features/may-a-heaps-good-guide-to-touring/" aria-label="View the original article on Music Feeds — MAY-A’s Heaps Good Guide to Touring – “You Can Never Predict What’s Going to Happen”">Original</a></div></li>
+<li><a href="http://localhost:8080/musicfeeds/news/the-party-in-the-paddock-2026-set-times-are-here/">The Party In The Paddock 2026 Set Times Are Here</a>
+<div class="meta"><span>Music Feeds</span><time datetime="2026-01-28">28 Jan 2026</time><a href="https://musicfeeds.com.au/news/the-party-in-the-paddock-2026-set-times-are-here/" aria-label="View the original article on Music Feeds — The Party In The Paddock 2026 Set Times Are Here">Original</a></div></li>
+<li><a href="http://localhost:8080/musicfeeds/news/the-yours-owls-2025-set-times-and-maps-have-arrived/">The Yours &amp; Owls 2025 Set Times And Maps Have Arrived</a>
+<div class="meta"><span>Music Feeds</span><time datetime="2025-02-13">13 Feb 2025</time><a href="https://musicfeeds.com.au/news/the-yours-owls-2025-set-times-and-maps-have-arrived/" aria-label="View the original article on Music Feeds — The Yours &amp; Owls 2025 Set Times And Maps Have Arrived">Original</a></div></li>
+<li><a href="http://localhost:8080/musicfeeds/news/hottest-100-voting-opens-tomorrow-heres-everything-need-know/">Hottest 100 Voting Is Now Open: Here’s Everything You Need To Know</a>
+<div class="meta"><span>Sam Murphy</span><time datetime="2017-12-11">11 Dec 2017</time><a href="https://musicfeeds.com.au/news/hottest-100-voting-opens-tomorrow-heres-everything-need-know/" aria-label="View the original article on Music Feeds — Hottest 100 Voting Is Now Open: Here’s Everything You Need To Know">Original</a></div></li>
+</ol></div>
+</div></details>
+</section>
+<section id="wrestlezone">
+<h2>WrestleZone</h2>
+<h3>Wrestling history and introductions to each promotion</h3>
+<div class="links"><a href="http://localhost:8080/wrestlezone/">Demo homepage</a><a href="http://localhost:8080/wrestlezone/features">Demo features</a><a href="http://localhost:8080/wrestlezone/guides">Demo guides</a><a href="https://www.wrestlezone.com/">Live homepage</a><a href="https://www.wrestlezone.com/features/legends">Live section · Legends</a></div>
+<div class="cols"><p>The site covers results as they happen, but it also explains how to follow a promotion. Troy Gonzales’s STARDOM articles cover the factions, championships and matches worth watching. His profile of Rina gives readers a way to see where one wrestler fits into that history.</p><p>I would give each promotion a starting page with three links for new viewers. Explain who’s who, how the titles work and which matches to watch first. Date the roster and viewing information, and keep results below a clearly labelled spoiler warning.</p></div>
+<div class="cols examples"><div><small>Feature</small><a href="http://localhost:8080/wrestlezone/features/1576094-rina-rises-to-the-top-as-stardoms-next-big-star">Rina Rises To The Top As STARDOM’s Next Big Star</a></div><div><small>Guide</small><a href="http://localhost:8080/wrestlezone/features/1468502-stardom-factions-in-a-nutshell-your-guide-to-joshi-groups">STARDOM Factions, In A Nutshell: Your Guide To Joshi Groups</a></div></div>
+<details><summary>All 12 WrestleZone articles and their sources</summary>
+<div class="cols">
+<div><h3>Features</h3><ol>
+<li><a href="http://localhost:8080/wrestlezone/features/1576094-rina-rises-to-the-top-as-stardoms-next-big-star">Rina Rises To The Top As STARDOM’s Next Big Star</a>
+<div class="meta"><span>Troy Gonzales</span><time datetime="2025-08-29">29 Aug 2025</time><a href="https://www.wrestlezone.com/features/1576094-rina-rises-to-the-top-as-stardoms-next-big-star" aria-label="View the original article on WrestleZone — Rina Rises To The Top As STARDOM’s Next Big Star">Original</a></div></li>
+<li><a href="http://localhost:8080/wrestlezone/features/editorials/1557198-nxt-stars-who-could-benefit-the-most-from-the-wwe-tna-partnership">NXT Stars Who Could Benefit The Most From The WWE-TNA Partnership</a>
+<div class="meta"><span>Frank Ward</span><time datetime="2025-05-01">01 May 2025</time><a href="https://www.wrestlezone.com/features/editorials/1557198-nxt-stars-who-could-benefit-the-most-from-the-wwe-tna-partnership" aria-label="View the original article on WrestleZone — NXT Stars Who Could Benefit The Most From The WWE-TNA Partnership">Original</a></div></li>
+<li><a href="http://localhost:8080/wrestlezone/features/1530625-celebrating-the-evolution-of-philippine-womens-wrestling">Celebrating The Evolution Of Philippine Women’s Wrestling</a>
+<div class="meta"><span>Troy Gonzales</span><time datetime="2024-12-30">30 Dec 2024</time><a href="https://www.wrestlezone.com/features/1530625-celebrating-the-evolution-of-philippine-womens-wrestling" aria-label="View the original article on WrestleZone — Celebrating The Evolution Of Philippine Women’s Wrestling">Original</a></div></li>
+<li><a href="http://localhost:8080/wrestlezone/features/1390691-top-5-wwe-summerslam-main-events">Top 5 WWE SummerSlam Main Events</a>
+<div class="meta"><span>Colin Tessier</span><time datetime="2023-07-29">29 Jul 2023</time><a href="https://www.wrestlezone.com/features/1390691-top-5-wwe-summerslam-main-events" aria-label="View the original article on WrestleZone — Top 5 WWE SummerSlam Main Events">Original</a></div></li>
+<li><a href="http://localhost:8080/wrestlezone/features/legends/1099123-5-longest-iwgp-heavyweight-championship-reigns-of-all-time">5 Longest IWGP Heavyweight Championship Reigns Of All Time</a>
+<div class="meta"><span>Rohit Nath</span><time datetime="2021-02-15">15 Feb 2021</time><a href="https://www.wrestlezone.com/features/legends/1099123-5-longest-iwgp-heavyweight-championship-reigns-of-all-time" aria-label="View the original article on WrestleZone — 5 Longest IWGP Heavyweight Championship Reigns Of All Time">Original</a></div></li>
+<li><a href="http://localhost:8080/wrestlezone/features/editorials/1214010-the-dream-team-hammered-and-cut-their-way-to-tag-team-gold-a-place-in-the-record-books">The Dream Team Hammered And Cut Their Way To Tag Team Gold, A Place In The Record Books</a>
+<div class="meta"><span>Tommy Smith</span><time datetime="2020-12-14">14 Dec 2020</time><a href="https://www.wrestlezone.com/features/editorials/1214010-the-dream-team-hammered-and-cut-their-way-to-tag-team-gold-a-place-in-the-record-books" aria-label="View the original article on WrestleZone — The Dream Team Hammered And Cut Their Way To Tag Team Gold, A Place In The Record Books">Original</a></div></li>
+</ol></div>
+<div><h3>Guides</h3><ol>
+<li><a href="http://localhost:8080/wrestlezone/features/1468502-stardom-factions-in-a-nutshell-your-guide-to-joshi-groups">STARDOM Factions, In A Nutshell: Your Guide To Joshi Groups</a>
+<div class="meta"><span>Troy Gonzales</span><time datetime="2024-04-30">30 Apr 2024</time><a href="https://www.wrestlezone.com/features/1468502-stardom-factions-in-a-nutshell-your-guide-to-joshi-groups" aria-label="View the original article on WrestleZone — STARDOM Factions, In A Nutshell: Your Guide To Joshi Groups">Original</a></div></li>
+<li><a href="http://localhost:8080/wrestlezone/news/1182793-wz-watch-list-the-bouncers">WZ Watch List: Samoa Joe vs. Kenta Kobashi, More Of The Bouncers’ Favorite Bouts</a>
+<div class="meta"><span>Bill Pritchard</span><time datetime="2020-04-23">23 Apr 2020</time><a href="https://www.wrestlezone.com/news/1182793-wz-watch-list-the-bouncers" aria-label="View the original article on WrestleZone — WZ Watch List: Samoa Joe vs. Kenta Kobashi, More Of The Bouncers’ Favorite Bouts">Original</a></div></li>
+<li><a href="http://localhost:8080/wrestlezone/features/1549767-where-to-watch-aew-dynamite-online-tonight-march-19-live-via-stream-match-card-preview">Where to Watch AEW Dynamite Online Tonight (March 19) Live via Stream, Match Card Preview</a>
+<div class="meta"><span>Frank Ward</span><time datetime="2025-03-19">19 Mar 2025</time><a href="https://www.wrestlezone.com/features/1549767-where-to-watch-aew-dynamite-online-tonight-march-19-live-via-stream-match-card-preview" aria-label="View the original article on WrestleZone — Where to Watch AEW Dynamite Online Tonight (March 19) Live via Stream, Match Card Preview">Original</a></div></li>
+<li><a href="http://localhost:8080/wrestlezone/features/1458338-an-introduction-to-the-active-stardom-championship-titles">An Introduction To The Active STARDOM Championship Titles</a>
+<div class="meta"><span>Troy Gonzales</span><time datetime="2024-03-27">27 Mar 2024</time><a href="https://www.wrestlezone.com/features/1458338-an-introduction-to-the-active-stardom-championship-titles" aria-label="View the original article on WrestleZone — An Introduction To The Active STARDOM Championship Titles">Original</a></div></li>
+<li><a href="http://localhost:8080/wrestlezone/features/editorials/1457372-three-stardom-matches-that-new-fans-need-to-check-out">Three STARDOM Matches That New Fans Need To Check Out</a>
+<div class="meta"><span>Troy Gonzales</span><time datetime="2024-03-25">25 Mar 2024</time><a href="https://www.wrestlezone.com/features/editorials/1457372-three-stardom-matches-that-new-fans-need-to-check-out" aria-label="View the original article on WrestleZone — Three STARDOM Matches That New Fans Need To Check Out">Original</a></div></li>
+<li><a href="http://localhost:8080/wrestlezone/news/790141-a-beginners-guide-to-njpw-wrestle-kingdom-11-everything-you-need-to-know-about-the-wrestlers-matches-championships-stories">A Beginner’s Guide to NJPW Wrestle Kingdom 11: Everything You Need To Know About The Wrestlers, Matches &amp; Stories, WZ Coverage Tonight</a>
+<div class="meta"><span>Mike Killam</span><time datetime="2017-01-03">03 Jan 2017</time><a href="https://www.wrestlezone.com/news/790141-a-beginners-guide-to-njpw-wrestle-kingdom-11-everything-you-need-to-know-about-the-wrestlers-matches-championships-stories" aria-label="View the original article on WrestleZone — A Beginner’s Guide to NJPW Wrestle Kingdom 11: Everything You Need To Know About The Wrestlers, Matches &amp; Stories, WZ Coverage Tonight">Original</a></div></li>
+</ol></div>
+</div></details>
+</section>
+<section id="thefashionspot">
+<h2>theFashionSpot</h2>
+<h3>Fashion coverage that includes the forum’s criticism</h3>
+<div class="links"><a href="http://localhost:8080/thefashionspot/">Demo homepage</a><a href="http://localhost:8080/thefashionspot/features">Demo features</a><a href="http://localhost:8080/thefashionspot/guides">Demo guides</a><a href="https://www.thefashionspot.com/">Live homepage</a><a href="https://www.thefashionspot.com/forum-buzz">Live section · Forum Buzz</a></div>
+<div class="cols"><p>Forum Buzz brings the community into the editorial coverage. The Louis Vuitton Spring 2027 review describes the Paris show and then quotes individual forum members. The same format works for magazine covers, campaigns and changes of creative director.</p><p>I would let readers browse by designer, season or magazine issue. Put the cover or runway look next to the editor’s assessment, then show attributed reactions and a link to the thread. A comparison with the previous season would give older coverage a useful place on the page.</p></div>
+<div class="cols examples"><div><small>Feature</small><a href="http://localhost:8080/thefashionspot/runway-news/976197-forum-members-review-nicolas-ghesquieres-concise-louis-vuitton-spring-2027-collection">Forum Members Review Nicolas Ghesquière’s ‘Concise’ Louis Vuitton Spring 2027 Collection</a></div><div><small>Guide</small><a href="http://localhost:8080/thefashionspot/style-trends/874406-your-101-guide-to-cleaning-and-caring-for-your-jewelry">Your 101 Guide To Cleaning and Caring for Your Jewelry</a></div></div>
+<details><summary>All 12 theFashionSpot articles and their sources</summary>
+<div class="cols">
+<div><h3>Features</h3><ol>
+<li><a href="http://localhost:8080/thefashionspot/forum-buzz/998330-lily-allen-scores-her-first-ever-vogue-cover-courtesy-of-vogue-australia">Lily Allen Scores Her First-Ever Vogue Cover Courtesy of Vogue Australia</a>
+<div class="meta"><span>Mark Eglon</span><time datetime="2026-12-23">23 Dec 2026</time><a href="https://www.thefashionspot.com/forum-buzz/998330-lily-allen-scores-her-first-ever-vogue-cover-courtesy-of-vogue-australia" aria-label="View the original article on theFashionSpot — Lily Allen Scores Her First-Ever Vogue Cover Courtesy of Vogue Australia">Original</a></div></li>
+<li><a href="http://localhost:8080/thefashionspot/forum-buzz/992749-caroline-trentini-makes-a-vogue-brazil-cover-comeback-for-december-2026">Caroline Trentini Makes a Vogue Brazil Cover Comeback for December 2026</a>
+<div class="meta"><span>Mark Eglon</span><time datetime="2026-12-09">09 Dec 2026</time><a href="https://www.thefashionspot.com/forum-buzz/992749-caroline-trentini-makes-a-vogue-brazil-cover-comeback-for-december-2026" aria-label="View the original article on theFashionSpot — Caroline Trentini Makes a Vogue Brazil Cover Comeback for December 2026">Original</a></div></li>
+<li><a href="http://localhost:8080/thefashionspot/runway-news/978363-forum-members-review-the-2026-victorias-secret-fashion-show-spectacle">Forum Members Review the 2026 Victoria’s Secret Fashion Show Spectacle</a>
+<div class="meta"><span>Mark Eglon</span><time datetime="2026-10-19">19 Oct 2026</time><a href="https://www.thefashionspot.com/runway-news/978363-forum-members-review-the-2026-victorias-secret-fashion-show-spectacle" aria-label="View the original article on theFashionSpot — Forum Members Review the 2026 Victoria’s Secret Fashion Show Spectacle">Original</a></div></li>
+<li><a href="http://localhost:8080/thefashionspot/runway-news/976197-forum-members-review-nicolas-ghesquieres-concise-louis-vuitton-spring-2027-collection">Forum Members Review Nicolas Ghesquière’s ‘Concise’ Louis Vuitton Spring 2027 Collection</a>
+<div class="meta"><span>Mark Eglon</span><time datetime="2026-10-07">07 Oct 2026</time><a href="https://www.thefashionspot.com/runway-news/976197-forum-members-review-nicolas-ghesquieres-concise-louis-vuitton-spring-2027-collection" aria-label="View the original article on theFashionSpot — Forum Members Review Nicolas Ghesquière’s ‘Concise’ Louis Vuitton Spring 2027 Collection">Original</a></div></li>
+<li><a href="http://localhost:8080/thefashionspot/runway-news/978156-forum-members-react-to-sean-mcgirrs-departure-from-mcqueen-as-creative-director">Forum Members React to Seán McGirr’s Departure From McQueen as Creative Director</a>
+<div class="meta"><span>Mark Eglon</span><time datetime="2026-10-17">17 Oct 2026</time><a href="https://www.thefashionspot.com/runway-news/978156-forum-members-react-to-sean-mcgirrs-departure-from-mcqueen-as-creative-director" aria-label="View the original article on theFashionSpot — Forum Members React to Seán McGirr’s Departure From McQueen as Creative Director">Original</a></div></li>
+<li><a href="http://localhost:8080/thefashionspot/style-trends/874786-designer-to-watch-mama-luma">Designer To Watch: Mama Luma</a>
+<div class="meta"><span>Sharon Feiereisen</span><time datetime="2023-05-04">04 May 2023</time><a href="https://www.thefashionspot.com/style-trends/874786-designer-to-watch-mama-luma" aria-label="View the original article on theFashionSpot — Designer To Watch: Mama Luma">Original</a></div></li>
+</ol></div>
+<div><h3>Guides</h3><ol>
+<li><a href="http://localhost:8080/thefashionspot/style-trends/874924-heres-how-to-wear-white-all-year-round">Here’s How To Wear White… All Year Round</a>
+<div class="meta"><span>Sharon Feiereisen</span><time datetime="2023-07-20">20 Jul 2023</time><a href="https://www.thefashionspot.com/style-trends/874924-heres-how-to-wear-white-all-year-round" aria-label="View the original article on theFashionSpot — Here’s How To Wear White… All Year Round">Original</a></div></li>
+<li><a href="http://localhost:8080/thefashionspot/style-trends/874919-heres-how-to-elevate-boring-outfits-with-accessories">Here’s How To Elevate Boring Outfits With Accessories</a>
+<div class="meta"><span>Sharon Feiereisen</span><time datetime="2023-07-18">18 Jul 2023</time><a href="https://www.thefashionspot.com/style-trends/874919-heres-how-to-elevate-boring-outfits-with-accessories" aria-label="View the original article on theFashionSpot — Here’s How To Elevate Boring Outfits With Accessories">Original</a></div></li>
+<li><a href="http://localhost:8080/thefashionspot/style-trends/874406-your-101-guide-to-cleaning-and-caring-for-your-jewelry">Your 101 Guide To Cleaning and Caring for Your Jewelry</a>
+<div class="meta"><span>Sharon Feiereisen</span><time datetime="2023-04-27">27 Apr 2023</time><a href="https://www.thefashionspot.com/style-trends/874406-your-101-guide-to-cleaning-and-caring-for-your-jewelry" aria-label="View the original article on theFashionSpot — Your 101 Guide To Cleaning and Caring for Your Jewelry">Original</a></div></li>
+<li><a href="http://localhost:8080/thefashionspot/beauty/901615-selena-gomez-sag-awards-glam-rare-beauty-products">Here’s How To Get Selena Gomez’s SAG Awards Glam</a>
+<div class="meta"><span>Nikita Mahato</span><time datetime="2025-02-25">25 Feb 2025</time><a href="https://www.thefashionspot.com/beauty/901615-selena-gomez-sag-awards-glam-rare-beauty-products" aria-label="View the original article on theFashionSpot — Here’s How To Get Selena Gomez’s SAG Awards Glam">Original</a></div></li>
+<li><a href="http://localhost:8080/thefashionspot/holiday-gift-guide/996478-10-objects-to-desire-from-the-2026-saint-laurent-holiday-gift-guide">10 Objects to Desire From the 2026 Saint Laurent Holiday Gift Guide</a>
+<div class="meta"><span>Mark Eglon</span><time datetime="2026-12-19">19 Dec 2026</time><a href="https://www.thefashionspot.com/holiday-gift-guide/996478-10-objects-to-desire-from-the-2026-saint-laurent-holiday-gift-guide" aria-label="View the original article on theFashionSpot — 10 Objects to Desire From the 2026 Saint Laurent Holiday Gift Guide">Original</a></div></li>
+<li><a href="http://localhost:8080/thefashionspot/holiday-gift-guide/991382-10-objects-to-desire-from-the-2026-christian-dior-holiday-gift-guide">10 Objects to Desire From the 2026 Christian Dior Holiday Gift Guide</a>
+<div class="meta"><span>Mark Eglon</span><time datetime="2026-12-04">04 Dec 2026</time><a href="https://www.thefashionspot.com/holiday-gift-guide/991382-10-objects-to-desire-from-the-2026-christian-dior-holiday-gift-guide" aria-label="View the original article on theFashionSpot — 10 Objects to Desire From the 2026 Christian Dior Holiday Gift Guide">Original</a></div></li>
+</ol></div>
+</div></details>
+</section>
+<section id="liveoutdoors">
+<h2>LiveOutdoors</h2>
+<h3>Where to go and what to know before a trip</h3>
+<div class="links"><a href="http://localhost:8080/liveoutdoors/">Demo homepage</a><a href="http://localhost:8080/liveoutdoors/features/">Demo features</a><a href="http://localhost:8080/liveoutdoors/guides/">Demo guides</a><a href="https://www.liveoutdoors.com/">Live homepage</a><a href="https://www.liveoutdoors.com/recreation/camping-survival/">Live section · Camping &amp; Survival</a></div>
+<div class="cols"><p>LiveOutdoors combines destination reporting with outdoor skills. The backpacking roundup names routes in several states. Separate articles cover going solo, cooking over a campfire and maintaining boots. The High Sierra trout article gets even more specific about the place and the technique.</p><p>I would use the existing state coverage to let readers choose a region, activity and season. Pair each route with a short preparation list and links to the relevant skills. Show the original dates and recheck access, permits and safety advice before promoting older trips.</p></div>
+<div class="cols examples"><div><small>Feature</small><a href="http://localhost:8080/liveoutdoors/recreation/234971-7-great-multi-day-backpacking-trips/">7 Great Multi-Day Backpacking Trips</a></div><div><small>Guide</small><a href="http://localhost:8080/liveoutdoors/recreation/233709-4-tips-for-a-solo-backpacking/">4 Tips for Solo Backpacking</a></div></div>
+<details><summary>All 12 LiveOutdoors articles and their sources</summary>
+<div class="cols">
+<div><h3>Features</h3><ol>
+<li><a href="http://localhost:8080/liveoutdoors/recreation/234971-7-great-multi-day-backpacking-trips/">7 Great Multi-Day Backpacking Trips</a>
+<div class="meta"><span>Vicki Clinebell</span><time datetime="2018-05-24">24 May 2018</time><a href="https://www.liveoutdoors.com/recreation/234971-7-great-multi-day-backpacking-trips/" aria-label="View the original article on LiveOutdoors — 7 Great Multi-Day Backpacking Trips">Original</a></div></li>
+<li><a href="http://localhost:8080/liveoutdoors/recreation/248381-top-7-places-to-swim-with-whale-sharks/">Top 7 Places to Swim with Whale Sharks</a>
+<div class="meta"><span>Tracy Anderson</span><time datetime="2018-05-09">09 May 2018</time><a href="https://www.liveoutdoors.com/recreation/248381-top-7-places-to-swim-with-whale-sharks/" aria-label="View the original article on LiveOutdoors — Top 7 Places to Swim with Whale Sharks">Original</a></div></li>
+<li><a href="http://localhost:8080/liveoutdoors/recreation/248305-pack-burro-racing/">Pack Burro Racing Celebrates 70 Years</a>
+<div class="meta"><span>J.T. Worthington</span><time datetime="2018-04-30">30 Apr 2018</time><a href="https://www.liveoutdoors.com/recreation/248305-pack-burro-racing/" aria-label="View the original article on LiveOutdoors — Pack Burro Racing Celebrates 70 Years">Original</a></div></li>
+<li><a href="http://localhost:8080/liveoutdoors/recreation/248201-outrigger-canoeing/">Why you need to try outrigger canoeing</a>
+<div class="meta"><span>J.T. Worthington</span><time datetime="2018-03-30">30 Mar 2018</time><a href="https://www.liveoutdoors.com/recreation/248201-outrigger-canoeing/" aria-label="View the original article on LiveOutdoors — Why you need to try outrigger canoeing">Original</a></div></li>
+<li><a href="http://localhost:8080/liveoutdoors/hunting/248325-why-nature-makes-the-best-ground-blind/">Why Nature Makes the Best Ground Blind</a>
+<div class="meta"><span>J.T. Worthington</span><time datetime="2018-04-20">20 Apr 2018</time><a href="https://www.liveoutdoors.com/hunting/248325-why-nature-makes-the-best-ground-blind/" aria-label="View the original article on LiveOutdoors — Why Nature Makes the Best Ground Blind">Original</a></div></li>
+<li><a href="http://localhost:8080/liveoutdoors/recreation/233939-4-places-to-begin-your-life-as-a-mountaineer/">4 Places to Learn the Basics of Mountaineering</a>
+<div class="meta"><span>Vicki Clinebell</span><time datetime="2018-05-06">06 May 2018</time><a href="https://www.liveoutdoors.com/recreation/233939-4-places-to-begin-your-life-as-a-mountaineer/" aria-label="View the original article on LiveOutdoors — 4 Places to Learn the Basics of Mountaineering">Original</a></div></li>
+</ol></div>
+<div><h3>Guides</h3><ol>
+<li><a href="http://localhost:8080/liveoutdoors/recreation/233709-4-tips-for-a-solo-backpacking/">4 Tips for Solo Backpacking</a>
+<div class="meta"><span>Nora Donnellan</span><time datetime="2018-04-29">29 Apr 2018</time><a href="https://www.liveoutdoors.com/recreation/233709-4-tips-for-a-solo-backpacking/" aria-label="View the original article on LiveOutdoors — 4 Tips for Solo Backpacking">Original</a></div></li>
+<li><a href="http://localhost:8080/liveoutdoors/recreation/233379-campfire-cooking-made-easy-5-simple-tips/">Campfire Cooking Made Easy: 5 Simple Tips</a>
+<div class="meta"><span>Jordan Gerblick</span><time datetime="2018-04-22">22 Apr 2018</time><a href="https://www.liveoutdoors.com/recreation/233379-campfire-cooking-made-easy-5-simple-tips/" aria-label="View the original article on LiveOutdoors — Campfire Cooking Made Easy: 5 Simple Tips">Original</a></div></li>
+<li><a href="http://localhost:8080/liveoutdoors/recreation/247933-5-important-tips-for-camping-in-the-desert/">5 Important Tips for Camping in the Desert</a>
+<div class="meta"><span>J.T. Worthington</span><time datetime="2018-02-18">18 Feb 2018</time><a href="https://www.liveoutdoors.com/recreation/247933-5-important-tips-for-camping-in-the-desert/" aria-label="View the original article on LiveOutdoors — 5 Important Tips for Camping in the Desert">Original</a></div></li>
+<li><a href="http://localhost:8080/liveoutdoors/fishing/234547-how-to-fish-for-trout-in-high-sierras/">How to Fish for Trout in the High Sierras</a>
+<div class="meta"><span>Jonah Wardell</span><time datetime="2018-05-18">18 May 2018</time><a href="https://www.liveoutdoors.com/fishing/234547-how-to-fish-for-trout-in-high-sierras/" aria-label="View the original article on LiveOutdoors — How to Fish for Trout in the High Sierras">Original</a></div></li>
+<li><a href="http://localhost:8080/liveoutdoors/recreation/235161-how-to-waterproof-boots/">How to Waterproof Boots and Keep Them in Good Shape</a>
+<div class="meta"><span>Zanda Wilson</span><time datetime="2017-05-24">24 May 2017</time><a href="https://www.liveoutdoors.com/recreation/235161-how-to-waterproof-boots/" aria-label="View the original article on LiveOutdoors — How to Waterproof Boots and Keep Them in Good Shape">Original</a></div></li>
+<li><a href="http://localhost:8080/liveoutdoors/fishing/233363-how-to-tie-fishing-knots-for-fly-anglers/">How to Tie Fishing Knots for Fly Anglers</a>
+<div class="meta"><span>Trish McEvoy</span><time datetime="2018-04-25">25 Apr 2018</time><a href="https://www.liveoutdoors.com/fishing/233363-how-to-tie-fishing-knots-for-fly-anglers/" aria-label="View the original article on LiveOutdoors — How to Tie Fishing Knots for Fly Anglers">Original</a></div></li>
+</ol></div>
+</div></details>
+</section>
+<section id="cafemom">
+<h2>CafeMom</h2>
+<h3>Decisions parents face as their children grow up</h3>
+<div class="links"><a href="http://localhost:8080/cafemom/">Demo homepage</a><a href="http://localhost:8080/cafemom/category/features">Demo features</a><a href="http://localhost:8080/cafemom/category/guides">Demo guides</a><a href="https://cafemom.com/">Live homepage</a><a href="https://cafemom.com/category/parenting-being-a-mom">Live section · Being a Mom</a></div>
+<div class="cols"><p>Sa’iyda Shabazz writes about her son having friends without a close group, then asks experts how common that is. Her guide to dealing with a tween’s friend a parent dislikes tackles a related question. Putting the two together shows what CafeMom does particularly well with first-person reporting.</p><p>I would organize the parenting section by age and question. Under tween friendships, lead with the parent’s account and link directly to the expert advice on when to intervene and what to say. The same arrangement fits the toddler sleep and first relationship guides.</p></div>
+<div class="cols examples"><div><small>Feature</small><a href="http://localhost:8080/cafemom/parenting/kid-has-friends-but-no-best-friend-group-experts-weigh-in">My Kid Has Friends. He Just Doesn’t Have a Best Friend Group</a></div><div><small>Guide</small><a href="http://localhost:8080/cafemom/parenting/dont-like-kids-friend-how-to-handle-it">When You Don’t Like Your Tween’s Friend: How to Handle It Without Pushing Them Away</a></div></div>
+<details><summary>All 12 CafeMom articles and their sources</summary>
+<div class="cols">
+<div><h3>Features</h3><ol>
+<li><a href="http://localhost:8080/cafemom/parenting/raising-kids-running-side-hustle-when-youre-also-the-primary-caregiver">Raising Kids &amp; Running a Side Hustle When You’re Also the Primary Caregiver</a>
+<div class="meta"><span>Niel Stender</span><time datetime="2026-05-21">21 May 2026</time><a href="https://cafemom.com/parenting/raising-kids-running-side-hustle-when-youre-also-the-primary-caregiver" aria-label="View the original article on CafeMom — Raising Kids &amp; Running a Side Hustle When You’re Also the Primary Caregiver">Original</a></div></li>
+<li><a href="http://localhost:8080/cafemom/parenting/women-get-honest-about-how-many-kids-theyd-have-if-money-childbirth-werent-issues">Women Get Honest About How Many Kids They’d Have if Money &amp; Childbirth Weren’t Issues</a>
+<div class="meta"><span>Ileana Paules-Bronet</span><time datetime="2026-03-23">23 Mar 2026</time><a href="https://cafemom.com/parenting/women-get-honest-about-how-many-kids-theyd-have-if-money-childbirth-werent-issues" aria-label="View the original article on CafeMom — Women Get Honest About How Many Kids They’d Have if Money &amp; Childbirth Weren’t Issues">Original</a></div></li>
+<li><a href="http://localhost:8080/cafemom/parenting/kid-has-friends-but-no-best-friend-group-experts-weigh-in">My Kid Has Friends. He Just Doesn’t Have a Best Friend Group</a>
+<div class="meta"><span>Sa’iyda Shabazz</span><time datetime="2026-06-12">12 Jun 2026</time><a href="https://cafemom.com/parenting/kid-has-friends-but-no-best-friend-group-experts-weigh-in" aria-label="View the original article on CafeMom — My Kid Has Friends. He Just Doesn’t Have a Best Friend Group">Original</a></div></li>
+<li><a href="http://localhost:8080/cafemom/parenting/e-bikes-and-kids-fun-dangerous-and-not-going-away">E-Bikes and Kids: Fun, Dangerous, and Not Going Away</a>
+<div class="meta"><span>Niel Stender</span><time datetime="2026-05-29">29 May 2026</time><a href="https://cafemom.com/parenting/e-bikes-and-kids-fun-dangerous-and-not-going-away" aria-label="View the original article on CafeMom — E-Bikes and Kids: Fun, Dangerous, and Not Going Away">Original</a></div></li>
+<li><a href="http://localhost:8080/cafemom/parenting/teenage-interns-could-solve-the-child-care-shortage-in-the-us">Teenage Interns Could Solve the Child Care Shortage in the US — Are They Coming to Your Preschool?</a>
+<div class="meta"><span>Colleen Dilthey Thomas</span><time datetime="2025-12-25">25 Dec 2025</time><a href="https://cafemom.com/parenting/teenage-interns-could-solve-the-child-care-shortage-in-the-us" aria-label="View the original article on CafeMom — Teenage Interns Could Solve the Child Care Shortage in the US  — Are They Coming to Your Preschool?">Original</a></div></li>
+<li><a href="http://localhost:8080/cafemom/parenting/women-admit-the-most-ridiculous-things-they-did-during-pregnancy">Women Admit the Most ‘Ridiculous’ Things They Did During Pregnancy</a>
+<div class="meta"><span>Ileana Paules-Bronet</span><time datetime="2026-02-27">27 Feb 2026</time><a href="https://cafemom.com/parenting/women-admit-the-most-ridiculous-things-they-did-during-pregnancy" aria-label="View the original article on CafeMom — Women Admit the Most ‘Ridiculous’ Things They Did During Pregnancy">Original</a></div></li>
+</ol></div>
+<div><h3>Guides</h3><ol>
+<li><a href="http://localhost:8080/cafemom/parenting/dont-like-kids-friend-how-to-handle-it">When You Don’t Like Your Tween’s Friend: How to Handle It Without Pushing Them Away</a>
+<div class="meta"><span>Sa’iyda Shabazz</span><time datetime="2026-06-18">18 Jun 2026</time><a href="https://cafemom.com/parenting/dont-like-kids-friend-how-to-handle-it" aria-label="View the original article on CafeMom — When You Don’t Like Your Tween’s Friend: How to Handle It Without Pushing Them Away">Original</a></div></li>
+<li><a href="http://localhost:8080/cafemom/parenting/parent-guide-when-your-teen-starts-dating">When Your Tween or Teen Gets Their First Boyfriend or Girlfriend: What Parents Actually Need to Know</a>
+<div class="meta"><span>Chaunie Brusie, BSN, RN</span><time datetime="2026-06-17">17 Jun 2026</time><a href="https://cafemom.com/parenting/parent-guide-when-your-teen-starts-dating" aria-label="View the original article on CafeMom — When Your Tween or Teen Gets Their First Boyfriend or Girlfriend: What Parents Actually Need to Know">Original</a></div></li>
+<li><a href="http://localhost:8080/cafemom/parenting/raising-money-smart-kids-simple-lessons-that-start-at-home">Raising Money-Smart Kids: Simple Lessons That Start at Home</a>
+<div class="meta"><span>Victor Wang</span><time datetime="2026-04-14">14 Apr 2026</time><a href="https://cafemom.com/parenting/raising-money-smart-kids-simple-lessons-that-start-at-home" aria-label="View the original article on CafeMom — Raising Money-Smart Kids: Simple Lessons That Start at Home  ">Original</a></div></li>
+<li><a href="http://localhost:8080/cafemom/parenting/schedule-creep-can-take-over-when-you-have-busy-kids-just-say-no">Schedule Creep Can Take Over When You Have Busy Kids — But Parents Can Just Say ‘No’</a>
+<div class="meta"><span>Niel Stender</span><time datetime="2026-03-19">19 Mar 2026</time><a href="https://cafemom.com/parenting/schedule-creep-can-take-over-when-you-have-busy-kids-just-say-no" aria-label="View the original article on CafeMom — Schedule Creep Can Take Over When You Have Busy Kids — But Parents Can Just Say ‘No’">Original</a></div></li>
+<li><a href="http://localhost:8080/cafemom/parenting/night-terrors-vs-nightmares-what-they-are-how-to-help-toddler">Night Terrors vs. Nightmares: What They Are &amp; How to Help Your Toddler Get Through Them</a>
+<div class="meta"><span>Ashley Connell</span><time datetime="2026-06-10">10 Jun 2026</time><a href="https://cafemom.com/parenting/night-terrors-vs-nightmares-what-they-are-how-to-help-toddler" aria-label="View the original article on CafeMom — Night Terrors vs. Nightmares: What They Are &amp; How to Help Your Toddler Get Through Them">Original</a></div></li>
+<li><a href="http://localhost:8080/cafemom/parenting/trick-or-treating-halloween-safety-tips">15 Trick-or-Treating Safety Tips To Ensure a Stress-Free Halloween</a>
+<div class="meta"><span>Shayne Rodriguez Thompson, Martha Sorren</span><time datetime="2025-10-06">06 Oct 2025</time><a href="https://cafemom.com/parenting/trick-or-treating-halloween-safety-tips" aria-label="View the original article on CafeMom — 15 Trick-or-Treating Safety Tips To Ensure a Stress-Free Halloween">Original</a></div></li>
+</ol></div>
+</div></details>
+</section>
+<section id="littlethings">
+<h2>LittleThings</h2>
+<h3>Family relationships across generations</h3>
+<div class="links"><a href="http://localhost:8080/littlethings/">Demo homepage</a><a href="http://localhost:8080/littlethings/category/features">Demo features</a><a href="http://localhost:8080/littlethings/category/guides">Demo guides</a><a href="https://littlethings.com/">Live homepage</a><a href="https://littlethings.com/category/family-and-parenting-grandparents">Live section · Grandparents</a></div>
+<div class="cols"><p>LittleThings follows relationships between grandparents, parents and children. Its reunion stories give that coverage a personal focus. Katharine Chan’s related guides address a specific group of readers who are raising children while caring for an older parent.</p><p>I would give caregivers a permanent place to find Chan’s three guides together. Let them choose between asking for help, setting limits and sharing tasks with technology. The family stories work alongside those guides, with the people and their relationships identified up front.</p></div>
+<div class="cols examples"><div><small>Feature</small><a href="http://localhost:8080/littlethings/family-and-parenting/adoptee-grew-up-five-minutes-from-biological-grandfather">Adoptee Learns She Was a 5-Minute Walk Away From Her Biological Grandfather Her Entire Life</a></div><div><small>Guide</small><a href="http://localhost:8080/littlethings/family-and-parenting/tips-to-create-a-support-system-for-sandwich-moms">10 Tips To Create A Support System For Caregiving Sandwich Moms</a></div></div>
+<details><summary>All 12 LittleThings articles and their sources</summary>
+<div class="cols">
+<div><h3>Features</h3><ol>
+<li><a href="http://localhost:8080/littlethings/family-and-parenting/adoptee-grew-up-five-minutes-from-biological-grandfather">Adoptee Learns She Was a 5-Minute Walk Away From Her Biological Grandfather Her Entire Life</a>
+<div class="meta"><span>Veronica Wells-Puoane</span><time datetime="2025-01-01">01 Jan 2025</time><a href="https://littlethings.com/family-and-parenting/adoptee-grew-up-five-minutes-from-biological-grandfather" aria-label="View the original article on LittleThings — Adoptee Learns She Was a 5-Minute Walk Away From Her Biological Grandfather Her Entire Life">Original</a></div></li>
+<li><a href="http://localhost:8080/littlethings/family-and-parenting/grandmother-and-granddaughter-battle-cancer">Grandmother And Her 1-Year-Old Granddaughter Both Battle Cancer At The Same Time</a>
+<div class="meta"><span>Veronica Wells-Puoane</span><time datetime="2024-11-29">29 Nov 2024</time><a href="https://littlethings.com/family-and-parenting/grandmother-and-granddaughter-battle-cancer" aria-label="View the original article on LittleThings — Grandmother And Her 1-Year-Old Granddaughter Both Battle Cancer At The Same Time">Original</a></div></li>
+<li><a href="http://localhost:8080/littlethings/family-and-parenting/woman-buys-grandmothers-hoarder-house-reveals-whats-inside">Woman Buys Grandmother’s ‘Hoarder House’ For $20K, Reveals What She Found Inside</a>
+<div class="meta"><span>Mariah Maddox (she/her)</span><time datetime="2024-10-29">29 Oct 2024</time><a href="https://littlethings.com/family-and-parenting/woman-buys-grandmothers-hoarder-house-reveals-whats-inside" aria-label="View the original article on LittleThings — Woman Buys Grandmother’s ‘Hoarder House’ For $20K, Reveals What She Found Inside">Original</a></div></li>
+<li><a href="http://localhost:8080/littlethings/pets/clone-your-pet">People Are Now Buying Clones Of Their Beloved Pets For Just $50,000 &amp; We Don’t Know How To Feel</a>
+<div class="meta"><span>Veronica Wells-Puoane</span><time datetime="2024-11-28">28 Nov 2024</time><a href="https://littlethings.com/pets/clone-your-pet" aria-label="View the original article on LittleThings — People Are Now Buying Clones Of Their Beloved Pets For Just $50,000 &amp; We Don’t Know How To Feel">Original</a></div></li>
+<li><a href="http://localhost:8080/littlethings/home/tiny-home-school-bus-conversion">Couple Converts School Bus They Bought Online Into Amazing Tiny Home With $30,000 Budget</a>
+<div class="meta"><span>Mariah Maddox (she/her)</span><time datetime="2024-04-05">05 Apr 2024</time><a href="https://littlethings.com/home/tiny-home-school-bus-conversion" aria-label="View the original article on LittleThings — Couple Converts School Bus They Bought Online Into Amazing Tiny Home With $30,000 Budget">Original</a></div></li>
+<li><a href="http://localhost:8080/littlethings/lifestyle/history-of-kissing">Ever Wondered About The History Of Kissing? New Study Suggests Gross Origins</a>
+<div class="meta"><span>Mariah Maddox (she/her)</span><time datetime="2024-11-05">05 Nov 2024</time><a href="https://littlethings.com/lifestyle/history-of-kissing" aria-label="View the original article on LittleThings — Ever Wondered About The History Of Kissing? New Study Suggests Gross Origins">Original</a></div></li>
+</ol></div>
+<div><h3>Guides</h3><ol>
+<li><a href="http://localhost:8080/littlethings/family-and-parenting/tips-to-create-a-support-system-for-sandwich-moms">10 Tips To Create A Support System For Caregiving Sandwich Moms</a>
+<div class="meta"><span>Katharine Chan</span><time datetime="2025-04-29">29 Apr 2025</time><a href="https://littlethings.com/family-and-parenting/tips-to-create-a-support-system-for-sandwich-moms" aria-label="View the original article on LittleThings — 10 Tips To Create A Support System For Caregiving Sandwich Moms">Original</a></div></li>
+<li><a href="http://localhost:8080/littlethings/family-and-parenting/how-to-say-no-without-guilt-as-a-sandwich-mom">How To Say No Without Guilt As A Sandwich Mom</a>
+<div class="meta"><span>Katharine Chan</span><time datetime="2025-02-28">28 Feb 2025</time><a href="https://littlethings.com/family-and-parenting/how-to-say-no-without-guilt-as-a-sandwich-mom" aria-label="View the original article on LittleThings — How To Say No Without Guilt As A Sandwich Mom">Original</a></div></li>
+<li><a href="http://localhost:8080/littlethings/family-and-parenting/technology-sandwich-moms-life-easier">How To Use Technology To Make Life As A Sandwich Mom Easier</a>
+<div class="meta"><span>Katharine Chan</span><time datetime="2024-12-24">24 Dec 2024</time><a href="https://littlethings.com/family-and-parenting/technology-sandwich-moms-life-easier" aria-label="View the original article on LittleThings — How To Use Technology To Make Life As A Sandwich Mom Easier">Original</a></div></li>
+<li><a href="http://localhost:8080/littlethings/pets/pet-friendly-houseplants-for-dogs-cat">17 Non-Toxic Houseplants For Dog &amp; Cat Owners</a>
+<div class="meta"><span>Martha Sorren (she/her)</span><time datetime="2024-10-29">29 Oct 2024</time><a href="https://littlethings.com/pets/pet-friendly-houseplants-for-dogs-cat" aria-label="View the original article on LittleThings — 17 Non-Toxic Houseplants For Dog &amp; Cat Owners">Original</a></div></li>
+<li><a href="http://localhost:8080/littlethings/home/diy-wildflower-seed-bombs-launchers">The Kids And I Made DIY Wildflower Seed Bombs And Launchers For Some Springtime STEM Fun</a>
+<div class="meta"><span>Angela Andaloro (she/her/hers)</span><time datetime="2024-04-02">02 Apr 2024</time><a href="https://littlethings.com/home/diy-wildflower-seed-bombs-launchers" aria-label="View the original article on LittleThings — The Kids And I Made DIY Wildflower Seed Bombs And Launchers For Some Springtime STEM Fun">Original</a></div></li>
+<li><a href="http://localhost:8080/littlethings/home/making-recycled-paper">Making Recycled Paper With Kids Is A Surprisingly Fun And Easy Eco-Friendly Craft</a>
+<div class="meta"><span>Angela Andaloro (she/her/hers)</span><time datetime="2024-03-22">22 Mar 2024</time><a href="https://littlethings.com/home/making-recycled-paper" aria-label="View the original article on LittleThings — Making Recycled Paper With Kids Is A Surprisingly Fun And Easy Eco-Friendly Craft">Original</a></div></li>
+</ol></div>
+</div></details>
+</section>
+<section id="mamaslatinas">
+<h2>MamásLatinas</h2>
+<h3>How families pass on traditions in Latino households</h3>
+<div class="links"><a href="http://localhost:8080/mamaslatinas/">Demo homepage</a><a href="http://localhost:8080/mamaslatinas/category/features">Demo features</a><a href="http://localhost:8080/mamaslatinas/category/guides">Demo guides</a><a href="https://mamaslatinas.com/">Live homepage</a><a href="https://mamaslatinas.com/category/food-home">Live section · Comida y Hogar</a></div>
+<div class="cols"><p>The Spanish-language coverage connects family celebrations, recipes and bicultural parenting. The holiday feature discusses how traditions bring children into family life. The rosca de Reyes guide gives readers seven ways to make the bread. Mamás Sin Filtros adds first-person accounts of raising children.</p><p>I would organize the seasonal coverage in Spanish by celebration. A Día de Reyes page could show the tradition, recipes and ways to involve children together. Identify the country or region when a writer describes a particular custom, and keep the personal columns easy to find by author.</p></div>
+<div class="cols examples"><div><small>Feature</small><a lang="es" href="http://localhost:8080/mamaslatinas/life-inspiration/tradiciones-navidenas-latinoamerica-acercarnos-hijos-familia">Tradiciones navideñas de Latinoamérica que nos acercan a nuestros hijos y familia</a></div><div><small>Guide</small><a lang="es" href="http://localhost:8080/mamaslatinas/food-home/recetas-como-hacer-rosca-de-reyes-roscon-videos">7 Deliciosas recetas de rosca de reyes para preparar en casa</a></div></div>
+<details><summary>All 12 MamásLatinas articles and their sources</summary>
+<div class="cols">
+<div><h3>Features</h3><ol>
+<li><a lang="es" href="http://localhost:8080/mamaslatinas/life-inspiration/tradiciones-navidenas-latinoamerica-acercarnos-hijos-familia">Tradiciones navideñas de Latinoamérica que nos acercan a nuestros hijos y familia</a>
+<div class="meta"><span>MamásLatinas Team</span><time datetime="2023-12-19">19 Dec 2023</time><a href="https://mamaslatinas.com/life-inspiration/tradiciones-navidenas-latinoamerica-acercarnos-hijos-familia" aria-label="View the original article on MamásLatinas — Tradiciones navideñas de Latinoamérica que nos acercan a nuestros hijos y familia">Original</a></div></li>
+<li><a lang="es" href="http://localhost:8080/mamaslatinas/parenting-pregnancy/147837-trradiciones-mamas-latinas-recien-nacidos">7 Tradiciones relacionadas a los bebés que solo las mamás latinas entendemos</a>
+<div class="meta"><span>Alicia Civita</span><time datetime="2018-07-02">02 Jul 2018</time><a href="https://mamaslatinas.com/parenting-pregnancy/147837-trradiciones-mamas-latinas-recien-nacidos" aria-label="View the original article on MamásLatinas — 7 Tradiciones relacionadas a los bebés que solo las mamás latinas entendemos">Original</a></div></li>
+<li><a lang="es" href="http://localhost:8080/mamaslatinas/parenting-pregnancy/por-que-es-importante-que-papa-se-involucre-en-crianza-hijos">8 Razones por las que es muy importante que papá se involucre en la crianza de los hijos</a>
+<div class="meta"><span>Karina Suárez Fernández</span><time datetime="2023-06-15">15 Jun 2023</time><a href="https://mamaslatinas.com/parenting-pregnancy/por-que-es-importante-que-papa-se-involucre-en-crianza-hijos" aria-label="View the original article on MamásLatinas — 8 Razones por las que es muy importante que papá se involucre en la crianza de los hijos">Original</a></div></li>
+<li><a lang="es" href="http://localhost:8080/mamaslatinas/parenting-pregnancy/estilos-crianza-tradicional-no-funcionan-debemos-cambiar">Estilos de crianza que aprendimos de nuestras madres que debemos cambiar</a>
+<div class="meta"><span>Karina Suárez Fernández</span><time datetime="2022-05-11">11 May 2022</time><a href="https://mamaslatinas.com/parenting-pregnancy/estilos-crianza-tradicional-no-funcionan-debemos-cambiar" aria-label="View the original article on MamásLatinas — Estilos de crianza que aprendimos de nuestras madres que debemos cambiar">Original</a></div></li>
+<li><a lang="es" href="http://localhost:8080/mamaslatinas/parenting-pregnancy/reto-permitir-papa-involucrarse-crianza-hijos-mamas-sin-filtros">Mamás Sin Filtros: El reto de involucrar a mi esposo en la crianza de nuestros hijos</a>
+<div class="meta"><span>Karina Suárez Fernández</span><time datetime="2021-06-19">19 Jun 2021</time><a href="https://mamaslatinas.com/parenting-pregnancy/reto-permitir-papa-involucrarse-crianza-hijos-mamas-sin-filtros" aria-label="View the original article on MamásLatinas — Mamás Sin Filtros: El reto de involucrar a mi esposo en la crianza de nuestros hijos">Original</a></div></li>
+<li><a lang="es" href="http://localhost:8080/mamaslatinas/beauty-style/latinos-alfombra-met-gala-2025">Nuestras estrellas latinas brillaron en la alfombra de la Met Gala 2025</a>
+<div class="meta"><span>Juan Pablo González</span><time datetime="2025-05-06">06 May 2025</time><a href="https://mamaslatinas.com/beauty-style/latinos-alfombra-met-gala-2025" aria-label="View the original article on MamásLatinas — Nuestras estrellas latinas brillaron en la alfombra de la Met Gala 2025">Original</a></div></li>
+</ol></div>
+<div><h3>Guides</h3><ol>
+<li><a lang="es" href="http://localhost:8080/mamaslatinas/food-home/recetas-guacamole-aguacate-super-bowl">Guacamole y otras deliciosas recetas con aguacate que puedes preparar para el Super Bowl</a>
+<div class="meta"><span>Juan Pablo González</span><time datetime="2025-02-07">07 Feb 2025</time><a href="https://mamaslatinas.com/food-home/recetas-guacamole-aguacate-super-bowl" aria-label="View the original article on MamásLatinas — Guacamole y otras deliciosas recetas con aguacate que puedes preparar para el Super Bowl">Original</a></div></li>
+<li><a lang="es" href="http://localhost:8080/mamaslatinas/food-home/recetas-como-hacer-rosca-de-reyes-roscon-videos">7 Deliciosas recetas de rosca de reyes para preparar en casa</a>
+<div class="meta"><span>MamásLatinas Team</span><time datetime="2025-01-03">03 Jan 2025</time><a href="https://mamaslatinas.com/food-home/recetas-como-hacer-rosca-de-reyes-roscon-videos" aria-label="View the original article on MamásLatinas — 7 Deliciosas recetas de rosca de reyes para preparar en casa">Original</a></div></li>
+<li><a lang="es" href="http://localhost:8080/mamaslatinas/parenting-pregnancy/crianza-amable-positiva-metodo-criar-empatia-comprension-respeto">Todo sobre la crianza amable, un método para criar con empatía, comprensión y respeto</a>
+<div class="meta"><span>MamásLatinas Team</span><time datetime="2022-11-03">03 Nov 2022</time><a href="https://mamaslatinas.com/parenting-pregnancy/crianza-amable-positiva-metodo-criar-empatia-comprension-respeto" aria-label="View the original article on MamásLatinas — Todo sobre la crianza amable, un método para criar con empatía, comprensión y respeto">Original</a></div></li>
+<li><a lang="es" href="http://localhost:8080/mamaslatinas/parenting-pregnancy/consejos-crianza-madre-soltera-criar-hijos-sola">Consejos de crianza para madres solteras</a>
+<div class="meta"><span>Karina Suárez Fernández</span><time datetime="2022-03-22">22 Mar 2022</time><a href="https://mamaslatinas.com/parenting-pregnancy/consejos-crianza-madre-soltera-criar-hijos-sola" aria-label="View the original article on MamásLatinas — Consejos de crianza para madres solteras">Original</a></div></li>
+<li><a lang="es" href="http://localhost:8080/mamaslatinas/parenting-pregnancy/nombres-para-bebes-ninas-con-familias-bilingues">20 Hermosos nombres para niñas con familias biculturales</a>
+<div class="meta"><span>Veruska A. Ortega</span><time datetime="2023-06-18">18 Jun 2023</time><a href="https://mamaslatinas.com/parenting-pregnancy/nombres-para-bebes-ninas-con-familias-bilingues" aria-label="View the original article on MamásLatinas — 20 Hermosos nombres para niñas con familias biculturales">Original</a></div></li>
+<li><a lang="es" href="http://localhost:8080/mamaslatinas/food-home/tips-para-renovar-casa-tras-el-invierno-primavera">10 Tips para renovar tu casa después de un largo invierno</a>
+<div class="meta"><span>MamásLatinas Team</span><time datetime="2025-03-24">24 Mar 2025</time><a href="https://mamaslatinas.com/food-home/tips-para-renovar-casa-tras-el-invierno-primavera" aria-label="View the original article on MamásLatinas — 10 Tips para renovar tu casa después de un largo invierno">Original</a></div></li>
+</ol></div>
+</div></details>
+</section>
+<section id="momtastic">
+<h2>Momtastic</h2>
+<h3>Activities that parents can plan around time and supplies</h3>
+<div class="links"><a href="http://localhost:8080/momtastic/">Demo homepage</a><a href="http://localhost:8080/momtastic/features/">Demo features</a><a href="http://localhost:8080/momtastic/guides/">Demo guides</a><a href="https://www.momtastic.com/">Live homepage</a><a href="https://www.momtastic.com/parenting/">Live section · Parenting</a></div>
+<div class="cols"><p>Momtastic publishes candid accounts of family life alongside instructions for crafts, games and trips. The pinecone owl project separates materials from steps. The pool games need no equipment. These are practical distinctions that a list of headlines leaves readers to work out for themselves.</p><p>I would let parents narrow the activity list by age, available time, indoor or outdoor location and supplies. Show the materials before the first step. Link the family hiking essay to the outing guides so readers can also get a parent’s account of taking children along.</p></div>
+<div class="cols examples"><div><small>Feature</small><a href="http://localhost:8080/momtastic/family/family-fun-activities/784087-we-all-hate-going-on-family-hikes-but-heres-why-we-go-on-them/">We All Hate Going On Family Hikes But Here’s Why We Go On Them</a></div><div><small>Guide</small><a href="http://localhost:8080/momtastic/parenting/812232-diy-pinecone-snowy-owl-kids-children-winter-craft-idea/">DIY Pinecone Snowy Owl for Kids That Is Perfect for Winter</a></div></div>
+<details><summary>All 12 Momtastic articles and their sources</summary>
+<div class="cols">
+<div><h3>Features</h3><ol>
+<li><a href="http://localhost:8080/momtastic/parenting/714475-stay-at-home-mom-truths/">Some Undeniable Stay-At-Home Mom Truths</a>
+<div class="meta"><span>Harmony Hobbs</span><time datetime="2024-02-16">16 Feb 2024</time><a href="https://www.momtastic.com/parenting/714475-stay-at-home-mom-truths/" aria-label="View the original article on Momtastic — Some Undeniable Stay-At-Home Mom Truths">Original</a></div></li>
+<li><a href="http://localhost:8080/momtastic/love-sex/confessions/785915-i-grew-up-poor-and-it-served-me-well/">I Grew Up Poor And It Served Me Well</a>
+<div class="meta"><span>Katie Bingham-Smith</span><time datetime="2021-10-11">11 Oct 2021</time><a href="https://www.momtastic.com/love-sex/confessions/785915-i-grew-up-poor-and-it-served-me-well/" aria-label="View the original article on Momtastic — I Grew Up Poor And It Served Me Well">Original</a></div></li>
+<li><a href="http://localhost:8080/momtastic/love-sex/confessions/436905-to-my-friends-ill-be-back-in-five-years-or-so/">To My Friends: ‘I’ll Be Back in Five Years or So.’</a>
+<div class="meta"><span>Mary Huhn</span><time datetime="2021-10-08">08 Oct 2021</time><a href="https://www.momtastic.com/love-sex/confessions/436905-to-my-friends-ill-be-back-in-five-years-or-so/" aria-label="View the original article on Momtastic — To My Friends: ‘I’ll Be Back in Five Years or So.’">Original</a></div></li>
+<li><a href="http://localhost:8080/momtastic/parenting/785259-phone-call-procrastination/">Why it Takes Me 3 Weeks to Make a 3-Minute Phone Call</a>
+<div class="meta"><span>Candace Alnaji</span><time datetime="2021-09-30">30 Sep 2021</time><a href="https://www.momtastic.com/parenting/785259-phone-call-procrastination/" aria-label="View the original article on Momtastic — Why it Takes Me 3 Weeks to Make a 3-Minute Phone Call">Original</a></div></li>
+<li><a href="http://localhost:8080/momtastic/family/family-fun-activities/784087-we-all-hate-going-on-family-hikes-but-heres-why-we-go-on-them/">We All Hate Going On Family Hikes But Here’s Why We Go On Them</a>
+<div class="meta"><span>Jenny Studenroth</span><time datetime="2021-09-09">09 Sep 2021</time><a href="https://www.momtastic.com/family/family-fun-activities/784087-we-all-hate-going-on-family-hikes-but-heres-why-we-go-on-them/" aria-label="View the original article on Momtastic — We All Hate Going On Family Hikes But Here’s Why We Go On Them">Original</a></div></li>
+<li><a href="http://localhost:8080/momtastic/parenting/823320-surprising-way-millennial-parents-breaking-from-gen-x-boomers/">The Surprising Way Millennial Parents Are Breaking With Past Generations</a>
+<div class="meta"><span>Nicholas Tan</span><time datetime="2026-07-29">29 Jul 2026</time><a href="https://www.momtastic.com/parenting/823320-surprising-way-millennial-parents-breaking-from-gen-x-boomers/" aria-label="View the original article on Momtastic — The Surprising Way Millennial Parents Are Breaking With Past Generations">Original</a></div></li>
+</ol></div>
+<div><h3>Guides</h3><ol>
+<li><a href="http://localhost:8080/momtastic/parenting/812232-diy-pinecone-snowy-owl-kids-children-winter-craft-idea/">DIY Pinecone Snowy Owl for Kids That Is Perfect for Winter</a>
+<div class="meta"><span>Parul Singh</span><time datetime="2025-01-24">24 Jan 2025</time><a href="https://www.momtastic.com/parenting/812232-diy-pinecone-snowy-owl-kids-children-winter-craft-idea/" aria-label="View the original article on Momtastic — DIY Pinecone Snowy Owl for Kids That Is Perfect for Winter">Original</a></div></li>
+<li><a href="http://localhost:8080/momtastic/parenting/diy-for-moms/468243-baby-food-jar-crafts/">Super Creative Baby Food Jar Craft Ideas for DIY Lovers</a>
+<div class="meta"><span>Parul Singh</span><time datetime="2025-01-10">10 Jan 2025</time><a href="https://www.momtastic.com/parenting/diy-for-moms/468243-baby-food-jar-crafts/" aria-label="View the original article on Momtastic — Super Creative Baby Food Jar Craft Ideas for DIY Lovers">Original</a></div></li>
+<li><a href="http://localhost:8080/momtastic/parenting/diy-for-moms/754051-household-supplies-melting-snowman-experiment/">DIY Melting Snowman To Keep Kids Entertained This Winter</a>
+<div class="meta"><span>Parul Singh</span><time datetime="2025-01-07">07 Jan 2025</time><a href="https://www.momtastic.com/parenting/diy-for-moms/754051-household-supplies-melting-snowman-experiment/" aria-label="View the original article on Momtastic — DIY Melting Snowman To Keep Kids Entertained This Winter">Original</a></div></li>
+<li><a href="http://localhost:8080/momtastic/family/family-fun-activities/783028-8-fun-pool-games-for-kids-that-dont-require-equipment/">8 Fun Pool Games For Kids That Don’t Require Equipment</a>
+<div class="meta"><span>Melissa Kagan</span><time datetime="2021-07-21">21 Jul 2021</time><a href="https://www.momtastic.com/family/family-fun-activities/783028-8-fun-pool-games-for-kids-that-dont-require-equipment/" aria-label="View the original article on Momtastic — 8 Fun Pool Games For Kids That Don’t Require Equipment">Original</a></div></li>
+<li><a href="http://localhost:8080/momtastic/travel/796281-the-10-best-family-friendly-activities-in-daly-city-california/">The 10 Best Family-Friendly Activities in Daly City, California</a>
+<div class="meta"><span>Momtastic Editors</span><time datetime="2023-10-31">31 Oct 2023</time><a href="https://www.momtastic.com/travel/796281-the-10-best-family-friendly-activities-in-daly-city-california/" aria-label="View the original article on Momtastic — The 10 Best Family-Friendly Activities in Daly City, California">Original</a></div></li>
+<li><a href="http://localhost:8080/momtastic/family/786507-8-best-treehouse-vacations-to-take-with-your-kids/">8 Best Treehouse Vacations to Take with Your Kids</a>
+<div class="meta"><span>Jenny Studenroth</span><time datetime="2021-11-09">09 Nov 2021</time><a href="https://www.momtastic.com/family/786507-8-best-treehouse-vacations-to-take-with-your-kids/" aria-label="View the original article on Momtastic — 8 Best Treehouse Vacations to Take with Your Kids">Original</a></div></li>
+</ol></div>
+</div></details>
+</section>
+<section id="mandatory">
+<h2>Mandatory</h2>
+<h3>Recurring humor columns and tongue-in-cheek advice</h3>
+<div class="links"><a href="http://localhost:8080/mandatory/">Demo homepage</a><a href="http://localhost:8080/mandatory/features">Demo features</a><a href="http://localhost:8080/mandatory/guides">Demo guides</a><a href="https://www.mandatory.com/">Live homepage</a><a href="https://www.mandatory.com/fun">Live section · Fun</a></div>
+<div class="cols"><p>Mandatory has recognizable recurring formats. Honest Timeline follows a Black Friday trip hour by hour. Ranked! orders board games for the holidays. The Mandatory Guide applies the same sense of humor to tasks like doing laundry in college.</p><p>I would give each series its own archive. Use time stamps for Honest Timeline, a numbered countdown for Ranked! and a visible humor label on satirical advice. The series name tells readers more about what to expect than a broad topic like Living.</p></div>
+<div class="cols examples"><div><small>Feature</small><a href="http://localhost:8080/mandatory/living/1534110-honest-timeline-black-friday">Honest Timeline: Your First Black Friday Shopping Experience</a></div><div><small>Guide</small><a href="http://localhost:8080/mandatory/living/1556879-mandatory-college-freshmans-guide-laundry">The Mandatory College Freshman’s Guide to Doing Your Laundry</a></div></div>
+<details><summary>All 12 Mandatory articles and their sources</summary>
+<div class="cols">
+<div><h3>Features</h3><ol>
+<li><a href="http://localhost:8080/mandatory/culture/1536918-best-board-games-to-play-holidays">Ranked! 12 Best Board Games to Play Around the Holiday Table (Instead of Talking Politics)</a>
+<div class="meta"><span>Mandatory Editors</span><time datetime="2022-12-15">15 Dec 2022</time><a href="https://www.mandatory.com/culture/1536918-best-board-games-to-play-holidays" aria-label="View the original article on Mandatory — Ranked! 12 Best Board Games to Play Around the Holiday Table (Instead of Talking Politics)">Original</a></div></li>
+<li><a href="http://localhost:8080/mandatory/living/1534110-honest-timeline-black-friday">Honest Timeline: Your First Black Friday Shopping Experience</a>
+<div class="meta"><span>Mandatory Editors</span><time datetime="2022-11-25">25 Nov 2022</time><a href="https://www.mandatory.com/living/1534110-honest-timeline-black-friday" aria-label="View the original article on Mandatory — Honest Timeline: Your First Black Friday Shopping Experience">Original</a></div></li>
+<li><a href="http://localhost:8080/mandatory/living/1542882-what-your-favorite-social-media-platform-says-about-you">Mandatory Personality Decoder: What Your Favorite Social Media Platform Says About You</a>
+<div class="meta"><span>Mandatory Editors</span><time datetime="2022-09-23">23 Sep 2022</time><a href="https://www.mandatory.com/living/1542882-what-your-favorite-social-media-platform-says-about-you" aria-label="View the original article on Mandatory — Mandatory Personality Decoder: What Your Favorite Social Media Platform Says About You">Original</a></div></li>
+<li><a href="http://localhost:8080/mandatory/living/1596713-quiet-quitting">‘Quiet Quitting’ Is the New Workplace Trend You’re Probably Already Participating in (Whether You Realize it or Not)</a>
+<div class="meta"><span>Mandatory Editors</span><time datetime="2022-08-22">22 Aug 2022</time><a href="https://www.mandatory.com/living/1596713-quiet-quitting" aria-label="View the original article on Mandatory — ‘Quiet Quitting’ Is the New Workplace Trend You’re Probably Already Participating in (Whether You Realize it or Not)">Original</a></div></li>
+<li><a href="http://localhost:8080/mandatory/fun/1556566-artist-creates-suggestion-box-for-the-universe-hundreds-of-responses-reveal-sad-state-of-the-world">Artist Creates Suggestion Box For the Universe, Hundreds of Responses Reveal Sad State of the World</a>
+<div class="meta"><span>Mandatory Editors</span><time datetime="2020-10-08">08 Oct 2020</time><a href="https://www.mandatory.com/fun/1556566-artist-creates-suggestion-box-for-the-universe-hundreds-of-responses-reveal-sad-state-of-the-world" aria-label="View the original article on Mandatory — Artist Creates Suggestion Box For the Universe, Hundreds of Responses Reveal Sad State of the World">Original</a></div></li>
+<li><a href="http://localhost:8080/mandatory/culture/1551470-nursing-home-residents-recreate-album-covers">Hip Nursing Home Residents Recreate Iconic Album Covers</a>
+<div class="meta"><span>Mandatory Editors</span><time datetime="2020-07-20">20 Jul 2020</time><a href="https://www.mandatory.com/culture/1551470-nursing-home-residents-recreate-album-covers" aria-label="View the original article on Mandatory — Hip Nursing Home Residents Recreate Iconic Album Covers">Original</a></div></li>
+</ol></div>
+<div><h3>Guides</h3><ol>
+<li><a href="http://localhost:8080/mandatory/living/1598970-how-to-survive-a-job-you-hate">How to Survive a Job You Hate</a>
+<div class="meta"><span>Mandatory Editors</span><time datetime="2023-06-15">15 Jun 2023</time><a href="https://www.mandatory.com/living/1598970-how-to-survive-a-job-you-hate" aria-label="View the original article on Mandatory — How to Survive a Job You Hate">Original</a></div></li>
+<li><a href="http://localhost:8080/mandatory/living/1475959-mandatory-guide-being-gentlemans-holiday-parties">The Mandatory Guide to Being a Classy Gentleman at Holiday Parties</a>
+<div class="meta"><span>Sabrina Cognata</span><time datetime="2022-12-02">02 Dec 2022</time><a href="https://www.mandatory.com/living/1475959-mandatory-guide-being-gentlemans-holiday-parties" aria-label="View the original article on Mandatory — The Mandatory Guide to Being a Classy Gentleman at Holiday Parties ">Original</a></div></li>
+<li><a href="http://localhost:8080/mandatory/living/1558908-thanksgiving-turkey-guide">The Mandatory Thanksgiving Hosting Guide to Cooking Your First Bird (And Everything That Will Go Wrong Along the Way)</a>
+<div class="meta"><span>Mandatory Editors</span><time datetime="2022-11-16">16 Nov 2022</time><a href="https://www.mandatory.com/living/1558908-thanksgiving-turkey-guide" aria-label="View the original article on Mandatory — The Mandatory Thanksgiving Hosting Guide to Cooking Your First Bird (And Everything That Will Go Wrong Along the Way)">Original</a></div></li>
+<li><a href="http://localhost:8080/mandatory/living/1556879-mandatory-college-freshmans-guide-laundry">The Mandatory College Freshman’s Guide to Doing Your Laundry</a>
+<div class="meta"><span>Mandatory Editors</span><time datetime="2022-09-01">01 Sep 2022</time><a href="https://www.mandatory.com/living/1556879-mandatory-college-freshmans-guide-laundry" aria-label="View the original article on Mandatory — The Mandatory College Freshman’s Guide to Doing Your Laundry">Original</a></div></li>
+<li><a href="http://localhost:8080/mandatory/living/1549655-road-trip-best-american-sites">Mandatory Road Trip: The Best American Sites to Visit Before Summer Ends</a>
+<div class="meta"><span>Christopher Osburn</span><time datetime="2022-08-19">19 Aug 2022</time><a href="https://www.mandatory.com/living/1549655-road-trip-best-american-sites" aria-label="View the original article on Mandatory — Mandatory Road Trip: The Best American Sites to Visit Before Summer Ends">Original</a></div></li>
+<li><a href="http://localhost:8080/mandatory/living/1551614-how-to-grill-the-perfect-kebabs">Mandatory Summer: How to Grill the Perfect Kebabs</a>
+<div class="meta"><span>Christopher Osburn</span><time datetime="2022-08-18">18 Aug 2022</time><a href="https://www.mandatory.com/living/1551614-how-to-grill-the-perfect-kebabs" aria-label="View the original article on Mandatory — Mandatory Summer: How to Grill the Perfect Kebabs">Original</a></div></li>
+</ol></div>
+</div></details>
+</section>
+</main>
+<footer class="wrap"><a href="#top">Back to the publication list</a></footer>
+</body>
+</html>

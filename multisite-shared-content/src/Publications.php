@@ -72,8 +72,12 @@ final class Publications {
 	public static function path( string $key, \WP_Post $post, string $slug ): string {
 		$term = TestSiteSections::primary( $post ) ?: get_term( (int) get_option( 'default_category' ), 'category' );
 		if ( ! $term || is_wp_error( $term ) ) { return ''; }
+		// Some publications use the parent section in the article URL. The category
+		// archive base itself (e.g. /category/parenting) never belongs in that URL.
+		$section = TestSiteSections::categories( $key )[ $term->slug ] ?? $term->slug;
+		if ( str_starts_with( $section, 'category/' ) ) { $section = $term->slug; }
 		return strtr( self::profiles()[ $key ]['structure'], array(
-			'%category%' => $term->slug, '%post_id%' => (string) $post->ID, '%postname%' => $slug,
+			'%category%' => $section, '%post_id%' => (string) $post->ID, '%postname%' => $slug,
 		) );
 	}
 

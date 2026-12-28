@@ -10,6 +10,7 @@ if ( ! defined( 'WP_CLI' ) || ! WP_CLI || 'local' !== wp_get_environment_type() 
 final class LocalPublicationImport {
 	private ZipArchive $archive;
 	private array $articles = array();
+	private bool $supplement = false;
 	private array $existing = array();
 	private array $moves = array();
 
@@ -47,16 +48,34 @@ final class LocalPublicationImport {
 		if ( array_diff_key( Publications::ORIGINAL, $this->existing ) ) {
 			throw new RuntimeException( 'Complete the original seven-site setup first.' );
 		}
+		if ( false !== $this->archive->locateName( 'collection.json' ) ) {
+			$manifest = json_decode( $this->read( 'collection.json' ), true, 16, JSON_THROW_ON_ERROR );
+			if ( 'features-guides-v1' !== ( $manifest['collection'] ?? null ) ) {
+				throw new RuntimeException( 'Unrecognized publication collection.' );
+			}
+			$this->supplement = true;
+			if ( $this->moves || array_diff_key( Publications::profiles(), $this->existing ) ) {
+				throw new RuntimeException( 'Import wordpress-publications.zip first. This collection extends the ten existing publications.' );
+			}
+		}
+		$count = $this->supplement ? 12 : 40;
 		foreach ( Publications::profiles() as $key => $profile ) {
 			$rows = json_decode( $this->read( "$key/articles.json" ), true, 64, JSON_THROW_ON_ERROR );
-			if ( 40 !== count( $rows ) || 40 !== count( array_unique( array_column( $rows, 'id' ) ) ) || 40 !== count( array_unique( array_column( $rows, 'slug' ) ) ) ) {
-				throw new RuntimeException( "Expected 40 distinct posts for $key." );
+			if ( ! is_array( $rows ) || $count !== count( $rows ) || $count !== count( array_unique( array_column( $rows, 'id' ) ) )
+				|| $count !== count( array_unique( array_column( $rows, 'slug' ) ) ) ) {
+				throw new RuntimeException( "Expected $count distinct posts for $key." );
+			}
+			if ( $this->supplement ) {
+				$types = array_count_values( array_column( $rows, 'format' ) );
+				if ( 6 !== ( $types['features'] ?? 0 ) || 6 !== ( $types['guides'] ?? 0 ) ) {
+					throw new RuntimeException( "Expected six features and six guides for $key." );
+				}
 			}
 			foreach ( $rows as $row ) {
 				$id = (int) $row['id'];
-				$section = explode( '/', wp_parse_url( $row['url'], PHP_URL_PATH ) )[1] ?? '';
+				$section = trim( dirname( wp_parse_url( $row['url'], PHP_URL_PATH ) ), '/' );
 				$path = strtr( $profile['structure'], array( '%post_id%' => (string) $id, '%postname%' => $row['slug'], '%category%' => $section ) );
-				if ( $id <= 3 || ! preg_match( '/^[a-z0-9_-]+$/D', $section ) || ! preg_match( '/^[a-z0-9_-]+$/D', $row['slug'] )
+				if ( $id <= 3 || ! preg_match( '~^[a-z0-9_-]+(?:/[a-z0-9_-]+)?$~D', $section ) || ! preg_match( '/^[a-z0-9_-]+$/D', $row['slug'] )
 					|| ! $row['title'] || ! trim( wp_strip_all_tags( $row['content'] ) ) || ! strtotime( $row['date'] ) || ! strtotime( $row['utc'] )
 					|| $row['url'] !== untrailingslashit( $profile['source'] ) . $path || ! in_array( $row['ext'], array( 'jpg', 'png', 'webp' ), true ) ) {
 					throw new RuntimeException( "Invalid article or source URL for $key #$id." );
@@ -67,7 +86,22 @@ final class LocalPublicationImport {
 					|| ! hash_equals( $row['sha256'], hash( 'sha256', $bytes ) ) ) {
 					throw new RuntimeException( "Invalid featured image for $key #$id." );
 				}
-				$row['section'] = $section;
+				if ( $this->supplement ) {
+					$topics = array_column( array_filter( $row['terms'], static fn( $term ) => 'category' === $term['taxonomy'] ), 'path', 'slug' );
+					if ( ! in_array( $topics[ basename( $section ) ] ?? '', array( $section, 'category/' . $section ), true ) ) {
+						throw new RuntimeException( "Missing source category for $key #$id." );
+					}
+					switch_to_blog( $this->existing[ $key ] );
+					try {
+						$existing = get_post( $id );
+						$same_slug = get_page_by_path( $row['slug'], OBJECT, 'post' );
+						if ( ( $existing && get_post_meta( $id, '_msc_original_url', true ) !== $row['url'] )
+							|| ( $same_slug && $same_slug->ID !== $id ) ) {
+							throw new RuntimeException( "An existing record conflicts with $key #$id. No changes made." );
+						}
+					} finally { restore_current_blog(); }
+				}
+				$row['section'] = basename( $section );
 				$this->articles[ $key ][ $id ] = $row;
 			}
 		}
@@ -130,6 +164,14 @@ final class LocalPublicationImport {
 		$section = $row['section'];
 		$cats[ $section ] ??= $this->term( 'category', $section, ucfirst( $section ) );
 		$categories[ $section ] ??= $section;
+		if ( $this->supplement ) {
+			// Keep the source section primary even when the local format differs.
+			$format = $row['format'];
+			$spanish = 'mamaslatinas' === get_option( 'msc_site_identity' );
+			$label = 'features' === $format ? ( $spanish ? 'Especiales' : 'Features' ) : ( $spanish ? 'Guías' : 'Guides' );
+			$cats[ $format ] ??= $this->term( 'category', $format, $label );
+			$categories[ $format ] ??= str_starts_with( $categories[ $section ], 'category/' ) ? 'category/' . $format : $format;
+		}
 		// Imported HTML must not execute shortcodes or block directives.
 		$body = preg_replace( '/<!--.*?-->/s', '', $row['content'] );
 		$created = wp_insert_post( wp_slash( array(
@@ -202,10 +244,12 @@ final class LocalPublicationImport {
 				}
 				update_option( 'msc_publication_categories', $categories );
 				if ( 'musicfeeds' === $key && ! get_option( 'tag_base' ) ) { update_option( 'tag_base', 'feeds' ); }
-				add_option( 'msc_cs_d_featured_posts', array_slice( array_keys( $this->articles[ $key ] ), 3, 6 ) );
+				if ( ! $this->supplement ) {
+					add_option( 'msc_cs_d_featured_posts', array_slice( array_keys( $this->articles[ $key ] ), 3, 6 ) );
+				}
 				foreach ( $this->articles[ $key ] as $id => $row ) { $this->photo( $key, $id, $row ); }
 				delete_option( 'rewrite_rules' );
-				WP_CLI::log( home_url( '/' ) . ' 40 articles processed' );
+				WP_CLI::log( home_url( '/' ) . ' ' . count( $this->articles[ $key ] ) . ' articles processed' );
 			} finally { restore_current_blog(); }
 		}
 	}

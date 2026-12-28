@@ -18,6 +18,21 @@ Use [Network Admin → Sites](http://localhost:8080/wp-admin/network/sites.php) 
 
 To check the links, bylines and downloaded photos against the snapshot, run `python3 tests/shared-content/publications.py ~/Downloads/wordpress-publications.zip`. Pass `--root http://localhost:PORT` for another port.
 
+### Add the feature and guide collection
+
+After installing the ten publications, download `wordpress-features-guides.zip` and leave it zipped. With Docker running, use the following commands from the repository root on macOS.
+
+```sh
+sh bin/shared-content.sh publications ~/Downloads/wordpress-features-guides.zip
+open docs/publication-guide.html
+```
+
+The [publication guide](docs/publication-guide.html) explains what distinguishes each site and links to all 120 articles on the local demo and their original pages. The import adds six features and six guides per publication. It keeps each article’s original topic, permalink, byline and date. On MamásLatinas, the categories are **Especiales** and **Guías**. Music Feeds and WrestleZone already file some guides under Features, so those posts appear in both archives. Running the command again skips completed articles and keeps local edits.
+
+The package includes the article text and featured images. Inline photos still load from their original hosts. Embedded players and social posts may appear as links or quotes. The selection includes older events and schedules, so use the guide to find articles that fall outside the latest posts on the homepage.
+
+To check the articles, photos and both archives on each site, run `python3 tests/shared-content/publications.py ~/Downloads/wordpress-features-guides.zip`.
+
 ## Demo permalinks
 
 The [site URL guide](docs/site-permalinks.md) lists each brand’s editorial paths, catalog paths and redirects. On ComingSoon, use [Movies](http://localhost:8080/site-a/movies) for articles and the [Movie catalog](http://localhost:8080/site-a/catalog/movie) for titles. Each subsite refreshes its routes on the first request after an update.
