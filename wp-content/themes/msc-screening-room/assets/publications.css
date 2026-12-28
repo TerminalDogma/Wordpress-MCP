@@ -1,0 +1,84 @@
+/* The same editorial modules use a publication's colors on the home, section and story pages. */
+body.publication {
+    --text: #252731;
+    --muted: #565d65;
+    --heading: Archivo, sans-serif;
+    --masthead: var(--csd-masthead);
+    --csd-masthead: #fff;
+    --csd-masthead-ink: var(--text);
+    --csd-red: var(--csd-accent);
+    --highlight: var(--csd-accent);
+    --csd-ink: var(--text);
+    --csd-paper: var(--surface);
+    --tile: 10px;
+}
+body[data-identity="cafemom"] {
+    --accent: #007a82; --csd-accent: #60e4df; --csd-dark: #093d43;
+    --surface: #effbf9; --heading: Rubik, sans-serif;
+}
+body[data-identity="cattime"] {
+    --accent: #00746a; --csd-accent: #ffcb89; --csd-dark: #104a46;
+    --surface: #f1faf9; --heading: "Arial Rounded MT Bold", Rubik, sans-serif; --tile: 20px;
+}
+body[data-identity="littlethings"] {
+    --accent: #323d5c; --csd-accent: #f2d056; --csd-dark: #323d5c;
+    --surface: #fff9df; --heading: Rubik, sans-serif;
+}
+body[data-identity="mamaslatinas"] {
+    --accent: #883d6b; --csd-accent: #ffbfda; --csd-dark: #552043;
+    --surface: #fff5f9; --heading: Unna, Georgia, serif;
+}
+body[data-identity="momtastic"] {
+    --accent: #115358; --csd-accent: #fdc8ad; --csd-dark: #115358;
+    --surface: #fff6f0; --heading: Inter, sans-serif; --tile: 4px;
+}
+body[data-identity="thefashionspot"] {
+    --accent: #2b2b2b; --csd-accent: #efe0d6; --csd-dark: #242122;
+    --surface: #faf7f4; --heading: "Playfair Display", Georgia, serif; --tile: 0;
+}
+body[data-identity="liveoutdoors"] {
+    --accent: #ad4905; --csd-accent: #ff9c48; --csd-dark: #27332d;
+    --surface: #f6f5ef; --heading: "Arial Narrow", Archivo, sans-serif;
+}
+body[data-identity="mandatory"] {
+    --accent: #151515; --csd-accent: #83f0ce; --csd-dark: #19191c;
+    --surface: #f6f5fd; --heading: Lato, Inter, sans-serif;
+}
+body[data-identity="musicfeeds"] {
+    --accent: #b73916; --csd-accent: #30cef7; --csd-dark: #181a24;
+    --surface: #f4f7ff; --heading: Heebo, Archivo, sans-serif;
+}
+body[data-identity="wrestlezone"] {
+    --accent: #bd1421; --csd-accent: #ffbaba; --csd-dark: #20191d;
+    --surface: #fcf3f3; --heading: "Noto Sans", Archivo, sans-serif;
+}
+body:is([data-identity="liveoutdoors"],[data-identity="mandatory"],[data-identity="musicfeeds"],[data-identity="wrestlezone"]) {
+    --csd-masthead: #111214; --csd-masthead-ink: #fff; --tile: 2px;
+}
+[data-identity="mandatory"] .csd-masthead { border-image: linear-gradient(90deg,#00dbc3,#d15cff,#ff6d5a) 1; border-bottom-width: 4px; }
+[data-identity="musicfeeds"] .csd-masthead { border-bottom: 4px solid #ef4f23; }
+[data-identity="wrestlezone"] .csd-masthead { border-bottom: 4px solid #da1c2c; }
+.publication .csd-masthead-inner { min-height: 76px; gap: .95rem 1.85rem; padding-block: 12px; }
+.publication .csd-brand img { width: 196px; max-height: 56px; object-fit: contain; object-position: left center; }
+:is([data-identity="littlethings"],[data-identity="mamaslatinas"],[data-identity="cattime"]) .csd-brand img { width: 145px; }
+.publication .csd-masthead-inner nav { font-size: .9rem; }
+.publication .csd-masthead-inner .csd-nav-news { color: inherit !important; }
+.publication .csd-masthead-inner nav a:hover { text-decoration: underline; text-underline-offset: .4em; }
+.publication .header-search { border-color: currentColor; }
+.publication .csd-story-art, .publication .article-art, .publication .section-photo { border-radius: var(--tile); }
+.publication .csd-trending-heading h2::before { width: 1.2em; height: .18em; border: none; background: var(--csd-accent); }
+.publication .csd-editorial h2, .publication .csd-story--grid .csd-story-label { color: var(--accent); }
+.publication .csd-story--grid .csd-story-label { background: #fff; }
+.publication .site-footer, .publication .site-footer p { color: var(--csd-masthead-ink); }
+.publication .brand img { object-fit: contain; }
+.publication .prose { overflow-wrap: anywhere; }
+.publication .prose :is(figure,blockquote) { margin-inline: 0; max-width: 100%; }
+.publication .prose img { max-width: 100%; height: auto; }
+.publication .original-article { display: inline-block; margin-block: 1rem; }
+@media (max-width: 760px) {
+    .publication .csd-masthead-inner { gap: .75rem; }
+    .publication .csd-masthead-inner nav { width: 100%; order: 3; gap: .45rem 1rem; }
+    .publication .csd-brand img { width: min(46vw, 178px); max-height: 44px; }
+    .publication .header-search input { width: 19vw; }
+}
+[data-identity="wrestlezone"] .csd-story--trending h3 { line-height: 1.25; }

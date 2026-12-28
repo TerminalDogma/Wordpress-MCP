@@ -10,24 +10,44 @@ if [ -n "${MSC_DEV_CA_BUNDLE:-}" ]; then
   export COMPOSE_FILE="$COMPOSE_FILE:$PWD/docker/compose.trust.yaml"
 fi
 wp() { docker compose run --rm -T cli "$@"; }
+# Match a brand address or its original address on a network awaiting migration.
+publication_url() {
+  case "$1" in
+    a) brand=comingsoon ;; b) brand=superherohype ;; c) brand=gamerevolution ;;
+    d) brand=playstationlifestyle ;; e) brand=dogtime ;; f) brand=realitytea ;;
+    *) return 2 ;;
+  esac
+  grep -E "/($brand|site-$1)/$"
+}
 ensure_dogtime() {
   paths="$(wp site list --field=path)"
-  if ! printf '%s\n' "$paths" | grep -Fxq /site-e/; then
+  if ! printf '%s\n' "$paths" | grep -Exq '/(dogtime|site-e)/'; then
     wp site create --slug=site-e --title="DogTime" --private
   fi
 }
 network_homepages() {
-  if ! wp site list --field=path | grep -Fxq /site-f/; then
+  if ! wp site list --field=path | grep -Exq '/(realitytea|site-f)/'; then
     wp site create --slug=site-f --title="Reality Tea" --private
   fi
   wp --user=1 eval-file /msc-examples/network-homepages.php
 }
 case "${1:-setup}" in
+  publications)
+    [ "$#" -eq 2 ] && [ -r "$2" ] && [ -f "$2" ] || { echo 'Usage: sh bin/shared-content.sh publications path/to/wordpress-publications.zip' >&2; exit 2; }
+    docker compose up -d --wait db wordpress
+    docker compose exec -T --user 33:33 wordpress sh -ec '
+      snapshot=$(mktemp)
+      trap "rm -f $snapshot" EXIT
+      cat > "$snapshot"
+      wp --url="$WORDPRESS_URL" --user=1 eval-file wp-content/plugins/multisite-shared-content/examples/publications.php "$snapshot"
+    ' < "$2"
+    docker compose up -d shared-worker
+    ;;
   setup)
     mkdir -p dist
     sh bin/start.sh multisite
-    if ! wp site list --field=path | grep -Fxq /site-c/; then wp site create --slug=site-c --title="Test Site C" --private; fi
-    if ! wp site list --field=path | grep -Fxq /site-d/; then wp site create --slug=site-d --title="Test Site D" --private; fi
+    if ! wp site list --field=path | grep -Exq '/(gamerevolution|site-c)/'; then wp site create --slug=site-c --title="Test Site C" --private; fi
+    if ! wp site list --field=path | grep -Exq '/(playstationlifestyle|site-d)/'; then wp site create --slug=site-d --title="Test Site D" --private; fi
     ensure_dogtime
     wp plugin activate multisite-shared-content site-takeovers evolve-syndication evolve-crossposts --network
     wp --user=1 msc sites
@@ -48,7 +68,7 @@ case "${1:-setup}" in
     keys="a b c d f"
     if [ "$1" = guides-demo ]; then keys="a b c d e f"; fi
     for key in $keys; do
-      url="$(printf '%s\n' "$sites" | grep "/site-$key/$" || true)"
+      url="$(printf '%s\n' "$sites" | publication_url "$key" || true)"
       [ -n "$url" ] || { echo "Run the seven-site setup first. Site $key is missing." >&2; exit 1; }
       wp --url="$url" --user=1 eval-file /msc-examples/category-demo.php "$1"
     done
@@ -69,20 +89,20 @@ case "${1:-setup}" in
     docker compose up -d --wait db wordpress
     wp plugin activate multisite-shared-content --network
     ensure_dogtime
-    site_e_url="$(wp site list --field=url | grep '/site-e/$')"
+    site_e_url="$(wp site list --field=url | publication_url e)"
     wp --url="$site_e_url" --user=1 eval-file /msc-examples/dogtime-breeds.php /msc-releases/dogtime "$mode"
     ;;
   dogtime-demo)
     docker compose up -d --wait db wordpress
     wp plugin activate multisite-shared-content --network
     ensure_dogtime
-    site_e_url="$(wp site list --field=url | grep '/site-e/$')"
+    site_e_url="$(wp site list --field=url | publication_url e)"
     wp --url="$site_e_url" --user=1 eval-file /msc-examples/dogtime-demo.php
     ;;
   takeover-demo|star-wars-demo)
     docker compose up -d --wait db wordpress
     wp plugin activate site-takeovers --network
-    site_a_url="$(wp site list --field=url | grep '/site-a/$')"
+    site_a_url="$(wp site list --field=url | publication_url a)"
     example=doomsday
     if [ "$1" = star-wars-demo ]; then example=star-wars; fi
     wp --url="$site_a_url" --user=1 eval-file "/var/www/html/wp-content/plugins/site-takeovers/examples/$example.php"
@@ -104,7 +124,7 @@ case "${1:-setup}" in
     ;;
   gamerevolution-demo)
     site_urls="$(wp site list --field=url)"
-    site_c_url="$(printf '%s\n' "$site_urls" | awk '/\/site-c\/$/ { print; exit }')"
+    site_c_url="$(printf '%s\n' "$site_urls" | publication_url c || true)"
     if [ -z "$site_c_url" ]; then
       echo "GameRevolution is missing from this WordPress network. Run sh bin/shared-content.sh setup first." >&2
       exit 1
@@ -113,7 +133,7 @@ case "${1:-setup}" in
       --input=/msc-examples/gamerevolution-resident-evil-2.json --metadata-only
     ;;
   comingsoon-preview|comingsoon-preview-b|comingsoon-preview-c)
-    site_a_url="$(wp site list --field=url | grep '/site-a/$')"
+    site_a_url="$(wp site list --field=url | publication_url a)"
     case "$1" in
       comingsoon-preview-b) set -- b ;;
       comingsoon-preview-c) set -- c ;;
@@ -122,7 +142,7 @@ case "${1:-setup}" in
     wp --url="$site_a_url" --user=1 eval-file /msc-examples/comingsoon-preview.php "$@"
     ;;
   comingsoon-abc-previews|comingsoon-detail-previews)
-    site_a_url="$(wp site list --field=url | grep '/site-a/$')"
+    site_a_url="$(wp site list --field=url | publication_url a)"
     if [ "$1" = comingsoon-abc-previews ]; then
       for variant in a b c; do
         wp --url="$site_a_url" --user=1 eval-file /msc-examples/comingsoon-preview.php "$variant"
@@ -131,33 +151,33 @@ case "${1:-setup}" in
     wp --url="$site_a_url" --user=1 eval-file /msc-examples/comingsoon-detail-previews.php
     ;;
   comingsoon-preview-d)
-    site_a_url="$(wp site list --field=url | grep '/site-a/$')"
+    site_a_url="$(wp site list --field=url | publication_url a)"
     wp --url="$site_a_url" --user=1 eval-file /msc-examples/comingsoon-preview.php
     wp --url="$site_a_url" --user=1 eval-file /msc-examples/comingsoon-homepage-d.php
     ;;
   comingsoon-research-previews)
-    site_a_url="$(wp site list --field=url | grep '/site-a/$')"
+    site_a_url="$(wp site list --field=url | publication_url a)"
     wp --url="$site_a_url" --user=1 eval-file /msc-examples/comingsoon-preview.php research
     wp --url="$site_a_url" --user=1 eval-file /msc-examples/comingsoon-detail-previews.php research
     ;;
   comingsoon-studio-previews)
-    site_a_url="$(wp site list --field=url | grep '/site-a/$')"
+    site_a_url="$(wp site list --field=url | publication_url a)"
     wp --url="$site_a_url" --user=1 eval-file /msc-examples/comingsoon-preview.php
     wp --url="$site_a_url" --user=1 eval-file /msc-examples/comingsoon-studio-previews.php
     ;;
   comingsoon-layout-previews)
-    site_a_url="$(wp site list --field=url | grep '/site-a/$')"
+    site_a_url="$(wp site list --field=url | publication_url a)"
     for layout in runway sheet index; do
       wp --url="$site_a_url" --user=1 eval-file /msc-examples/comingsoon-preview.php "$layout"
     done
     ;;
   comingsoon-release-previews)
-    site_a_url="$(wp site list --field=url | grep '/site-a/$')"
+    site_a_url="$(wp site list --field=url | publication_url a)"
     wp --url="$site_a_url" --user=1 eval-file /msc-examples/comingsoon-preview.php
     wp --url="$site_a_url" --user=1 eval-file /msc-examples/comingsoon-release-previews.php
     ;;
   restore-demo-genres)
-    site_a_url="$(wp site list --field=url | grep '/site-a/$')"
+    site_a_url="$(wp site list --field=url | publication_url a)"
     wp --url="$site_a_url" --user=1 eval-file /msc-examples/restore-demo-genres.php
     ;;
   queue) wp msc queue --limit=1000 ;;
@@ -166,12 +186,14 @@ case "${1:-setup}" in
   movie-preview|movie-portraits)
     example="/msc-examples/iron-man-${1#movie-}.php"
     shift
-    site_a_url="$(wp site list --field=url | grep '/site-a/$')"
+    site_a_url="$(wp site list --field=url | publication_url a)"
     wp --url="$site_a_url" --user=1 eval-file "$example" "$@"
     ;;
   dark-knight-reviews)
     docker compose exec -T --user 33:33 wordpress sh -ec '
-      wp --url="${WORDPRESS_URL%/}/site-a/" --user=1 eval-file wp-content/plugins/multisite-shared-content/examples/dark-knight-reviews.php
+      path=site-a
+      if wp --url="$WORDPRESS_URL" site list --field=path | grep -Fxq /comingsoon/; then path=comingsoon; fi
+      wp --url="${WORDPRESS_URL%/}/$path/" --user=1 eval-file wp-content/plugins/multisite-shared-content/examples/dark-knight-reviews.php
     '
     ;;
   iron-man-coverage) wp --user=1 eval-file /msc-examples/iron-man-network-coverage.php ;;
@@ -203,11 +225,11 @@ case "${1:-setup}" in
         *) echo "Unknown option: $flag" >&2; exit 2 ;;
       esac
     done
-    site_a_url="$(wp site list --field=url | grep '/site-a/$')"
+    site_a_url="$(wp site list --field=url | publication_url a)"
     wp --url="$site_a_url" --user=1 eval-file /msc-examples/catalog-import.php "$mode" "$connection" "$target" < "$archive"
     ;;
   affiliate-demo)
-    site_a_url="$(wp site list --field=url | grep '/site-a/$')"
+    site_a_url="$(wp site list --field=url | publication_url a)"
     wp --url="$site_a_url" --user=1 eval-file /msc-examples/affiliate-demo.php
     ;;
   realitytea-catalog)
@@ -236,7 +258,7 @@ case "${1:-setup}" in
     wp eval-file /msc-tests/worker-contention.php
     wp eval-file /msc-tests/legacy-participation.php
     wp eval-file /msc-tests/integration.php "${MSC_TEST_RECORDS:-205}"
-    site_a_url="$(wp site list --field=url | grep '/site-a/$')"
+    site_a_url="$(wp site list --field=url | publication_url a)"
     sh tests/shared-content/cron-concurrency.sh "$site_a_url"
     wp --url="$site_a_url" eval-file /msc-tests/http.php
     wp eval-file /msc-tests/media.php
@@ -268,5 +290,5 @@ case "${1:-setup}" in
     docker compose run --rm -T -e MSC_DISPOSABLE_TESTS=1 cli --url="$site_a_url" --user=1 eval-file /msc-tests/reality-routing.php
     ;;
   stop) docker compose down ;;
-  *) echo 'Usage: sh bin/shared-content.sh setup|network-homepages|category-demo|guides-demo|coverage-demo|comingsoon-weekly-demo|tv-demo|catalog-from-docs|catalog-import|affiliate-demo|realitytea-catalog|realitytea-artwork|dogtime-demo|dogtime-breeds|gamerevolution-demo|takeover-demo|star-wars-demo|comingsoon-preview|comingsoon-preview-b|comingsoon-preview-c|comingsoon-preview-d|comingsoon-abc-previews|comingsoon-detail-previews|comingsoon-research-previews|comingsoon-studio-previews|comingsoon-layout-previews|comingsoon-release-previews|restore-demo-genres|training|timeline|movie-preview|movie-portraits|iron-man-coverage|dark-knight-reviews|movie-spotlight-posts|franchise-demo|demo|style|queue|test|stop|syndication|crossposts|trash-uncategorized [apply]|wp [WP-CLI arguments]' >&2; exit 2 ;;
+  *) echo 'Usage: sh bin/shared-content.sh setup|publications|network-homepages|category-demo|guides-demo|coverage-demo|comingsoon-weekly-demo|tv-demo|catalog-from-docs|catalog-import|affiliate-demo|realitytea-catalog|realitytea-artwork|dogtime-demo|dogtime-breeds|gamerevolution-demo|takeover-demo|star-wars-demo|comingsoon-preview|comingsoon-preview-b|comingsoon-preview-c|comingsoon-preview-d|comingsoon-abc-previews|comingsoon-detail-previews|comingsoon-research-previews|comingsoon-studio-previews|comingsoon-layout-previews|comingsoon-release-previews|restore-demo-genres|training|timeline|movie-preview|movie-portraits|iron-man-coverage|dark-knight-reviews|movie-spotlight-posts|franchise-demo|demo|style|queue|test|stop|syndication|crossposts|trash-uncategorized [apply]|wp [WP-CLI arguments]' >&2; exit 2 ;;
 esac

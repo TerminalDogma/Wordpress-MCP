@@ -4,7 +4,7 @@ use MSC\{EditorialCoverage, EntityCatalog, Presentation, ReleaseCalendar, Review
 
 function msc_network_homepage_identity(): string {
 	$key = get_option( 'msc_site_identity', '' );
-	return in_array( $key, array( 'a', 'b', 'c', 'd', 'f' ), true ) ? $key : '';
+	return \MSC\Publications::has( $key ) || in_array( $key, array( 'a', 'b', 'c', 'd', 'f' ), true ) ? $key : '';
 }
 
 function msc_network_homepage_sections( string $identity ): array {
@@ -37,6 +37,13 @@ function msc_network_homepage_sections( string $identity ): array {
 /** The main menu is independent of the homepage links, even when they share a masthead. */
 function msc_network_main_links(): array {
 	$nav = array();
+	if ( \MSC\Publications::has( msc_network_homepage_identity() ) ) {
+		foreach ( msc_screen_identity()['nav'] as $label ) {
+			$term = \MSC\TestSiteSections::menu_term( $label );
+			if ( $term && $term->count ) { $nav[ $label ] = get_term_link( $term ); }
+		}
+		return $nav;
+	}
 	foreach ( msc_screen_identity()['nav'] as $label ) {
 		$url = match ( $label ) {
 			'Home' => home_url( '/' ),
@@ -55,6 +62,7 @@ function msc_network_masthead_styles(): void {
 }
 
 function msc_network_masthead_catalog( string $identity ): array {
+	if ( \MSC\Publications::has( $identity ) ) { return array(); }
 	$settings = msc_network_homepage_sections( $identity );
 	$catalog = array_filter( array( $settings['catalog'] => get_post_type_archive_link( $settings['type'] ) ) );
 	if ( 'f' === $identity && ( $people = get_post_type_archive_link( 'msc_person' ) ) ) { $catalog['People'] = $people; }

@@ -141,7 +141,7 @@ async def main():
         print('PASS: TV Show full editor and local ACF controls, TV ratings and merged release history.', flush=True)
         url = base + '/site-b/wp-admin/admin.php?page=msc-acf&record=' + records['movie'] + '&scope=local'
         await page.goto(url)
-        assert await page.locator('#wp-admin-bar-msc-identity').inner_text() == 'Site B · SuperHeroHype', "Browser assertion at line 82: await page.locator('#wp-admin-bar-msc-identity').inner_text() == 'Site B'"
+        assert await page.locator('#wp-admin-bar-msc-identity').inner_text() == 'SuperHeroHype', "Browser assertion at line 82: await page.locator('#wp-admin-bar-msc-identity').inner_text() == 'Site B'"
         poster = page.locator('.acf-field[data-name="msc_poster"]')
         assert await poster.locator('.msc-media-control .msc-media-previews img').first.evaluate('(el) => el.complete && el.naturalWidth > 0'), "Browser assertion at line 84: await poster.locator('.msc-media-control .msc-media-previews img').first.evaluate('(el) => el.complete && el.naturalWidth > 0')"
         value = json.loads(await poster.locator('.msc-media-value').input_value())

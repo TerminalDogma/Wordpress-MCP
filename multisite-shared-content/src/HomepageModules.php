@@ -10,7 +10,7 @@ final class HomepageModules {
 	);
 
 	public static function available( string $identity ): array {
-		if ( ! in_array( $identity, array( 'a', 'b', 'c', 'd', 'f' ), true ) ) { return array(); }
+		if ( ! Publications::has( $identity ) && ! in_array( $identity, array( 'a', 'b', 'c', 'd', 'f' ), true ) ) { return array(); }
 		$modules = array(
 			'latest-reviews' => array( 'title' => 'Latest Reviews', 'description' => 'Recent reviews, with your site’s scores when available.', 'terms' => array( 'reviews', 'review', 'movie-review', 'tv-review', 'game-review' ) ),
 			'trailers-first-looks' => array( 'title' => 'Trailers & First Looks', 'description' => 'Articles tagged as trailers, teasers or first looks.', 'terms' => array( 'trailers', 'trailer', 'teasers', 'teaser', 'first-looks', 'first-look' ) ),

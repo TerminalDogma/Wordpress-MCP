@@ -94,7 +94,8 @@ RewriteRule . index.php [L]
 </IfModule>
 HTACCESS
     for slug in site-a site-b; do
-        if ! wp_cli site list --field=path | grep -Fxq "/$slug/"; then
+        case "$slug" in site-a) brand=comingsoon ;; site-b) brand=superherohype ;; esac
+        if ! wp_cli site list --field=path | grep -Exq "/($slug|$brand)/"; then
             wp_cli site create --slug="$slug" --title="Test $slug" --private
             wp --url="${WORDPRESS_URL%/}/$slug/" rewrite structure '/%postname%/'
         fi

@@ -10,6 +10,7 @@ final class HomepageLayout {
 	public const PAGE = 'msc-homepage-layout';
 
 	public static function defaults( string $identity ): array {
+		if ( Publications::has( $identity ) ) { return array( 'trending', 'featured', 'latest' ); }
 		return 'f' === $identity ? array( 'trending', 'weekly', 'featured', 'tea', 'latest' )
 			: array( 'trending', 'releases', 'featured', 'weekly', 'network', 'latest' );
 	}
@@ -109,7 +110,7 @@ final class HomepageLayout {
 	}
 
 	public static function supported( string $identity ): bool {
-		return 'msc-screening-room' === get_template() && in_array( $identity, array( 'a', 'b', 'c', 'd', 'f' ), true );
+		return 'msc-screening-room' === get_template() && ( Publications::has( $identity ) || in_array( $identity, array( 'a', 'b', 'c', 'd', 'f' ), true ) );
 	}
 
 	public static function admin_url(): string {

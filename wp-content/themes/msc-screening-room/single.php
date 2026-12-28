@@ -27,11 +27,16 @@ while ( have_posts() ) :
             <p class="eyebrow"><a href="<?php echo esc_url( get_category_link( $section ) ); ?>"><?php echo esc_html( $headline_label ?? $section->name ); ?></a></p>
         <?php endif; ?>
         <h1><?php the_title(); ?></h1>
-        <p class="article-byline"><?php echo esc_html( $design_sample ? msc_cs_preview_meta( $entry, 'byline' ) : get_the_author() ); ?> · <?php echo esc_html( get_the_date() ); ?></p>
+        <?php $byline = $design_sample ? msc_cs_preview_meta( $entry, 'byline' ) : get_the_author(); ?>
+        <p class="article-byline"><?php echo esc_html( ( $byline ? $byline . ' · ' : '' ) . get_the_date() ); ?></p>
         <?php get_template_part( 'parts/article-mentions', null, array( 'post' => $entry ) ); ?>
         <?php if ( has_post_thumbnail() ) { the_post_thumbnail( 'large', array( 'class' => 'article-art' ) ); } elseif ( $design_sample ) { msc_cs_preview_art( $entry, true ); } elseif ( $sample ) { msc_news_art( $entry, 'article-art' ); } ?>
         <div class="prose"><?php the_content(); ?></div>
+        <?php if ( $source = get_post_meta( $entry->ID, '_msc_original_url', true ) ) : ?>
+            <a class="text-link original-article" href="<?php echo esc_url( $source ); ?>"><?php echo 'mamaslatinas' === msc_network_homepage_identity() ? 'Artículo original' : 'Original article'; ?> · <?php echo esc_html( get_bloginfo( 'name' ) ); ?> ↗</a>
+        <?php elseif ( ! \MSC\Publications::has( msc_network_homepage_identity() ) ) : ?>
         <a class="text-link" href="<?php echo esc_url( \MSC\NetworkSites::calendar_url() ); ?>">View the release calendar →</a>
+        <?php endif; ?>
         <?php get_template_part( 'parts/article-tags' ); ?>
     </article>
 <?php endwhile; get_footer(); ?>

@@ -97,6 +97,15 @@ add_action( 'wp_enqueue_scripts', static function () {
     wp_enqueue_style( 'screening-room', get_stylesheet_uri(), array(), (string) filemtime( get_stylesheet_directory() . '/style.css' ) );
     wp_enqueue_style( 'network-presentation', get_template_directory_uri() . $stylesheet, array( 'screening-room' ), (string) filemtime( get_template_directory() . $stylesheet ) );
 } );
+add_filter( 'body_class', static function ( array $classes ): array {
+    if ( \MSC\Publications::has( msc_network_homepage_identity() ) ) { $classes[] = 'publication'; }
+    return $classes;
+} );
+add_action( 'wp_enqueue_scripts', static function () {
+    if ( ! \MSC\Publications::has( msc_network_homepage_identity() ) ) { return; }
+    $asset = '/assets/publications.css';
+    wp_enqueue_style( 'msc-publications', get_template_directory_uri() . $asset, array( 'cs-masthead' ), (string) filemtime( __DIR__ . $asset ) );
+}, 60 );
 function msc_screen_identity(): array { return class_exists( '\MSC\Presentation' ) ? \MSC\Presentation::identity() : array( 'name' => get_bloginfo( 'name' ), 'label' => 'Catalog', 'tagline' => get_bloginfo( 'description' ) ); }
 function msc_screen_record(): ?array { $r = function_exists( 'msc_from_post' ) ? msc_from_post( get_the_ID() ) : null; return $r ? \MSC\Presentation::record( $r['id'] ) : null; }
 function msc_screen_genre( string $genre, string $type ): string {
@@ -143,7 +152,12 @@ function msc_screen_grid( string $type, int $limit = 6 ): void {
 }
 function msc_network_switcher(): void {
     if ( ! is_multisite() ) { return; }
-    foreach ( get_sites( array( 'number' => 100 ) ) as $site ) { $key = \MSC\NetworkSites::key( $site->path ); if ( $key ) { echo '<a href="' . esc_url( get_home_url( (int) $site->blog_id, '/' ) ) . '"' . ( (int) $site->blog_id === get_current_blog_id() ? ' aria-current="page"' : '' ) . '>Site ' . esc_html( strtoupper( $key ) ) . '</a>'; } }
+    $profiles = \MSC\NetworkSites::profiles();
+    foreach ( get_sites( array( 'network_id' => get_current_network_id(), 'number' => 100, 'archived' => 0, 'deleted' => 0, 'spam' => 0 ) ) as $site ) {
+        $key = \MSC\NetworkSites::key( $site->path );
+        if ( ! $key ) { continue; }
+        echo '<a href="' . esc_url( get_home_url( (int) $site->blog_id, '/' ) ) . '"' . ( (int) $site->blog_id === get_current_blog_id() ? ' aria-current="page"' : '' ) . '>' . esc_html( $profiles[ $key ]['name'] ) . '</a>';
+    }
 }
 function msc_news_category_url( string $name ): string {
     $term = \MSC\TestSiteSections::menu_term( $name );

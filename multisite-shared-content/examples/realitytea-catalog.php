@@ -5,7 +5,7 @@ use MSC\{Database, NetworkSites, OpenImport, PersonIdentity, Plugin, Publication
 if ( 'local' !== wp_get_environment_type() || ! Publication::global_allowed() ) {
     WP_CLI::error( 'Run this import as a network administrator on the local prototype.' );
 }
-$site = get_sites( array( 'network_id' => get_current_network_id(), 'path' => '/site-f/', 'number' => 1, 'fields' => 'ids' ) );
+$site = get_sites( array( 'network_id' => get_current_network_id(), 'path__in' => array( '/realitytea/', '/site-f/' ), 'number' => 1, 'fields' => 'ids' ) );
 $site_id = (int) ( $site[0] ?? 0 );
 if ( ! $site_id || 'f' !== get_blog_option( $site_id, 'msc_site_identity' ) ) { WP_CLI::error( 'Set up the Reality Tea prototype first.' ); }
 

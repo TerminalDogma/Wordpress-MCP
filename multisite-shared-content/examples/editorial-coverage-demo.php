@@ -5,7 +5,7 @@ use MSC\{Database, EditorialCoverage, HomepageLayout};
 if ( 'local' !== wp_get_environment_type() || ! current_user_can( 'manage_network_options' ) ) {
 	WP_CLI::error( 'Run the coverage example as a network administrator on the local installation.' );
 }
-$sites = get_sites( array( 'network_id' => get_current_network_id(), 'path' => '/site-f/', 'number' => 1, 'fields' => 'ids' ) );
+$sites = get_sites( array( 'network_id' => get_current_network_id(), 'path__in' => array( '/realitytea/', '/site-f/' ), 'number' => 1, 'fields' => 'ids' ) );
 if ( ! $sites ) {
 	WP_CLI::error( 'Set up Reality Tea before adding the coverage examples.' );
 }

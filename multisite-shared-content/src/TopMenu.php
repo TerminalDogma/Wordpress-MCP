@@ -66,7 +66,7 @@ final class TopMenu {
 			}
 		} elseif ( HomepageLayout::supported( $identity ) ) {
 			$labels = Presentation::identity()['nav'];
-			if ( $home ) {
+			if ( $home && ! Publications::has( $identity ) ) {
 				$labels = array_merge( array( 'News' ), msc_network_homepage_sections( $identity )['nav'] );
 				if ( 'b' === $identity && post_type_exists( 'msc_comic' ) ) { $labels[] = 'Comics'; }
 			}

@@ -1,5 +1,5 @@
 <?php if ( msc_dogtime_site() ) { get_template_part( 'parts/dogtime/listing' ); return; } ?>
-<?php if ( msc_network_homepage_identity() && ( is_category() || is_tax( 'article_type' ) ) ) { get_template_part( 'parts/editorial-section' ); return; } ?>
+<?php if ( msc_network_homepage_identity() && ( is_category() || is_tax( 'article_type' ) || ( is_tag() && \MSC\Publications::has( msc_network_homepage_identity() ) ) ) ) { get_template_part( 'parts/editorial-section' ); return; } ?>
 <?php get_header(); ?>
 <?php if ( is_home() && ! is_paged() ) : ?>
 <section class="landing-intro"><p class="eyebrow">WORDPRESS MULTISITE / <?php echo esc_html( msc_screen_identity()['label'] ); ?></p><h1><?php echo esc_html( msc_screen_identity()['tagline'] ); ?></h1><p>Movies, TV Shows, Episodes and People use shared records across Sites A, B and C. Each site can override individual fields.</p><a class="text-link" href="<?php echo esc_url( get_post_type_archive_link( 'msc_movie' ) ?: home_url( '/' ) ); ?>">View Movies <span aria-hidden="true"><span class="arrow" aria-hidden="true"></span></span></a><span class="intro-orbit" aria-hidden="true"></span></section>

@@ -6,7 +6,7 @@ if ( 'local' !== wp_get_environment_type() || ! current_user_can( 'manage_networ
     WP_CLI::error( 'Run the homepage examples as a network administrator on a local installation.' );
 }
 
-$reality = get_sites( array( 'network_id' => get_current_network_id(), 'path' => '/site-f/', 'number' => 1, 'fields' => 'ids' ) );
+$reality = get_sites( array( 'network_id' => get_current_network_id(), 'path__in' => array( '/realitytea/', '/site-f/' ), 'number' => 1, 'fields' => 'ids' ) );
 if ( ! $reality ) { WP_CLI::error( 'Create Site F before running the homepage examples.' ); }
 $site_id = (int) $reality[0];
 NetworkSites::setup_realitytea( $site_id );

@@ -6,6 +6,7 @@ require_once get_template_directory() . '/inc/comingsoon-preview.php';
 $preview = ! empty( $args['preview'] );
 $spotlight_preview = $args['spotlight_preview'] ?? null;
 $identity = $preview ? 'a' : msc_network_homepage_identity();
+$publication = \MSC\Publications::has( $identity );
 $is_realitytea = 'f' === $identity;
 $profile = NetworkSites::profiles()[ $identity ];
 $settings = msc_network_homepage_sections( $identity );
@@ -29,9 +30,16 @@ $trending = in_array( 'trending', $layout, true )
 	? msc_cs_d_trending( $preview ? get_queried_object_id() : 0, get_option( 'msc_cs_d_sample_posts', array() ) )
 	: array( 'posts' => array() );
 $featured = in_array( 'featured', $layout, true ) ? msc_cs_d_posts( msc_cs_d_featured_ids(), array( 'post' ), 6 ) : array();
+$exclude = array();
+if ( $publication ) {
+	$settings['desk'] = $profile['tagline'];
+	if ( empty( $trending['label'] ) ) { $trending['title'] = $profile['sections'][0]; }
+	$featured = array_values( array_diff_key( array_column( $featured, null, 'ID' ), array_column( $trending['posts'], null, 'ID' ) ) );
+	$exclude = wp_list_pluck( array_merge( $trending['posts'], $featured ), 'ID' );
+}
 $latest = in_array( 'latest', $layout, true ) ? get_posts( array(
 	'post_type' => 'post', 'post_status' => 'publish', 'has_password' => false,
-	'numberposts' => 15, 'orderby' => array( 'date' => 'DESC', 'ID' => 'DESC' ),
+	'numberposts' => 15, 'post__not_in' => $exclude, 'orderby' => array( 'date' => 'DESC', 'ID' => 'DESC' ),
 	'msc_cs_d_include_samples' => true,
 ) ) : array();
 $release_type = $settings['type'];
@@ -41,8 +49,8 @@ $calendar = NetworkSites::calendar_url();
 $week_url = add_query_arg( array( 'calendar_view' => 'week', 'calendar_date' => $week['date'] ), $calendar );
 $catalog = msc_network_masthead_catalog( $identity );
 if ( $catalog && 'msc_game' === $release_type ) { $week_url = add_query_arg( 'release_type', $release_type, $week_url ); }
-$nav = array( 'News' => msc_news_category_url( 'News' ) );
-foreach ( $settings['nav'] as $label ) {
+$nav = $publication ? msc_network_main_links() : array( 'News' => msc_news_category_url( 'News' ) );
+foreach ( $publication ? array() : $settings['nav'] as $label ) {
 	$nav[ $label ] = match ( true ) {
 		'Reviews' === $label && Reviews::enabled() => get_post_type_archive_link( 'msc_review' ),
 		default => msc_news_category_url( $label ),
@@ -69,10 +77,10 @@ $label_for = static function ( WP_Post $post ): string {
 };
 $grid_sizes = '(max-width: 360px) calc(100vw - 30px), (max-width: 650px) calc(50vw - 22px), (max-width: 1168px) calc(33.33vw - 27px), 363px';
 $list_sizes = '(max-width: 650px) 30vw, 192px';
-$story_card = static function ( WP_Post $post, string $layout, string $sizes, int $rank = 0, bool $priority = false ) use ( $label_for ): void {
+$story_card = static function ( WP_Post $post, string $layout, string $sizes, int $rank = 0, bool $priority = false ) use ( $label_for, $publication, $identity ): void {
 	$label = $label_for( $post );
-	$lead = 'trending' === $layout && 1 === $rank;
-	$byline = $lead ? msc_cs_preview_meta( $post, 'byline' ) ?: get_the_author_meta( 'display_name', $post->post_author ) : '';
+	$lead = 'trending' === $layout && ( 1 === $rank || ( $publication && $priority ) );
+	$byline = $lead ? msc_cs_preview_meta( $post, 'byline' ) ?: \MSC\Publications::byline( $post ) : '';
 	?>
 	<article class="csd-story csd-story--<?php echo esc_attr( $layout ); ?>">
 		<a href="<?php echo esc_url( get_permalink( $post ) ); ?>">
@@ -90,7 +98,7 @@ $story_card = static function ( WP_Post $post, string $layout, string $sizes, in
 			<div class="csd-story-copy">
 				<?php if ( 'grid' !== $layout && $label ) { ?><span class="csd-story-label"><?php echo esc_html( $label ); ?></span><?php } ?>
 				<h3><?php echo esc_html( get_the_title( $post ) ); ?></h3>
-				<?php if ( $byline ) { ?><span class="csd-byline">By <?php echo esc_html( $byline ); ?></span><?php } ?>
+				<?php if ( $byline ) { ?><span class="csd-byline"><?php echo 'mamaslatinas' === $identity ? 'Por ' : 'By '; ?><?php echo esc_html( $byline ); ?></span><?php } ?>
 			</div>
 		</a>
 	</article>
@@ -217,30 +225,30 @@ $sections['releases'] = static function () use ( $releases, $settings, $release_
 	</section>
 	<?php }
 };
-$sections['featured'] = static function () use ( $featured, $story_card, $grid_sizes ): void {
+$sections['featured'] = static function () use ( $featured, $story_card, $grid_sizes, $profile, $publication ): void {
 	if ( $featured ) { ?>
 	<section id="featured" class="csd-frame csd-editorial" aria-labelledby="csd-featured-title">
-		<h2 id="csd-featured-title">Featured</h2>
+		<h2 id="csd-featured-title"><?php echo $publication ? esc_html( $profile['sections'][1] ) : 'Featured'; ?></h2>
 		<div class="csd-story-grid csd-featured-grid" data-count="<?php echo esc_attr( count( $featured ) ); ?>">
 			<?php foreach ( $featured as $post ) { $story_card( $post, 'grid', $grid_sizes ); } ?>
 		</div>
 	</section>
 	<?php }
 };
-$sections['latest'] = static function () use ( $latest, $story_card, $grid_sizes, $list_sizes ): void {
+$sections['latest'] = static function () use ( $latest, $story_card, $grid_sizes, $list_sizes, $identity, $profile, $publication ): void {
 	if ( ! $latest ) {
 		return;
 	}
 	?>
 	<section id="latest" class="csd-frame csd-editorial" aria-labelledby="csd-latest-title">
 		<?php if ( \MSC\AdPlacements::enabled( 'rail_a' ) ) { ?><div class="cs-latest-layout"><div><?php } ?>
-		<h2 id="csd-latest-title">Latest</h2>
+		<h2 id="csd-latest-title"><?php echo $publication ? esc_html( $profile['sections'][2] ) : 'Latest'; ?></h2>
 		<div class="csd-story-grid">
 			<?php foreach ( array_slice( $latest, 0, 6 ) as $post ) { $story_card( $post, 'grid', $grid_sizes ); } ?>
 		</div>
 		<?php if ( count( $latest ) > 6 ) { ?>
 		<section class="csd-more" aria-labelledby="csd-more-title">
-			<h2 id="csd-more-title">More</h2>
+			<h2 id="csd-more-title"><?php echo 'mamaslatinas' === $identity ? 'Más noticias' : 'More'; ?></h2>
 			<?php foreach ( array_slice( $latest, 6 ) as $post ) { $story_card( $post, 'list', $list_sizes ); } ?>
 		</section>
 		<?php } ?>

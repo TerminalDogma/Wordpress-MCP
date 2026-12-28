@@ -7,7 +7,8 @@ $expected = array( '/' => '', '/site-a/' => 'a', '/site-b/' => 'b', '/site-c/' =
     '/site-d/' => 'd', '/site-e/' => 'e', '/site-f/' => 'f' );
 $found = array();
 foreach ( get_sites( array( 'network_id' => get_current_network_id(), 'number' => 0 ) ) as $site ) {
-    $path = $site->path;
+    $identity = \MSC\NetworkSites::key( $site->path );
+    $path = isset( \MSC\Publications::ORIGINAL[ $identity ] ) ? "/site-$identity/" : $site->path;
     if ( ! isset( $expected[ $path ] ) ) {
         continue; // Other user-created sites should be preserved.
     }
@@ -32,7 +33,7 @@ foreach ( get_sites( array( 'network_id' => get_current_network_id(), 'number' =
             restore_current_blog();
         }
     }
-    WP_CLI::log( "PASS site $id $path " . get_blog_option( $id, 'blogname' ) );
+    WP_CLI::log( "PASS site $id {$site->path} " . get_blog_option( $id, 'blogname' ) );
 }
 $missing = array_diff_key( $expected, $found );
 if ( $missing ) {

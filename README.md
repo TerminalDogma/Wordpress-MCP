@@ -4,6 +4,20 @@ A Docker Compose installation of **WordPress 7.2**, MariaDB, and **Advanced Cust
 
 Start with the [maintainer guide](docs/maintainer-guide.md) for the code map, data flow, homepage layout, and verification commands.
 
+## Install the 17-site demo
+
+Start with the existing seven-site local installation. The publication snapshot contains the article bodies and featured images separately from the code. Download `wordpress-publications.zip` from the handoff and leave it zipped.
+
+```sh
+sh bin/shared-content.sh publications ~/Downloads/wordpress-publications.zip
+```
+
+The command keeps the original six site IDs, moves their addresses to the [brand paths](docs/site-permalinks.md) and adds ten publications. It publishes 40 stories on each new site. You can run it again after an interruption. It skips completed articles, including any editorial changes. The original seven-site setup uses the short addresses until this command runs. Existing links to those addresses redirect after migration.
+
+Use [Network Admin → Sites](http://localhost:8080/wp-admin/network/sites.php) to open each publication. Under **Posts**, the Original byline column identifies the published writer. The WordPress account that runs the import owns the local post. The original link appears in the post editor and below the article.
+
+To check the links, bylines and downloaded photos against the snapshot, run `python3 tests/shared-content/publications.py ~/Downloads/wordpress-publications.zip`. Pass `--root http://localhost:PORT` for another port.
+
 ## Demo permalinks
 
 The [site URL guide](docs/site-permalinks.md) lists each brand’s editorial paths, catalog paths and redirects. On ComingSoon, use [Movies](http://localhost:8080/site-a/movies) for articles and the [Movie catalog](http://localhost:8080/site-a/catalog/movie) for titles. Each subsite refreshes its routes on the first request after an update.

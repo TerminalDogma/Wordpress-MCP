@@ -63,6 +63,7 @@ final class TestSiteSections {
 	}
 
 	public static function categories( string $site ): array {
+		if ( Publications::has( $site ) ) { return (array) get_option( 'msc_publication_categories', array() ); }
 		static $paths = array();
 		if ( ! isset( $paths[ $site ] ) ) {
 			$paths[ $site ] = self::EXTRA_PATHS[ $site ] ?? array();
@@ -122,6 +123,10 @@ final class TestSiteSections {
 	public static function menu_term( string $label ): ?\WP_Term {
 		$slug = sanitize_title( $label );
 		$site = TestSitePermalinks::site();
+		if ( Publications::has( $site ) ) {
+			$link = Publications::profiles()[ $site ]['links'][ $label ] ?? $slug;
+			return get_term_by( 'slug', basename( $link ), str_starts_with( $link, 'tag/' ) ? 'post_tag' : 'category' ) ?: null;
+		}
 		if ( 'a' === $site && in_array( $slug, array( 'news', 'features' ), true ) ) {
 			return get_term_by( 'slug', $slug, ArticleTypes::TAXONOMY ) ?: null;
 		}
@@ -257,6 +262,8 @@ final class TestSiteSections {
 		if ( 'category' === $term->taxonomy ) {
 			$path = self::categories( $site )[ $term->slug ] ?? '';
 			if ( $path ) { $url = home_url( '/' . $path ); }
+		} elseif ( 'musicfeeds' === $site && 'post_tag' === $term->taxonomy && ms_is_switched() ) {
+			$url = home_url( '/feeds/' . $term->slug );
 		} elseif ( 'c' === $site && 'msc_game_platform' === $term->taxonomy ) {
 			$url = home_url( '/platform/' . ( 'pc-microsoft-windows' === $term->slug ? 'pc' : $term->slug ) );
 		} elseif ( 'post_tag' !== $term->taxonomy ) {
@@ -273,6 +280,6 @@ final class TestSiteSections {
 			$prefix = home_url( '/blog/' );
 			if ( str_starts_with( $url, $prefix ) ) { $url = home_url( '/' . substr( $url, strlen( $prefix ) ) ); }
 		}
-		return 'f' === $site ? trailingslashit( $url ) : untrailingslashit( $url );
+		return in_array( $site, array( 'f', 'liveoutdoors', 'musicfeeds', 'momtastic' ), true ) ? trailingslashit( $url ) : untrailingslashit( $url );
 	}
 }

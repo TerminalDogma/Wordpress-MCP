@@ -1,10 +1,10 @@
 <?php
 /** Optional fictitious demo. Existing demo records are retained on subsequent runs. */
 wp_set_current_user( 1 );
-$sites_by_path = array();
-foreach ( get_sites( array( 'number' => 0 ) ) as $site ) { $sites_by_path[ $site->path ] = (int) $site->blog_id; }
-if ( ! isset( $sites_by_path['/site-a/'], $sites_by_path['/site-b/'] ) ) { throw new RuntimeException( 'Run shared-content setup first.' ); }
-$sites = array( $sites_by_path['/site-a/'], $sites_by_path['/site-b/'] );
+$sites_by_key = array();
+foreach ( get_sites( array( 'number' => 0 ) ) as $site ) { $sites_by_key[ \MSC\NetworkSites::key( $site->path ) ] = (int) $site->blog_id; }
+if ( ! isset( $sites_by_key['a'], $sites_by_key['b'] ) ) { throw new RuntimeException( 'Run shared-content setup first.' ); }
+$sites = array( $sites_by_key['a'], $sites_by_key['b'] );
 $store = \MSC\Plugin::store();
 $demo = get_network_option( get_current_network_id(), 'msc_demo_records', array() );
 if ( empty( $demo['show'] ) || ! $store->get( $demo['show'] ) ) {

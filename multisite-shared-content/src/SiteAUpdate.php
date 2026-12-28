@@ -32,8 +32,8 @@ final class SiteAUpdate {
         if ( ! current_user_can( 'manage_network_options' ) ) { throw new \RuntimeException( 'Run this update as a network administrator.' ); }
         return Database::lock( self::MARKER, static function () {
             $state = get_network_option( get_current_network_id(), self::MARKER, array( 'after' => 0, 'processed' => 0 ) ); if ( ! empty( $state['complete'] ) ) { return $state; }
-            $matches = get_sites( array( 'network_id' => get_current_network_id(), 'path' => '/site-a/', 'number' => 2 ) );
-            if ( 1 !== count( $matches ) ) { throw new \RuntimeException( 'Could not identify one /site-a/ source site. No catch-up was performed.' ); } $source = (int) $matches[0]->blog_id;
+            $matches = get_sites( array( 'network_id' => get_current_network_id(), 'path__in' => array( '/comingsoon/', '/site-a/' ), 'number' => 2 ) );
+            if ( 1 !== count( $matches ) ) { throw new \RuntimeException( 'Could not identify one ComingSoon source site. No catch-up was performed.' ); } $source = (int) $matches[0]->blog_id;
             global $wpdb;
             do {
                 $ids = $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM ' . Database::table( 'records' ) . " WHERE id>%d AND state='active' ORDER BY id LIMIT 100", $state['after'] ) );

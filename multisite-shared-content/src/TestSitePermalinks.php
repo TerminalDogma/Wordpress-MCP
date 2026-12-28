@@ -39,6 +39,7 @@ final class TestSitePermalinks {
 	}
 
 	public static function boot(): void {
+		Publications::boot();
 		add_action( 'init', array( ArticleTypes::class, 'register' ), 12 );
 		add_action( 'wp_loaded', array( TestSiteSections::class, 'upgrade' ), 21 );
 		add_action( 'added_post_meta', array( DemoSections::class, 'seeded' ), 10, 3 );
@@ -210,6 +211,7 @@ final class TestSitePermalinks {
 		if ( $catalog ) { return '/catalog/' . $catalog . '/' . $slug; }
 		switch ( $post->post_type ) {
 			case 'post':
+				if ( Publications::has( $site ) ) { return Publications::path( $site, $post, $slug ); }
 				if ( isset( self::ID_SECTIONS[ $site ] ) ) {
 					return '/' . self::section( $site, $post ) . '/' . $post->ID . '-' . $slug;
 				}

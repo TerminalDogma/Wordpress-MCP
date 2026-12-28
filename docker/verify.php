@@ -20,8 +20,8 @@ $site_ids = [get_current_blog_id()];
 if (is_multisite()) {
     $sites = get_sites(['number' => 0]);
     $paths = wp_list_pluck($sites, 'path');
-    foreach (['/', '/site-a/', '/site-b/'] as $path) {
-        if (!in_array($path, $paths, true)) {
+    foreach (['/' => '/', '/comingsoon/' => '/site-a/', '/superherohype/' => '/site-b/'] as $path => $legacy) {
+        if (!in_array($path, $paths, true) && !in_array($legacy, $paths, true)) {
             throw new RuntimeException('Missing test site: ' . $path);
         }
     }
