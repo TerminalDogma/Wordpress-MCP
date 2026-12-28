@@ -61,7 +61,7 @@ final class Publications {
 			list( $name, $host, $color, $header, $font, $tagline, $timezone, $structure, $links ) = $data;
 			$profiles[ $key ] = compact( 'name', 'color', 'header', 'font', 'tagline', 'timezone', 'structure', 'links' ) + array(
 				'label' => $name, 'source' => 'https://' . $host . '/', 'ink' => '#ffffff', 'highlight' => $color,
-				'body_font' => 'Open Sans', 'types' => array(), 'policy' => 'all', 'nav' => array_keys( $links ),
+				'body_font' => 'Open Sans', 'types' => in_array( $key, BabyNames::SITES, true ) ? array( BabyNames::TYPE ) : array(), 'policy' => 'all', 'nav' => array_keys( $links ),
 				'sections' => 'mamaslatinas' === $key ? array( 'Lo más destacado', 'Selección editorial', 'Lo último' ) : array( 'Top Stories', 'Featured', 'Latest Stories' ),
 			);
 		}

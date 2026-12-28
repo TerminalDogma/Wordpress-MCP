@@ -1,0 +1,116 @@
+<?php
+use MSC\BabyNames;
+
+$url = get_post_type_archive_link( BabyNames::TYPE );
+$sources = msc_names_sources();
+$stories = msc_names_local_stories( $sources );
+$ref = msc_names_param( 'list' );
+$choices = array(
+    'first' => array_combine( range( 'A', 'Z' ), range( 'A', 'Z' ) ),
+    'length' => array( 2 => '2', 3 => '3', 4 => '4', 5 => '5', 6 => '6', 7 => '7', '8+' => '8+' ),
+    'marks' => array( 'yes' => msc_names_text( 'With accents', 'Con acentos' ), 'no' => msc_names_text( 'Without accents', 'Sin acentos' ) ),
+);
+$labels = array(
+    'first' => msc_names_text( 'First letter', 'Inicial' ), 'length' => msc_names_text( 'Letters', 'Letras' ),
+    'marks' => msc_names_text( 'Spelling', 'Escritura' ),
+);
+$selected = array_intersect( array_keys( BabyNames::COLLECTIONS ), array_filter( (array) ( $_GET['bn_in'] ?? array() ), 'is_string' ) );
+$filters = array(
+    'bn_q' => msc_names_param( 'q' ), 'bn_list' => isset( $sources[ $ref ] ) ? $ref : '',
+    'bn_in' => array_values( $selected ), 'bn_sort' => 'az' === msc_names_param( 'sort' ) ? 'az' : 'lists',
+);
+foreach ( $choices as $field => $values ) {
+    $param = msc_names_param( $field );
+    $filters[ 'bn_' . $field ] = isset( $values[ $param ] ) ? $param : '';
+}
+$results = msc_names_find( $filters, (int) msc_names_param( 'page' ) );
+$page = $results['page'];
+get_header( null, array( 'section_layout' => true ) );
+?>
+<section class="bn" lang="<?php echo msc_names_text( 'en', 'es' ); ?>">
+    <div class="bn-hero">
+        <div>
+            <p class="bn-overline"><?php bloginfo( 'name' ); ?></p>
+            <h1><?php echo esc_html( msc_names_text( 'Baby names', 'Nombres para bebés' ) ); ?></h1>
+            <p><?php echo esc_html( msc_names_text( 'Explore names from CafeMom, Momtastic and MamásLatinas. Save favorites and compare initials.', 'Explora nombres de CafeMom, Momtastic y MamásLatinas. Guarda tus favoritos y compara las iniciales.' ) ); ?></p>
+            <?php if ( $stories ) : ?><a href="#bn-stories"><?php echo esc_html( msc_names_text( 'Browse name guides', 'Explorar las guías de nombres' ) ); ?> ↓</a><?php endif; ?>
+        </div>
+        <div class="bn-art" aria-hidden="true"><span>A</span><span>ñ</span><span>Z</span></div>
+    </div>
+    <?php msc_names_shortlist(); ?>
+    <form class="bn-filter" action="<?php echo esc_url( $url ); ?>#bn-results" method="get">
+        <?php if ( $filters['bn_list'] ) : ?>
+            <input type="hidden" name="bn_list" value="<?php echo esc_attr( $ref ); ?>">
+            <p class="bn-focus"><?php echo esc_html( $sources[ $ref ]['title'] ); ?>
+                <a href="<?php echo esc_url( msc_names_url( array_diff_key( $filters, array( 'bn_list' => true ) ) ) ); ?>"><?php echo esc_html( msc_names_text( 'Remove list', 'Quitar lista' ) ); ?> ×</a>
+            </p>
+        <?php endif; ?>
+        <div class="bn-controls">
+            <label><?php echo esc_html( msc_names_text( 'Search by name', 'Buscar por nombre' ) ); ?>
+                <input name="bn_q" type="search" placeholder="Sofia, Sofía…" maxlength="80" value="<?php echo esc_attr( $filters['bn_q'] ); ?>">
+            </label>
+            <?php foreach ( $choices as $field => $values ) : ?>
+                <label><?php echo esc_html( $labels[ $field ] ); ?>
+                    <select name="bn_<?php echo esc_attr( $field ); ?>">
+                        <option value=""><?php echo esc_html( msc_names_text( 'Any', 'Todas' ) ); ?></option>
+                        <?php foreach ( $values as $value => $label ) : ?>
+                            <option value="<?php echo esc_attr( $value ); ?>" <?php selected( $filters[ 'bn_' . $field ], $value ); ?>><?php echo esc_html( $label ); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
+            <?php endforeach; ?>
+        </div>
+        <fieldset>
+            <legend><?php echo esc_html( msc_names_text( 'Show names that appear in all selected collections', 'Mostrar nombres que aparecen en todas las colecciones elegidas' ) ); ?></legend>
+            <div class="bn-pills">
+                <?php foreach ( BabyNames::COLLECTIONS as $en => $es ) : ?>
+                    <label><input type="checkbox" name="bn_in[]" value="<?php echo esc_attr( $en ); ?>" <?php checked( in_array( $en, $selected, true ) ); ?>><span><?php echo esc_html( msc_names_text( $en, $es ) ); ?></span></label>
+                <?php endforeach; ?>
+            </div>
+        </fieldset>
+        <div class="bn-actions">
+            <button class="bn-button"><?php echo esc_html( msc_names_text( 'Find names', 'Buscar nombres' ) ); ?> →</button>
+            <a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( msc_names_text( 'Reset', 'Restablecer' ) ); ?></a>
+            <label><?php echo esc_html( msc_names_text( 'Order', 'Orden' ) ); ?>
+                <select name="bn_sort">
+                    <option value="lists"><?php echo esc_html( msc_names_text( 'Most lists first', 'Más listas primero' ) ); ?></option>
+                    <option value="az" <?php selected( $filters['bn_sort'], 'az' ); ?>>A – Z</option>
+                </select>
+            </label>
+        </div>
+    </form>
+    <h2 id="bn-results" tabindex="-1"><?php echo esc_html( number_format_i18n( $results['total'] ) . ' ' . ( 1 === $results['total'] ? msc_names_text( 'name', 'nombre' ) : msc_names_text( 'names', 'nombres' ) ) ); ?></h2>
+    <?php if ( ! $results['total'] ) : ?>
+        <p><?php echo esc_html( msc_names_text( 'Try a shorter spelling or remove a filter.', 'Prueba con menos letras o quita un filtro.' ) ); ?></p>
+    <?php endif; ?>
+    <div class="bn-grid">
+        <?php foreach ( $results['rows'] as $row ) : ?>
+            <article class="bn-result">
+                <div><h3><a href="<?php echo esc_url( get_permalink( $row->ID ) ); ?>"><?php echo esc_html( $row->post_title ); ?></a></h3>
+                    <p><?php echo esc_html( sprintf( msc_names_text( '%d letters', '%d letras' ), $row->letters ) ); ?>
+                    <?php if ( $row->count ) { echo ' · ' . esc_html( 1 === $row->count ? msc_names_text( '1 list', '1 lista' ) : sprintf( msc_names_text( '%d lists', '%d listas' ), $row->count ) ); } ?></p>
+                </div>
+                <?php msc_names_save( $row->ID ); ?>
+            </article>
+        <?php endforeach; ?>
+    </div>
+    <?php if ( $results['pages'] > 1 ) : ?>
+        <nav class="bn-pages" aria-label="<?php echo esc_attr( msc_names_text( 'Name results', 'Resultados' ) ); ?>">
+            <?php foreach ( array_unique( array_merge( array( 1 ), range( max( 1, $page - 2 ), min( $results['pages'], $page + 2 ) ), array( $results['pages'] ) ) ) as $number ) : ?>
+                <a <?php if ( $page === $number ) { echo 'aria-current="page"'; } ?> href="<?php echo esc_url( msc_names_url( $filters + array( 'bn_page' => $number ) ) . '#bn-results' ); ?>"><?php echo (int) $number; ?></a>
+            <?php endforeach; ?>
+        </nav>
+    <?php endif; ?>
+    <?php if ( $stories ) : ?>
+        <h2 id="bn-stories"><?php echo esc_html( msc_names_text( 'Baby name guides', 'Guías de nombres' ) ); ?></h2>
+        <div class="bn-grid bn-guides">
+            <?php foreach ( $stories as $source_id => $id ) : ?>
+                <article>
+                    <a href="<?php echo esc_url( get_permalink( $id ) ); ?>"><?php echo get_the_post_thumbnail( $id, 'medium_large', array( 'alt' => '' ) ); ?><h3><?php echo esc_html( get_the_title( $id ) ); ?></h3></a>
+                    <a class="bn-link" href="<?php echo esc_url( add_query_arg( 'bn_list', $source_id, $url ) ); ?>"><?php echo esc_html( msc_names_text( 'Explore these names', 'Explorar estos nombres' ) ); ?> →</a>
+                </article>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+</section>
+<?php get_footer( null, array( 'section_layout' => true ) ); ?>

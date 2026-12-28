@@ -51,6 +51,40 @@ def check_sections(brand, stories):
         assert not expected, (archive, expected)
 
 
+def check_finder(brand, snapshot, guides):
+    base = f"{root}/{brand}/baby-names"
+    directory = base + ("/" if brand == "momtastic" else "")
+    markup = read(directory).decode()
+    assert markup.count('class="bn-link"') >= len(guides)
+    assert all(urlsplit(article["url"]).path in markup for article in guides)
+    assert ("Nombres para bebés" if brand == "mamaslatinas" else "Baby names") in markup
+    assert f'{len(snapshot["names"]):,} ' in markup, brand
+    assert "bn-saved" in markup
+
+    def results(query):
+        page = read(directory + "?" + query).decode()
+        return {html.unescape(label): href for href, label in re.findall(
+            r'<h3><a href="([^"]+)">([^<]+)</a></h3>', page
+        ) if href.startswith(base + "/")}
+
+    variants = results("bn_q=Sof%C3%ADa&bn_length=5")
+    assert variants.keys() == {"Sofia", "Sofía"} and len(set(variants.values())) == 2
+    assert results("bn_q=sofia&bn_marks=yes&bn_length=5").keys() == {"Sofía"}
+    assert results("bn_q=sofia&bn_marks=no&bn_length=5").keys() == {"Sofia"}
+    assert not results("bn_q=sofia&bn_first=A")
+    overlap = results("bn_in%5B%5D=Bilingual&bn_in%5B%5D=Vintage&bn_first=A")
+    assert "Alma" in overlap
+    expected = {row["title"] for row in snapshot["names"]
+                if {"Vintage", "Bilingual"}.issubset(row["name_collections"])}
+    assert set(overlap) <= expected
+    second = results("bn_sort=az&bn_page=2")
+    assert len(second) == 18 and not set(second).intersection(results("bn_sort=az"))
+    profile = read(variants["Sofía"]).decode()
+    assert 'class="bn-citations"' in profile and "MamásLatinas" in profile
+    for source in next(row["name_lists"] for row in snapshot["names"] if row["title"] == "Sofía"):
+        assert f"?bn_list={source}" in profile, source
+
+
 def check(row):
     brand, article = row
     base = root + "/" + brand
@@ -70,6 +104,12 @@ def check(row):
         image = re.search(r'<img[^>]+src="([^"]+)"[^>]*class="[^"]*article-art', page)
         assert image and image[1].startswith(base + "/wp-content/uploads/"), "local photo"
         assert hashlib.sha256(read(image[1])).hexdigest() == article["sha256"], "photo bytes"
+        if "linked_names" in article:
+            block = re.search(r'<aside class="bn bn-article">(.*?)</aside>', page, re.S)
+            assert block, "missing related names"
+            links = re.findall(r'<a href="([^"]+)">([^<]+)</a>', block[1])
+            actual = {html.unescape(name) for href, name in links if href.startswith(base + "/baby-names/")}
+            assert actual == article["linked_names"], article["linked_names"] ^ actual
     except Exception as error:
         return f"{url} {error!r}"
     return None
@@ -88,13 +128,27 @@ if __name__ == "__main__":
     errors = []
     with zipfile.ZipFile(args.snapshot) as archive, ThreadPoolExecutor(max_workers=4) as pool:
         supplement = "collection.json" in archive.namelist()
-        if supplement:
-            assert json.loads(archive.read("collection.json"))["collection"] == "features-guides-v1"
+        collection = json.loads(archive.read("collection.json"))["collection"] if supplement else None
+        assert collection in (None, "features-guides-v1", "baby-names-v1")
+        names = collection == "baby-names-v1"
+        if names:
+            snapshot = json.loads(archive.read("names.json"))
+            refs = {item["url"]: ref for ref, item in snapshot["sources"].items()}
+            assert len(snapshot["names"]) == len({row["title"].casefold() for row in snapshot["names"]})
+            assert len(snapshot["names"]) == len({row["slug"] for row in snapshot["names"]})
+            assert set(refs.values()) == {ref for name in snapshot["names"] for ref in name["name_lists"]}
         count = 12 if supplement else 40
-        for key in BRANDS:
+        for key in (["cafemom", "mamaslatinas", "momtastic"] if names else BRANDS):
+            if names:
+                count = 13 if key == "mamaslatinas" else 12
             stories = json.loads(archive.read(f"{key}/articles.json"))
             assert len(set(item["url"] for item in stories)) == len(stories) == count
-            if supplement:
+            if names:
+                check_finder(key, snapshot, stories)
+                for article in stories:
+                    ref = refs[article["url"]]
+                    article["linked_names"] = {row["title"] for row in snapshot["names"] if ref in row["name_lists"]}
+            elif supplement:
                 check_sections(key, stories)
             failures = list(filter(None, pool.map(check, [(key, item) for item in stories])))
             print(f"{key} {count - len(failures)}/{count} passed", *failures, sep="\n", flush=True)

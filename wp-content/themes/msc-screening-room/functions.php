@@ -14,6 +14,7 @@ if ( ! is_multisite() || ! class_exists( \MSC\Plugin::class ) ) {
 }
 
 require_once __DIR__ . '/inc/catalog-archive.php';
+require_once __DIR__ . '/inc/baby-names.php';
 require_once __DIR__ . '/inc/catalog-fragments.php';
 require_once __DIR__ . '/inc/dogtime.php';
 require_once __DIR__ . '/inc/comingsoon-releases.php';

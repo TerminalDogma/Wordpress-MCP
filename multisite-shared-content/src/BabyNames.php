@@ -1,0 +1,36 @@
+<?php
+namespace MSC;
+
+/** A spelling is shared, while publication and local editorial fields are site-specific. */
+final class BabyNames {
+	public const TYPE = 'msc_baby_name';
+	public const SITES = array( 'cafemom', 'mamaslatinas', 'momtastic' );
+	public const SOURCES = 'msc_baby_name_sources';
+
+	// These describe the lists that feature a name, not claims about its etymology.
+	public const COLLECTIONS = array(
+		'Girls' => 'Niñas', 'Boys' => 'Niños', 'Gender neutral' => 'Nombres neutros',
+		'Bilingual' => 'Bilingües', 'Vintage' => 'Clásicos', 'Nature' => 'Naturaleza',
+		'Places' => 'Lugares', 'Books and screen' => 'Libros, cine y televisión',
+		'Faith' => 'Religión', 'Music' => 'Música', 'Mythology' => 'Mitología',
+		'Middle names' => 'Segundos nombres', 'Spanish' => 'Españoles', 'Italian' => 'Italianos',
+		'French' => 'Franceses', 'Irish' => 'Irlandeses',
+	);
+
+	public static function schema( array $common ): array {
+		$fields = array_intersect_key( $common, array_flip( array( 'title', 'content', 'slug', 'seo_title', 'seo_description' ) ) );
+		$fields['title']['label'] = 'Name';
+		$fields['meaning'] = array( 'type' => 'text', 'label' => 'Meaning' );
+		$fields['origin'] = array( 'type' => 'text', 'label' => 'Language or origin' );
+		$fields['pronunciation'] = array( 'type' => 'text', 'label' => 'Pronunciation' );
+		$fields['nicknames'] = array( 'type' => 'text', 'label' => 'Nicknames' );
+		$fields['name_collections'] = array( 'type' => 'multiselect', 'label' => 'Name collections', 'options' => array_keys( self::COLLECTIONS ) );
+		$fields['name_lists'] = array( 'type' => 'json', 'hidden' => true );
+		$fields['name_notes'] = array( 'type' => 'json', 'hidden' => true );
+		$fields['name_key'] = array( 'type' => 'text', 'hidden' => true, 'override' => false );
+		return array(
+			'label' => 'Baby Names', 'slug' => 'baby-names', 'archive' => true, 'noindex' => true,
+			'default_status' => 'draft', 'fields' => $fields,
+		);
+	}
+}

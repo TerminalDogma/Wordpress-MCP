@@ -33,6 +33,7 @@ while ( have_posts() ) :
         <?php if ( has_post_thumbnail() ) { the_post_thumbnail( 'large', array( 'class' => 'article-art' ) ); } elseif ( $design_sample ) { msc_cs_preview_art( $entry, true ); } elseif ( $sample ) { msc_news_art( $entry, 'article-art' ); } ?>
         <div class="prose"><?php the_content(); ?></div>
         <?php if ( $source = get_post_meta( $entry->ID, '_msc_original_url', true ) ) : ?>
+            <?php if ( $ref = msc_names_article_ref( $entry->ID ) ) { get_template_part( 'parts/baby-name-list', null, array( 'ref' => $ref ) ); } ?>
             <a class="text-link original-article" href="<?php echo esc_url( $source ); ?>"><?php echo 'mamaslatinas' === msc_network_homepage_identity() ? 'Artículo original' : 'Original article'; ?> · <?php echo esc_html( get_bloginfo( 'name' ) ); ?> ↗</a>
         <?php elseif ( ! \MSC\Publications::has( msc_network_homepage_identity() ) ) : ?>
         <a class="text-link" href="<?php echo esc_url( \MSC\NetworkSites::calendar_url() ); ?>">View the release calendar →</a>

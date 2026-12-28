@@ -33,6 +33,32 @@ The package includes the article text and featured images. Inline photos still l
 
 To check the articles, photos and both archives on each site, run `python3 tests/shared-content/publications.py ~/Downloads/wordpress-features-guides.zip`.
 
+### Install the shared baby name database
+
+Start with the 17-site installation. Download `wordpress-baby-names.zip` and keep it zipped. The earlier features and guides package is optional.
+
+```sh
+sh bin/shared-content.sh publications ~/Downloads/wordpress-baby-names.zip
+open http://localhost:8080/cafemom/baby-names
+open http://localhost:8080/momtastic/baby-names/
+open http://localhost:8080/mamaslatinas/baby-names
+```
+
+The import publishes 5,655 shared spellings on those three sites and processes 37 complete guides. CafeMom and Momtastic get 12 guides each. MamásLatinas gets 13, including the bilingual guide from the earlier package. Existing copies keep their post IDs and edits. Featured images are local. Photos within articles still load from their original hosts.
+
+Allow time for WordPress to create nearly 17,000 site posts. The importer reports progress every 250 names. If interrupted, run the same command again. It skips previously imported names and keeps local publication choices and field overrides. The snapshot is for local demos only.
+
+Search for **Sofia** to see both **Sofia** and **Sofía**. Combine **Bilingual** and **Vintage** to see names that appeared in both kinds of lists. Each guide links to the names it covers. Each profile links back to local guides on that site and to the original articles for other sources. Hearts save favorites in the current browser for that publication. The initials preview keeps the surname out of the URL and browser storage.
+
+In WordPress, use **Baby Names** for the site's entries and **Shared Content** for shared details and local overrides. New editorial entries start as drafts. The snapshot draws on 695 source lists. Collection labels describe lists, including their subjects and audiences. They do not establish a name's origin, gender or popularity. Some profiles include an attributed sentence from the source. Editors can add verified meanings, pronunciations, origins and nicknames. The extraction omits ambiguous mentions and may retain unusual source spellings.
+
+To verify the installed collection before editing, run the following checks from the repository root.
+
+```sh
+python3 tests/shared-content/publications.py ~/Downloads/wordpress-baby-names.zip
+sh bin/shared-content.sh wp --user=1 eval-file /msc-tests/baby-names.php
+```
+
 ## Demo permalinks
 
 The [site URL guide](docs/site-permalinks.md) lists each brand’s editorial paths, catalog paths and redirects. On ComingSoon, use [Movies](http://localhost:8080/site-a/movies) for articles and the [Movie catalog](http://localhost:8080/site-a/catalog/movie) for titles. Each subsite refreshes its routes on the first request after an update.

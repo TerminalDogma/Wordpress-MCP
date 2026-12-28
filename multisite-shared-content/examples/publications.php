@@ -1,6 +1,6 @@
 <?php
 /** Import the reviewed article snapshot on a local subdirectory network only. */
-use MSC\{Database, NetworkSites, Publications, Schema};
+use MSC\{BabyNames, Database, NetworkSites, Publications, Schema};
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || 'local' !== wp_get_environment_type() || ! is_multisite()
 	|| is_subdomain_install() || '/' !== get_network()->path || ! is_main_site() || ! current_user_can( 'manage_network_options' ) ) {
@@ -10,6 +10,8 @@ if ( ! defined( 'WP_CLI' ) || ! WP_CLI || 'local' !== wp_get_environment_type() 
 final class LocalPublicationImport {
 	private ZipArchive $archive;
 	private array $articles = array();
+	private bool $baby_names = false;
+	private ?LocalNameCollection $collection = null;
 	private bool $supplement = false;
 	private array $existing = array();
 	private array $moves = array();
@@ -27,6 +29,11 @@ final class LocalPublicationImport {
 			throw new RuntimeException( "Missing or oversized snapshot file: $file" );
 		}
 		return $this->archive->getFromName( $file );
+	}
+
+	private function profiles(): array {
+		$profiles = Publications::profiles();
+		return $this->baby_names ? array_intersect_key( $profiles, array_flip( BabyNames::SITES ) ) : $profiles;
 	}
 
 	/** Validate all paths, identities, articles and images before the first change. */
@@ -50,22 +57,24 @@ final class LocalPublicationImport {
 		}
 		if ( false !== $this->archive->locateName( 'collection.json' ) ) {
 			$manifest = json_decode( $this->read( 'collection.json' ), true, 16, JSON_THROW_ON_ERROR );
-			if ( 'features-guides-v1' !== ( $manifest['collection'] ?? null ) ) {
+			$this->baby_names = 'baby-names-v1' === ( $manifest['collection'] ?? null );
+			if ( ! $this->baby_names && 'features-guides-v1' !== ( $manifest['collection'] ?? null ) ) {
 				throw new RuntimeException( 'Unrecognized publication collection.' );
 			}
 			$this->supplement = true;
-			if ( $this->moves || array_diff_key( Publications::profiles(), $this->existing ) ) {
+			if ( $this->moves || array_diff_key( $this->profiles(), $this->existing ) ) {
 				throw new RuntimeException( 'Import wordpress-publications.zip first. This collection extends the ten existing publications.' );
 			}
 		}
 		$count = $this->supplement ? 12 : 40;
-		foreach ( Publications::profiles() as $key => $profile ) {
+		foreach ( $this->profiles() as $key => $profile ) {
+			if ( $this->baby_names ) { $count = 'mamaslatinas' === $key ? 13 : 12; }
 			$rows = json_decode( $this->read( "$key/articles.json" ), true, 64, JSON_THROW_ON_ERROR );
 			if ( ! is_array( $rows ) || $count !== count( $rows ) || $count !== count( array_unique( array_column( $rows, 'id' ) ) )
 				|| $count !== count( array_unique( array_column( $rows, 'slug' ) ) ) ) {
 				throw new RuntimeException( "Expected $count distinct posts for $key." );
 			}
-			if ( $this->supplement ) {
+			if ( $this->supplement && ! $this->baby_names ) {
 				$types = array_count_values( array_column( $rows, 'format' ) );
 				if ( 6 !== ( $types['features'] ?? 0 ) || 6 !== ( $types['guides'] ?? 0 ) ) {
 					throw new RuntimeException( "Expected six features and six guides for $key." );
@@ -105,6 +114,10 @@ final class LocalPublicationImport {
 				$this->articles[ $key ][ $id ] = $row;
 			}
 		}
+		if ( $this->baby_names ) {
+			require_once dirname( MSC_FILE ) . '/examples/baby-names.php';
+			$this->collection = new LocalNameCollection( json_decode( $this->read( 'names.json' ), true, 32, JSON_THROW_ON_ERROR ), $this->articles );
+		}
 	}
 
 	private function create( string $key, array $profile ): int {
@@ -128,7 +141,7 @@ final class LocalPublicationImport {
 				if ( $starter ) { wp_delete_post( $starter->ID, true ); }
 			}
 		} finally { restore_current_blog(); }
-		Schema::participate( $id, array() );
+		Schema::participate( $id, $profile['types'] );
 		return $id;
 	}
 
@@ -166,7 +179,7 @@ final class LocalPublicationImport {
 		$categories[ $section ] ??= $section;
 		if ( $this->supplement ) {
 			// Keep the source section primary even when the local format differs.
-			$format = $row['format'];
+			$format = $this->baby_names ? 'guides' : $row['format'];
 			$spanish = 'mamaslatinas' === get_option( 'msc_site_identity' );
 			$label = 'features' === $format ? ( $spanish ? 'Especiales' : 'Features' ) : ( $spanish ? 'Guías' : 'Guides' );
 			$cats[ $format ] ??= $this->term( 'category', $format, $label );
@@ -230,7 +243,7 @@ final class LocalPublicationImport {
 			delete_blog_option( $id, 'rewrite_rules' );
 			WP_CLI::log( "Moved site $id to $url" );
 		}
-		foreach ( Publications::profiles() as $key => $profile ) {
+		foreach ( $this->profiles() as $key => $profile ) {
 			$blog = $this->existing[ $key ] ?? $this->create( $key, $profile );
 			switch_to_blog( $blog );
 			try {
@@ -252,6 +265,7 @@ final class LocalPublicationImport {
 				WP_CLI::log( home_url( '/' ) . ' ' . count( $this->articles[ $key ] ) . ' articles processed' );
 			} finally { restore_current_blog(); }
 		}
+		$this->collection?->import( array_intersect_key( $this->existing, $this->profiles() ) );
 	}
 }
 try {
