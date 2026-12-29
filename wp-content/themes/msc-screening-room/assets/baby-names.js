@@ -44,6 +44,7 @@
     const shared = document.querySelector('.bn-shared');
     const validSlug = /^[a-z0-9_%~-]{1,200}$/i;
     let request;
+    let snapshotCards = [];
 
     function shareLink() {
         const slugs = Array.from(favorites.keys(), link => new URL(link).pathname.split('/').filter(Boolean).pop());
@@ -80,6 +81,7 @@
         const slugs = [...new Set(location.hash.slice(7).split(','))];
         const grid = shared.querySelector('.bn-grid');
         const message = shared.querySelector('[role=status]');
+        snapshotCards = [];
         grid.replaceChildren();
         message.textContent = '';
         const controller = new AbortController();
@@ -108,6 +110,8 @@
             }
             if (!rows.childElementCount) throw new Error('Empty list');
             if (rows.childElementCount < slugs.length) message.textContent = shared.dataset.missing;
+            // A static NodeList keeps the original order even after the cards move.
+            snapshotCards = rows.querySelectorAll('.bn-result');
             grid.append(rows);
         } catch {
             if (controller.signal.aborted) return;
@@ -131,17 +135,29 @@
     // Compare exact profile links locally, preserving the spelling and order in the snapshot.
     function compareFavorites() {
         const summary = shared.querySelector('.bn-comparison');
-        const cards = shared.querySelectorAll('.bn-result');
-        let matches = 0;
-        for (const card of cards) {
+        const grid = shared.querySelector('.bn-grid');
+        const mutual = [];
+        const remaining = [];
+        for (const card of snapshotCards) {
             const match = favorites.has(card.querySelector('.bn-heart').dataset.link);
             card.classList.toggle('bn-match', match);
             card.querySelector('.bn-match-label').hidden = !match;
-            if (match) matches++;
+            (match ? mutual : remaining).push(card);
         }
+
+        // Keep keyboard and screen reader order consistent with the visible grid.
+        const ordered = mutual.concat(remaining);
+        if (ordered.some((card, index) => card !== grid.children[index])) {
+            const active = document.activeElement;
+            const restoreFocus = grid.contains(active);
+            const keyboard = active.matches(':focus-visible');
+            grid.replaceChildren(...ordered);
+            if (restoreFocus) active.focus({preventScroll: !keyboard});
+        }
+        const matches = mutual.length;
         const labels = summary.dataset;
         let text = '';
-        if (cards.length) {
+        if (ordered.length) {
             if (!favorites.size) text = labels.empty;
             else if (!matches) text = labels.none;
             else text = matches === 1 ? labels.one : labels.many.replace('%d', matches);
