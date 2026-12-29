@@ -7,6 +7,25 @@ final class BabyNames {
 	public const SITES = array( 'cafemom', 'mamaslatinas', 'momtastic' );
 	public const SOURCES = 'msc_baby_name_sources';
 
+	public const DETAILS = array( 'meaning', 'origin', 'pronunciation', 'nicknames' );
+
+	/** Static reference data, separate from the editable records and their local overrides. */
+	public static function research(): array {
+		static $data;
+		$path = dirname( __DIR__ ) . '/data/baby-name-references/details.json';
+		return $data ??= is_readable( $path ) ? json_decode( file_get_contents( $path ), true, 16, JSON_THROW_ON_ERROR ) : array();
+	}
+
+	public static function missing_details( array $data, array $entry ): array {
+		$changes = array();
+		foreach ( self::DETAILS as $field ) {
+			if ( '' === trim( $data[ $field ] ?? '' ) && ! empty( $entry[ $field ] ) && ! empty( $entry['refs'][ $field ] ) ) {
+				$changes[ $field ] = $entry[ $field ];
+			}
+		}
+		return $changes;
+	}
+
 	// These describe the lists that feature a name, not claims about its etymology.
 	public const COLLECTIONS = array(
 		'Girls' => 'Niñas', 'Boys' => 'Niños', 'Gender neutral' => 'Nombres neutros',

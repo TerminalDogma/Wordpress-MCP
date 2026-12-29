@@ -119,3 +119,22 @@
     .bn-pages a { width: 34px; height: 36px; }
     .bn-pills span,.bn-pills a { font-size: 13px; padding: 8px 11px; }
 }
+
+.bn .bn-detail-filters { margin-top: 16px; grid-template-columns: minmax(0,2fr) minmax(0,3.25fr); }
+.bn-controls label { min-width: 0; }
+.bn-result .bn-origin { color: var(--bn-ink); font-weight: 700; }
+.bn-result .bn-meaning { color: #272931; font-size: 16px; margin-bottom: 10px; }
+.bn-facts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); margin: 22px 0 16px; gap: 1px; background: var(--bn-edge); border: 1px solid var(--bn-edge); border-radius: 14px; overflow: hidden; }
+.bn-facts div { background: white; padding: 18px 22px; }
+.bn-facts div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.bn-facts dt { font-size: 14px; color: #555b65; font-weight: 700; }
+.bn-facts dd { margin: 5px 0 0; font-size: 19px; }
+.bn-facts a,.bn-references a { text-decoration: underline; text-underline-offset: .2em; }
+.bn-references { margin: 16px 0; font-size: 15px; }
+.bn-references summary { cursor: pointer; color: var(--bn-ink); font-weight: 700; }
+.bn-references ul { padding-left: 20px; }
+.bn-references li { margin: 6px 0; }
+.bn-profile .bn-pronunciation-note { color: #555b65; font-size: 14px; }
+@media (max-width: 570px) {
+    .bn .bn-detail-filters, .bn-facts { grid-template-columns: minmax(0,1fr); }
+}

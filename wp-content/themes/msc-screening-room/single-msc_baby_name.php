@@ -39,12 +39,7 @@ while ( have_posts() ) :
             <?php msc_names_save( $id ); ?>
         </div>
         <?php msc_names_shortlist(); ?>
-        <?php foreach ( $facts as $key => $label ) :
-            $value = get_post_meta( $id, 'msc_' . $key, true );
-            if ( $value ) : ?>
-                <p><strong><?php echo esc_html( $label ); ?></strong> · <?php echo esc_html( $value ); ?></p>
-            <?php endif;
-        endforeach; ?>
+        <?php msc_names_details( $id, $facts, $sources ); ?>
         <?php if ( get_the_content() ) : ?><div class="prose"><?php the_content(); ?></div><?php endif; ?>
         <?php if ( $refs ) : ?>
             <h2><?php echo esc_html( sprintf( msc_names_text( 'Lists featuring %s', 'Listas que incluyen a %s' ), get_the_title() ) ); ?></h2>

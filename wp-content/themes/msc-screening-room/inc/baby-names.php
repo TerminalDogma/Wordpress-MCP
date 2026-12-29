@@ -33,13 +33,51 @@ function msc_names_param( string $key ): string {
     return is_string( $value ) ? mb_substr( sanitize_text_field( wp_unslash( $value ) ), 0, 80 ) : '';
 }
 
+/** Display translations never replace the shared text or a local editor's custom wording. */
+function msc_names_spanish(): array {
+    static $translations;
+    if ( 'mamaslatinas' !== msc_network_homepage_identity() ) { return array(); }
+    return $translations ??= json_decode( file_get_contents( __DIR__ . '/baby-names-es.json' ), true, 8, JSON_THROW_ON_ERROR );
+}
+
+function msc_names_origin_parts( string $value ): array {
+    return array_values( array_unique( preg_split( '/\s*[,;\/]\s*/u', trim( $value ), -1, PREG_SPLIT_NO_EMPTY ) ) );
+}
+
+/** The options reflect public local values, including overrides and newly added origins. */
+function msc_names_origins(): array {
+    global $wpdb;
+    $values = $wpdb->get_col( $wpdb->prepare(
+        "SELECT DISTINCT o.meta_value FROM {$wpdb->posts} p
+         INNER JOIN {$wpdb->postmeta} o ON o.post_id=p.ID AND o.meta_key='msc_origin'
+         WHERE p.post_type=%s AND p.post_status='publish' AND p.post_password='' AND o.meta_value <> ''",
+        BabyNames::TYPE
+    ) );
+    $labels = msc_names_spanish()['origins'] ?? array();
+    $options = array();
+    foreach ( $values as $value ) {
+        foreach ( msc_names_origin_parts( (string) $value ) as $origin ) {
+            $options[ $origin ] = $labels[ $origin ] ?? $origin;
+        }
+    }
+    uasort( $options, static fn( $a, $b ) => strcasecmp( remove_accents( $a ), remove_accents( $b ) ) );
+    return $options;
+}
+
+function msc_names_fold( string $value ): string {
+    return mb_strtolower( remove_accents( $value ) );
+}
+
 /** Read only the public site's projections, so drafts, private entries and other sites' overrides never leak. */
 function msc_names_find( array $filters, int $page, int $size = 18 ): array {
     global $wpdb;
-    $sql = "SELECT p.ID, p.post_title, c.meta_value AS collections, l.meta_value AS lists
+    $sql = "SELECT p.ID, p.post_title, c.meta_value AS collections, l.meta_value AS lists,
+        o.meta_value AS origin, m.meta_value AS meaning
         FROM {$wpdb->posts} p
         LEFT JOIN {$wpdb->postmeta} c ON c.post_id=p.ID AND c.meta_key='msc_name_collections'
         LEFT JOIN {$wpdb->postmeta} l ON l.post_id=p.ID AND l.meta_key='msc_name_lists'
+        LEFT JOIN {$wpdb->postmeta} o ON o.post_id=p.ID AND o.meta_key='msc_origin'
+        LEFT JOIN {$wpdb->postmeta} m ON m.post_id=p.ID AND m.meta_key='msc_meaning'
         WHERE p.post_type=%s AND p.post_status='publish' AND p.post_password=''";
     $args = array( BabyNames::TYPE );
     if ( ! empty( $filters['bn_list'] ) ) {
@@ -52,7 +90,10 @@ function msc_names_find( array $filters, int $page, int $size = 18 ): array {
     }
     $sql .= ' ORDER BY p.post_title, p.ID';
     $matches = array();
-    $needle = mb_strtolower( remove_accents( $filters['bn_q'] ?? '' ) );
+    $needle = msc_names_fold( $filters['bn_q'] ?? '' );
+    $origin = $filters['bn_origin'] ?? '';
+    $meaning = msc_names_fold( $filters['bn_meaning'] ?? '' );
+    $translations = msc_names_spanish()['meanings'] ?? array();
     $letter = $filters['bn_first'] ?? '';
     $length = $filters['bn_length'] ?? '';
     $marks = $filters['bn_marks'] ?? '';
@@ -63,6 +104,11 @@ function msc_names_find( array $filters, int $page, int $size = 18 ): array {
         if ( $marks && ( 'yes' === $marks ) !== ( $plain !== $row->post_title ) ) { continue; }
         $row->letters = preg_match_all( '/\p{L}/u', $row->post_title );
         if ( $length && ( '8+' === $length ? $row->letters < 8 : $row->letters !== (int) $length ) ) { continue; }
+        if ( '' !== $origin && ! in_array( $origin, msc_names_origin_parts( (string) $row->origin ), true ) ) { continue; }
+        $original = (string) $row->meaning;
+        $row->meaning = $translations[ $original ] ?? $original;
+        if ( '' !== $meaning && ! str_contains( msc_names_fold( $row->meaning ), $meaning )
+            && ! str_contains( msc_names_fold( $original ), $meaning ) ) { continue; }
         $row->count = count( array_filter( (array) maybe_unserialize( $row->lists ) ) );
         $matches[] = $row;
     }
@@ -119,4 +165,96 @@ function msc_names_shortlist(): void {
 
 function msc_names_url( array $filters ): string {
     return get_post_type_archive_link( BabyNames::TYPE ) . '?' . http_build_query( array_filter( $filters, static fn( $v ) => '' !== $v ), '', '&', PHP_QUERY_RFC3986 );
+}
+
+/** Resolve reference codes from the packaged research, never from query parameters. */
+function msc_names_reference( string $ref, array $sources ): array {
+    $fixed = array(
+        'wordnet' => array( 'Princeton WordNet', 'https://wordnet.princeton.edu/' ),
+        'cmu'     => array( 'CMUdict', 'https://github.com/cmusphinx/cmudict' ),
+        'mx'      => array( 'IPA Dictionary · México', 'https://github.com/open-dict-data/ipa-dict/blob/master/data/es_MX.txt' ),
+        'nick'    => array( 'Carlton Northern · Nicknames', 'https://github.com/carltonnorthern/nicknames' ),
+        'wikien'  => array( 'Wiktionary · English given names', 'https://en.wiktionary.org/wiki/Appendix:English_given_names' ),
+        'wikies'  => array( 'Wikipedia · Hipocorísticos en español', 'https://es.wikipedia.org/wiki/Anexo:Hipocor%C3%ADsticos_en_espa%C3%B1ol' ),
+        'sofia'   => array( 'Wiktionary · Sofía', 'https://en.wiktionary.org/wiki/Sof%C3%ADa#Spanish' ),
+        'jose'    => array( 'Wiktionary · José', 'https://en.wiktionary.org/wiki/Jos%C3%A9#Spanish' ),
+    );
+    if ( isset( $fixed[ $ref ] ) ) { return $fixed[ $ref ]; }
+    [ $type, $key, $title ] = array_pad( explode( ':', $ref, 3 ), 3, '' );
+    if ( 'b' === $type ) { return array( 'Behind the Name · ' . $title, 'https://www.behindthename.com/name/' . rawurlencode( $key ) ); }
+    if ( 'q' === $type ) { return array( 'Behind the Name · ' . $key, 'https://www.behindthename.com/names/search.php?terms=' . rawurlencode( $key ) ); }
+    if ( 'a' === $type && isset( $sources[ $key ] ) ) { return array( $sources[ $key ]['title'], $sources[ $key ]['url'] ); }
+    return array();
+}
+
+/** Only cite a field if the public spelling and its current value still match the source. */
+function msc_names_details( int $id, array $labels, array $sources ): void {
+    $values = array();
+    foreach ( BabyNames::DETAILS as $field ) {
+        $value = (string) get_post_meta( $id, 'msc_' . $field, true );
+        if ( '' !== $value ) { $values[ $field ] = $value; }
+    }
+    if ( ! $values ) { return; }
+    $title = get_post_field( 'post_title', $id, 'raw' );
+    $entry = get_post_meta( $id, 'msc_name_key', true ) === mb_strtolower( $title ) ? ( BabyNames::research()[ $title ] ?? array() ) : array();
+    $es = msc_names_spanish();
+    $references = array();
+    ?>
+    <dl class="bn-facts">
+        <?php foreach ( $values as $field => $value ) :
+            if ( ( $entry[ $field ] ?? null ) === $value ) {
+                foreach ( $entry['refs'][ $field ] as $ref ) {
+                    $link = msc_names_reference( $ref, $sources );
+                    if ( $link ) { $references[ $field ][] = $link; }
+                }
+            }
+            ?>
+            <div>
+                <dt><?php echo esc_html( $labels[ $field ] ); ?></dt>
+                <dd>
+                    <?php if ( 'origin' === $field ) : ?>
+                        <?php foreach ( msc_names_origin_parts( $value ) as $index => $origin ) :
+                            if ( $index ) { echo ' · '; }
+                            ?><a href="<?php echo esc_url( msc_names_url( array( 'bn_origin' => $origin ) ) . '#bn-results' ); ?>"><?php echo esc_html( $es['origins'][ $origin ] ?? $origin ); ?></a><?php
+                        endforeach; ?>
+                    <?php elseif ( 'meaning' === $field ) : ?>
+                        <?php $meaning = $es['meanings'][ $value ] ?? $value; ?>
+                        <?php if ( mb_strlen( $meaning ) <= 80 ) : ?>
+                            <a href="<?php echo esc_url( msc_names_url( array( 'bn_meaning' => $meaning ) ) . '#bn-results' ); ?>"><?php echo esc_html( $meaning ); ?></a>
+                        <?php else : echo esc_html( $meaning ); endif; ?>
+                    <?php else : echo esc_html( $value ); endif; ?>
+                </dd>
+            </div>
+        <?php endforeach; ?>
+    </dl>
+    <?php if ( isset( $references['pronunciation'] ) && str_contains( $values['pronunciation'], '/' ) ) : ?>
+        <p class="bn-pronunciation-note"><?php echo esc_html( msc_names_text(
+            'The phonetic spelling (IPA) gives an approximate US English (US) or Spanish (ES) reading. Pronunciation can vary by region and family.',
+            'La transcripción fonética (AFI) aproxima la pronunciación en inglés estadounidense (US) o español (ES). Puede variar según la región y la familia.'
+        ) ); ?></p>
+    <?php elseif ( isset( $references['pronunciation'] ) ) : ?>
+        <p class="bn-pronunciation-note"><?php echo esc_html( msc_names_text(
+            'This guide uses English sounds from the source article. Families may pronounce the name differently.',
+            'Esta guía usa los sonidos del inglés del artículo original. La pronunciación puede variar según la familia.'
+        ) ); ?></p>
+    <?php endif; ?>
+    <?php if ( $references ) : ?>
+        <details class="bn-references">
+            <summary><?php echo esc_html( msc_names_text( 'Sources for this name', 'Fuentes de este nombre' ) ); ?></summary>
+            <p><?php echo esc_html( msc_names_text(
+                'Origins can include the language of a root and the language of a later spelling. A name may have other meanings in other languages.',
+                'Los orígenes pueden incluir tanto la lengua de la raíz como la de una variante posterior. Un nombre puede tener otros significados en otras lenguas.'
+            ) ); ?></p>
+            <ul>
+                <?php foreach ( $references as $field => $links ) : ?>
+                    <li><strong><?php echo esc_html( $labels[ $field ] ); ?></strong> ·
+                        <?php foreach ( $links as $index => [ $label, $url ] ) :
+                            if ( $index ) { echo ', '; }
+                            ?><a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $label ); ?></a><?php
+                        endforeach; ?>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </details>
+    <?php endif;
 }

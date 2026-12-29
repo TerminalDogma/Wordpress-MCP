@@ -39,6 +39,7 @@ Start with the 17-site installation. Download `wordpress-baby-names.zip` and kee
 
 ```sh
 sh bin/shared-content.sh publications ~/Downloads/wordpress-baby-names.zip
+sh bin/shared-content.sh baby-name-details
 open http://localhost:8080/cafemom/baby-names
 open http://localhost:8080/momtastic/baby-names/
 open http://localhost:8080/mamaslatinas/baby-names
@@ -52,11 +53,18 @@ Search for **Sofia** to see both **Sofia** and **Sofía**. Combine **Bilingual**
 
 In WordPress, use **Baby Names** for the site's entries and **Shared Content** for shared details and local overrides. New editorial entries start as drafts. The snapshot draws on 695 source lists. Collection labels describe lists, including their subjects and audiences. They do not establish a name's origin, gender or popularity. Some profiles include an attributed sentence from the source. Editors can add verified meanings, pronunciations, origins and nicknames. The extraction omits ambiguous mentions and may retain unusual source spellings.
 
+If the original names are already installed, run only `sh bin/shared-content.sh baby-name-details`. The reference data comes with the checkout. This local command fills empty fields on matching imported spellings and creates a shared revision for each change. It preserves nonempty values, site overrides, publication settings and URLs. A rerun can fill a field that an editor cleared. No ZIP or online lookup is needed for this step.
+
+The research covers 4,861 of the 5,655 spellings. It includes 3,615 origins, 2,662 meanings, 4,050 pronunciation guides and 1,371 lists of nicknames. Missing fields stay blank. Each profile links to the sources for the fields that still match the research. The [source notes](multisite-shared-content/data/baby-name-references/NOTICE.txt) describe the dictionaries, regional readings, article references and limitations. Check disputed derivations and pronunciation with an editor before using the data outside the demo.
+
+Choose **Greek** under **Origin** and enter **wisdom** under **Meaning**. Both Sofia and Sofía match. Switch to **Spanish** to narrow those two spellings to Sofía. The origin filter matches individual entries in a comma-separated list, which may include a root language and the language of a later form. The meaning filter matches part of a phrase and ignores case and accents. MamásLatinas displays Spanish labels and meanings and accepts either **sabiduría** or **wisdom**. Editors can override any of the four fields on their own site.
+
 To verify the installed collection before editing, run the following checks from the repository root.
 
 ```sh
-python3 tests/shared-content/publications.py ~/Downloads/wordpress-baby-names.zip
+python3 tests/shared-content/publications.py ~/Downloads/wordpress-baby-names.zip --name-details
 sh bin/shared-content.sh wp --user=1 eval-file /msc-tests/baby-names.php
+sh bin/shared-content.sh wp --url=http://localhost:8080/cafemom --user=1 eval-file /msc-tests/baby-name-details.php
 ```
 
 ## Demo permalinks

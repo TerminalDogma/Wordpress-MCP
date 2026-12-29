@@ -5,6 +5,7 @@ $url = get_post_type_archive_link( BabyNames::TYPE );
 $sources = msc_names_sources();
 $stories = msc_names_local_stories( $sources );
 $ref = msc_names_param( 'list' );
+$origins = msc_names_origins();
 $choices = array(
     'first' => array_combine( range( 'A', 'Z' ), range( 'A', 'Z' ) ),
     'length' => array( 2 => '2', 3 => '3', 4 => '4', 5 => '5', 6 => '6', 7 => '7', '8+' => '8+' ),
@@ -16,6 +17,8 @@ $labels = array(
 );
 $selected = array_intersect( array_keys( BabyNames::COLLECTIONS ), array_filter( (array) ( $_GET['bn_in'] ?? array() ), 'is_string' ) );
 $filters = array(
+    'bn_origin' => isset( $origins[ msc_names_param( 'origin' ) ] ) ? msc_names_param( 'origin' ) : '',
+    'bn_meaning' => msc_names_param( 'meaning' ),
     'bn_q' => msc_names_param( 'q' ), 'bn_list' => isset( $sources[ $ref ] ) ? $ref : '',
     'bn_in' => array_values( $selected ), 'bn_sort' => 'az' === msc_names_param( 'sort' ) ? 'az' : 'lists',
 );
@@ -60,6 +63,19 @@ get_header( null, array( 'section_layout' => true ) );
                 </label>
             <?php endforeach; ?>
         </div>
+        <div class="bn-controls bn-detail-filters">
+            <label><?php echo esc_html( msc_names_text( 'Origin', 'Origen' ) ); ?>
+                <select name="bn_origin">
+                    <option value=""><?php echo esc_html( msc_names_text( 'All origins', 'Todos los orígenes' ) ); ?></option>
+                    <?php foreach ( $origins as $origin => $label ) : ?>
+                        <option value="<?php echo esc_attr( $origin ); ?>" <?php selected( $filters['bn_origin'], $origin ); ?>><?php echo esc_html( $label ); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <label><?php echo esc_html( msc_names_text( 'Meaning', 'Significado' ) ); ?>
+                <input name="bn_meaning" type="search" maxlength="80" placeholder="<?php echo esc_attr( msc_names_text( 'Try light, love or wisdom', 'Prueba con luz, amor o sabiduría' ) ); ?>" value="<?php echo esc_attr( $filters['bn_meaning'] ); ?>">
+            </label>
+        </div>
         <fieldset>
             <legend><?php echo esc_html( msc_names_text( 'Show names that appear in all selected collections', 'Mostrar nombres que aparecen en todas las colecciones elegidas' ) ); ?></legend>
             <div class="bn-pills">
@@ -87,6 +103,10 @@ get_header( null, array( 'section_layout' => true ) );
         <?php foreach ( $results['rows'] as $row ) : ?>
             <article class="bn-result">
                 <div><h3><a href="<?php echo esc_url( get_permalink( $row->ID ) ); ?>"><?php echo esc_html( $row->post_title ); ?></a></h3>
+                    <?php if ( $row->origin ) : ?>
+                        <p class="bn-origin"><?php echo esc_html( implode( ', ', array_map( static fn( $o ) => $origins[ $o ] ?? $o, msc_names_origin_parts( $row->origin ) ) ) ); ?></p>
+                    <?php endif; ?>
+                    <?php if ( $row->meaning ) : ?><p class="bn-meaning"><?php echo esc_html( $row->meaning ); ?></p><?php endif; ?>
                     <p><?php echo esc_html( sprintf( msc_names_text( '%d letters', '%d letras' ), $row->letters ) ); ?>
                     <?php if ( $row->count ) { echo ' · ' . esc_html( 1 === $row->count ? msc_names_text( '1 list', '1 lista' ) : sprintf( msc_names_text( '%d lists', '%d listas' ), $row->count ) ); } ?></p>
                 </div>

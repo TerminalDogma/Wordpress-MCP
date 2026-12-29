@@ -81,6 +81,30 @@ def check_finder(brand, snapshot, guides):
     assert len(second) == 18 and not set(second).intersection(results("bn_sort=az"))
     profile = read(variants["Sofía"]).decode()
     assert 'class="bn-citations"' in profile and "MamásLatinas" in profile
+    if args.name_details:
+        spanish = brand == "mamaslatinas"
+        meaning = "Sabiduría" if spanish else "Wisdom"
+        origin = "Griego" if spanish else "Greek"
+        assert f'value="Greek" >{origin}</option>' in markup and 'name="bn_meaning"' in markup
+        assert 'class="bn-facts"' in profile and meaning in profile and "Sofi, Chofi" in profile
+        assert 'class="bn-references"' in profile and 'behindthename.com/name/sofi10a' in profile
+        assert "bn_origin=Spanish" in profile and "bn_origin=Greek" in profile
+        query = "bn_q=sofia&bn_meaning=Wisdom&bn_origin="
+        assert results(query + "Greek") == variants
+        assert results(query + "Spanish") == {"Sofía": variants["Sofía"]}
+        assert not results(query + "Hebrew")
+        assert not results("bn_q=sofia&bn_meaning=Moon")
+        assert not results("bn_origin=German&bn_q=Emma&bn_length=4")
+        assert "Emma" in results("bn_origin=Germanic&bn_q=Emma&bn_length=4")
+        if spanish:
+            assert results("bn_origin=Greek&bn_meaning=SABIDURIA&bn_q=sofia") == variants
+        combined = "bn_origin=Hebrew&bn_meaning=god&bn_sort=az"
+        page = read(directory + "?" + combined).decode()
+        assert "bn_origin=Hebrew" in page and 'class="bn-meaning"' in page
+        pagination = html.unescape(re.search(r'<nav class="bn-pages".*?</nav>', page, re.S)[0])
+        assert "bn_origin=Hebrew&bn_meaning=god" in pagination and "bn_page=2" in pagination
+        first, second = results(combined), results(combined + "&bn_page=2")
+        assert len(first) == len(second) == 18 and not set(first).intersection(second)
     for source in next(row["name_lists"] for row in snapshot["names"] if row["title"] == "Sofía"):
         assert f"?bn_list={source}" in profile, source
 
@@ -118,6 +142,7 @@ def check(row):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("snapshot")
+    parser.add_argument("--name-details", action="store_true", help="Check the optional baby name research and filters")
     parser.add_argument("--root", default="http://localhost:8080")
     args = parser.parse_args()
     root = args.root.rstrip("/")
@@ -131,6 +156,7 @@ if __name__ == "__main__":
         collection = json.loads(archive.read("collection.json"))["collection"] if supplement else None
         assert collection in (None, "features-guides-v1", "baby-names-v1")
         names = collection == "baby-names-v1"
+        assert not args.name_details or names, "--name-details requires the baby names pack"
         if names:
             snapshot = json.loads(archive.read("names.json"))
             refs = {item["url"]: ref for ref, item in snapshot["sources"].items()}
