@@ -60,6 +60,7 @@ def check_finder(brand, snapshot, guides):
     assert ("Nombres para bebés" if brand == "mamaslatinas" else "Baby names") in markup
     assert f'{len(snapshot["names"]):,} ' in markup, brand
     assert "bn-saved" in markup
+    assert "CafeMom, Momtastic" not in markup
 
     def results(query):
         page = read(directory + "?" + query).decode()
@@ -80,7 +81,7 @@ def check_finder(brand, snapshot, guides):
     second = results("bn_sort=az&bn_page=2")
     assert len(second) == 18 and not set(second).intersection(results("bn_sort=az"))
     profile = read(variants["Sofía"]).decode()
-    assert 'class="bn-citations"' in profile and "MamásLatinas" in profile
+    assert ('class="bn-citations"' in profile) == (brand == "mamaslatinas")
     if args.name_details:
         spanish = brand == "mamaslatinas"
         meaning = "Sabiduría" if spanish else "Wisdom"
@@ -105,8 +106,28 @@ def check_finder(brand, snapshot, guides):
         assert "bn_origin=Hebrew&bn_meaning=god" in pagination and "bn_page=2" in pagination
         first, second = results(combined), results(combined + "&bn_page=2")
         assert len(first) == len(second) == 18 and not set(first).intersection(second)
-    for source in next(row["name_lists"] for row in snapshot["names"] if row["title"] == "Sofía"):
-        assert f"?bn_list={source}" in profile, source
+    emma = results("bn_q=Emma&bn_length=4")["Emma"]
+    profile = read(emma).decode()
+    refs = next(row["name_lists"] for row in snapshot["names"] if row["title"] == "Emma")
+    expected = {ref for ref in refs if snapshot["sources"][ref]["site"] == brand}
+    foreign = next(ref for ref in refs if ref not in expected)
+    assert 'class="bn-focus"' not in read(directory + "?bn_list=" + foreign).decode()
+    label = "listas" if brand == "mamaslatinas" else "lists"
+    assert f"· {len(expected)} {label}" in read(directory + "?bn_q=Emma&bn_length=4").decode()
+    seen = set()
+    for offset in range(0, len(expected), 5):
+        if offset:
+            profile = read(next_page).decode()
+        batch = re.findall(r'\?bn_list=([0-9]+-[0-9]+)"', profile.split('class="bn-citations"', 1)[1])
+        assert len(batch) == len(set(batch)) == min(5, len(expected) - offset)
+        assert not seen.intersection(batch)
+        seen.update(batch)
+        more = re.search(r'class="bn-more-lists" href="([^"]+)"', profile)
+        assert bool(more) == (seen != expected)
+        if more:
+            next_page = html.unescape(more[1]).split("#")[0]
+            assert next_page == emma + f"?bn_lists_page={offset // 5 + 2}"
+    assert seen == expected
 
 
 def check(row):

@@ -7,16 +7,19 @@ while ( have_posts() ) :
     $url = get_post_type_archive_link( BabyNames::TYPE );
     $id = get_the_ID();
     if ( post_password_required() ) { echo get_the_password_form(); continue; }
-    $sources = msc_names_sources();
+    $sources = msc_names_site_lists();
     $refs = array_intersect_key( $sources, array_flip( array_filter( (array) get_post_meta( $id, 'msc_name_lists', true ), 'is_string' ) ) );
     $notes = (array) get_post_meta( $id, 'msc_name_notes', true );
     $collections = array_intersect_key( BabyNames::COLLECTIONS, array_flip( array_filter( (array) get_post_meta( $id, 'msc_name_collections', true ), 'is_string' ) ) );
     $local = msc_names_local_stories( $sources );
-    $site = msc_network_homepage_identity();
     $brands = Publications::profiles();
-    // Surface the current publication's own articles before linking out to the other lists.
-    $priority = static fn( $r ) => array( ! isset( $local[ $r ] ), $sources[ $r ]['site'] !== $site, ! isset( $notes[ $r ] ) );
+    // Prefer published local copies and articles with a note for this name.
+    $priority = static fn( $r ) => array( ! isset( $local[ $r ] ), ! isset( $notes[ $r ] ) );
     uksort( $refs, static fn( $a, $b ) => $priority( $a ) <=> $priority( $b ) );
+    $batch = 5;
+    $list_pages = (int) ceil( count( $refs ) / $batch );
+    $list_page = max( 1, min( $list_pages, (int) msc_names_param( 'lists_page' ) ) );
+    $list_page_url = static fn( $n ) => ( 1 === $n ? get_permalink( $id ) : add_query_arg( 'bn_lists_page', $n, get_permalink( $id ) ) ) . '#bn-lists';
     $facts = array(
         'meaning' => msc_names_text( 'Meaning', 'Significado' ), 'origin' => msc_names_text( 'Origin', 'Origen' ),
         'pronunciation' => msc_names_text( 'Pronunciation', 'Pronunciación' ), 'nicknames' => msc_names_text( 'Nicknames', 'Diminutivos' ),
@@ -39,12 +42,15 @@ while ( have_posts() ) :
             <?php msc_names_save( $id ); ?>
         </div>
         <?php msc_names_shortlist(); ?>
-        <?php msc_names_details( $id, $facts, $sources ); ?>
+        <?php msc_names_details( $id, $facts, msc_names_sources() ); ?>
         <?php if ( get_the_content() ) : ?><div class="prose"><?php the_content(); ?></div><?php endif; ?>
         <?php if ( $refs ) : ?>
-            <h2><?php echo esc_html( sprintf( msc_names_text( 'Lists featuring %s', 'Listas que incluyen a %s' ), get_the_title() ) ); ?></h2>
+            <h2 id="bn-lists"><?php echo esc_html( sprintf( msc_names_text( 'Lists featuring %s', 'Listas que incluyen a %s' ), get_the_title() ) ); ?></h2>
+            <?php if ( $list_page > 1 ) : ?>
+                <a class="bn-link" href="<?php echo esc_url( $list_page_url( $list_page - 1 ) ); ?>">← <?php echo esc_html( msc_names_text( 'Previous lists', 'Listas anteriores' ) ); ?></a>
+            <?php endif; ?>
             <div class="bn-citations">
-                <?php foreach ( $refs as $ref => $story ) :
+                <?php foreach ( array_slice( $refs, ( $list_page - 1 ) * $batch, $batch, true ) as $ref => $story ) :
                     $href = isset( $local[ $ref ] ) ? get_permalink( $local[ $ref ] ) : $story['url'];
                     ?>
                     <article>
@@ -60,6 +66,9 @@ while ( have_posts() ) :
                     </article>
                 <?php endforeach; ?>
             </div>
+            <?php if ( $list_page < $list_pages ) : ?>
+                <a class="bn-more-lists" href="<?php echo esc_url( $list_page_url( $list_page + 1 ) ); ?>"><?php echo esc_html( msc_names_text( 'Show more lists', 'Ver más listas' ) ); ?></a>
+            <?php endif; ?>
         <?php endif; ?>
     </article>
 <?php endwhile; get_footer( null, array( 'section_layout' => true ) ); ?>

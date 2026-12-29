@@ -138,3 +138,9 @@
 @media (max-width: 570px) {
     .bn .bn-detail-filters, .bn-facts { grid-template-columns: minmax(0,1fr); }
 }
+
+.bn .bn-more-lists {
+    display: block; width: fit-content; margin: 8px auto 0; padding: 12px 22px;
+    background: var(--bn-ink); color: white; border-radius: 10px; font-weight: 700;
+}
+.bn-more-lists[aria-busy] { cursor: progress; }

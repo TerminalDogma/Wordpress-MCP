@@ -1,3 +1,32 @@
+// The link also works as ordinary pagination without JavaScript.
+(() => {
+    const more = document.querySelector('.bn-more-lists');
+    const lists = document.querySelector('.bn-citations');
+    if (!more || !lists) return;
+    more.addEventListener('click', async event => {
+        if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        if (more.hasAttribute('aria-busy')) return;
+        more.setAttribute('aria-busy', 'true');
+        try {
+            const response = await fetch(more.href);
+            if (!response.ok || response.redirected) throw new Error('Unavailable list page');
+            const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const items = doc.querySelectorAll('.bn-citations > article');
+            const next = doc.querySelector('.bn-more-lists');
+            if (!items.length || next?.href === more.href) throw new Error('Invalid list page');
+            lists.append(...items);
+            if (document.activeElement === more) items[0].querySelector('h3 a').focus();
+            if (next) more.href = next.href;
+            else more.remove();
+        } catch {
+            window.location.assign(more.href);
+        } finally {
+            more.removeAttribute('aria-busy');
+        }
+    });
+})();
+
 (() => {
     const panel = document.querySelector('.bn-saved');
     if (!panel) return;

@@ -2,7 +2,7 @@
 use MSC\BabyNames;
 
 $url = get_post_type_archive_link( BabyNames::TYPE );
-$sources = msc_names_sources();
+$sources = msc_names_site_lists();
 $stories = msc_names_local_stories( $sources );
 $ref = msc_names_param( 'list' );
 $origins = msc_names_origins();
@@ -35,7 +35,7 @@ get_header( null, array( 'section_layout' => true ) );
         <div>
             <p class="bn-overline"><?php bloginfo( 'name' ); ?></p>
             <h1><?php echo esc_html( msc_names_text( 'Baby names', 'Nombres para bebés' ) ); ?></h1>
-            <p><?php echo esc_html( msc_names_text( 'Explore names from CafeMom, Momtastic and MamásLatinas. Save favorites and compare initials.', 'Explora nombres de CafeMom, Momtastic y MamásLatinas. Guarda tus favoritos y compara las iniciales.' ) ); ?></p>
+            <p><?php echo esc_html( msc_names_text( 'Search by name, origin or meaning. Save your favorites and compare initials.', 'Busca por nombre, origen o significado. Guarda tus favoritos y compara las iniciales.' ) ); ?></p>
             <?php if ( $stories ) : ?><a href="#bn-stories"><?php echo esc_html( msc_names_text( 'Browse name guides', 'Explorar las guías de nombres' ) ); ?> ↓</a><?php endif; ?>
         </div>
         <div class="bn-art" aria-hidden="true"><span>A</span><span>ñ</span><span>Z</span></div>
