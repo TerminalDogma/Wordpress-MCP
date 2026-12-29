@@ -152,3 +152,10 @@
 .bn-shared { padding: clamp(16px, 3vw, 28px); background: var(--bn-tint); border-radius: 16px; }
 .bn-shared h2 { margin: 0 0 16px; scroll-margin-top: 100px; }
 .bn-shared p:not(:empty) { margin-bottom: 12px; }
+
+.bn-shared .bn-match {
+    border-color: var(--bn-ink);
+    box-shadow: inset 4px 0 var(--bn-ink);
+    background: color-mix(in srgb, var(--bn-pop) 16%, white);
+}
+.bn-match-label { color: var(--bn-ink); font-weight: 700; font-size: 14px; }

@@ -128,6 +128,27 @@
         } catch { /* Keep the list usable in memory when storage is blocked. */ }
     }
 
+    // Compare exact profile links locally, preserving the spelling and order in the snapshot.
+    function compareFavorites() {
+        const summary = shared.querySelector('.bn-comparison');
+        const cards = shared.querySelectorAll('.bn-result');
+        let matches = 0;
+        for (const card of cards) {
+            const match = favorites.has(card.querySelector('.bn-heart').dataset.link);
+            card.classList.toggle('bn-match', match);
+            card.querySelector('.bn-match-label').hidden = !match;
+            if (match) matches++;
+        }
+        const labels = summary.dataset;
+        let text = '';
+        if (cards.length) {
+            if (!favorites.size) text = labels.empty;
+            else if (!matches) text = labels.none;
+            else text = matches === 1 ? labels.one : labels.many.replace('%d', matches);
+        }
+        if (summary.textContent !== text) summary.textContent = text;
+    }
+
     function render() {
         count.textContent = favorites.size;
         share.hidden = !favorites.size;
@@ -137,6 +158,7 @@
             button.hidden = false;
             button.setAttribute('aria-pressed', favorites.has(button.dataset.link));
         }
+        if (shared && !shared.hidden) compareFavorites();
         list.replaceChildren();
         for (const [link, name] of favorites) {
             const row = document.createElement('li');

@@ -183,9 +183,20 @@ function msc_names_shared_list(): void {
         data-error="<?php echo esc_attr( msc_names_text( 'This list could not be opened. Check the link or try again.', 'No se pudo abrir la lista. Comprueba el enlace o vuelve a intentarlo.' ) ); ?>">
         <h2 id="bn-shared-heading" tabindex="-1"><?php echo esc_html( msc_names_text( 'Names shared with you', 'Nombres que compartieron contigo' ) ); ?></h2>
         <p role="status"></p>
+        <p class="bn-comparison" aria-live="polite"
+            data-empty="<?php echo esc_attr( msc_names_text( 'Use the hearts to save names you like.', 'Usa los corazones para guardar los nombres que te gustan.' ) ); ?>"
+            data-none="<?php echo esc_attr( msc_names_text( 'No names in common yet.', 'Aún no tienen nombres en común.' ) ); ?>"
+            data-one="<?php echo esc_attr( msc_names_text( 'You have one name in common.', 'Tienen un nombre en común.' ) ); ?>"
+            data-many="<?php echo esc_attr( msc_names_text( 'You have %d names in common.', 'Tienen %d nombres en común.' ) ); ?>"></p>
         <div class="bn-grid"></div>
         <template>
-            <div class="bn-result"><h3><a></a></h3><?php msc_names_heart( '', '' ); ?></div>
+            <div class="bn-result">
+                <div>
+                    <h3><a></a></h3>
+                    <span class="bn-match-label" hidden><?php echo esc_html( msc_names_text( 'You both like this', 'Les gusta a ambos' ) ); ?></span>
+                </div>
+                <?php msc_names_heart( '', '' ); ?>
+            </div>
         </template>
     </section>
     <?php
