@@ -188,6 +188,15 @@ function msc_names_shared_list(): void {
             data-none="<?php echo esc_attr( msc_names_text( 'No names in common yet.', 'Aún no tienen nombres en común.' ) ); ?>"
             data-one="<?php echo esc_attr( msc_names_text( 'You have one name in common.', 'Tienen un nombre en común.' ) ); ?>"
             data-many="<?php echo esc_attr( msc_names_text( 'You have %d names in common.', 'Tienen %d nombres en común.' ) ); ?>"></p>
+        <div class="bn-share-matches" hidden>
+            <button type="button" class="bn-button"
+                data-send="<?php echo esc_attr( msc_names_text( 'Share matches only', 'Compartir solo coincidencias' ) ); ?>"
+                data-copied="<?php echo esc_attr( msc_names_text( 'Link copied with matches only', 'Enlace copiado solo con las coincidencias' ) ); ?>"><?php echo esc_html( msc_names_text( 'Copy link to matches only', 'Copiar solo las coincidencias' ) ); ?></button>
+            <span aria-live="polite"></span>
+            <label hidden><?php echo esc_html( msc_names_text( 'Copy this link', 'Copia este enlace' ) ); ?>
+                <input type="url" readonly>
+            </label>
+        </div>
         <div class="bn-grid"></div>
         <template>
             <div class="bn-result">

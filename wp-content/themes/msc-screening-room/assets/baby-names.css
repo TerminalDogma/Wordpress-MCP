@@ -159,3 +159,8 @@
     background: color-mix(in srgb, var(--bn-pop) 16%, white);
 }
 .bn-match-label { color: var(--bn-ink); font-weight: 700; font-size: 14px; }
+
+.bn-share-matches { margin-bottom: 18px; }
+.bn-share-matches button { max-width: 100%; white-space: normal; }
+.bn-share-matches span { display: inline-block; font-size: 14px; margin-inline-start: 8px; }
+.bn-share-matches label:not([hidden]) { display: block; margin-top: 12px; }

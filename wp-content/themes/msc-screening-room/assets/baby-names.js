@@ -39,39 +39,57 @@
     const share = panel.querySelector('.bn-share');
     const copy = share.querySelector('.bn-copy');
     const send = share.querySelector('.bn-send');
-    const status = share.querySelector('[role=status]');
-    const fallback = share.querySelector('label');
     const shared = document.querySelector('.bn-shared');
+    const shareUrls = new WeakMap();
+    const matchShare = shared?.querySelector('.bn-share-matches');
     const validSlug = /^[a-z0-9_%~-]{1,200}$/i;
     let request;
     let snapshotCards = [];
 
-    function shareLink() {
-        const slugs = Array.from(favorites.keys(), link => new URL(link).pathname.split('/').filter(Boolean).pop());
-        return panel.dataset.directory + '#names=' + slugs.join(',');
+    function updateShare(container, links) {
+        const slugs = Array.from(links, link => new URL(link).pathname.split('/').filter(Boolean).pop());
+        const url = slugs.length ? panel.dataset.directory + '#names=' + slugs.join(',') : '';
+        container.hidden = !url;
+        if (shareUrls.get(container) === url) return;
+        shareUrls.set(container, url);
+        container.querySelector('span').textContent = '';
+        container.querySelector('label').hidden = true;
+        container.querySelector('input').value = '';
     }
 
-    function showLink(url) {
-        if (url !== shareLink()) return;
-        fallback.hidden = false;
-        const input = fallback.querySelector('input');
+    async function shareList(container, button, native) {
+        const url = shareUrls.get(container);
+        if (!url) return;
+        if (native) {
+            try {
+                await navigator.share({url});
+                return;
+            } catch (error) {
+                if (error.name === 'AbortError' || url !== shareUrls.get(container)) return;
+            }
+        } else {
+            try {
+                await navigator.clipboard.writeText(url);
+                if (url === shareUrls.get(container)) container.querySelector('span').textContent = button.dataset.copied;
+                return;
+            } catch {
+                if (url !== shareUrls.get(container)) return;
+            }
+        }
+        container.querySelector('label').hidden = false;
+        const input = container.querySelector('input');
         input.value = url;
         input.select();
     }
 
-    copy.addEventListener('click', async () => {
-        const url = shareLink();
-        try {
-            await navigator.clipboard.writeText(url);
-            if (url === shareLink()) status.textContent = copy.dataset.copied;
-        } catch { showLink(url); }
-    });
+    copy.addEventListener('click', () => shareList(share, copy, false));
     send.hidden = !navigator.share;
-    send.addEventListener('click', async () => {
-        const url = shareLink();
-        try { await navigator.share({url}); }
-        catch (error) { if (error.name !== 'AbortError') showLink(url); }
-    });
+    send.addEventListener('click', () => shareList(share, copy, true));
+    if (matchShare) {
+        const button = matchShare.querySelector('button');
+        if (navigator.share) button.textContent = button.dataset.send;
+        button.addEventListener('click', () => shareList(matchShare, button, !!navigator.share));
+    }
 
     // The fragment holds only profile slugs. Resolve titles and links on this site.
     async function openSharedList() {
@@ -154,6 +172,7 @@
             grid.replaceChildren(...ordered);
             if (restoreFocus) active.focus({preventScroll: !keyboard});
         }
+        updateShare(matchShare, mutual.map(card => card.querySelector('.bn-heart').dataset.link));
         const matches = mutual.length;
         const labels = summary.dataset;
         let text = '';
@@ -167,9 +186,7 @@
 
     function render() {
         count.textContent = favorites.size;
-        share.hidden = !favorites.size;
-        status.textContent = '';
-        fallback.hidden = true;
+        updateShare(share, favorites.keys());
         for (const button of document.querySelectorAll('.bn-heart')) {
             button.hidden = false;
             button.setAttribute('aria-pressed', favorites.has(button.dataset.link));
