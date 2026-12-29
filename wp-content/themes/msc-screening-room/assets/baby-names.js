@@ -31,11 +31,92 @@
     const panel = document.querySelector('.bn-saved');
     if (!panel) return;
     const key = 'msc-names:' + new URL(panel.dataset.directory).pathname;
-    const buttons = document.querySelectorAll('.bn-heart');
-    const extra = panel.querySelector('input');
+    const extra = panel.querySelector('input[type=text]');
     const list = panel.querySelector('ul');
     const count = panel.querySelector('summary span');
     let favorites = new Map();
+
+    const share = panel.querySelector('.bn-share');
+    const copy = share.querySelector('.bn-copy');
+    const send = share.querySelector('.bn-send');
+    const status = share.querySelector('[role=status]');
+    const fallback = share.querySelector('label');
+    const shared = document.querySelector('.bn-shared');
+    const validSlug = /^[a-z0-9_%~-]{1,200}$/i;
+    let request;
+
+    function shareLink() {
+        const slugs = Array.from(favorites.keys(), link => new URL(link).pathname.split('/').filter(Boolean).pop());
+        return panel.dataset.directory + '#names=' + slugs.join(',');
+    }
+
+    function showLink(url) {
+        if (url !== shareLink()) return;
+        fallback.hidden = false;
+        const input = fallback.querySelector('input');
+        input.value = url;
+        input.select();
+    }
+
+    copy.addEventListener('click', async () => {
+        const url = shareLink();
+        try {
+            await navigator.clipboard.writeText(url);
+            if (url === shareLink()) status.textContent = copy.dataset.copied;
+        } catch { showLink(url); }
+    });
+    send.hidden = !navigator.share;
+    send.addEventListener('click', async () => {
+        const url = shareLink();
+        try { await navigator.share({url}); }
+        catch (error) { if (error.name !== 'AbortError') showLink(url); }
+    });
+
+    // The fragment holds only profile slugs. Resolve titles and links on this site.
+    async function openSharedList() {
+        request?.abort();
+        shared.hidden = true;
+        if (!location.hash.startsWith('#names=')) return;
+        const slugs = [...new Set(location.hash.slice(7).split(','))];
+        const grid = shared.querySelector('.bn-grid');
+        const message = shared.querySelector('[role=status]');
+        grid.replaceChildren();
+        message.textContent = '';
+        const controller = new AbortController();
+        request = controller;
+        try {
+            if (!slugs.every(slug => validSlug.test(slug))) throw new Error('Invalid list');
+            const rows = document.createDocumentFragment();
+            for (let i = 0; i < slugs.length; i += 100) {
+                const response = await fetch(shared.dataset.resolve, {
+                    method: 'POST', credentials: 'omit', signal: controller.signal,
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({slugs: slugs.slice(i, i + 100)})
+                });
+                if (!response.ok) throw new Error('Lookup failed');
+                for (const {name, link} of await response.json()) {
+                    const row = shared.querySelector('template').content.cloneNode(true);
+                    const anchor = row.querySelector('a');
+                    anchor.href = link;
+                    anchor.textContent = name;
+                    const heart = row.querySelector('button');
+                    heart.dataset.name = name;
+                    heart.dataset.link = link;
+                    heart.setAttribute('aria-label', heart.getAttribute('aria-label') + name);
+                    rows.append(row);
+                }
+            }
+            if (!rows.childElementCount) throw new Error('Empty list');
+            if (rows.childElementCount < slugs.length) message.textContent = shared.dataset.missing;
+            grid.append(rows);
+        } catch {
+            if (controller.signal.aborted) return;
+            message.textContent = shared.dataset.error;
+        }
+        shared.hidden = false;
+        render();
+        shared.querySelector('h2').focus();
+    }
 
     function load() {
         try {
@@ -49,7 +130,10 @@
 
     function render() {
         count.textContent = favorites.size;
-        for (const button of buttons) {
+        share.hidden = !favorites.size;
+        status.textContent = '';
+        fallback.hidden = true;
+        for (const button of document.querySelectorAll('.bn-heart')) {
             button.hidden = false;
             button.setAttribute('aria-pressed', favorites.has(button.dataset.link));
         }
@@ -81,13 +165,17 @@
         render();
     }
 
-    for (const button of buttons) {
-        button.addEventListener('click', () => {
-            const {link, name} = button.dataset;
-            if (favorites.has(link)) favorites.delete(link);
-            else favorites.set(link, name);
-            save();
-        });
+    panel.closest('.bn').addEventListener('click', event => {
+        const button = event.target.closest('.bn-heart');
+        if (!button) return;
+        const {link, name} = button.dataset;
+        if (favorites.has(link)) favorites.delete(link);
+        else favorites.set(link, name);
+        save();
+    });
+    if (shared) {
+        window.addEventListener('hashchange', openSharedList);
+        openSharedList();
     }
     extra.addEventListener('input', render);
     window.addEventListener('pageshow', () => { load(); render(); });

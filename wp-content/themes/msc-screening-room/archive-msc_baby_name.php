@@ -40,6 +40,7 @@ get_header( null, array( 'section_layout' => true ) );
         </div>
         <div class="bn-art" aria-hidden="true"><span>A</span><span>ñ</span><span>Z</span></div>
     </div>
+    <?php msc_names_shared_list(); ?>
     <?php msc_names_shortlist(); ?>
     <form class="bn-filter" action="<?php echo esc_url( $url ); ?>#bn-results" method="get">
         <?php if ( $filters['bn_list'] ) : ?>

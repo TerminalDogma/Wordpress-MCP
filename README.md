@@ -51,6 +51,8 @@ Allow time for WordPress to create nearly 17,000 site posts. The importer report
 
 Search for **Sofia** to see both **Sofia** and **Sofía**. Combine **Bilingual** and **Vintage** to see names that appeared in both kinds of lists. Each guide links to the names it covers. Each profile shows five lists at a time from the current publication. List counts and sorting also use that publication’s articles. Hearts save favorites in the current browser for that publication. The initials preview keeps the surname out of the URL and browser storage.
 
+Open **Saved names** and choose **Copy link to list**. Supported devices also offer **Share list**. The link contains an ordered snapshot of public profile slugs in its URL fragment. Anyone with the link can open it without signing in. The recipient can save individual names with the hearts. The publication resolves the slugs against its own public profiles without creating a saved list on the server. Later edits require a new link. Previously sent links cannot be revoked. A localhost link only works on a device with access to the same demo address.
+
 In WordPress, use **Baby Names** for the site's entries and **Shared Content** for shared details and local overrides. New editorial entries start as drafts. The snapshot draws on 695 source lists. Collection labels describe lists, including their subjects and audiences. They do not establish a name's origin, gender or popularity. Some profiles include an attributed sentence from the source. Editors can add verified meanings, pronunciations, origins and nicknames. The extraction omits ambiguous mentions and may retain unusual source spellings.
 
 If the original names are already installed, run only `sh bin/shared-content.sh baby-name-details`. The reference data comes with the checkout. This local command fills empty fields on matching imported spellings and creates a shared revision for each change. It preserves nonempty values, site overrides, publication settings and URLs. A rerun can fill a field that an editor cleared. No ZIP or online lookup is needed for this step.
@@ -63,6 +65,8 @@ To verify the installed collection before editing, run the following checks from
 
 ```sh
 python3 tests/shared-content/publications.py ~/Downloads/wordpress-baby-names.zip --name-details
+# Requires Python Playwright and Chromium
+python3 tests/shared-content/baby-name-sharing-browser.py
 sh bin/shared-content.sh wp --user=1 eval-file /msc-tests/baby-names.php
 sh bin/shared-content.sh wp --url=http://localhost:8080/cafemom --user=1 eval-file /msc-tests/baby-name-details.php
 ```

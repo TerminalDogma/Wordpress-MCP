@@ -147,11 +147,58 @@ function msc_names_local_stories( array $sources ): array {
     return $stories;
 }
 
+/** Resolve only this publication's public profiles. No lists or user records are saved. */
+add_action( 'rest_api_init', static function () {
+    if ( ! post_type_exists( BabyNames::TYPE ) || ! in_array( msc_network_homepage_identity(), BabyNames::SITES, true ) ) { return; }
+    register_rest_route( 'msc/v1', '/baby-names/resolve', array(
+        'methods' => 'POST',
+        'permission_callback' => '__return_true',
+        'callback' => static function ( WP_REST_Request $request ) {
+            $slugs = $request->get_json_params()['slugs'] ?? null;
+            if ( ! is_array( $slugs ) || ! array_is_list( $slugs ) || ! $slugs || count( $slugs ) > 100
+                || array_filter( $slugs, static fn( $s ) => ! is_string( $s ) || ! preg_match( '/^[a-z0-9_%~-]{1,200}$/iD', $s ) ) ) {
+                return new WP_Error( 'invalid_names', 'Invalid name list.', array( 'status' => 400 ) );
+            }
+            $posts = get_posts( array(
+                'post_type' => BabyNames::TYPE, 'post_status' => 'publish', 'has_password' => false,
+                'post_name__in' => $slugs, 'orderby' => 'post_name__in', 'numberposts' => count( $slugs ),
+                'cache_results' => false, 'update_post_term_cache' => false, 'update_post_meta_cache' => false,
+            ) );
+            $names = array();
+            foreach ( $posts as $post ) {
+                if ( in_array( $post->post_name, $slugs, true ) ) {
+                    $names[] = array( 'name' => $post->post_title, 'link' => get_permalink( $post ) );
+                }
+            }
+            return $names;
+        },
+    ) );
+} );
+
+function msc_names_shared_list(): void {
+    ?>
+    <section hidden class="bn-shared" aria-labelledby="bn-shared-heading"
+        data-resolve="<?php echo esc_url( rest_url( 'msc/v1/baby-names/resolve' ) ); ?>"
+        data-missing="<?php echo esc_attr( msc_names_text( 'Some names are no longer available.', 'Algunos nombres ya no están disponibles.' ) ); ?>"
+        data-error="<?php echo esc_attr( msc_names_text( 'This list could not be opened. Check the link or try again.', 'No se pudo abrir la lista. Comprueba el enlace o vuelve a intentarlo.' ) ); ?>">
+        <h2 id="bn-shared-heading" tabindex="-1"><?php echo esc_html( msc_names_text( 'Names shared with you', 'Nombres que compartieron contigo' ) ); ?></h2>
+        <p role="status"></p>
+        <div class="bn-grid"></div>
+        <template>
+            <div class="bn-result"><h3><a></a></h3><?php msc_names_heart( '', '' ); ?></div>
+        </template>
+    </section>
+    <?php
+}
+
 function msc_names_save( int $id ): void {
-    $name = get_post_field( 'post_title', $id, 'raw' );
+    msc_names_heart( get_post_field( 'post_title', $id, 'raw' ), get_permalink( $id ) );
+}
+
+function msc_names_heart( string $name, string $link ): void {
     ?>
     <button type="button" hidden class="bn-heart" aria-pressed="false" data-name="<?php echo esc_attr( $name ); ?>"
-        data-link="<?php echo esc_url( get_permalink( $id ) ); ?>"
+        data-link="<?php echo esc_url( $link ); ?>"
         aria-label="<?php echo esc_attr( msc_names_text( 'Save ', 'Guardar ' ) . $name ); ?>">
         <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21 3.8 13C-3 6 6-2 12 5.3 18-2 27 6 20.2 13Z"/></svg>
     </button>
@@ -167,6 +214,18 @@ function msc_names_shortlist(): void {
             <input type="text" maxlength="100" autocomplete="off" placeholder="García López">
         </label>
         <ul aria-live="polite"></ul>
+        <div class="bn-share" hidden>
+            <p><?php echo esc_html( msc_names_text(
+                'Anyone with the link can see this copy of your list. Middle and family names stay private. Send a new link after making changes.',
+                'Quien tenga el enlace podrá ver esta copia de tu lista. No se incluyen los segundos nombres ni los apellidos. Envía un enlace nuevo si haces cambios.'
+            ) ); ?></p>
+            <button type="button" class="bn-button bn-copy" data-copied="<?php echo esc_attr( msc_names_text( 'Link copied', 'Enlace copiado' ) ); ?>"><?php echo esc_html( msc_names_text( 'Copy link to list', 'Copiar enlace de la lista' ) ); ?></button>
+            <button hidden type="button" class="bn-button bn-send"><?php echo esc_html( msc_names_text( 'Share list', 'Compartir lista' ) ); ?></button>
+            <span role="status"></span>
+            <label hidden><?php echo esc_html( msc_names_text( 'Copy this link', 'Copia este enlace' ) ); ?>
+                <input type="url" readonly>
+            </label>
+        </div>
     </details>
     <?php
 }

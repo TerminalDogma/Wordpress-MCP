@@ -144,3 +144,11 @@
     background: var(--bn-ink); color: white; border-radius: 10px; font-weight: 700;
 }
 .bn-more-lists[aria-busy] { cursor: progress; }
+
+.bn-share { margin: 20px 0; }
+.bn-share p { max-width: 64ch; font-size: 15px; }
+.bn-share button { margin: 12px 8px 0 0; }
+.bn-share [role=status] { font-size: 15px; font-weight: 700; }
+.bn-shared { padding: clamp(16px, 3vw, 28px); background: var(--bn-tint); border-radius: 16px; }
+.bn-shared h2 { margin: 0 0 16px; scroll-margin-top: 100px; }
+.bn-shared p:not(:empty) { margin-bottom: 12px; }
