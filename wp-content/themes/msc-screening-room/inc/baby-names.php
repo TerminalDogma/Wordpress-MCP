@@ -1,6 +1,8 @@
 <?php
 use MSC\BabyNames;
 
+require_once __DIR__ . '/baby-name-links.php';
+
 function msc_names_text( string $en, string $es ): string {
     return 'mamaslatinas' === msc_network_homepage_identity() ? $es : $en;
 }
@@ -250,8 +252,59 @@ function msc_names_shortlist(): void {
             'Arrastra los números para ordenar tus favoritos. También puedes tocar un número y luego su nueva posición o usar las flechas del teclado.'
         ) ); ?></p>
         <ul aria-live="polite"></ul>
+        <div class="bn-permanent" hidden data-api="<?php echo esc_url( rest_url( 'msc/v1/baby-names/lists' ) ); ?>"
+            data-error="<?php echo esc_attr( msc_names_text( 'Could not open or save this list. Check your link and connection.', 'No se pudo abrir o guardar la lista. Revisa el enlace y la conexión.' ) ); ?>"
+            data-secure="<?php echo esc_attr( msc_names_text( 'Private links require HTTPS or localhost and a current browser.', 'Los enlaces privados requieren HTTPS o localhost y un navegador actualizado.' ) ); ?>"
+            data-conflict="<?php echo esc_attr( msc_names_text( 'The list changed elsewhere. Reopen your edit link to see the latest version before editing again.', 'La lista cambió en otro dispositivo. Vuelve a abrir tu enlace de edición para ver la última versión.' ) ); ?>"
+            data-discard="<?php echo esc_attr( msc_names_text( 'Leave without saving your changes?', '¿Salir sin guardar los cambios?' ) ); ?>"
+            data-invitation="<?php echo esc_attr( msc_names_text( 'Invitation to send to your partner', 'Invitación para enviar a tu pareja' ) ); ?>"
+            data-live="<?php echo esc_attr( msc_names_text( 'Live matches link', 'Enlace de coincidencias en vivo' ) ); ?>"
+            data-private="<?php echo esc_attr( msc_names_text( 'Private edit link for you only', 'Enlace privado de edición solo para ti' ) ); ?>"
+            data-expired="<?php echo esc_attr( msc_names_text( 'This invitation has expired or was already used.', 'La invitación caducó o ya se usó.' ) ); ?>"
+            data-limit="<?php echo esc_attr( msc_names_text( 'Permanent lists support up to 100 names.', 'Las listas permanentes admiten hasta 100 nombres.' ) ); ?>"
+            data-saved="<?php echo esc_attr( msc_names_text( 'Saved. Keep your private edit link.', 'Guardado. Conserva tu enlace privado de edición.' ) ); ?>"
+            data-dirty="<?php echo esc_attr( msc_names_text( 'You have unsaved changes.', 'Tienes cambios sin guardar.' ) ); ?>"
+            data-copied="<?php echo esc_attr( msc_names_text( 'Link copied', 'Enlace copiado' ) ); ?>">
+            <p class="bn-warning"><strong><?php echo esc_html( msc_names_text(
+                'Save your private edit link. You’ll need it to open and update your list again. Anyone with it can edit your list. We can’t recover a lost link.',
+                'Guarda tu enlace privado de edición. Lo necesitarás para volver a abrir y actualizar tu lista. Quien tenga el enlace podrá editarla. No podemos recuperar un enlace perdido.'
+            ) ); ?></strong></p>
+            <p class="bn-join-note" hidden><?php echo esc_html( msc_names_text(
+                'Save and rank your names, then connect your list. Your partner will see only the names you both choose, including future matches.',
+                'Guarda y ordena tus favoritos y conecta tu lista. Tu pareja solo verá las coincidencias actuales y futuras.'
+            ) ); ?></p>
+            <p class="bn-create-note"><?php echo esc_html( msc_names_text(
+                'Save your ranked names on this site without an account. Middle and family names stay on this device.',
+                'Guarda tus favoritos en este sitio sin crear una cuenta. Los segundos nombres y apellidos se quedan en este dispositivo.'
+            ) ); ?></p>
+            <?php foreach ( array(
+                'create' => msc_names_text( 'Save permanently', 'Guardar permanentemente' ),
+                'join' => msc_names_text( 'Connect and save my list', 'Conectar y guardar mi lista' ),
+                'save' => msc_names_text( 'Save changes', 'Guardar cambios' ),
+                'edit' => msc_names_text( 'Copy my private edit link', 'Copiar mi enlace privado de edición' ),
+                'exit' => msc_names_text( 'Return to device favorites', 'Volver a los favoritos del dispositivo' ),
+            ) as $action => $label ) : ?>
+                <button type="button" hidden class="bn-button" data-action="<?php echo esc_attr( $action ); ?>"><?php echo esc_html( $label ); ?></button>
+            <?php endforeach; ?>
+            <div class="bn-connect" hidden>
+                <p><?php echo esc_html( msc_names_text(
+                    'Invite one partner to compare privately. Only mutual favorites will be visible. Each new invitation replaces the last and works once within seven days.',
+                    'Invita a tu pareja a comparar en privado. Solo se verán las coincidencias. Cada invitación sustituye a la anterior y funciona una vez durante siete días.'
+                ) ); ?></p>
+                <button type="button" class="bn-button" data-action="invite"><?php echo esc_html( msc_names_text( 'Create partner invitation', 'Crear invitación para mi pareja' ) ); ?></button>
+                <button type="button" hidden class="bn-button" data-action="copy"><?php echo esc_html( msc_names_text( 'Copy invitation', 'Copiar invitación' ) ); ?></button>
+            </div>
+            <div class="bn-paired" hidden>
+                <a class="bn-link" target="_blank" rel="noopener noreferrer"><?php echo esc_html( msc_names_text( 'View live matches', 'Ver coincidencias en vivo' ) ); ?></a>
+                <button type="button" class="bn-button" data-action="partner"><?php echo esc_html( msc_names_text( 'Copy matches-only link', 'Copiar enlace de coincidencias' ) ); ?></button>
+            </div>
+            <label hidden><span class="bn-link-label"></span>
+                <input readonly type="url" autocomplete="off">
+            </label>
+            <p role="status"></p>
+        </div>
         <div class="bn-share" hidden>
-            <label><?php echo esc_html( msc_names_text( 'What to share', 'Qué compartir' ) ); ?>
+            <label><?php echo esc_html( msc_names_text( 'Share a separate snapshot', 'Compartir una copia independiente' ) ); ?>
                 <select class="bn-share-mode" autocomplete="off">
                     <option value="ranked"><?php echo esc_html( msc_names_text( 'Full list · My ranking', 'Lista completa · Mi orden' ) ); ?></option>
                     <option value="alpha"><?php echo esc_html( msc_names_text( 'Full list · A to Z', 'Lista completa · A a Z' ) ); ?></option>
@@ -259,8 +312,8 @@ function msc_names_shortlist(): void {
                 </select>
             </label>
             <p class="bn-share-help"><?php echo esc_html( msc_names_text(
-                'Combined ranking is available when you open a ranked list and have names in common.',
-                'La clasificación conjunta está disponible al abrir una lista ordenada por preferencia con nombres en común.'
+                'To compare privately, save your list permanently and invite your partner.',
+                'Para comparar en privado, guarda tu lista permanentemente e invita a tu pareja.'
             ) ); ?></p>
             <p><?php echo esc_html( msc_names_text(
                 'Anyone with the link can see the names you share. Middle and family names stay private. Send a new link after making changes.',

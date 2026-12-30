@@ -67,10 +67,265 @@
         container.querySelector('input').value = '';
     }
 
+    const permanent = panel.querySelector('.bn-permanent');
+    const labels = permanent.dataset;
+    const status = permanent.querySelector('[role=status]');
+    const field = permanent.querySelector('input');
+    const actionButton = action => permanent.querySelector('[data-action="' + action + '"]');
+    const tabKey = key + ':editing';
+    const directory = panel.dataset.directory;
+    let editor = null;
+    let joining = null;
+    let invite = '';
+    let busy = false;
+    let opening = false;
+    const hex = data => Array.from(new Uint8Array(data), byte => byte.toString(16).padStart(2, '0')).join('');
+    const bytes = string => Uint8Array.from(string.match(/../g), pair => parseInt(pair, 16));
+    const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
+    const encoder = new TextEncoder();
+    const digest = async value => hex(await crypto.subtle.digest('SHA-256', encoder.encode(value)));
+    const slugsOf = () => Array.from(favorites.keys(), profileSlug);
+    const listLink = (type, session) => directory + '#' + type + '=' + session.secret +
+        (type === 'live' ? '' : '.' + session.key);
+
+    // Independent keys for each pair. The server can compare tokens but never receives the secret.
+    async function keysFor(secret) {
+        const signing = await crypto.subtle.importKey('raw', bytes(await digest('match:' + secret)),
+            {name: 'HMAC', hash: 'SHA-256'}, false, ['sign']);
+        const cipher = await crypto.subtle.importKey('raw', bytes(await digest('name:' + secret)),
+            'AES-GCM', false, ['encrypt', 'decrypt']);
+        return {signing, cipher};
+    }
+
+    async function seal(secret, slugs) {
+        const {signing, cipher} = await keysFor(secret);
+        return Promise.all(slugs.map(async slug => {
+            const plain = encoder.encode(slug);
+            const token = await crypto.subtle.sign('HMAC', signing, plain);
+            const iv = crypto.getRandomValues(new Uint8Array(12));
+            const encrypted = await crypto.subtle.encrypt({name: 'AES-GCM', iv, additionalData: token}, cipher, plain);
+            return hex(token) + ':' + hex(iv) + hex(encrypted);
+        }));
+    }
+
+    async function unseal(secret, groups) {
+        const {cipher} = await keysFor(secret);
+        return Promise.all(groups.map(group => Promise.all(group.map(async item => {
+            const [token, body] = item.split(':');
+            const plain = await crypto.subtle.decrypt({
+                name: 'AES-GCM', iv: bytes(body.slice(0, 24)), additionalData: bytes(token)
+            }, cipher, bytes(body.slice(24)));
+            const slug = new TextDecoder().decode(plain);
+            if (!validSlug.test(slug)) throw new Error('Invalid name');
+            return slug;
+        }))));
+    }
+
+    async function lists(action, session, data = {}) {
+        const id = await digest('pair:' + session.secret);
+        const response = await fetch(labels.api, {
+            method: 'POST', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({action, id, key: session.key, ...data})
+        });
+        if (!response.ok) throw new Error(String(response.status));
+        return response.json();
+    }
+
+    function rememberTab() {
+        try {
+            if (editor || joining) {
+                sessionStorage.setItem(tabKey, JSON.stringify({editor, joining, entries: editor ? [...favorites] : []}));
+            } else sessionStorage.removeItem(tabKey);
+        } catch { /* Direct edit links still work without session storage. */ }
+    }
+
+    let pairingTimer;
+    function watchInvitation() {
+        clearTimeout(pairingTimer);
+        if (!editor || editor.paired || !editor.waiting) return;
+        pairingTimer = setTimeout(async () => {
+            const session = editor;
+            if (!session || session.paired || !session.waiting) return;
+            try {
+                const state = await lists('read', session);
+                if (editor === session && state.paired) {
+                    editor.paired = true;
+                    invite = '';
+                    if (field.value.includes('#join=')) reveal('');
+                    rememberTab();
+                    permanentControls();
+                }
+            } catch { /* Retry when the browser reconnects. */ }
+            watchInvitation();
+        }, 30000);
+    }
+
+    function permanentControls() {
+        permanent.hidden = !editor && !joining && !favorites.size && !opening && !status.textContent;
+        permanent.querySelector('.bn-join-note').hidden = !joining;
+        permanent.querySelector('.bn-create-note').hidden = !!editor || !!joining;
+        permanent.querySelector('.bn-connect').hidden = !editor || editor.paired;
+        permanent.querySelector('.bn-paired').hidden = !editor?.paired;
+        if (editor?.paired) permanent.querySelector('.bn-paired a').href = listLink('live', editor);
+        actionButton('create').hidden = !!editor || !!joining || opening;
+        actionButton('join').hidden = !joining;
+        actionButton('save').hidden = actionButton('edit').hidden = !editor;
+        actionButton('exit').hidden = !editor && !joining;
+        actionButton('copy').hidden = !invite;
+        const issue = !window.crypto?.subtle ? labels.secure : favorites.size > 100 ? labels.limit : '';
+        for (const button of permanent.querySelectorAll('button')) {
+            button.disabled = busy || opening || (!!issue && button.dataset.action !== 'exit');
+        }
+        actionButton('join').disabled ||= !favorites.size;
+        actionButton('create').disabled ||= !favorites.size;
+        actionButton('save').disabled ||= !editor?.dirty;
+        if (issue) status.textContent = issue;
+        else if (status.textContent === labels.limit) status.textContent = '';
+    }
+
+    function reveal(url) {
+        permanent.querySelector('.bn-link-label').textContent = url.includes('#join=') ? labels.invitation :
+            url.includes('#live=') ? labels.live : labels.private;
+        field.value = url;
+        field.parentElement.hidden = !url;
+    }
+
+    async function permanentAction(action) {
+        if (busy || opening) return;
+        if (action === 'exit' && editor?.dirty && !window.confirm(labels.discard)) return;
+        busy = true;
+        status.textContent = '';
+        reveal('');
+        permanentControls();
+        try {
+            if (action === 'exit') {
+                editor = joining = null;
+                invite = '';
+                rememberTab();
+                history.replaceState(null, '', location.pathname + location.search);
+                favorites = new Map();
+                load();
+                render();
+                return;
+            }
+            if (['edit', 'copy', 'partner'].includes(action)) {
+                const url = action === 'copy' ? invite : listLink(action === 'partner' ? 'live' : 'edit', editor);
+                try {
+                    await navigator.clipboard.writeText(url);
+                    status.textContent = labels.copied;
+                } catch {
+                    reveal(url);
+                    field.select();
+                }
+                return;
+            }
+            if (action === 'invite') {
+                const token = random();
+                await lists('invite', editor, {invite: token});
+                editor.waiting = true;
+                rememberTab();
+                watchInvitation();
+                invite = listLink('join', {secret: editor.secret, key: token});
+                reveal(invite);
+                return;
+            }
+            const session = editor || {secret: joining?.secret || random(), key: random()};
+            const slugs = slugsOf();
+            const items = await seal(session.secret, slugs);
+            const result = await lists(action, session, {items, invite: joining?.key, version: session.version});
+            editor = {...session, version: result.version, paired: action === 'join' || !!result.paired,
+                dirty: JSON.stringify(slugs) !== JSON.stringify(slugsOf())};
+            joining = null;
+            rememberTab();
+            if (action !== 'save') {
+                reveal(listLink('edit', editor));
+                history.replaceState(null, '', '#edit=' + editor.secret + '.' + editor.key);
+                if (shared) openSharedList();
+            }
+            status.textContent = editor.dirty ? labels.dirty : labels.saved;
+        } catch (error) {
+            status.textContent = ({409: labels.conflict, 410: labels.expired})[error.message] || labels.error;
+        } finally {
+            busy = false;
+            permanentControls();
+        }
+    }
+    permanent.addEventListener('click', event => {
+        const button = event.target.closest('button[data-action]');
+        if (button) permanentAction(button.dataset.action);
+    });
+
+    async function openPermanent() {
+        const hash = location.hash;
+        const match = /^#(edit|join)=([a-f0-9]{64})\.([a-f0-9]{64})$/.exec(hash);
+        panel.hidden = hash.startsWith('#live=');
+        for (const heart of document.querySelectorAll('.bn-heart')) heart.hidden = panel.hidden;
+        if (panel.hidden) {
+            panel.open = false;
+            reveal('');
+            return;
+        }
+        if (!match) {
+            if (/^#(edit|join)=/.test(hash)) {
+                panel.open = true;
+                status.textContent = labels.error;
+                permanentControls();
+            }
+            return;
+        }
+        panel.open = true;
+        opening = true;
+        list.replaceChildren();
+        list.inert = true;
+        reveal('');
+        status.textContent = '';
+        permanentControls();
+        panel.querySelector('summary').focus();
+        try {
+            const session = {secret: match[2], key: match[3]};
+            if (match[1] === 'join') {
+                if (editor?.secret === session.secret) throw new Error('Already connected');
+                joining = session;
+                editor = null;
+                favorites = new Map();
+                load();
+            } else {
+                const data = await lists('read', session);
+                const [slugs] = await unseal(session.secret, [data.items]);
+                const rows = slugs.length ? await resolveNames(slugs) : [];
+                if (hash !== location.hash) return;
+                editor = {...session, paired: data.paired, waiting: data.waiting, version: data.version};
+                watchInvitation();
+                joining = null;
+                favorites = new Map(rows.map(row => [row.link, row.name]));
+                if (rows.length !== slugs.length) status.textContent = labels.error;
+            }
+            invite = '';
+            rememberTab();
+        } catch {
+            status.textContent = labels.error;
+        } finally {
+            opening = false;
+            list.inert = false;
+            render();
+        }
+    }
+
+    async function resolveNames(slugs, signal) {
+        const response = await fetch(labels.api.replace('/lists', '/resolve'), {
+            method: 'POST', credentials: 'omit', signal,
+            headers: {'Content-Type': 'application/json'}, body: JSON.stringify({slugs})
+        });
+        if (!response.ok) throw new Error('Lookup failed');
+        return response.json();
+    }
+
     function updateChoices() {
         // Never fall back to sharing all names if the last match disappears.
         combinedOption.disabled = !combined;
-        share.hidden = !favorites.size;
+        permanentControls();
+        share.hidden = !favorites.size || !!joining || opening;
         share.querySelector('.bn-share-help').hidden = !!combined;
         let url = combined;
         if (mode.value === 'alpha') {
@@ -126,38 +381,61 @@
         button.addEventListener('click', () => shareList(matchShare, button, !!navigator.share));
     }
 
-    // The fragment holds only profile slugs. Resolve titles and links on this site.
-    async function openSharedList() {
+    // Resolve shared snapshots and refresh the matches-only view without moving focus.
+    let liveTimer;
+    let lastLive = '';
+    async function openSharedList(refresh = false) {
+        clearTimeout(liveTimer);
+        const live = /^#live=([a-f0-9]{64})$/.exec(location.hash);
+        if (!live) lastLive = '';
         request?.abort();
-        shared.hidden = true;
-        combined = '';
-        updateChoices();
+        if (!refresh) {
+            shared.hidden = true;
+            combined = '';
+            updateChoices();
+        }
         const fragment = /^#(names|ranked|alpha|combined)=(.*)$/.exec(location.hash);
-        if (!fragment) return;
-        incoming = fragment[1];
+        if (!fragment && !live) return;
+        incoming = live ? 'combined' : fragment[1];
         shared.querySelector('h2').textContent = shared.dataset[incoming] || shared.dataset.title;
-        const slugs = [...new Set(fragment[2].split(','))];
+        let slugs = live ? [] : [...new Set(fragment[2].split(','))];
         const grid = shared.querySelector('.bn-grid');
         const message = shared.querySelector('[role=status]');
-        snapshotCards = [];
-        grid.replaceChildren();
-        message.textContent = '';
+        function clearGrid() {
+            snapshotCards = [];
+            grid.replaceChildren();
+            message.textContent = '';
+        }
         const controller = new AbortController();
         request = controller;
         try {
+            let groups;
+            if (live) {
+                const encrypted = await lists('matches', {secret: live[1]});
+                if (controller.signal.aborted) return;
+                liveTimer = setTimeout(() => openSharedList(true), 30000);
+                const signature = JSON.stringify(encrypted);
+                if (refresh && signature === lastLive) return;
+                groups = await unseal(live[1], encrypted);
+                if (controller.signal.aborted) return;
+                slugs = groups.flat();
+                lastLive = signature;
+            }
+            clearGrid();
             if (!slugs.every(slug => validSlug.test(slug))) throw new Error('Invalid list');
             const positions = new Map(slugs.map((slug, i) => [slug, i + 1]));
             const rows = document.createDocumentFragment();
             for (let i = 0; i < slugs.length; i += 100) {
-                const response = await fetch(shared.dataset.resolve, {
-                    method: 'POST', credentials: 'omit', signal: controller.signal,
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({slugs: slugs.slice(i, i + 100)})
-                });
-                if (!response.ok) throw new Error('Lookup failed');
-                for (const {name, link} of await response.json()) {
+                const names = await resolveNames(slugs.slice(i, i + 100), controller.signal);
+                if (groups) {
+                    const titles = new Map(names.map(row => [profileSlug(row.link), row.name]));
+                    const order = groups.flatMap(group => group.sort((a, b) =>
+                        alphabet.compare(titles.get(a), titles.get(b)) || a.localeCompare(b)));
+                    names.sort((a, b) => order.indexOf(profileSlug(a.link)) - order.indexOf(profileSlug(b.link)));
+                }
+                for (const {name, link} of names) {
                     const row = shared.querySelector('template').content.cloneNode(true);
-                    const rank = positions.get(profileSlug(link)) ?? rows.childElementCount + 1;
+                    const rank = live ? rows.childElementCount + 1 : positions.get(profileSlug(link)) ?? rows.childElementCount + 1;
                     row.querySelector('.bn-result').dataset.partnerRank = rank;
                     row.querySelector('.bn-partner').textContent = '#' + rank;
                     row.querySelector('.bn-sender-rank').textContent = '#' + rank;
@@ -172,21 +450,29 @@
                 }
             }
             if (controller.signal.aborted) return;
-            if (!rows.childElementCount) throw new Error('Empty list');
+            if (!slugs.length && live) message.textContent = shared.querySelector('.bn-comparison').dataset.none;
+            else if (!rows.childElementCount) throw new Error('Empty list');
             if (rows.childElementCount < slugs.length) message.textContent = shared.dataset.missing;
             // A static NodeList keeps the original order even after the cards move.
             snapshotCards = rows.querySelectorAll('.bn-result');
             grid.append(rows);
         } catch {
             if (controller.signal.aborted) return;
+            clearGrid();
+            lastLive = '';
+            if (live) {
+                clearTimeout(liveTimer);
+                liveTimer = setTimeout(() => openSharedList(true), 30000);
+            }
             message.textContent = shared.dataset.error;
         }
         shared.hidden = false;
         render();
-        shared.querySelector('h2').focus();
+        if (!refresh) shared.querySelector('h2').focus();
     }
 
     function load() {
+        if (editor || opening) return;
         try {
             const entries = JSON.parse(localStorage.getItem(key) || '[]');
             favorites = new Map(entries.filter(([link, name]) =>
@@ -357,13 +643,14 @@
     });
 
     function render() {
+        if (opening) return;
         stopDrag();
         selectRank(null);
         rankHelp.hidden = favorites.size < 2;
         count.textContent = favorites.size;
         combined = '';
         for (const button of document.querySelectorAll('.bn-heart')) {
-            button.hidden = false;
+            button.hidden = location.hash.startsWith('#live=');
             button.setAttribute('aria-pressed', favorites.has(button.dataset.link));
         }
         if (shared && !shared.hidden) compareFavorites();
@@ -401,20 +688,41 @@
     }
 
     function save() {
+        if (editor) {
+            editor.dirty = true;
+            status.textContent = labels.dirty;
+            rememberTab();
+            render();
+            return;
+        }
         try { localStorage.setItem(key, JSON.stringify([...favorites])); } catch { /* Private browsing. */ }
         render();
     }
 
     panel.closest('.bn').addEventListener('click', event => {
         const button = event.target.closest('.bn-heart');
-        if (!button) return;
+        if (!button || opening) return;
         const {link, name} = button.dataset;
         if (favorites.has(link)) favorites.delete(link);
         else favorites.set(link, name);
         save();
     });
+    if (!/^#(edit|join|live)=/.test(location.hash)) {
+        try {
+            const tab = JSON.parse(sessionStorage.getItem(tabKey));
+            if (tab?.editor) {
+                editor = tab.editor;
+                favorites = new Map(tab.entries);
+                if (editor.dirty) status.textContent = labels.dirty;
+            }
+            joining = tab?.joining || null;
+        } catch { /* No active tab session. */ }
+    }
+    window.addEventListener('hashchange', () => {
+        openPermanent();
+        if (shared) openSharedList();
+    });
     if (shared) {
-        window.addEventListener('hashchange', openSharedList);
         openSharedList();
     }
     extra.addEventListener('input', render);
@@ -422,7 +730,9 @@
     window.addEventListener('storage', event => {
         if (event.key === key) { load(); render(); }
     });
+    watchInvitation();
     panel.hidden = false;
     load();
     render();
+    openPermanent();
 })();

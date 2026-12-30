@@ -204,3 +204,11 @@
 .bn-share button:disabled { opacity: .6; cursor: default; }
 
 .bn-share-matches .bn-preview:not([hidden]) { display: inline-block; margin: 8px; font-weight: 700; text-decoration: underline; }
+
+.bn-permanent { border: 1px solid var(--bn-edge); background: var(--bn-tint); padding: 16px; border-radius: 14px; margin: 20px 0; }
+.bn-permanent p { max-width: 72ch; margin: 8px 0; font-size: 15px; }
+.bn-permanent .bn-button { margin: 6px 6px 6px 0; max-width: 100%; white-space: normal; }
+.bn-permanent .bn-button:disabled { opacity: .6; cursor: default; }
+.bn-permanent [data-action=exit] { background: transparent; color: var(--bn-ink); text-decoration: underline; }
+.bn-permanent .bn-link { display: inline-block; margin: 8px 16px 8px 0; }
+.bn-permanent [role=status] { font-weight: bold; }

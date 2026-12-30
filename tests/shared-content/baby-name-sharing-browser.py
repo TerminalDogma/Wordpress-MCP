@@ -163,8 +163,95 @@ def check(browser, site, width):
     print(site, "PASS", flush=True)
 
 
+def permanent_lists(browser, site, width):
+    directory = base + "/" + site + "/baby-names" + ("/" if site == "momtastic" else "")
+    pages = [browser.new_page(viewport={"width": width, "height": 840}) for _ in range(3)]
+    a, b, viewer = pages
+    requests = []
+    for page in pages:
+        page.on("pageerror", lambda error: print(error, flush=True))
+        page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
+        page.on("request", lambda req: requests.append(req.post_data_json) if req.url.endswith("/baby-names/lists") else None)
+
+    def button(page, action):
+        return page.locator(f'.bn-permanent [data-action="{action}"]')
+
+    def revealed(page):
+        field = page.locator(".bn-permanent input")
+        expect(field).to_be_visible()
+        return field.input_value()
+
+    def seed(page, query, length):
+        page.goto(directory + f"?bn_q={query}&bn_length={length}")
+        for heart in page.locator(".bn-result .bn-heart").all():
+            heart.click()
+
+    seed(a, "emma", 4)
+    seed(a, "sofia", 5)
+    a.locator(".bn-saved summary").click()
+    a.locator(".bn-saved input[type=text]").fill("Private Family")
+    button(a, "create").click()
+    edit_a = revealed(a)
+    assert "#edit=" in edit_a
+    button(a, "invite").click()
+    invitation = revealed(a)
+    assert "#join=" in invitation
+    seed(b, "sofia", 5)
+    b.goto(invitation)
+    button(b, "join").click()
+    edit_b = revealed(b)
+    assert "#edit=" in edit_b and edit_b != edit_a
+    live = b.locator(".bn-paired a").get_attribute("href")
+    assert "#live=" in live and "." not in live.split("#")[1]
+    assert all("emma" not in url and "sofia" not in url for url in (edit_a, edit_b, live, invitation))
+    assert all("Private" not in str(req) and "emma" not in str(req) and "sofia" not in str(req) for req in requests)
+    viewer.goto(live)
+    matches = viewer.locator(".bn-shared h3 a")
+    expect(matches).to_have_text(["Sofia", "Sofía"])
+    expect(viewer.locator(".bn-saved")).to_be_hidden()
+    expect(viewer.locator(".bn-shared .bn-heart:visible")).to_have_count(0)
+    assert "key" not in requests[-1] and requests[-1]["action"] == "matches"
+    expect(viewer.locator(".bn-ranks:visible")).to_have_count(0)
+    a.reload()
+    expect(a.locator(".bn-paired a")).to_have_attribute("href", live)
+    expect(a.locator(".bn-saved li a")).to_have_text(["Emma", "Sofia", "Sofía"])
+    viewer.goto(edit_a)
+    expect(viewer.locator(".bn-saved li a")).to_have_text(["Emma", "Sofia", "Sofía"])
+    a.locator(".bn-remove").last.click()
+    a.route("**/baby-names/lists", lambda route: route.abort(), times=1)
+    button(a, "save").click()
+    expect(a.locator(".bn-permanent [role=status]")).to_have_text(a.locator(".bn-permanent").get_attribute("data-error"))
+    expect(button(a, "save")).to_be_enabled()
+    button(a, "save").click()
+    expect(button(a, "save")).to_be_disabled()
+    expect(a.locator(".bn-permanent [role=status]")).to_have_text(a.locator(".bn-permanent").get_attribute("data-saved"))
+    viewer.locator(".bn-remove").first.click()
+    button(viewer, "save").click()
+    expect(viewer.locator(".bn-permanent [role=status]")).to_have_text(viewer.locator(".bn-permanent").get_attribute("data-conflict"))
+    viewer.goto(live)
+    expect(matches).to_have_text(["Sofia"])
+    viewer.goto(edit_b)
+    expect(viewer.locator(".bn-saved li a")).to_have_text(["Sofia", "Sofía"])
+    viewer.locator(".bn-remove").first.click()
+    button(viewer, "save").click()
+    expect(viewer.locator(".bn-permanent [role=status]")).to_have_text(viewer.locator(".bn-permanent").get_attribute("data-saved"))
+    viewer.goto(live)
+    expect(viewer.locator(".bn-shared [role=status]")).not_to_be_empty()
+    expect(matches).to_have_count(0)
+    button(a, "exit").click()
+    expect(a.locator(".bn-saved li a")).to_have_text(["Emma", "Sofia", "Sofía"])
+    a.goto(invitation)
+    button(a, "join").click()
+    expect(a.locator(".bn-permanent [role=status]")).to_have_text(a.locator(".bn-permanent").get_attribute("data-expired"))
+    assert a.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    for page in pages:
+        page.close()
+    print(site, "permanent links PASS", flush=True)
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
     for brand, size in (("cafemom", 1280), ("momtastic", 820), ("mamaslatinas", 360)):
         check(browser, brand, size)
+        permanent_lists(browser, brand, size)
     browser.close()

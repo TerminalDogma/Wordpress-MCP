@@ -51,15 +51,25 @@ Allow time for WordPress to create nearly 17,000 site posts. The importer report
 
 Search for **Sofia** to see both **Sofia** and **Sofía**. Combine **Bilingual** and **Vintage** to see names that appeared in both kinds of lists. Each guide links to the names it covers. Each profile shows five lists at a time from the current publication. List counts and sorting also use that publication’s articles. Hearts save favorites in the current browser for that publication. The initials preview keeps the surname out of the URL and browser storage.
 
-Open **Saved names** and drag the numbered handles into your preferred order. You can also tap a number and then its destination, or use the arrow keys. The browser remembers your ranking. Under **What to share**, choose one of three options.
+Open **Saved names** and drag the numbered handles into your preferred order. You can also tap a number and then its destination, or use the arrow keys. Device favorites stay in that browser unless you choose to save a permanent copy.
+
+#### How to compare privately without accounts
+
+1. Click **Save permanently**. Bookmark or copy your **private edit link** immediately. Anyone with this link can read and edit your list. There is no password or account recovery. The link has no scheduled expiration.
+2. Choose **Create partner invitation** and send **only the invitation** to your partner. It works once within seven days. Creating another invitation invalidates the previous one.
+3. Your partner opens the invitation on the same publication, ranks their device favorites, and selects **Connect and save my list**. They should keep their own private edit link.
+4. Use **View live matches** or **Copy matches-only link**. Anyone with this separate link can see the current and future matches. Each person uses their own edit link and **Save changes** to update their side. The matches page checks for updates every 30 seconds. The lowest sum of the two positions wins, with ties sorted alphabetically. Neither individual position appears.
+5. **Return to device favorites** leaves the linked editor. The original device favorites are independent of the permanent copy.
+
+Private links work on HTTPS or localhost in browsers with Web Crypto. Each permanent list supports up to 100 names. The browser encrypts profile slugs and sends ordered ciphertext and pair-specific matching tokens to the site's lists endpoint. The key stays in the URL fragment. WordPress stores the pair in a non-autoloaded site option and checks edit permissions and versions before writing. The profile lookup endpoint receives the slugs needed to display the opened list or matches. Middle and family names are excluded. A partner can learn whether a particular name matches by adding it to their own list. Only invite someone you trust. A localhost link requires access to the same demo address.
+
+#### How to share a snapshot
 
 - **Full list · My ranking** preserves your exact order. Your partner sees both positions side by side for names you both saved.
 - **Full list · A to Z** sorts all your saved names alphabetically and hides your preferences.
-- **Matches only · Combined ranking** becomes available when you open a partner’s ranked link and have names in common. The browser adds both positions for each match and places the lowest totals first. Ties go in alphabetical order. The link contains only the matching names in that final order. Both partners see the same ranking starting at 1, without gaps or individual positions. Use **View combined ranking** to check the order.
+- **Matches only · Combined ranking** creates a fixed snapshot when comparing a shared ranked list. It contains only mutual favorites in their combined order.
 
-Choose **Copy link to list** or use **Share list** on supported devices. **Copy link to matches only** above a comparison also creates a combined link. The initial ranked link shares one partner’s full list. The reply can keep the other partner’s unmatched names private. Different spellings such as Sofia and Sofía count separately.
-
-Anyone with the link can open the snapshot without signing in. The link stores the ordered profile slugs in its URL fragment. The publication resolves them against its public profiles without saving a list on the server. Later edits require a new link. Previously sent links cannot be revoked. A localhost link only works on a device with access to the same demo address.
+Choose **Copy link to list** or use **Share list** on supported devices. Anyone with the snapshot can see its names. The link contains the ordered public profile slugs and does not change after an edit. Previously sent snapshots cannot be revoked. Different spellings such as Sofia and Sofía count separately.
 
 In WordPress, use **Baby Names** for the site's entries and **Shared Content** for shared details and local overrides. New editorial entries start as drafts. The snapshot draws on 695 source lists. Collection labels describe lists, including their subjects and audiences. They do not establish a name's origin, gender or popularity. Some profiles include an attributed sentence from the source. Editors can add verified meanings, pronunciations, origins and nicknames. The extraction omits ambiguous mentions and may retain unusual source spellings.
 
