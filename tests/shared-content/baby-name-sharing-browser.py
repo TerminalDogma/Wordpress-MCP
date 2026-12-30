@@ -18,7 +18,7 @@ def inbox(path):
         return json.load(response)
 
 
-def emailed(page, action, *, expired=False):
+def emailed(page, action, *, expired=False, preview=None):
     dialog = page.locator(".bn-email-dialog")
     expect(dialog).to_have_attribute("data-local", "1")
     if action == "email_invite":
@@ -29,6 +29,13 @@ def emailed(page, action, *, expired=False):
     address = dialog.locator("input")
     expect(address).to_be_focused()
     expect(address).to_have_value("")
+    review = dialog.locator(".bn-mail-preview")
+    if preview is not None:
+        expect(review).to_be_visible()
+        review.locator("summary").click()
+        expect(review.locator("li")).to_have_text(preview)
+        assert "Private Family" not in review.inner_text()
+        review.locator("summary").click()
     assert dialog.evaluate("d => d.scrollWidth <= d.clientWidth && d.offsetWidth <= innerWidth")
     recipient = uuid4().hex + "@example.test"
     address.fill(recipient)
@@ -41,11 +48,19 @@ def emailed(page, action, *, expired=False):
         return
     assert response.value.status == 200, response.value.status
     data = response.value.json()
-    starting = "start" in response.value.request.post_data_json
+    payload = response.value.request.post_data_json
+    starting = "start" in payload
+    kind = payload["fragment"].split("=")[0]
+    expect(address).to_have_attribute("autocomplete", "email" if kind == "#edit" else "off")
     assert data["sent"] and set(data) <= {"sent", "version", "connection"}
     if starting:
         assert data["version"] == 1
     expect(dialog).to_be_hidden()
+    receipt = page.locator(".bn-mail-receipt")
+    expect(receipt).to_be_visible()
+    expect(receipt).to_contain_text(dialog.get_attribute("data-sent"))
+    assert recipient not in receipt.inner_text()
+    expect(address).to_have_value("")
     messages = inbox("search?query=to:" + recipient)["messages"]
     assert len(messages) == 1
     message = inbox("message/" + messages[0]["ID"])
@@ -56,6 +71,9 @@ def emailed(page, action, *, expired=False):
     assert body.count(base) == 1 and "Private Family" not in body
     site = urlsplit(page.url).path.split("/")[1]
     brand = {"cafemom": "CafeMom", "momtastic": "Momtastic", "mamaslatinas": "MamásLatinas"}[site]
+    assert message["Subject"].endswith(" · " + brand)
+    if kind == "#join":
+        assert ("Úsala antes del " if site == "mamaslatinas" else "Use it before ") in body
     assert len(message["Inline"]) == 1 and not message["Attachments"]
     header = message["Inline"][0]
     assert header["ContentType"] == "image/png" and header["FileName"] == f"baby-names-{site}.png"
@@ -65,6 +83,7 @@ def emailed(page, action, *, expired=False):
         const doc = new DOMParser().parseFromString(html, 'text/html');
         return {
             lang: doc.documentElement.lang,
+            preview: doc.querySelector('[role=article] > [aria-hidden=true]').textContent,
             images: [...doc.images].map(image => [image.getAttribute('src'), image.alt]),
             links: [...doc.links].map(link => link.getAttribute('href')),
             button: doc.querySelector('a').textContent.trim(),
@@ -72,6 +91,7 @@ def emailed(page, action, *, expired=False):
         };
     }""", html)
     assert rendered["lang"] == ("es" if site == "mamaslatinas" else "en")
+    assert rendered["preview"] and base not in rendered["preview"] and recipient not in rendered["preview"]
     assert rendered["images"] == [["cid:" + header["ContentID"], brand]]
     assert rendered["links"] == [body.splitlines()[-1]]
     assert rendered["button"].startswith(body.splitlines()[-2])
@@ -114,6 +134,7 @@ def mail_checks(browser):
     unsaved()
     heart.click()
     address = dialog.locator("input")
+    expect(dialog.locator("h2")).to_contain_text("Emma")
     address.fill("invalid")
     dialog.locator("[type=submit]").click()
     expect(dialog).to_be_visible()
@@ -207,10 +228,14 @@ def remembered_access(browser):
     page = context.new_page()
     page.goto(directory + "?bn_q=emma&bn_length=4")
     private = emailed(page, page.locator(".bn-result .bn-heart"))
+    expect(page.locator(".bn-result .bn-mail-receipt")).to_be_in_viewport()
+    page.locator(".bn-mail-receipt button").click()
+    expect(page.locator(".bn-saved summary")).to_be_focused()
+    expect(page.locator(".bn-saved li a")).to_be_in_viewport()
     page.close()
 
     page = context.new_page()
-    page.goto(directory + "?bn_q=sofia&bn_length=5")
+    page.goto(directory + "?bn_q=sofia&bn_length=5&bn_sort=az")
     expect(page.locator(".bn-saved li a")).to_have_text(["Emma"])
     page.locator(".bn-result .bn-heart").first.click()
     saved(page)
@@ -238,13 +263,22 @@ def check(browser, site, width):
     partner = browser.new_page(viewport={"width": width, "height": 840})
     for page in (sender, partner):
         page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
-    sender.goto(directory + "?bn_q=sofia&bn_length=5")
+    sender.goto(directory + "?bn_q=sofia&bn_length=5&bn_sort=az")
     sender.locator(".bn-saved summary").click()
     expect(sender.locator(".bn-share")).to_be_hidden()
+    expect(sender.locator(".bn-manage")).to_be_hidden()
     hearts = sender.locator(".bn-result .bn-heart")
     expect(hearts).to_have_count(2)
     private = emailed(sender, hearts.nth(1))
     expect(hearts.nth(1)).to_have_attribute("aria-pressed", "true")
+    expect(sender.locator(".bn-share-help")).to_be_visible()
+    expect(sender.locator(".bn-share [value=combined]")).to_be_disabled()
+    expect(sender.locator(".bn-manage")).to_be_visible()
+    actions = sender.locator(".bn-setting:visible button[data-action]")
+    expect(actions.first).to_have_attribute("data-action", "exit")
+    expect(actions.last).to_have_attribute("data-action", "delete")
+    for button in actions.all():
+        expect(sender.locator("#" + button.get_attribute("aria-describedby"))).to_be_visible()
     hearts.nth(0).click()
     saved(sender)
     order = sender.locator(".bn-saved li a").all_text_contents()
@@ -270,7 +304,7 @@ def check(browser, site, width):
         sender.locator(".bn-saved summary").click()
     expect(names).to_have_text(order)
     sender.locator(".bn-saved input[type=text]").fill("Private Family")
-    link = emailed(sender, sender.locator(".bn-email"))
+    link = emailed(sender, sender.locator(".bn-email"), preview=order)
     assert link.startswith(directory + "#ranked=") and "Private" not in link and "?" not in link
     sender.locator(".bn-saved .bn-remove").first.click()
 
@@ -302,7 +336,7 @@ def check(browser, site, width):
     expect(partner.locator(".bn-saved li a")).to_have_text(["Emma", order[1]])
     partner.locator(".bn-saved input[type=text]").fill("Private Family")
     expect(match_button).to_be_visible()
-    reply = emailed(partner, match_button)
+    reply = emailed(partner, match_button, preview=[order[1]])
     assert reply == directory + "#combined=" + link.split(",")[-1], reply
     assert "emma" not in reply and "Private" not in reply
     assert partner.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -310,7 +344,7 @@ def check(browser, site, width):
     expect(sender.locator(".bn-shared h3 a")).to_have_text([order[1]])
     expect(sender.locator(".bn-shared .bn-ranks:visible")).to_have_count(0)
     mode = partner.locator(".bn-share-mode")
-    mode.select_option("combined")
+    mode.locator('[value="combined"]').check()
     assert emailed(partner, partner.locator(".bn-email")) == reply
     saved(partner)
     partner.reload()
@@ -338,19 +372,19 @@ def check(browser, site, width):
     partner.locator(".bn-rank").nth(1).press("Home")
     expect(matches).to_have_text(order)
     expect(ours).to_have_text(["#3", "#1"])
-    reordered = emailed(partner, match_button)
+    reordered = emailed(partner, match_button, preview=order[::-1])
     assert reordered == directory + "#combined=" + ",".join(link.split("#ranked=")[1].split(",")[::-1])
     sender.goto(reordered)
     expect(sender.locator(".bn-shared h3 a")).to_have_text(order[::-1])
-    mode.select_option("alpha")
-    alphabetical = emailed(partner, partner.locator(".bn-email"))
+    mode.locator('[value="alpha"]').check()
+    alphabetical = emailed(partner, partner.locator(".bn-email"), preview=["Emma", "Sofia", "Sofía"])
     assert alphabetical == directory + "#alpha=emma," + link.split("#ranked=")[1]
     sender.goto(alphabetical)
     expect(sender.locator(".bn-shared h3 a")).to_have_text(["Emma", "Sofia", "Sofía"])
     expect(sender.locator(".bn-sender-rank:visible")).to_have_count(0)
     expect(sender.locator(".bn-ranks:visible")).to_have_count(0)
     sender.close()
-    mode.select_option("combined")
+    mode.locator('[value="combined"]').check()
     expect(theirs).to_have_text(["#1", "#2"])
     assert partner.evaluate("document.documentElement.scrollWidth <= innerWidth")
     partner.locator(".bn-rank").first.press("ArrowDown")
@@ -366,6 +400,8 @@ def check(browser, site, width):
     expect(shared.locator("h3 a")).to_have_text(order)
     expect(shared.locator(".bn-heart").last).to_be_focused()
     expect(partner.locator(".bn-email")).to_be_disabled()
+    expect(mode.locator('[value="combined"]')).to_be_checked()
+    expect(partner.locator(".bn-share-help")).to_be_visible()
     expect(matches).to_have_count(0)
     expect(match_button).to_be_hidden()
     partner.goto(directory + "#names=../invalid")
@@ -392,12 +428,12 @@ def permanent_lists(browser, site, width):
         return page.locator(f'.bn-permanent [data-action="{action}"]')
 
     def seed(page, query, length):
-        page.goto(directory + f"?bn_q={query}&bn_length={length}")
+        page.goto(directory + f"?bn_q={query}&bn_length={length}&bn_sort=az")
         legacy_favorites(page)
 
     a.goto(directory + "?bn_q=emma&bn_length=4")
     edit_a = emailed(a, a.locator(".bn-result .bn-heart"))
-    a.goto(directory + "?bn_q=sofia&bn_length=5")
+    a.goto(directory + "?bn_q=sofia&bn_length=5&bn_sort=az")
     for heart in a.locator(".bn-result .bn-heart").all():
         heart.click()
     saved(a)
@@ -406,7 +442,11 @@ def permanent_lists(browser, site, width):
     assert emailed(a, "edit") == edit_a
     assert "#edit=" in edit_a
     button(a, "invite").click()
+    pending = a.locator(".bn-pending")
+    expect(pending).to_contain_text(pending.get_attribute("data-ready"))
     invitation = emailed(a, "email_invite")
+    expect(pending).to_contain_text(pending.get_attribute("data-sent"))
+    expect(button(a, "email_invite")).to_have_text(button(a, "email_invite").get_attribute("data-resend"))
     assert "#join=" in invitation
     seed(b, "sofia", 5)
     b.goto(invitation)
@@ -517,7 +557,7 @@ def delete_lists(browser, site, width):
         assert "#edit=" not in page.url
 
     for page in (owner, partner):
-        page.goto(directory + "?bn_q=sofia&bn_length=5")
+        page.goto(directory + "?bn_q=sofia&bn_length=5&bn_sort=az")
         legacy_favorites(page)
     owner.locator(".bn-saved summary").click()
     expect(button(owner, "delete")).to_be_hidden()
@@ -600,7 +640,7 @@ def replace_links(browser, site, width):
         expect(button(page, "rotate")).to_be_hidden()
 
     for page in (owner, partner):
-        page.goto(directory + "?bn_q=sofia&bn_length=5")
+        page.goto(directory + "?bn_q=sofia&bn_length=5&bn_sort=az")
         legacy_favorites(page)
     owner.locator(".bn-saved summary").click()
     expect(button(owner, "rotate")).to_be_hidden()

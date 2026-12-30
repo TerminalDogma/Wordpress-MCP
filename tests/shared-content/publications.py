@@ -73,12 +73,14 @@ def check_finder(brand, snapshot, guides):
     order = re.search(r'<select name="bn_sort">(.*?)</select>', markup, re.S)[1]
     assert re.findall(r'<option value="(.*?)"', order) == ["az", "za", "random"]
     assert ("Aleatorio" if brand == "mamaslatinas" else "Random") in order
-    assert list(cards(markup)) == list(results("bn_sort=az")) == list(results("bn_sort=lists"))
-    assert list(cards(markup))[0].startswith("A") and list(results("bn_sort=za"))[0].startswith("Z")
+    assert re.search(r'value="random"\s+selected=', order) and 'class="bn-shuffle"' in markup
+    assert list(results("bn_sort=az"))[0].startswith("A") and list(results("bn_sort=za"))[0].startswith("Z")
+    seeded = results("bn_sort=random&bn_seed=1234")
+    assert list(results("bn_seed=1234")) == list(seeded) == list(results("bn_sort=lists&bn_seed=1234"))
     filtered = "bn_q=sofia&bn_length=5"
     assert list(results(filtered + "&bn_sort=za")) == list(reversed(results(filtered + "&bn_sort=az")))
-    shuffled = read(directory + "?bn_sort=random&bn_first=A").decode()
-    assert 'class="bn-shuffle"' not in markup
+    shuffled = read(directory + "?bn_first=A").decode()
+    assert 'class="bn-shuffle"' not in read(directory + "?bn_sort=az").decode()
     assert 'class="bn-shuffle"' not in read(directory + "?bn_sort=za").decode()
     shuffle_url = html.unescape(re.search(r'class="bn-shuffle">\s*<a[^>]+href="([^"]+)"', shuffled)[1])
     shuffle = urlsplit(shuffle_url)
@@ -98,7 +100,7 @@ def check_finder(brand, snapshot, guides):
     assert results("bn_q=sofia&bn_marks=yes&bn_length=5").keys() == {"Sofía"}
     assert results("bn_q=sofia&bn_marks=no&bn_length=5").keys() == {"Sofia"}
     assert not results("bn_q=sofia&bn_first=A")
-    overlap = results("bn_in%5B%5D=Bilingual&bn_in%5B%5D=Vintage&bn_first=A")
+    overlap = results("bn_in%5B%5D=Bilingual&bn_in%5B%5D=Vintage&bn_first=A&bn_sort=az")
     assert "Alma" in overlap
     expected = {row["title"] for row in snapshot["names"]
                 if {"Vintage", "Bilingual"}.issubset(row["name_collections"])}

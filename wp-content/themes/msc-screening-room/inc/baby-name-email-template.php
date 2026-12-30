@@ -1,22 +1,27 @@
 <?php
 /** Use the same instructions and destination in both parts of the message. */
-function msc_names_mail_content( string $kind, string $url ): array {
-    [ $heading, $description, $button, $note, $detail ] = match ( $kind ) {
+function msc_names_mail_content( string $kind, string $url, ?int $expires = null ): array {
+    [ $preview, $heading, $description, $button, $note, $detail ] = match ( $kind ) {
         '#edit' => array(
+            msc_names_text( 'Keep this email to reopen your list on any device. Only you should use this link.', 'Guarda este correo para abrir tu lista en cualquier dispositivo. Solo tú debes usar este enlace.' ),
             msc_names_text( 'Your saved names', 'Tus nombres favoritos' ),
-            msc_names_text( 'Use this private link to open your list, add names and put your favorites in order.', 'Usa este enlace privado para abrir tu lista, agregar nombres y ordenar tus favoritos.' ),
+            msc_names_text( 'Open your list to add names or change their order. Your changes save automatically.', 'Abre tu lista para agregar nombres o cambiar el orden. Tus cambios se guardan automáticamente.' ),
             msc_names_text( 'Open my list', 'Abrir mi lista' ),
             msc_names_text( 'Keep this email private.', 'Guarda este correo en privado.' ),
-            msc_names_text( 'Anyone with this link can view and edit your list. Save this email so you can come back to it.', 'Quien tenga el enlace podrá ver y editar tu lista. Conserva este correo para volver a abrirla.' ),
+            msc_names_text( 'Anyone with this link can edit your list. Save this email, and use the partner invitation in your list to compare names.', 'Quien tenga el enlace podrá editar tu lista. Guarda este correo y usa la invitación de tu lista para comparar nombres con tu pareja.' ),
         ),
         '#join' => array(
+            msc_names_text( 'Compare names without sharing your full list. No account needed.', 'Compara nombres sin compartir toda tu lista. No necesitas una cuenta.' ),
             msc_names_text( 'Compare your favorites', 'Comparen sus favoritos' ),
-            msc_names_text( 'Your partner invited you to compare baby names. You’ll each see only the names you both like.', 'Tu pareja te invita a comparar nombres de bebés. Solo verán los nombres que les gustan a ambos.' ),
-            msc_names_text( 'Compare names', 'Comparar nombres' ),
+            msc_names_text( 'Open the invitation and tap a heart to save a name. Your partner will only see the names you both like.', 'Abre la invitación y toca un corazón para guardar un nombre. Tu pareja solo verá los nombres que les gusten a ambos.' ),
+            msc_names_text( 'Open invitation', 'Abrir invitación' ),
             msc_names_text( 'This invitation works once.', 'Esta invitación es de un solo uso.' ),
-            msc_names_text( 'It expires seven days after your partner creates it.', 'El plazo de siete días empieza cuando tu pareja crea la invitación.' ),
+            $expires
+                ? sprintf( msc_names_text( 'Use it before %s.', 'Úsala antes del %s.' ), wp_date( msc_names_text( 'M j, Y, g:i a T', 'd/m/Y, H:i T' ), $expires ) )
+                : msc_names_text( 'It expires seven days after your partner creates it.', 'Vence siete días después de su creación.' ),
         ),
         '#live' => array(
+            msc_names_text( 'This link shows your latest matches as either of you updates your list.', 'Este enlace muestra las coincidencias cuando cualquiera de los dos cambia su lista.' ),
             msc_names_text( 'Names you both like', 'Nombres en común' ),
             msc_names_text( 'Your shared favorites appear in order, based on how you both ranked them.', 'Los nombres que más les gustan a los dos aparecen primero.' ),
             msc_names_text( 'See live matches', 'Ver coincidencias' ),
@@ -24,6 +29,7 @@ function msc_names_mail_content( string $kind, string $url ): array {
             msc_names_text( 'Open this link again after either of you changes your list to see the latest matches.', 'Vuelve a abrir este enlace cuando alguno de los dos cambie su lista para ver las nuevas coincidencias.' ),
         ),
         '#combined' => array(
+            msc_names_text( 'See the names you both picked, in the order you ranked them together.', 'Consulta los nombres que eligieron los dos en el orden de sus preferencias conjuntas.' ),
             msc_names_text( 'Your shared favorites', 'Sus favoritos en común' ),
             msc_names_text( 'These are the names you both liked, in order of your combined rankings.', 'Estos son los nombres que les gustaron a ambos, ordenados según las preferencias de los dos.' ),
             msc_names_text( 'View shared favorites', 'Ver favoritos en común' ),
@@ -31,7 +37,10 @@ function msc_names_mail_content( string $kind, string $url ): array {
             msc_names_text( 'The order stays the same even if you change your lists later.', 'El orden se conserva aunque después cambien sus listas.' ),
         ),
         default => array(
-            msc_names_text( 'A list of baby names for you', 'Una lista de nombres para ti' ),
+            msc_names_text( 'Open the list and tap a heart to save your own favorites.', 'Abre la lista y toca un corazón para guardar tus favoritos.' ),
+            '#alpha' === $kind
+                ? msc_names_text( 'Baby names from A to Z', 'Nombres de la A a la Z' )
+                : msc_names_text( 'A ranked list of baby names', 'Nombres en orden de preferencia' ),
             '#alpha' === $kind
                 ? msc_names_text( 'Someone shared their favorite baby names with you in alphabetical order.', 'Alguien compartió contigo sus nombres favoritos en orden alfabético.' )
                 : msc_names_text( 'Someone shared their list of baby names with you, starting with their top pick.', 'Alguien compartió contigo su lista de nombres de bebés, empezando por su favorito.' ),
@@ -95,6 +104,7 @@ function msc_names_mail_content( string $kind, string $url ): array {
 </head>
 <body class="bn-canvas" style="margin:0;padding:0;background-color:#f3f5f6">
 <div role="article" aria-roledescription="<?php echo msc_names_text( 'email', 'correo electrónico' ); ?>" aria-label="<?php echo esc_attr( $heading ); ?>" lang="<?php echo $lang; ?>" dir="ltr">
+<div aria-hidden="true" style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all"><?php echo esc_html( $preview ); ?></div>
 <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" class="bn-canvas" bgcolor="#f3f5f6">
 <tr><td class="bn-outer" align="center" style="padding:32px 12px">
 <!--[if mso]><table role="presentation" width="560" border="0" cellspacing="0" cellpadding="0"><tr><td><![endif]-->

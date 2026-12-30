@@ -22,7 +22,7 @@ $filters = array(
     'bn_origin' => isset( $origins[ msc_names_param( 'origin' ) ] ) ? msc_names_param( 'origin' ) : '',
     'bn_meaning' => msc_names_param( 'meaning' ),
     'bn_q' => msc_names_param( 'q' ), 'bn_list' => isset( $sources[ $ref ] ) ? $ref : '',
-    'bn_in' => array_values( $selected ), 'bn_sort' => isset( $orders[ $sort ] ) ? $sort : 'az',
+    'bn_in' => array_values( $selected ), 'bn_sort' => isset( $orders[ $sort ] ) ? $sort : 'random',
 );
 if ( 'random' === $filters['bn_sort'] ) {
     $seed = filter_var( msc_names_param( 'seed' ), FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1, 'max_range' => 2147483647 ) ) );

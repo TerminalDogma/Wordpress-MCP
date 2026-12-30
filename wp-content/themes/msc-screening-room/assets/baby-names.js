@@ -61,13 +61,16 @@
     function updateShare(container, url) {
         if (shareUrls.get(container) === url) return;
         shareUrls.set(container, url);
-        container.querySelector('span').textContent = '';
+        if (container.contains(receipt)) receipt.hidden = true;
     }
 
     const permanent = panel.querySelector('.bn-permanent');
     const labels = permanent.dataset;
     const status = permanent.querySelector('[role=status]');
     const actionButton = action => permanent.querySelector('[data-action="' + action + '"]');
+    const connect = permanent.querySelector('.bn-connect');
+    const createInvitation = actionButton('invite').textContent;
+    const sendInvitation = actionButton('email_invite').textContent;
     const tabKey = key + ':editing';
     const accessKey = key + ':access';
     let accessGeneration = 0;
@@ -171,7 +174,9 @@
     function updateConnection(state) {
         const ended = editor.paired && !state.paired;
         if (!state.waiting || editor.pending !== state.pending) invite = '';
-        editor = {...editor, paired: state.paired, connection: state.connection, waiting: state.waiting, pending: state.pending};
+        if (permanent.contains(receipt) && (ended || editor.pending !== state.pending ||
+            editor.connection !== state.connection)) receipt.hidden = true;
+        editor = {...editor, paired: state.paired, connection: state.connection, waiting: state.waiting, pending: state.pending, expires: state.expires};
         if (ended) status.textContent = labels.disconnected + (editor.dirty ? ' ' + labels.dirty : '');
         rememberTab();
         permanentControls();
@@ -195,24 +200,54 @@
         }, 30000);
     }
 
+    function invitationDeadline() {
+        const when = new Intl.DateTimeFormat(panel.closest('[lang]').lang, {
+            dateStyle: 'medium', timeStyle: 'short'
+        }).format(editor.expires * 1000);
+        return connect.dataset.expires.replace('%s', when);
+    }
+
     function permanentControls() {
         permanent.hidden = !editor && !joining && !favorites.size && !opening && !status.textContent;
-        permanent.querySelector('.bn-join-note').hidden = !joining;
-        permanent.querySelector('.bn-create-note').hidden = !!editor || !!joining;
-        permanent.querySelector('.bn-connect').hidden = !editor || editor.paired;
+        panel.querySelector('.bn-join-note').hidden = !joining;
+        panel.querySelector('.bn-start-note').hidden = !!editor || !!joining;
+        panel.querySelector('.bn-auto-note').hidden = !editor;
+        permanent.querySelector('.bn-create-note').hidden = !!editor || !!joining || !favorites.size || opening;
+        panel.querySelector('.bn-initials').hidden = !favorites.size;
+        permanent.querySelector('.bn-manage').hidden = !editor && !joining && !browserAccess();
+        for (const row of permanent.querySelectorAll('.bn-setting:not(.bn-exit)')) {
+            row.hidden = !editor || (row.classList.contains('bn-partner-setting') && !editor.paired);
+        }
+        connect.hidden = !editor || editor.paired;
+        const waiting = !!editor?.waiting;
+        const pending = connect.querySelector('.bn-pending');
+        pending.hidden = !waiting;
+        const sent = waiting && invite && editor.sentInvite === editor.pending;
+        const sendButton = actionButton('email_invite');
+        sendButton.textContent = sent ? sendButton.dataset.resend : sendInvitation;
+        if (waiting) {
+            const message = sent ? pending.dataset.sent : invite ? pending.dataset.ready : pending.dataset.pending;
+            const note = message + (editor.expires ? ' ' + invitationDeadline() : '');
+            if (pending.textContent !== note) pending.textContent = note;
+        }
+        connect.querySelector('.bn-invite-help').hidden = waiting;
+        connect.querySelector('.bn-invite-change').hidden = !waiting;
+        actionButton('invite').textContent = waiting ? connect.dataset.replace : createInvitation;
+        actionButton('invite').classList.toggle('bn-secondary', waiting);
         permanent.querySelector('.bn-paired').hidden = !editor?.paired;
         if (editor?.paired) permanent.querySelector('.bn-paired a').href = listLink('live', editor);
         else permanent.querySelector('.bn-paired a').removeAttribute('href');
         actionButton('create').hidden = !!editor || !!joining || opening || !!browserAccess();
-        actionButton('join').hidden = !joining;
+        actionButton('join').hidden = !joining || !favorites.size;
         actionButton('rotate').hidden = actionButton('delete').hidden = actionButton('edit').hidden = !editor;
         actionButton('save').hidden = !editor?.dirty || busy;
-        actionButton('exit').hidden = !editor && !joining && !browserAccess();
+        const exitHelp = permanent.querySelector('#bn-exit-help');
+        exitHelp.textContent = joining ? exitHelp.dataset.leave : exitHelp.dataset.signOut;
         actionButton('exit').textContent = joining ? labels.leaveInvite : labels.signOut;
         actionButton('email_invite').hidden = !invite;
         actionButton('cancel_invite').hidden = !editor?.pending || !editor.waiting || editor.paired;
         const issue = !window.crypto?.subtle ? labels.secure : favorites.size > 100 ? labels.limit : '';
-        for (const button of permanent.querySelectorAll('button')) {
+        for (const button of permanent.querySelectorAll('button[data-action]')) {
             button.disabled = busy || opening || (!!issue && !['exit', 'delete'].includes(button.dataset.action));
         }
         actionButton('join').disabled ||= !favorites.size;
@@ -228,11 +263,51 @@
     const messages = dialog.dataset;
     const cancel = dialog.querySelector('[type=button]');
     const send = dialog.querySelector('[type=submit]');
-    const sendLabel = send.textContent;
+    const forms = JSON.parse(messages.forms);
+    const receipt = document.querySelector('.bn-mail-receipt');
+    const viewList = receipt.querySelector('button');
+    const preview = dialog.querySelector('.bn-mail-preview');
     let outgoing = null;
 
+    function showList() {
+        panel.open = true;
+        const heading = panel.querySelector('summary');
+        heading.focus({preventScroll: true});
+        heading.scrollIntoView({block: 'start', behavior: 'instant'});
+    }
+
+    viewList.addEventListener('click', () => {
+        receipt.hidden = true;
+        showList();
+    });
+
+    function presentMail(pending, form, names = []) {
+        outgoing = pending;
+        receipt.hidden = true;
+        dialog.querySelector('h2').textContent = form.title;
+        dialog.querySelector('#bn-email-note').textContent = form.note;
+        dialog.querySelector('label span').textContent = form.label;
+        dialog.querySelector('#bn-email-remember').hidden = !pending.session;
+        address.setAttribute('aria-describedby', pending.session ? 'bn-email-remember bn-email-status' : 'bn-email-status');
+        address.autocomplete = pending.payload.fragment.startsWith('#edit=') ? 'email' : 'off';
+        progress.textContent = address.value = '';
+        send.textContent = form.button;
+
+        preview.hidden = !names.length;
+        preview.open = false;
+        preview.querySelector('summary').textContent = names.length === 1 ? messages.one : messages.many.replace('%d', names.length);
+        preview.querySelector('ol').replaceChildren(...names.map(name => {
+            const item = document.createElement('li');
+            item.textContent = name;
+            return item;
+        }));
+        dialog.showModal();
+        if (dialog.scrollHeight === dialog.clientHeight) dialog.scrollTop = 0;
+        else address.scrollIntoView({block: 'nearest', behavior: 'instant'});
+    }
+
     // Keep the proposed selection in memory until WordPress accepts its edit-link email.
-    function startList(entries) {
+    function startList(entries, trigger) {
         if (dialog.open || opening || editor || !entries.size) return;
         if (browserAccess() && !joining) return openPermanent();
         if (!window.crypto?.subtle || entries.size > 100) {
@@ -246,14 +321,14 @@
             fragment: new URL(listLink('edit', session)).hash,
             start: joining ? 'join' : 'create', invite: joining?.key
         };
-        outgoing = {session, payload, entries, notice: status};
-        dialog.querySelector('.bn-remember').hidden = false;
-        dialog.querySelector('h2').textContent = joining ? actionButton('join').textContent : messages.start;
-        dialog.querySelector('#bn-email-note').textContent = joining ? messages.connectNote :
-            favorites.size ? messages.newNote : messages.startNote;
-        progress.textContent = address.value = '';
-        send.textContent = joining ? actionButton('join').textContent : messages.submit;
-        dialog.showModal();
+        const single = !favorites.size && entries.size === 1;
+        const title = single ? messages.single.replace('%s', () => entries.values().next().value) : messages.start;
+        presentMail({session, payload, entries, trigger}, {
+            title: joining ? actionButton('join').textContent : title,
+            note: joining ? messages.connectNote : favorites.size ? messages.newNote : messages.startNote,
+            label: forms.edit.label,
+            button: joining ? actionButton('join').textContent : messages.submit
+        });
     }
 
     function finishList(pending, result) {
@@ -271,27 +346,56 @@
         render();
     }
 
-    function openEmailForm(url, notice) {
+    function openEmailForm(url, trigger) {
         if (!url || dialog.open) return;
         const fragment = new URL(url).hash;
-        const type = fragment.split('=')[0];
+        const [type, value] = fragment.slice(1).split('=');
         const payload = {fragment};
-        if (type === '#join' || type === '#live') payload.key = editor.key;
-        outgoing = {payload, notice};
-        dialog.querySelector('.bn-remember').hidden = true;
-        send.textContent = sendLabel;
-        dialog.querySelector('h2').textContent = ({'#edit': labels.private, '#join': labels.invitation,
-            '#live': labels.live, '#combined': labels.mutual})[type] || labels.snapshot;
-        dialog.querySelector('#bn-email-note').textContent = type === '#edit' ? messages.self : messages.other;
-        progress.textContent = notice.textContent = '';
-        address.value = '';
-        dialog.showModal();
+        if (type === 'join' || type === 'live') payload.key = editor.key;
+        let names = [];
+        if (['ranked', 'alpha', 'combined'].includes(type)) {
+            // Preview only the names in this exact link, never the initials field or unshared favorites.
+            const bySlug = new Map(Array.from(favorites, ([link, name]) => [profileSlug(link), name]));
+            names = value.split(',').map(slug => bySlug.get(slug));
+            if (names.some(name => !name)) return;
+        }
+        const form = {...forms[type]};
+        if (type === 'join' && editor.expires) {
+            form.note += ' ' + invitationDeadline();
+        }
+        presentMail({payload, trigger}, form, names);
+    }
+
+    function confirmEmail(pending, result) {
+        if (outgoing !== pending) return;
+        if (pending.session) finishList(pending, result);
+        if (editor && invite && new URL(invite).hash === pending.payload.fragment) {
+            editor.sentInvite = editor.pending;
+            permanentControls();
+        }
+        dialog.close();
+        const trigger = pending.trigger;
+        const card = trigger.closest('.bn-result');
+        const hero = trigger.closest('.bn-hero');
+        // The first heart can be hundreds of names away from the collapsed saved list.
+        if (card) card.append(receipt);
+        else if (hero) hero.after(receipt);
+        else if (pending.session) permanent.before(receipt);
+        else trigger.after(receipt);
+        if (pending.session) receipt.append(viewList);
+        else viewList.remove();
+        receipt.hidden = false;
+        receipt.querySelector('span').textContent = pending.session ?
+            labels.saved + ' ' + messages.sent + (browserAccess() ? '' : ' ' + labels.storage) : messages.sent;
+        receipt.scrollIntoView({block: 'nearest', behavior: 'instant'});
     }
 
     cancel.addEventListener('click', () => dialog.close());
     dialog.addEventListener('cancel', event => { if (send.disabled) event.preventDefault(); });
     dialog.addEventListener('close', () => {
+        if (dialog.open) return;
         address.value = '';
+        preview.querySelector('ol').replaceChildren();
         outgoing = null;
     });
     dialog.querySelector('form').addEventListener('submit', async event => {
@@ -317,6 +421,8 @@
             if (pending.payload.start === 'join' && response.status === 410) {
                 status.textContent = labels.expired;
                 dialog.close();
+                panel.open = true;
+                status.scrollIntoView({block: 'center', behavior: 'instant'});
                 return;
             }
             if (!result?.sent) {
@@ -324,10 +430,7 @@
                     429: messages.limited})[response.status] || messages.error;
                 return;
             }
-            if (pending.session) finishList(pending, result);
-            pending.notice.textContent = pending.session ?
-                labels.saved + ' ' + messages.sent + (browserAccess() ? '' : ' ' + labels.storage) : messages.sent;
-            dialog.close();
+            confirmEmail(pending, result);
         } catch {
             progress.textContent = messages.error;
             // A lost response can follow a successful send. Never send another email automatically.
@@ -335,9 +438,7 @@
                 try {
                     const state = await lists('read', pending.session);
                     if (JSON.stringify(state.items) === JSON.stringify(pending.payload.items)) {
-                        finishList(pending, state);
-                        pending.notice.textContent = labels.saved + ' ' + messages.sent;
-                        dialog.close();
+                        confirmEmail(pending, state);
                     }
                 } catch { /* Keep the form open for retry. */ }
             }
@@ -348,6 +449,7 @@
     });
 
     function leaveEditor(message, forget = true) {
+        receipt.hidden = true;
         ++accessGeneration;
         clearTimeout(pairingTimer);
         syncQueued = false;
@@ -441,13 +543,14 @@
 
     async function permanentAction(action) {
         if (busy || opening) return;
-        if (action === 'create' || action === 'join') return startList(new Map(favorites));
+        if (action === 'create' || action === 'join') return startList(new Map(favorites), actionButton(action));
         if (action === 'cancel_invite' && (!editor?.pending || !window.confirm(labels.cancelConfirm))) return;
         if (action === 'rotate_live' && (!editor?.paired || !window.confirm(labels.liveConfirm))) return;
         if (action === 'rotate' && (!editor || !window.confirm(labels.rotateConfirm))) return;
         if (action === 'delete' && (!editor || !window.confirm(labels.deleteConfirm))) return;
         if (action === 'disconnect' && !window.confirm(labels.confirm)) return;
         if (action === 'exit' && editor?.dirty && !window.confirm(labels.discard)) return;
+        receipt.hidden = true;
         busy = true;
         status.textContent = action === 'save' ? labels.saving : '';
         permanentControls();
@@ -487,7 +590,7 @@
                     if (!editor.paired) return;
                 }
                 const url = action === 'email_invite' ? invite : listLink(action === 'partner' ? 'live' : 'edit', editor);
-                openEmailForm(url, status);
+                openEmailForm(url, actionButton(action));
                 return;
             }
             if (action === 'disconnect') {
@@ -503,7 +606,7 @@
                 const session = editor;
                 const result = await lists('invite', session, {invite: token});
                 if (session !== editor) return;
-                editor = {...session, waiting: true, pending: result.pending};
+                editor = {...session, waiting: true, pending: result.pending, expires: result.expires};
                 rememberTab();
                 watchConnection();
                 invite = listLink('join', {secret: editor.secret, key: token});
@@ -551,6 +654,7 @@
     });
 
     async function openPermanent() {
+        receipt.hidden = true;
         const hash = location.hash;
         const explicit = /^#(edit|join)=([a-f0-9]{64})\.([a-f0-9]{64})$/.exec(hash);
         const session = explicit ? {secret: explicit[2], key: explicit[3]} :
@@ -582,7 +686,7 @@
         list.inert = true;
         status.textContent = '';
         permanentControls();
-        if (explicit) panel.querySelector('summary').focus();
+        if (explicit) showList();
         try {
             if (explicit?.[1] === 'join') {
                 if (editor?.secret === session.secret) throw new Error('Already connected');
@@ -598,7 +702,7 @@
                 const [slugs] = await unseal(session.secret, [data.items]);
                 const rows = slugs.length ? await resolveNames(slugs) : [];
                 if (generation !== accessGeneration || hash !== location.hash) return;
-                editor = {...session, connection: data.connection, paired: data.paired, waiting: data.waiting, pending: data.pending, version: data.version};
+                editor = {...session, connection: data.connection, paired: data.paired, waiting: data.waiting, pending: data.pending, expires: data.expires, version: data.version};
                 rememberAccess();
                 watchConnection();
                 joining = null;
@@ -639,11 +743,12 @@
         permanentControls();
         share.hidden = !favorites.size || !!joining || opening;
         share.querySelector('.bn-share-help').hidden = !!combined;
+        const selectedMode = mode.querySelector('input:checked').value;
         let url = combined;
-        if (mode.value === 'alpha') {
+        if (selectedMode === 'alpha') {
             const sorted = [...favorites].sort((a, b) => alphabet.compare(a[1], b[1]));
             url = snapshot('alpha', sorted.map(([link]) => profileSlug(link)));
-        } else if (mode.value === 'ranked') {
+        } else if (selectedMode === 'ranked') {
             url = snapshot('ranked', Array.from(favorites.keys(), profileSlug));
         }
         updateShare(share, url);
@@ -657,12 +762,15 @@
             updateShare(matchShare, combined);
         }
     }
-    mode.addEventListener('change', updateChoices);
+    mode.addEventListener('change', () => {
+        receipt.hidden = true;
+        updateChoices();
+    });
 
-    email.addEventListener('click', () => openEmailForm(shareUrls.get(share), share.querySelector('[role=status]')));
+    email.addEventListener('click', () => openEmailForm(shareUrls.get(share), email));
     if (matchShare) {
-        matchShare.querySelector('button').addEventListener('click', () =>
-            openEmailForm(shareUrls.get(matchShare), matchShare.querySelector('span')));
+        const matchesButton = matchShare.querySelector('button');
+        matchesButton.addEventListener('click', () => openEmailForm(shareUrls.get(matchShare), matchesButton));
     }
 
     // Resolve shared snapshots and refresh the matches-only view without moving focus.
@@ -753,7 +861,11 @@
         }
         shared.hidden = false;
         render();
-        if (!refresh) shared.querySelector('h2').focus();
+        if (!refresh) {
+            const heading = shared.querySelector('h2');
+            heading.focus({preventScroll: true});
+            heading.scrollIntoView({block: 'start', behavior: 'instant'});
+        }
     }
 
     function load() {
@@ -981,6 +1093,7 @@
     }
 
     function save() {
+        receipt.hidden = true;
         if (!editor || editor.device) rememberDevice();
         if (editor) {
             editor.dirty = true;
@@ -997,7 +1110,7 @@
         if (!button || opening) return;
         const {link, name} = button.dataset;
         if (favorites.has(link)) favorites.delete(link);
-        else if (!editor) return startList(new Map(favorites).set(link, name));
+        else if (!editor) return startList(new Map(favorites).set(link, name), button);
         else if (favorites.size >= 100) {
             panel.open = true;
             status.textContent = labels.limit;

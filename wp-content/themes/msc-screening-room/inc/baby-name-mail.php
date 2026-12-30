@@ -6,7 +6,8 @@ function msc_names_mail_local(): bool {
 }
 
 /** Never accept a destination URL, subject, or message from the browser. */
-function msc_names_mail_link_valid( string $fragment, string $key ): bool {
+function msc_names_mail_link_valid( string $fragment, string $key, ?int &$expires = null ): bool {
+    $expires = null;
     if ( preg_match( '/^#(ranked|alpha|combined)=([a-zA-Z0-9_%~,-]+)$/D', $fragment, $parts ) ) {
         $slugs = explode( ',', $parts[2] );
         if ( count( $slugs ) > 500 || count( array_unique( $slugs ) ) !== count( $slugs ) ) { return false; }
@@ -26,8 +27,13 @@ function msc_names_mail_link_valid( string $fragment, string $key ): bool {
     ) );
     if ( is_wp_error( $result ) ) { return false; }
     $state = $result->get_data();
+    if ( 'join' === $parts[1] ) {
+        if ( ! $state['waiting'] || ! hash_equals( $state['pending'], hash( 'sha256', $token ) ) ) { return false; }
+        // A resend keeps the original invitation deadline, even on the last day.
+        $expires = $state['expires'];
+        return true;
+    }
     return match ( $parts[1] ) {
-        'join' => $state['waiting'] && hash_equals( $state['pending'], hash( 'sha256', $token ) ),
         'live' => $state['paired'] && hash_equals( $state['connection'], $token ),
         'edit' => true,
     };
@@ -134,62 +140,116 @@ function msc_names_email( WP_REST_Request $request ): WP_REST_Response {
             return $reply( 503 );
         }
     }
-    if ( ! msc_names_mail_link_valid( $fragment, $key ) ) { return $reply( 410 ); }
+    if ( ! msc_names_mail_link_valid( $fragment, $key, $expires ) ) { return $reply( 410 ); }
     if ( ! msc_names_mail_allowed( $email ) ) { return $reply( 429 ); }
-    return $reply( msc_names_deliver_link( $email, $fragment ) ? 200 : 503 );
+    return $reply( msc_names_deliver_link( $email, $fragment, $expires ) ? 200 : 503 );
 }
 
-function msc_names_deliver_link( string $email, string $fragment ): bool {
+function msc_names_deliver_link( string $email, string $fragment, ?int $expires = null ): bool {
     $kind = explode( '=', $fragment, 2 )[0];
-    $subject = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) . ' — ' . msc_names_text( 'Baby names', 'Nombres de bebés' );
-    // Make private access easy to distinguish from invitations in an inbox.
-    $subject .= match ( $kind ) {
-        '#edit' => msc_names_text( ' — Your private edit link', ' — Tu enlace privado de edición' ),
-        '#join' => msc_names_text( ' — Partner invitation', ' — Invitación de tu pareja' ),
-        '#live' => msc_names_text( ' — Live matches', ' — Coincidencias en vivo' ),
-        '#combined' => msc_names_text( ' — Shared favorites', ' — Favoritos en común' ),
-        default => msc_names_text( ' — Shared list', ' — Lista compartida' ),
+    // Put the purpose first so a narrow inbox can distinguish the links.
+    $subject = match ( $kind ) {
+        '#edit' => msc_names_text( 'Your private edit link', 'Tu enlace privado de edición' ),
+        '#join' => msc_names_text( 'Invitation to compare favorites', 'Invitación para comparar favoritos' ),
+        '#live' => msc_names_text( 'Your live matches', 'Tus coincidencias en vivo' ),
+        '#combined' => msc_names_text( 'Your combined ranking', 'Sus favoritos en común' ),
+        '#alpha' => msc_names_text( 'Shared list from A to Z', 'Lista compartida de la A a la Z' ),
+        '#ranked' => msc_names_text( 'Shared list in order of preference', 'Lista en orden de preferencia' ),
     };
+    $subject .= ' — ' . msc_names_text( 'Baby names', 'Nombres de bebés' ) . ' · ' . wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
     require_once __DIR__ . '/baby-name-email-template.php';
     $url = get_post_type_archive_link( BabyNames::TYPE ) . $fragment;
-    return msc_names_send_mail( $email, $subject, msc_names_mail_content( $kind, $url ) );
+    return msc_names_send_mail( $email, $subject, msc_names_mail_content( $kind, $url, $expires ) );
 }
 
 function msc_names_mail_dialog(): void {
     $local = msc_names_mail_local();
+    $mine = msc_names_text( 'Your email address', 'Tu correo electrónico' );
+    $recipient = msc_names_text( 'Recipient’s email address', 'Correo del destinatario' );
+    $copy = msc_names_text( 'Send copy', 'Enviar copia' );
+    $forms = array(
+        'edit' => array(
+            'title' => msc_names_text( 'Your private edit link', 'Tu enlace privado de edición' ),
+            'note' => msc_names_text( 'Send this only to yourself. Anyone with the link can change your list.', 'Envíate este enlace solo a ti. Quien lo tenga podrá cambiar tu lista.' ),
+            'label' => $mine, 'button' => msc_names_text( 'Email me my link', 'Enviarme el enlace' ),
+        ),
+        'join' => array(
+            'title' => msc_names_text( 'Invite your partner', 'Invita a tu pareja' ),
+            'note' => msc_names_text( 'Only the names you both like will be visible. This invitation can be used once.', 'Solo se verán los nombres que les gusten a ambos. La invitación es de un solo uso.' ),
+            'label' => msc_names_text( 'Your partner’s email address', 'Correo de tu pareja' ),
+            'button' => msc_names_text( 'Send invitation', 'Enviar invitación' ),
+        ),
+        'live' => array(
+            'title' => msc_names_text( 'Share live matches', 'Compartir coincidencias en vivo' ),
+            'note' => msc_names_text( 'Anyone with the link can see your current and future matches, but can’t edit either list.', 'Quien tenga el enlace podrá ver las coincidencias actuales y futuras, sin editar las listas.' ),
+            'label' => $recipient, 'button' => msc_names_text( 'Send live link', 'Enviar enlace' ),
+        ),
+        'combined' => array(
+            'title' => msc_names_text( 'Share matches only', 'Compartir solo coincidencias' ),
+            'note' => msc_names_text( 'This copy includes only your matches in combined order. It won’t update when your lists change.', 'Esta copia solo incluye sus coincidencias en orden conjunto. No se actualizará si cambian sus listas.' ),
+            'label' => $recipient, 'button' => $copy,
+        ),
+        'ranked' => array(
+            'title' => msc_names_text( 'Share your ranked list', 'Compartir tu lista en orden de preferencia' ),
+            'note' => msc_names_text( 'Anyone with this link can see your full list in your preferred order. Later changes stay private.', 'Quien tenga el enlace verá toda tu lista en tu orden de preferencia. Los cambios posteriores serán privados.' ),
+            'label' => $recipient, 'button' => $copy,
+        ),
+        'alpha' => array(
+            'title' => msc_names_text( 'Share your list from A to Z', 'Compartir tu lista de la A a la Z' ),
+            'note' => msc_names_text( 'Anyone with this link can see your full list in alphabetical order. Your ranking and later changes stay private.', 'Quien tenga el enlace verá toda tu lista en orden alfabético. Tu orden de preferencia y los cambios posteriores serán privados.' ),
+            'label' => $recipient, 'button' => $copy,
+        ),
+    );
     ?>
+    <div class="bn-mail-receipt" hidden>
+        <span aria-live="polite"></span>
+        <button type="button"><?php echo esc_html( msc_names_text( 'View my list', 'Ver mi lista' ) ); ?> →</button>
+    </div>
     <dialog class="bn-email-dialog" aria-labelledby="bn-email-title" aria-describedby="bn-email-note"
         data-api="<?php echo esc_url( rest_url( 'msc/v1/baby-names/email' ) ); ?>"
         data-local="<?php echo (int) $local; ?>"
+        data-forms="<?php echo esc_attr( wp_json_encode( $forms, JSON_UNESCAPED_UNICODE ) ); ?>"
         data-start="<?php echo esc_attr( msc_names_text( 'Save your names', 'Guarda tus favoritos' ) ); ?>"
-        data-start-note="<?php echo esc_attr( msc_names_text( 'Enter your email to save your list. We’ll send you a private link to open and edit it. Keep that email.', 'Escribe tu correo para guardar tus favoritos. Te enviaremos un enlace privado para abrir y editar la lista. Guarda ese correo.' ) ); ?>"
-        data-new-note="<?php echo esc_attr( msc_names_text( 'Enter your email to save these favorites as a new list. To change an existing list, open the private link from your earlier email.', 'Escribe tu correo para guardar estos favoritos como una lista nueva. Para cambiar una lista existente, abre el enlace privado del correo anterior.' ) ); ?>"
-        data-connect-note="<?php echo esc_attr( msc_names_text( 'Enter your email to connect your list and receive your private edit link. Your partner will see only the names you both like.', 'Escribe tu correo para conectar tu lista y recibir tu enlace privado de edición. Tu pareja solo verá las coincidencias.' ) ); ?>"
+        data-single="<?php echo esc_attr( msc_names_text( 'Save %s', 'Guardar %s' ) ); ?>"
+        data-one="<?php echo esc_attr( msc_names_text( 'Review 1 name', 'Revisar 1 nombre' ) ); ?>"
+        data-many="<?php echo esc_attr( msc_names_text( 'Review %d names', 'Revisar %d nombres' ) ); ?>"
+        data-start-note="<?php echo esc_attr( msc_names_text( 'We’ll email you a private link. Keep it to open your list on any device. Future changes save automatically.', 'Te enviaremos un enlace privado. Guárdalo para abrir tu lista en cualquier dispositivo. Los cambios se guardan automáticamente.' ) ); ?>"
+        data-new-note="<?php echo esc_attr( msc_names_text( 'We’ll email you a private link for this new list. To edit an existing list, use the link in your earlier email.', 'Te enviaremos un enlace privado para esta lista nueva. Para editar otra lista, usa el enlace de tu correo anterior.' ) ); ?>"
+        data-connect-note="<?php echo esc_attr( msc_names_text( 'We’ll email you a private edit link. Your partner will see only the names you both like.', 'Te enviaremos un enlace privado de edición. Tu pareja solo verá las coincidencias.' ) ); ?>"
         data-submit="<?php echo esc_attr( msc_names_text( 'Save and email me', 'Guardar y enviarme el enlace' ) ); ?>"
-        data-self="<?php echo esc_attr( msc_names_text( 'Use your own email address. Anyone with this link can edit your list.', 'Usa tu propio correo electrónico. Quien tenga el enlace podrá editar tu lista.' ) ); ?>"
-        data-other="<?php echo esc_attr( msc_names_text( 'Check the address before sending. Anyone with the link can open it.', 'Revisa la dirección antes de enviar. Cualquier persona con el enlace puede abrirlo.' ) ); ?>"
         data-sending="<?php echo esc_attr( msc_names_text( 'Sending…', 'Enviando…' ) ); ?>"
-        data-sent="<?php echo esc_attr( $local ? msc_names_text( 'Sent to the local test inbox.', 'Enviado al buzón de prueba local.' ) : msc_names_text( 'Email sent.', 'Correo enviado.' ) ); ?>"
+        data-sent="<?php echo esc_attr( $local ? msc_names_text( 'Email sent to the test inbox.', 'Correo enviado al buzón de prueba.' ) : msc_names_text( 'Email sent.', 'Correo enviado.' ) ); ?>"
         data-invalid="<?php echo esc_attr( msc_names_text( 'Enter one valid email address.', 'Escribe una dirección de correo válida.' ) ); ?>"
         data-inactive="<?php echo esc_attr( msc_names_text( 'This link is no longer available. Check your list and try again.', 'Este enlace ya no está disponible. Revisa tu lista e inténtalo de nuevo.' ) ); ?>"
         data-limited="<?php echo esc_attr( msc_names_text( 'Too many emails. Try again in an hour.', 'Demasiados correos. Inténtalo de nuevo en una hora.' ) ); ?>"
-        data-error="<?php echo esc_attr( msc_names_text( 'We couldn’t confirm delivery. Keep this tab open and try again later.', 'No pudimos confirmar el envío. Mantén esta pestaña abierta e inténtalo más tarde.' ) ); ?>">
+        data-error="<?php echo esc_attr( msc_names_text( 'We couldn’t confirm the send. Check your inbox before trying again.', 'No pudimos confirmar el envío. Revisa tu correo antes de volver a intentarlo.' ) ); ?>">
         <form method="dialog">
-            <h2 id="bn-email-title"></h2>
+            <div class="bn-mail-heading">
+                <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+                    <rect x="2" y="4.5" width="20" height="15" rx="3"/><path d="m3 6 9 7 9-7"/>
+                </svg>
+                <h2 id="bn-email-title"></h2>
+            </div>
             <p id="bn-email-note"></p>
-            <?php if ( $local ) : ?>
-                <p><?php echo esc_html( msc_names_text( 'This demo sends only to the local test inbox.', 'Esta demo solo envía al buzón de prueba local.' ) ); ?></p>
-            <?php endif; ?>
-            <p class="bn-remember" hidden><?php echo esc_html( msc_names_text(
+            <details class="bn-mail-preview" hidden>
+                <summary></summary>
+                <ol></ol>
+            </details>
+            <label><span></span>
+                <input type="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" aria-describedby="bn-email-remember bn-email-status" required autofocus>
+            </label>
+            <p id="bn-email-remember" hidden><?php echo esc_html( msc_names_text(
                 'Anyone using this browser can edit your list until you sign out.',
                 'Quien use este navegador podrá editar tu lista hasta que cierres sesión.'
             ) ); ?></p>
-            <label><?php echo esc_html( msc_names_text( 'Email address', 'Correo electrónico' ) ); ?>
-                <input type="email" maxlength="254" autocomplete="email" required autofocus>
-            </label>
-            <p role="status"></p>
-            <button type="submit" class="bn-button"><?php echo esc_html( msc_names_text( 'Send email', 'Enviar correo' ) ); ?></button>
-            <button type="button" class="bn-button"><?php echo esc_html( msc_names_text( 'Cancel', 'Cancelar' ) ); ?></button>
+            <p id="bn-email-status" role="status"></p>
+            <div class="bn-mail-actions">
+                <button type="submit" class="bn-button"></button>
+                <button type="button" class="bn-button"><?php echo esc_html( msc_names_text( 'Cancel', 'Cancelar' ) ); ?></button>
+            </div>
+            <?php if ( $local ) : ?>
+                <p class="bn-mail-demo"><?php echo esc_html( msc_names_text( 'Demo only. Emails go to the local test inbox.', 'Demo local. Los correos van al buzón de prueba.' ) ); ?></p>
+            <?php endif; ?>
         </form>
     </dialog>
     <?php

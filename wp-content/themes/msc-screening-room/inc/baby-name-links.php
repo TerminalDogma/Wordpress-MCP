@@ -115,7 +115,10 @@ function msc_names_list_action( array $data ) {
                 'version' => $list['version'], 'paired' => $paired,
                 'connection' => $paired ? $live : '', 'waiting' => time() < ( $row['expires'] ?? 0 ),
             );
-            if ( $state['waiting'] ) { $state['pending'] = $row['invite']; }
+            if ( $state['waiting'] ) {
+                $state['pending'] = $row['invite'];
+                $state['expires'] = $row['expires'];
+            }
             if ( 'read' === $action ) { $state['items'] = $list['items']; }
             return $reply( $state );
         }
