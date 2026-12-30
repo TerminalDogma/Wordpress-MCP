@@ -25,13 +25,27 @@ def check(browser, site, width):
         hearts.nth(index).click()
     order = sender.locator(".bn-saved li a").all_text_contents()
     assert set(order) == {"Sofia", "Sofía"}
+    ranks = sender.locator(".bn-rank")
+    names = sender.locator(".bn-saved li a")
+    ranks.last.drag_to(ranks.first)
+    order.reverse()
+    expect(names).to_have_text(order)
+    ranks.first.press("ArrowDown")
+    expect(names).to_have_text(order[::-1])
+    ranks.first.click()
+    ranks.last.click()
+    expect(names).to_have_text(order)
+    sender.reload()
+    if not sender.locator(".bn-saved").evaluate("panel => panel.open"):
+        sender.locator(".bn-saved summary").click()
+    expect(names).to_have_text(order)
     sender.locator(".bn-saved input[type=text]").fill("Private Family")
     sender.locator(".bn-copy").click()
     expect(sender.locator(".bn-share [role=status]")).to_have_text(
         "Enlace copiado" if site == "mamaslatinas" else "Link copied")
     link = sender.evaluate("navigator.clipboard.readText()")
     assert link.startswith(directory + "#names=") and "Private" not in link and "?" not in link
-    sender.locator(".bn-saved li button").first.click()
+    sender.locator(".bn-saved .bn-remove").first.click()
     partner.context.grant_permissions(["clipboard-write", "clipboard-read"], origin=base)
     partner.add_init_script("Object.defineProperty(navigator, 'share', {value: undefined, configurable: true})")
 
@@ -52,6 +66,7 @@ def check(browser, site, width):
     expect(matches).to_have_count(0)
     shared.locator(".bn-heart").last.press("Enter")
     expect(shared.locator("h3 a")).to_have_text(order[::-1])
+    expect(shared.locator(".bn-sender-rank")).to_have_text(["#2", "#1"])
     expect(shared.locator(".bn-heart").first).to_be_focused()
     expect(matches).to_have_text([order[1]])
     expect(shared.locator(".bn-match-label:visible")).to_have_text("Les gusta a ambos" if spanish else "You both like this")
@@ -78,10 +93,10 @@ def check(browser, site, width):
     expect(matches).to_have_text(order)
     partner.evaluate("Object.defineProperty(navigator, 'share', {value: async ({url}) => window.sent = url})")
     match_button.click()
-    assert partner.evaluate("window.sent") == link
+    assert partner.evaluate("window.sent") == directory + "#names=" + ",".join(link.split("#names=")[1].split(",")[::-1])
     expect(summary).to_have_text("Tienen 2 nombres en común." if spanish else "You have 2 names in common.")
     partner.locator(".bn-saved summary").click()
-    partner.locator(".bn-saved li button").last.click()
+    partner.locator(".bn-saved .bn-remove").last.click()
     expect(matches).to_have_text([order[1]])
     match_button.click()
     assert partner.evaluate("window.sent") == reply

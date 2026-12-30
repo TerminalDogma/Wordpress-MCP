@@ -201,7 +201,7 @@ function msc_names_shared_list(): void {
         <template>
             <div class="bn-result">
                 <div>
-                    <h3><a></a></h3>
+                    <h3><span class="bn-sender-rank"></span> <a></a></h3>
                     <span class="bn-match-label" hidden><?php echo esc_html( msc_names_text( 'You both like this', 'Les gusta a ambos' ) ); ?></span>
                 </div>
                 <?php msc_names_heart( '', '' ); ?>
@@ -233,6 +233,10 @@ function msc_names_shortlist(): void {
         <label><?php echo esc_html( msc_names_text( 'Middle and family names', 'Segundo nombre y apellidos' ) ); ?>
             <input type="text" maxlength="100" autocomplete="off" placeholder="García López">
         </label>
+        <p hidden id="bn-rank-help" class="bn-rank-help" data-rank="<?php echo esc_attr( msc_names_text( 'Rank', 'Posición' ) ); ?>"><?php echo esc_html( msc_names_text(
+            'Drag the numbers to rank your favorites. You can also tap a number and then its new position, or use the arrow keys.',
+            'Arrastra los números para ordenar tus favoritos. También puedes tocar un número y luego su nueva posición o usar las flechas del teclado.'
+        ) ); ?></p>
         <ul aria-live="polite"></ul>
         <div class="bn-share" hidden>
             <p><?php echo esc_html( msc_names_text(

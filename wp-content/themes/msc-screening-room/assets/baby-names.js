@@ -46,8 +46,12 @@
     let request;
     let snapshotCards = [];
 
+    function profileSlug(link) {
+        return new URL(link).pathname.split('/').filter(Boolean).pop();
+    }
+
     function updateShare(container, links) {
-        const slugs = Array.from(links, link => new URL(link).pathname.split('/').filter(Boolean).pop());
+        const slugs = Array.from(links, profileSlug);
         const url = slugs.length ? panel.dataset.directory + '#names=' + slugs.join(',') : '';
         container.hidden = !url;
         if (shareUrls.get(container) === url) return;
@@ -106,6 +110,7 @@
         request = controller;
         try {
             if (!slugs.every(slug => validSlug.test(slug))) throw new Error('Invalid list');
+            const positions = new Map(slugs.map((slug, i) => [slug, i + 1]));
             const rows = document.createDocumentFragment();
             for (let i = 0; i < slugs.length; i += 100) {
                 const response = await fetch(shared.dataset.resolve, {
@@ -116,6 +121,8 @@
                 if (!response.ok) throw new Error('Lookup failed');
                 for (const {name, link} of await response.json()) {
                     const row = shared.querySelector('template').content.cloneNode(true);
+                    const rank = positions.get(profileSlug(link));
+                    row.querySelector('.bn-sender-rank').textContent = rank ? '#' + rank : '';
                     const anchor = row.querySelector('a');
                     anchor.href = link;
                     anchor.textContent = name;
@@ -172,7 +179,9 @@
             grid.replaceChildren(...ordered);
             if (restoreFocus) active.focus({preventScroll: !keyboard});
         }
-        updateShare(matchShare, mutual.map(card => card.querySelector('.bn-heart').dataset.link));
+        // A reply follows this reader's ranking and includes only the shared matches.
+        const matchingLinks = new Set(mutual.map(card => card.querySelector('.bn-heart').dataset.link));
+        updateShare(matchShare, [...favorites.keys()].filter(link => matchingLinks.has(link)));
         const matches = mutual.length;
         const labels = summary.dataset;
         let text = '';
@@ -184,7 +193,117 @@
         if (summary.textContent !== text) summary.textContent = text;
     }
 
+    const rankHelp = panel.querySelector('.bn-rank-help');
+    let selected = null;
+    let drag = null;
+    let ignoreClick = false;
+
+    function moveName(from, to) {
+        if (from === to || to < 0 || to >= favorites.size) return;
+        const entries = [...favorites];
+        const [entry] = entries.splice(from, 1);
+        entries.splice(to, 0, entry);
+        favorites = new Map(entries);
+        save();
+        list.children[to].querySelector('.bn-rank').focus();
+    }
+
+    function selectRank(handle) {
+        selected?.setAttribute('aria-pressed', 'false');
+        selected = handle;
+        selected?.setAttribute('aria-pressed', 'true');
+    }
+
+    function position(handle) {
+        return Array.prototype.indexOf.call(list.children, handle.parentElement);
+    }
+
+    // Tapping two ranks is an alternative to dragging.
+    list.addEventListener('click', event => {
+        const handle = event.target.closest('.bn-rank');
+        if (!handle || (ignoreClick && event.detail)) return;
+        if (selected && selected !== handle) moveName(position(selected), position(handle));
+        else selectRank(selected ? null : handle);
+    });
+
+    list.addEventListener('keydown', event => {
+        const handle = event.target.closest('.bn-rank');
+        if (!handle) return;
+        const i = position(handle);
+        const targets = {ArrowUp: i - 1, ArrowLeft: i - 1, ArrowDown: i + 1, ArrowRight: i + 1,
+            Home: 0, End: favorites.size - 1};
+        if (Object.hasOwn(targets, event.key)) {
+            event.preventDefault();
+            moveName(i, targets[event.key]);
+        }
+    });
+
+    function stopDrag() {
+        if (!drag) return;
+        cancelAnimationFrame(drag.frame);
+        drag.target?.classList.remove('bn-drop');
+        drag.row.classList.remove('bn-dragging');
+        drag.row.style.removeProperty('transform');
+        drag = null;
+    }
+
+    function trackDrag() {
+        const d = drag;
+        const edge = d.y < 48 ? -10 : d.y > innerHeight - 48 ? 10 : 0;
+        if (edge) window.scrollBy({top: edge, behavior: 'instant'});
+        const dx = d.x - d.startX;
+        const dy = d.y - d.startY + window.scrollY - d.scroll;
+        d.row.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+        const hit = document.elementFromPoint(d.x, d.y)?.closest('li');
+        d.target?.classList.remove('bn-drop');
+        d.target = hit?.parentElement === list ? hit : null;
+        d.target?.classList.add('bn-drop');
+        if (edge) d.frame = requestAnimationFrame(trackDrag);
+    }
+
+    list.addEventListener('pointerdown', event => {
+        const handle = event.target.closest('.bn-rank');
+        if (!handle || !event.isPrimary || event.button !== 0 || drag) return;
+        ignoreClick = false;
+        handle.setPointerCapture(event.pointerId);
+        drag = {id: event.pointerId, row: handle.parentElement, startX: event.clientX,
+            startY: event.clientY, scroll: window.scrollY, from: position(handle)};
+    });
+
+    list.addEventListener('pointermove', event => {
+        if (drag?.id !== event.pointerId) return;
+        drag.x = event.clientX;
+        drag.y = event.clientY;
+        if (!drag.moving) {
+            if (Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < 5) return;
+            selectRank(null);
+            ignoreClick = true;
+            drag.moving = true;
+            drag.row.classList.add('bn-dragging');
+        }
+        cancelAnimationFrame(drag.frame);
+        trackDrag();
+    });
+
+    list.addEventListener('pointerup', event => {
+        if (drag?.id !== event.pointerId) return;
+        const {from, target} = drag;
+        stopDrag();
+        if (target) moveName(from, Array.prototype.indexOf.call(list.children, target));
+    });
+    list.addEventListener('lostpointercapture', stopDrag);
+    list.addEventListener('pointercancel', stopDrag);
+    window.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+            stopDrag();
+            selectRank(null);
+        }
+    });
+
     function render() {
+        stopDrag();
+        selectRank(null);
+        rankHelp.hidden = favorites.size < 2;
         count.textContent = favorites.size;
         updateShare(share, favorites.keys());
         for (const button of document.querySelectorAll('.bn-heart')) {
@@ -195,6 +314,14 @@
         list.replaceChildren();
         for (const [link, name] of favorites) {
             const row = document.createElement('li');
+            const rank = document.createElement('button');
+            rank.type = 'button';
+            rank.className = 'bn-rank';
+            rank.textContent = list.children.length + 1;
+            rank.disabled = favorites.size < 2;
+            rank.setAttribute('aria-label', rankHelp.dataset.rank + ' ' + rank.textContent + ', ' + name);
+            rank.setAttribute('aria-describedby', rankHelp.id);
+            rank.setAttribute('aria-pressed', 'false');
             const full = (name + ' ' + extra.value).trim();
             const initials = document.createElement('b');
             initials.textContent = full.split(/\s+/).map(word => Array.from(word)[0]).join('').toLocaleUpperCase();
@@ -203,14 +330,15 @@
             profile.textContent = full;
             const remove = document.createElement('button');
             remove.type = 'button';
+            remove.className = 'bn-remove';
             remove.textContent = '×';
             remove.setAttribute('aria-label', panel.dataset.remove + ' ' + name);
             remove.addEventListener('click', () => {
                 favorites.delete(link);
                 save();
-                (list.querySelector('button') || panel.querySelector('summary')).focus();
+                (list.querySelector('.bn-remove') || panel.querySelector('summary')).focus();
             });
-            row.append(initials, profile, remove);
+            row.append(rank, initials, profile, remove);
             list.append(row);
         }
     }

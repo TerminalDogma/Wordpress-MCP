@@ -41,7 +41,7 @@
 .bn-saved summary { width: fit-content; padding: 12px 2px; cursor: pointer; font-size: 17px; font-weight: 700; color: var(--bn-ink); }
 .bn-saved label { display: block; max-width: 34em; margin: 16px 0; }
 .bn-saved ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; list-style: none; padding: 0; }
-.bn-saved li { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: var(--bn-tint); }
+.bn-saved li { display: flex; align-items: center; gap: 8px; padding: 10px; min-width: 0; border-radius: 12px; background: var(--bn-tint); }
 .bn-saved li b { font-size: 20px; color: var(--accent); max-width: 30%; }
 .bn-saved li button { margin-left: auto; min-width: 40px; height: 40px; border: 0; background: transparent; color: var(--bn-ink); font-size: 26px; cursor: pointer; }
 .bn-filter { margin: 24px 0 0; }
@@ -164,3 +164,25 @@
 .bn-share-matches button { max-width: 100%; white-space: normal; }
 .bn-share-matches span { display: inline-block; font-size: 14px; margin-inline-start: 8px; }
 .bn-share-matches label:not([hidden]) { display: block; margin-top: 12px; }
+
+.bn-saved .bn-rank-help { font-size: 14px; }
+.bn-saved li a { min-width: 0; overflow-wrap: anywhere; }
+.bn-saved li .bn-rank {
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+    padding: 0 8px; margin: 0; min-width: 44px; height: 44px;
+    background: white; border: 1px solid var(--bn-edge); border-radius: 9px;
+    font: 700 16px/1 'Open Sans', sans-serif; cursor: grab; touch-action: none; user-select: none;
+}
+.bn-rank:enabled::before {
+    content: ''; width: 10px; height: 15px;
+    background: radial-gradient(circle, currentColor 1.2px, transparent 1.5px) 0 0 / 5px 5px;
+}
+.bn-saved li .bn-rank:disabled { cursor: default; touch-action: auto; }
+.bn-saved li .bn-rank[aria-pressed=true] { background: var(--bn-ink); color: white; }
+.bn-saved li.bn-drop { outline: 2px dashed var(--bn-ink); }
+.bn-saved li.bn-dragging {
+    position: relative; z-index: 2; opacity: .78; pointer-events: none;
+    box-shadow: 0 6px 18px #0002; user-select: none;
+}
+
+.bn-sender-rank { font: 700 15px/1.2 'Open Sans', sans-serif; color: var(--bn-ink); vertical-align: middle; }
