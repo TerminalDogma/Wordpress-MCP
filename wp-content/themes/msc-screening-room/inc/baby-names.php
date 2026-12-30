@@ -178,6 +178,9 @@ add_action( 'rest_api_init', static function () {
 function msc_names_shared_list(): void {
     ?>
     <section hidden class="bn-shared" aria-labelledby="bn-shared-heading"
+        data-title="<?php echo esc_attr( msc_names_text( 'Names shared with you', 'Nombres que compartieron contigo' ) ); ?>"
+        data-alpha="<?php echo esc_attr( msc_names_text( 'Shared names from A to Z', 'Nombres compartidos de la A a la Z' ) ); ?>"
+        data-combined="<?php echo esc_attr( msc_names_text( 'Your combined ranking', 'Clasificación conjunta' ) ); ?>"
         data-resolve="<?php echo esc_url( rest_url( 'msc/v1/baby-names/resolve' ) ); ?>"
         data-missing="<?php echo esc_attr( msc_names_text( 'Some names are no longer available.', 'Algunos nombres ya no están disponibles.' ) ); ?>"
         data-error="<?php echo esc_attr( msc_names_text( 'This list could not be opened. Check the link or try again.', 'No se pudo abrir la lista. Comprueba el enlace o vuelve a intentarlo.' ) ); ?>">
@@ -189,15 +192,16 @@ function msc_names_shared_list(): void {
             data-one="<?php echo esc_attr( msc_names_text( 'You have one name in common.', 'Tienen un nombre en común.' ) ); ?>"
             data-many="<?php echo esc_attr( msc_names_text( 'You have %d names in common.', 'Tienen %d nombres en común.' ) ); ?>"></p>
         <p hidden class="bn-rank-note"><?php echo esc_html( msc_names_text(
-            'We add both ranks and show the lowest totals first. Ties follow your partner’s order.',
-            'Sumamos las dos posiciones y mostramos primero los totales más bajos. En caso de empate, seguimos el orden de tu pareja.'
+            'The combined ranking adds both positions. Lower totals come first, with ties in alphabetical order.',
+            'La clasificación conjunta suma las dos posiciones. Los totales más bajos van primero y los empates se ordenan alfabéticamente.'
         ) ); ?></p>
         <div class="bn-share-matches" hidden>
             <button type="button" class="bn-button"
                 data-send="<?php echo esc_attr( msc_names_text( 'Share matches only', 'Compartir solo coincidencias' ) ); ?>"
                 data-copied="<?php echo esc_attr( msc_names_text( 'Link copied with matches only', 'Enlace copiado solo con las coincidencias' ) ); ?>"><?php echo esc_html( msc_names_text( 'Copy link to matches only', 'Copiar solo las coincidencias' ) ); ?></button>
+            <a class="bn-preview" hidden><?php echo esc_html( msc_names_text( 'View combined ranking', 'Ver clasificación conjunta' ) ); ?></a>
             <span aria-live="polite"></span>
-            <label hidden><?php echo esc_html( msc_names_text( 'Copy this link', 'Copia este enlace' ) ); ?>
+            <label class="bn-manual-link" hidden><?php echo esc_html( msc_names_text( 'Copy this link', 'Copia este enlace' ) ); ?>
                 <input type="url" readonly>
             </label>
         </div>
@@ -247,14 +251,25 @@ function msc_names_shortlist(): void {
         ) ); ?></p>
         <ul aria-live="polite"></ul>
         <div class="bn-share" hidden>
+            <label><?php echo esc_html( msc_names_text( 'What to share', 'Qué compartir' ) ); ?>
+                <select class="bn-share-mode" autocomplete="off">
+                    <option value="ranked"><?php echo esc_html( msc_names_text( 'Full list · My ranking', 'Lista completa · Mi orden' ) ); ?></option>
+                    <option value="alpha"><?php echo esc_html( msc_names_text( 'Full list · A to Z', 'Lista completa · A a Z' ) ); ?></option>
+                    <option value="combined" disabled><?php echo esc_html( msc_names_text( 'Matches only · Combined ranking', 'Solo coincidencias · Orden conjunto' ) ); ?></option>
+                </select>
+            </label>
+            <p class="bn-share-help"><?php echo esc_html( msc_names_text(
+                'Combined ranking is available when you open a ranked list and have names in common.',
+                'La clasificación conjunta está disponible al abrir una lista ordenada por preferencia con nombres en común.'
+            ) ); ?></p>
             <p><?php echo esc_html( msc_names_text(
-                'Anyone with the link can see this copy of your list. Middle and family names stay private. Send a new link after making changes.',
-                'Quien tenga el enlace podrá ver esta copia de tu lista. No se incluyen los segundos nombres ni los apellidos. Envía un enlace nuevo si haces cambios.'
+                'Anyone with the link can see the names you share. Middle and family names stay private. Send a new link after making changes.',
+                'Quien tenga el enlace podrá ver los nombres que compartas. No se incluyen los segundos nombres ni los apellidos. Envía un enlace nuevo si haces cambios.'
             ) ); ?></p>
             <button type="button" class="bn-button bn-copy" data-copied="<?php echo esc_attr( msc_names_text( 'Link copied', 'Enlace copiado' ) ); ?>"><?php echo esc_html( msc_names_text( 'Copy link to list', 'Copiar enlace de la lista' ) ); ?></button>
             <button hidden type="button" class="bn-button bn-send"><?php echo esc_html( msc_names_text( 'Share list', 'Compartir lista' ) ); ?></button>
             <span role="status"></span>
-            <label hidden><?php echo esc_html( msc_names_text( 'Copy this link', 'Copia este enlace' ) ); ?>
+            <label class="bn-manual-link" hidden><?php echo esc_html( msc_names_text( 'Copy this link', 'Copia este enlace' ) ); ?>
                 <input type="url" readonly>
             </label>
         </div>

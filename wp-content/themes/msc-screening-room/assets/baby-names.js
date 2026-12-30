@@ -40,6 +40,11 @@
     const copy = share.querySelector('.bn-copy');
     const send = share.querySelector('.bn-send');
     const shared = document.querySelector('.bn-shared');
+    const mode = share.querySelector('.bn-share-mode');
+    const combinedOption = mode.querySelector('[value=combined]');
+    const alphabet = new Intl.Collator(panel.closest('[lang]').lang);
+    let incoming = '';
+    let combined = '';
     const shareUrls = new WeakMap();
     const matchShare = shared?.querySelector('.bn-share-matches');
     const validSlug = /^[a-z0-9_%~-]{1,200}$/i;
@@ -50,16 +55,42 @@
         return new URL(link).pathname.split('/').filter(Boolean).pop();
     }
 
-    function updateShare(container, links) {
-        const slugs = Array.from(links, profileSlug);
-        const url = slugs.length ? panel.dataset.directory + '#names=' + slugs.join(',') : '';
-        container.hidden = !url;
+    function snapshot(type, slugs) {
+        return slugs.length ? panel.dataset.directory + '#' + type + '=' + slugs.join(',') : '';
+    }
+
+    function updateShare(container, url) {
         if (shareUrls.get(container) === url) return;
         shareUrls.set(container, url);
         container.querySelector('span').textContent = '';
-        container.querySelector('label').hidden = true;
+        container.querySelector('.bn-manual-link').hidden = true;
         container.querySelector('input').value = '';
     }
+
+    function updateChoices() {
+        // Never fall back to sharing all names if the last match disappears.
+        combinedOption.disabled = !combined;
+        share.hidden = !favorites.size;
+        share.querySelector('.bn-share-help').hidden = !!combined;
+        let url = combined;
+        if (mode.value === 'alpha') {
+            const sorted = [...favorites].sort((a, b) => alphabet.compare(a[1], b[1]));
+            url = snapshot('alpha', sorted.map(([link]) => profileSlug(link)));
+        } else if (mode.value === 'ranked') {
+            url = snapshot('ranked', Array.from(favorites.keys(), profileSlug));
+        }
+        updateShare(share, url);
+        copy.disabled = send.disabled = !url;
+        if (matchShare) {
+            const preview = matchShare.querySelector('.bn-preview');
+            preview.hidden = !combined;
+            if (combined) preview.href = combined;
+            else preview.removeAttribute('href');
+            matchShare.hidden = !combined;
+            updateShare(matchShare, combined);
+        }
+    }
+    mode.addEventListener('change', updateChoices);
 
     async function shareList(container, button, native) {
         const url = shareUrls.get(container);
@@ -80,7 +111,7 @@
                 if (url !== shareUrls.get(container)) return;
             }
         }
-        container.querySelector('label').hidden = false;
+        container.querySelector('.bn-manual-link').hidden = false;
         const input = container.querySelector('input');
         input.value = url;
         input.select();
@@ -99,8 +130,13 @@
     async function openSharedList() {
         request?.abort();
         shared.hidden = true;
-        if (!location.hash.startsWith('#names=')) return;
-        const slugs = [...new Set(location.hash.slice(7).split(','))];
+        combined = '';
+        updateChoices();
+        const fragment = /^#(names|ranked|alpha|combined)=(.*)$/.exec(location.hash);
+        if (!fragment) return;
+        incoming = fragment[1];
+        shared.querySelector('h2').textContent = shared.dataset[incoming] || shared.dataset.title;
+        const slugs = [...new Set(fragment[2].split(','))];
         const grid = shared.querySelector('.bn-grid');
         const message = shared.querySelector('[role=status]');
         snapshotCards = [];
@@ -135,6 +171,7 @@
                     rows.append(row);
                 }
             }
+            if (controller.signal.aborted) return;
             if (!rows.childElementCount) throw new Error('Empty list');
             if (rows.childElementCount < slugs.length) message.textContent = shared.dataset.missing;
             // A static NodeList keeps the original order even after the cards move.
@@ -164,28 +201,32 @@
         const summary = shared.querySelector('.bn-comparison');
         const grid = shared.querySelector('.bn-grid');
         const ranks = new Map(Array.from(favorites.keys(), (link, i) => [link, i + 1]));
+        const alphabetical = incoming === 'alpha';
+        const frozen = incoming === 'combined';
         const mutual = [];
         const remaining = [];
         for (const card of snapshotCards) {
-            const rank = ranks.get(card.querySelector('.bn-heart').dataset.link);
-            const match = rank !== undefined;
+            const {link, name} = card.querySelector('.bn-heart').dataset;
+            const rank = ranks.get(link);
+            const match = frozen || rank !== undefined;
             card.classList.toggle('bn-match', match);
             card.querySelector('.bn-match-label').hidden = !match;
-            card.querySelector('.bn-sender-rank').hidden = match;
-            card.querySelector('.bn-ranks').hidden = !match;
+            card.querySelector('.bn-sender-rank').hidden = alphabetical || (match && !frozen);
+            card.querySelector('.bn-ranks').hidden = !match || alphabetical || frozen;
+            if (frozen) continue;
             if (match) {
                 card.querySelector('.bn-yours').textContent = '#' + rank;
-                mutual.push({card, total: rank + Number(card.dataset.partnerRank)});
+                mutual.push({card, link, name, total: rank + Number(card.dataset.partnerRank)});
             } else {
                 remaining.push(card);
             }
         }
-        // Stable sorting preserves the sender's order for equal totals.
-        mutual.sort((a, b) => a.total - b.total);
-        shared.querySelector('.bn-rank-note').hidden = mutual.length < 2;
+        // Partners may open each other's lists in either direction. Use a symmetric tie-break.
+        mutual.sort((a, b) => a.total - b.total || alphabet.compare(a.name, b.name) || a.link.localeCompare(b.link));
+        shared.querySelector('.bn-rank-note').hidden = alphabetical || mutual.length < 2;
 
         // Keep keyboard and screen reader order consistent with the visible grid.
-        const ordered = mutual.map(item => item.card).concat(remaining);
+        const ordered = incoming === 'names' ? mutual.map(item => item.card).concat(remaining) : [...snapshotCards];
         if (ordered.some((card, index) => card !== grid.children[index])) {
             const active = document.activeElement;
             const restoreFocus = grid.contains(active);
@@ -193,13 +234,14 @@
             grid.replaceChildren(...ordered);
             if (restoreFocus) active.focus({preventScroll: !keyboard});
         }
-        // A reply follows this reader's ranking and includes only the shared matches.
-        const matchingLinks = new Set(mutual.map(({card}) => card.querySelector('.bn-heart').dataset.link));
-        updateShare(matchShare, [...favorites.keys()].filter(link => matchingLinks.has(link)));
+        // Encode only the resulting order. Neither list's private entries are needed.
+        if (!frozen && !alphabetical) {
+            combined = snapshot('combined', mutual.map(item => profileSlug(item.link)));
+        }
         const matches = mutual.length;
         const labels = summary.dataset;
         let text = '';
-        if (ordered.length) {
+        if (!frozen && ordered.length) {
             if (!favorites.size) text = labels.empty;
             else if (!matches) text = labels.none;
             else text = matches === 1 ? labels.one : labels.many.replace('%d', matches);
@@ -319,12 +361,13 @@
         selectRank(null);
         rankHelp.hidden = favorites.size < 2;
         count.textContent = favorites.size;
-        updateShare(share, favorites.keys());
+        combined = '';
         for (const button of document.querySelectorAll('.bn-heart')) {
             button.hidden = false;
             button.setAttribute('aria-pressed', favorites.has(button.dataset.link));
         }
         if (shared && !shared.hidden) compareFavorites();
+        updateChoices();
         list.replaceChildren();
         for (const [link, name] of favorites) {
             const row = document.createElement('li');
