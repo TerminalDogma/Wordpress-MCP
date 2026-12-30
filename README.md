@@ -56,7 +56,7 @@ Open **Saved names** and drag the numbered handles into your preferred order. Yo
 #### How to compare privately without accounts
 
 1. Click **Save permanently**. Bookmark or copy your **private edit link** immediately. Anyone with this link can read and edit your list. There is no password or account recovery. The link has no scheduled expiration.
-2. Choose **Create partner invitation** and send **only the invitation** to your partner. It works once within seven days. Creating another invitation invalidates the previous one.
+2. Choose **Create partner invitation** and send **only the invitation** to your partner. It works once within seven days. To revoke it before your partner accepts, open your private edit link and choose **Cancel pending invitation**. Confirm to disable the link immediately without creating another invitation.
 3. Your partner opens the invitation on the same publication, ranks their device favorites, and selects **Connect and save my list**. They should keep their own private edit link.
 4. Use **View live matches** or **Copy matches-only link**. Anyone with this separate link can see the current and future matches. Each person uses their own edit link and **Save changes** to update their side. The matches page checks for updates every 30 seconds. The lowest sum of the two positions wins, with ties sorted alphabetically. Neither individual position appears.
 5. **Return to device favorites** leaves the linked editor. The original device favorites are independent of the permanent copy.

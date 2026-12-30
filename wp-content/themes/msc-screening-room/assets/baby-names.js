@@ -143,8 +143,8 @@
     let pairingTimer;
     function updateConnection(state) {
         const ended = editor.paired && !state.paired;
-        editor = {...editor, paired: state.paired, connection: state.connection, waiting: state.waiting};
-        if (!editor.waiting) invite = '';
+        if (!state.waiting || editor.pending !== state.pending) invite = '';
+        editor = {...editor, paired: state.paired, connection: state.connection, waiting: state.waiting, pending: state.pending};
         if (field.value.includes('#join=') || field.value.includes('#live=')) reveal('');
         if (ended) status.textContent = labels.disconnected + (editor.dirty ? ' ' + labels.dirty : '');
         rememberTab();
@@ -161,7 +161,7 @@
                 const state = await lists('state', session);
                 if (editor === session && !busy && !opening &&
                     (session.paired !== state.paired || session.waiting !== state.waiting ||
-                        session.connection !== state.connection)) updateConnection(state);
+                        session.pending !== state.pending || session.connection !== state.connection)) updateConnection(state);
             } catch (error) {
                 if (error.message === '410' && editor === session && !busy && !opening) leaveEditor(labels.inactive);
             }
@@ -182,6 +182,7 @@
         actionButton('rotate').hidden = actionButton('delete').hidden = actionButton('save').hidden = actionButton('edit').hidden = !editor;
         actionButton('exit').hidden = !editor && !joining;
         actionButton('copy').hidden = !invite;
+        actionButton('cancel_invite').hidden = !editor?.pending || !editor.waiting || editor.paired;
         const issue = !window.crypto?.subtle ? labels.secure : favorites.size > 100 ? labels.limit : '';
         for (const button of permanent.querySelectorAll('button')) {
             button.disabled = busy || opening || (!!issue && !['exit', 'delete'].includes(button.dataset.action));
@@ -268,8 +269,25 @@
         field.select();
     }
 
+    async function cancelInvitation() {
+        const session = editor;
+        let state;
+        try {
+            state = await lists('cancel_invite', session, {pending: session.pending});
+        } catch (error) {
+            if (error.message === '410') throw error;
+            state = await lists('state', session);
+            if (state.pending === session.pending) throw error;
+        }
+        if (editor !== session) return;
+        updateConnection(state);
+        const notice = state.paired ? labels.accepted : state.waiting ? labels.replaced : labels.canceled;
+        status.textContent = notice + (editor.dirty ? ' ' + labels.dirty : '');
+    }
+
     async function permanentAction(action) {
         if (busy || opening) return;
+        if (action === 'cancel_invite' && (!editor?.pending || !window.confirm(labels.cancelConfirm))) return;
         if (action === 'rotate_live' && (!editor?.paired || !window.confirm(labels.liveConfirm))) return;
         if (action === 'rotate' && (!editor || !window.confirm(labels.rotateConfirm))) return;
         if (action === 'delete' && (!editor || !window.confirm(labels.deleteConfirm))) return;
@@ -280,6 +298,10 @@
         reveal('');
         permanentControls();
         try {
+            if (action === 'cancel_invite') {
+                await cancelInvitation();
+                return;
+            }
             if (action === 'rotate_live') {
                 await replaceLiveLink();
                 return;
@@ -327,8 +349,10 @@
             }
             if (action === 'invite') {
                 const token = random();
-                await lists('invite', editor, {invite: token});
-                editor.waiting = true;
+                const session = editor;
+                const result = await lists('invite', session, {invite: token});
+                if (session !== editor) return;
+                editor = {...session, waiting: true, pending: result.pending};
                 rememberTab();
                 watchConnection();
                 invite = listLink('join', {secret: editor.secret, key: token});
@@ -394,15 +418,18 @@
             if (match[1] === 'join') {
                 if (editor?.secret === session.secret) throw new Error('Already connected');
                 joining = session;
-                editor = null;
-                favorites = new Map();
-                load();
+                // Switching invitations in this tab must preserve device favorites.
+                if (editor) {
+                    editor = null;
+                    favorites = new Map();
+                    loadDeviceFavorites();
+                }
             } else {
                 const data = await lists('read', session);
                 const [slugs] = await unseal(session.secret, [data.items]);
                 const rows = slugs.length ? await resolveNames(slugs) : [];
                 if (hash !== location.hash) return;
-                editor = {...session, connection: data.connection, paired: data.paired, waiting: data.waiting, version: data.version};
+                editor = {...session, connection: data.connection, paired: data.paired, waiting: data.waiting, pending: data.pending, version: data.version};
                 watchConnection();
                 joining = null;
                 favorites = new Map(rows.map(row => [row.link, row.name]));
@@ -584,7 +611,10 @@
     }
 
     function load() {
-        if (editor || opening) return;
+        if (!editor && !opening) loadDeviceFavorites();
+    }
+
+    function loadDeviceFavorites() {
         try {
             const entries = JSON.parse(localStorage.getItem(key) || '[]');
             favorites = new Map(entries.filter(([link, name]) =>

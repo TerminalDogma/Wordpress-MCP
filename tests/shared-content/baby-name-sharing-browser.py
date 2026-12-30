@@ -397,7 +397,10 @@ def replace_links(browser, site, width):
         return new
 
     def inactive(page, old):
-        page.goto(old)
+        if page.url == old:
+            page.reload()
+        else:
+            page.goto(old)
         expect(page.locator(".bn-permanent [role=status]")).to_have_text(
             page.locator(".bn-permanent").get_attribute("data-inactive"))
         expect(button(page, "rotate")).to_be_hidden()
@@ -413,13 +416,52 @@ def replace_links(browser, site, width):
     owner.once("dialog", lambda dialog: dialog.dismiss())
     button(owner, "rotate").click()
     assert link(owner) == first
+
+    def cancel(page, notice):
+        page.once("dialog", lambda dialog: dialog.accept())
+        button(page, "cancel_invite").click()
+        expect(page.locator(".bn-permanent [role=status]")).to_contain_text(
+            page.locator(".bn-permanent").get_attribute("data-" + notice))
+
+    expect(button(owner, "cancel_invite")).to_be_hidden()
+    button(owner, "invite").click()
+    old_invite = link(owner)
+    owner.once("dialog", lambda dialog: dialog.dismiss())
+    button(owner, "cancel_invite").click()
+    assert link(owner) == old_invite
+    partner.goto(old_invite)
+    expect(button(partner, "join")).to_be_enabled()
+    owner.reload()
+    expect(button(owner, "cancel_invite")).to_be_visible()
+    owner.locator(".bn-rank").last.press("Home")
+    cancel(owner, "canceled")
+    expect(button(owner, "save")).to_be_enabled()
+    expect(owner.locator(".bn-saved li a")).to_have_text(["Sofía", "Sofia"])
+    expect(button(owner, "cancel_invite")).to_be_hidden()
+    expect(button(owner, "copy")).to_be_hidden()
+    button(partner, "join").click()
+    expect(partner.locator(".bn-permanent [role=status]")).to_have_text(
+        partner.locator(".bn-permanent").get_attribute("data-expired"))
+    owner.reload()
+    expect(button(owner, "invite")).to_be_visible()
+    expect(button(owner, "cancel_invite")).to_be_hidden()
+    expect(owner.locator(".bn-saved li a")).to_have_text(["Sofia", "Sofía"])
+
+    # A tab that still has the previous invitation must leave the new one alone.
+    button(owner, "invite").click()
+    link(owner)
+    viewer.goto(first)
+    expect(button(viewer, "cancel_invite")).to_be_visible()
     button(owner, "invite").click()
     invitation = link(owner)
+    cancel(viewer, "replaced")
     second = replace(owner)
     inactive(viewer, first)
     partner.goto(invitation)
     button(partner, "join").click()
     partner_edit = link(partner)
+    cancel(owner, "accepted")
+    expect(button(owner, "cancel_invite")).to_be_hidden()
     live = partner.locator(".bn-paired a").get_attribute("href")
     owner.reload()
     expect(owner.locator(".bn-paired a")).to_have_attribute("href", live)

@@ -286,7 +286,11 @@ function msc_names_shortlist(): void {
             data-invitation="<?php echo esc_attr( msc_names_text( 'Invitation to send to your partner', 'Invitación para enviar a tu pareja' ) ); ?>"
             data-live="<?php echo esc_attr( msc_names_text( 'Live matches link', 'Enlace de coincidencias en vivo' ) ); ?>"
             data-private="<?php echo esc_attr( msc_names_text( 'Private edit link for you only', 'Enlace privado de edición solo para ti' ) ); ?>"
-            data-expired="<?php echo esc_attr( msc_names_text( 'This invitation has expired or was already used.', 'La invitación caducó o ya se usó.' ) ); ?>"
+            data-cancel-confirm="<?php echo esc_attr( msc_names_text( 'Cancel this invitation? The link will stop working immediately.', '¿Cancelar esta invitación? El enlace dejará de funcionar de inmediato.' ) ); ?>"
+            data-canceled="<?php echo esc_attr( msc_names_text( 'Invitation canceled. The link no longer works.', 'Invitación cancelada. El enlace ya no funciona.' ) ); ?>"
+            data-accepted="<?php echo esc_attr( msc_names_text( 'Your partner already accepted the invitation. You’re connected.', 'Tu pareja ya aceptó la invitación. Ya están conectados.' ) ); ?>"
+            data-replaced="<?php echo esc_attr( msc_names_text( 'A newer invitation is still active.', 'Hay una invitación más reciente que sigue activa.' ) ); ?>"
+            data-expired="<?php echo esc_attr( msc_names_text( 'This invitation was canceled, expired or already used.', 'La invitación se canceló, caducó o ya se usó.' ) ); ?>"
             data-limit="<?php echo esc_attr( msc_names_text( 'Permanent lists support up to 100 names.', 'Las listas permanentes admiten hasta 100 nombres.' ) ); ?>"
             data-saved="<?php echo esc_attr( msc_names_text( 'Saved. Keep your private edit link.', 'Guardado. Conserva tu enlace privado de edición.' ) ); ?>"
             data-dirty="<?php echo esc_attr( msc_names_text( 'You have unsaved changes.', 'Tienes cambios sin guardar.' ) ); ?>"
@@ -320,6 +324,7 @@ function msc_names_shortlist(): void {
                 ) ); ?></p>
                 <button type="button" class="bn-button" data-action="invite"><?php echo esc_html( msc_names_text( 'Create partner invitation', 'Crear invitación para mi pareja' ) ); ?></button>
                 <button type="button" hidden class="bn-button" data-action="copy"><?php echo esc_html( msc_names_text( 'Copy invitation', 'Copiar invitación' ) ); ?></button>
+                <button type="button" hidden class="bn-button" data-action="cancel_invite"><?php echo esc_html( msc_names_text( 'Cancel pending invitation', 'Cancelar invitación pendiente' ) ); ?></button>
             </div>
             <div class="bn-paired" hidden>
                 <a class="bn-link" target="_blank" rel="noopener noreferrer"><?php echo esc_html( msc_names_text( 'View live matches', 'Ver coincidencias en vivo' ) ); ?></a>

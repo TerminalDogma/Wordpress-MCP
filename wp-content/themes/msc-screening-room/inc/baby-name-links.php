@@ -16,7 +16,7 @@ function msc_names_lists( WP_REST_Request $request ) {
     $valid = static fn( $v ) => is_string( $v ) && preg_match( '/^[a-f0-9]{64}$/D', $v );
     $error = static fn( $code ) => new WP_Error( 'list_unavailable', 'List unavailable.', array( 'status' => $code ) );
     $reply = static fn( $value ) => new WP_REST_Response( $value, 200, array( 'Cache-Control' => 'private, no-store' ) );
-    if ( ! $valid( $data['id'] ?? null ) || ! in_array( $action, array( 'create', 'read', 'save', 'invite', 'join', 'matches', 'disconnect', 'delete', 'state', 'rotate', 'rotate_live' ), true ) ) {
+    if ( ! $valid( $data['id'] ?? null ) || ! in_array( $action, array( 'create', 'read', 'save', 'invite', 'cancel_invite', 'join', 'matches', 'disconnect', 'delete', 'state', 'rotate', 'rotate_live' ), true ) ) {
         return $error( 400 );
     }
     if ( 'matches' !== $action && ! $valid( $data['key'] ?? null ) ) { return $error( 400 ); }
@@ -107,6 +107,7 @@ function msc_names_lists( WP_REST_Request $request ) {
                 'version' => $list['version'], 'paired' => $paired,
                 'connection' => $paired ? $live : '', 'waiting' => time() < ( $row['expires'] ?? 0 ),
             );
+            if ( $state['waiting'] ) { $state['pending'] = $row['invite']; }
             if ( 'read' === $action ) { $state['items'] = $list['items']; }
             return $reply( $state );
         }
@@ -145,11 +146,17 @@ function msc_names_lists( WP_REST_Request $request ) {
                 $groups[ bin2hex( random_bytes( 32 ) ) ] = array( 'lists' => array( $saved ) );
             }
             $result = array( 'paired' => false );
+        } elseif ( 'cancel_invite' === $action ) {
+            // An older tab must not cancel a newer invitation or undo an accepted one.
+            if ( $paired || time() >= ( $row['expires'] ?? 0 ) || ! $valid( $data['pending'] ?? null )
+                || ! hash_equals( $row['invite'], $data['pending'] ) ) { return $error( 409 ); }
+            unset( $row['invite'], $row['expires'] );
+            $result = array( 'waiting' => false, 'paired' => false, 'connection' => '' );
         } elseif ( 'invite' === $action ) {
             if ( $paired || ! $valid( $data['invite'] ?? null ) ) { return $error( 409 ); }
             $row['invite'] = hash( 'sha256', $data['invite'] );
             $row['expires'] = time() + WEEK_IN_SECONDS;
-            $result = array( 'expires' => $row['expires'] );
+            $result = array( 'expires' => $row['expires'], 'pending' => $row['invite'] );
         } else {
             if ( ( $data['version'] ?? null ) !== $list['version'] ) { return $error( 409 ); }
             $entry['version'] = $list['version'] + 1;
