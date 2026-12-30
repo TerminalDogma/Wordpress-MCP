@@ -153,16 +153,18 @@
 
     function watchConnection() {
         clearTimeout(pairingTimer);
-        if (!editor || (!editor.paired && !editor.waiting)) return;
+        if (!editor) return;
         pairingTimer = setTimeout(async () => {
             const session = editor;
             if (!session) return;
             try {
-                const state = await lists('read', session);
+                const state = await lists('state', session);
                 if (editor === session && !busy && !opening &&
                     (session.paired !== state.paired || session.waiting !== state.waiting ||
                         session.connection !== state.connection)) updateConnection(state);
-            } catch { /* Retry when the browser reconnects. */ }
+            } catch (error) {
+                if (error.message === '410' && editor === session && !busy && !opening) leaveEditor(labels.inactive);
+            }
             watchConnection();
         }, 30000);
     }
@@ -177,12 +179,12 @@
         else permanent.querySelector('.bn-paired a').removeAttribute('href');
         actionButton('create').hidden = !!editor || !!joining || opening;
         actionButton('join').hidden = !joining;
-        actionButton('save').hidden = actionButton('edit').hidden = !editor;
+        actionButton('delete').hidden = actionButton('save').hidden = actionButton('edit').hidden = !editor;
         actionButton('exit').hidden = !editor && !joining;
         actionButton('copy').hidden = !invite;
         const issue = !window.crypto?.subtle ? labels.secure : favorites.size > 100 ? labels.limit : '';
         for (const button of permanent.querySelectorAll('button')) {
-            button.disabled = busy || opening || (!!issue && button.dataset.action !== 'exit');
+            button.disabled = busy || opening || (!!issue && !['exit', 'delete'].includes(button.dataset.action));
         }
         actionButton('join').disabled ||= !favorites.size;
         actionButton('create').disabled ||= !favorites.size;
@@ -198,8 +200,22 @@
         field.parentElement.hidden = !url;
     }
 
+    function leaveEditor(message) {
+        clearTimeout(pairingTimer);
+        editor = joining = null;
+        invite = '';
+        reveal('');
+        rememberTab();
+        if (/^#(edit|join)=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+        favorites = new Map();
+        load();
+        status.textContent = message;
+        render();
+    }
+
     async function permanentAction(action) {
         if (busy || opening) return;
+        if (action === 'delete' && (!editor || !window.confirm(labels.deleteConfirm))) return;
         if (action === 'disconnect' && !window.confirm(labels.confirm)) return;
         if (action === 'exit' && editor?.dirty && !window.confirm(labels.discard)) return;
         busy = true;
@@ -207,14 +223,14 @@
         reveal('');
         permanentControls();
         try {
+            if (action === 'delete') {
+                const session = editor;
+                await lists('delete', session, {confirm: true, version: session.version});
+                if (editor === session) leaveEditor(labels.deleted);
+                return;
+            }
             if (action === 'exit') {
-                editor = joining = null;
-                invite = '';
-                rememberTab();
-                history.replaceState(null, '', location.pathname + location.search);
-                favorites = new Map();
-                load();
-                render();
+                leaveEditor('');
                 return;
             }
             if (['edit', 'copy', 'partner'].includes(action)) {
@@ -262,6 +278,7 @@
             }
             status.textContent = editor.dirty ? labels.dirty : labels.saved;
         } catch (error) {
+            if (error.message === '410' && editor) return leaveEditor(labels.inactive);
             status.textContent = ({409: labels.conflict, 410: labels.expired})[error.message] || labels.error;
         } finally {
             busy = false;
@@ -320,8 +337,12 @@
             }
             invite = '';
             rememberTab();
-        } catch {
-            status.textContent = labels.error;
+        } catch (error) {
+            if (hash !== location.hash) return;
+            if (match[1] === 'edit' && error.message === '410') {
+                opening = false;
+                leaveEditor(labels.inactive);
+            } else status.textContent = labels.error;
         } finally {
             opening = false;
             list.inert = false;

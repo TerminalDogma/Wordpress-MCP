@@ -256,6 +256,12 @@ function msc_names_shortlist(): void {
             data-error="<?php echo esc_attr( msc_names_text( 'Could not open or save this list. Check your link and connection.', 'No se pudo abrir o guardar la lista. Revisa el enlace y la conexión.' ) ); ?>"
             data-secure="<?php echo esc_attr( msc_names_text( 'Private links require HTTPS or localhost and a current browser.', 'Los enlaces privados requieren HTTPS o localhost y un navegador actualizado.' ) ); ?>"
             data-conflict="<?php echo esc_attr( msc_names_text( 'The list changed elsewhere. Reopen your edit link to see the latest version before editing again.', 'La lista cambió en otro dispositivo. Vuelve a abrir tu enlace de edición para ver la última versión.' ) ); ?>"
+            data-delete-confirm="<?php echo esc_attr( msc_names_text(
+                'Permanently delete your list? This cannot be undone. Your edit link, any pending invitation and live matches will stop working. Your partner keeps their list. Device favorites and shared snapshots will remain.',
+                '¿Eliminar tu lista para siempre? No se puede deshacer. Tu enlace de edición, las invitaciones pendientes y las coincidencias en vivo dejarán de funcionar. Tu pareja conservará su lista. Los favoritos del dispositivo y las copias compartidas se mantendrán.'
+            ) ); ?>"
+            data-deleted="<?php echo esc_attr( msc_names_text( 'Your permanent list was deleted. You’re viewing device favorites.', 'Se eliminó tu lista permanente. Estás viendo los favoritos del dispositivo.' ) ); ?>"
+            data-inactive="<?php echo esc_attr( msc_names_text( 'This edit link is no longer active. You’re viewing device favorites.', 'Este enlace de edición ya no está activo. Estás viendo los favoritos del dispositivo.' ) ); ?>"
             data-confirm="<?php echo esc_attr( msc_names_text(
                 'Disconnect your partner? Both of you will keep your names, rankings and private edit links. The live matches link will stop working permanently. Copies already shared will stay available.',
                 '¿Desconectar a tu pareja? Cada persona conservará sus nombres, su orden y su enlace privado de edición. El enlace de coincidencias en vivo dejará de funcionar para siempre. Las copias ya compartidas seguirán disponibles.'
@@ -305,6 +311,7 @@ function msc_names_shortlist(): void {
                 <button type="button" class="bn-button" data-action="partner"><?php echo esc_html( msc_names_text( 'Copy matches-only link', 'Copiar enlace de coincidencias' ) ); ?></button>
                 <button type="button" class="bn-button" data-action="disconnect"><?php echo esc_html( msc_names_text( 'Disconnect partner', 'Desconectar a mi pareja' ) ); ?></button>
             </div>
+            <button type="button" hidden class="bn-button" data-action="delete"><?php echo esc_html( msc_names_text( 'Delete my list permanently', 'Eliminar mi lista para siempre' ) ); ?></button>
             <label hidden><span class="bn-link-label"></span>
                 <input readonly type="url" autocomplete="off">
             </label>

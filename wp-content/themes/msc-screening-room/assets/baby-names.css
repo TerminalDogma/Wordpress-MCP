@@ -212,3 +212,4 @@
 .bn-permanent [data-action=exit] { background: transparent; color: var(--bn-ink); text-decoration: underline; }
 .bn-permanent .bn-link { display: inline-block; margin: 8px 16px 8px 0; }
 .bn-permanent [role=status] { font-weight: bold; }
+.bn-permanent [data-action=delete]:not([hidden]) { display: block; background: transparent; color: #922523; padding-inline: 0; text-decoration: underline; }

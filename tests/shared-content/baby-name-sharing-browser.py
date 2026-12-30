@@ -289,9 +289,93 @@ def permanent_lists(browser, site, width):
     print(site, "permanent links PASS", flush=True)
 
 
+def delete_lists(browser, site, width):
+    directory = base + "/" + site + "/baby-names" + ("/" if site == "momtastic" else "")
+    owner, partner, viewer = pages = [browser.new_page(viewport={"width": width, "height": 840}) for _ in range(3)]
+    for page in pages:
+        page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
+
+    def button(page, action):
+        return page.locator(f'.bn-permanent [data-action="{action}"]')
+
+    def message(page, label):
+        expect(page.locator(".bn-permanent [role=status]")).to_have_text(
+            page.locator(".bn-permanent").get_attribute("data-" + label))
+
+    def link(page):
+        field = page.locator(".bn-permanent input")
+        expect(field).to_be_visible()
+        return field.input_value()
+
+    def delete(page):
+        page.once("dialog", lambda dialog: dialog.accept())
+        button(page, "delete").click()
+        message(page, "deleted")
+        expect(button(page, "delete")).to_be_hidden()
+        assert "#edit=" not in page.url
+
+    for page in (owner, partner):
+        page.goto(directory + "?bn_q=sofia&bn_length=5")
+        for heart in page.locator(".bn-result .bn-heart").all():
+            heart.click()
+    owner.locator(".bn-saved summary").click()
+    expect(button(owner, "delete")).to_be_hidden()
+    button(owner, "create").click()
+    edit_owner = link(owner)
+    button(owner, "invite").click()
+    partner.goto(link(owner))
+    button(partner, "join").click()
+    edit_partner = link(partner)
+    live = partner.locator(".bn-paired a").get_attribute("href")
+    owner.reload()
+    expect(button(owner, "disconnect")).to_be_visible()
+    owner.once("dialog", lambda dialog: dialog.dismiss())
+    button(owner, "delete").click()
+    expect(button(owner, "delete")).to_be_visible()
+    viewer.goto(live)
+    expect(viewer.locator(".bn-shared h3 a")).to_have_text(["Sofia", "Sofía"])
+    viewer.goto(edit_owner)
+    expect(button(viewer, "delete")).to_be_visible()
+    owner.locator(".bn-remove").first.click()
+    button(owner, "save").click()
+    message(owner, "saved")
+    viewer.once("dialog", lambda dialog: dialog.accept())
+    button(viewer, "delete").click()
+    message(viewer, "conflict")
+    delete(owner)
+    expect(owner.locator(".bn-saved li a")).to_have_text(["Sofia", "Sofía"])
+    viewer.reload()
+    message(viewer, "inactive")
+    expect(button(viewer, "edit")).to_be_hidden()
+    viewer.goto(live)
+    expect(viewer.locator(".bn-shared [role=status]")).to_have_text(
+        viewer.locator(".bn-permanent").get_attribute("data-revoked"))
+    expect(viewer.locator(".bn-shared h3 a")).to_have_count(0)
+    partner.reload()
+    expect(button(partner, "invite")).to_be_visible()
+    expect(partner.locator(".bn-saved li a")).to_have_text(["Sofia", "Sofía"])
+    partner.locator(".bn-rank").last.press("Home")
+    button(partner, "save").click()
+    message(partner, "saved")
+    partner.reload()
+    expect(partner.locator(".bn-saved li a")).to_have_text(["Sofía", "Sofia"])
+    button(partner, "invite").click()
+    pending = link(partner)
+    delete(partner)
+    owner.goto(pending)
+    button(owner, "join").click()
+    message(owner, "expired")
+    viewer.goto(edit_partner)
+    message(viewer, "inactive")
+    for page in pages:
+        page.close()
+    print(site, "list deletion PASS", flush=True)
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
     for brand, size in (("cafemom", 1280), ("momtastic", 820), ("mamaslatinas", 360)):
         check(browser, brand, size)
         permanent_lists(browser, brand, size)
+        delete_lists(browser, brand, size)
     browser.close()

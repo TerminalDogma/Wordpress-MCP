@@ -63,6 +63,8 @@ Open **Saved names** and drag the numbered handles into your preferred order. Yo
 
 Either person can open their private edit link and choose **Disconnect partner**. After confirmation, both people keep their saved names, rankings and existing edit links. The server immediately stops serving the old matches link. An open matches page clears its results on the next 30-second check. Each person can invite a partner again and the next connection gets a different live link. Previously shared snapshots remain available.
 
+To remove your permanent list, open your private edit link, choose **Delete my list permanently**, and confirm. This removes your saved names and rankings from the site and invalidates your edit link, pending invitation and live matches link. Your partner keeps their own list, ranking and edit link. Device favorites and previously shared snapshots are separate and remain available. The site keeps a revocation marker so the old link cannot be reused.
+
 Private links work on HTTPS or localhost in browsers with Web Crypto. Each permanent list supports up to 100 names. The browser encrypts profile slugs and sends ordered ciphertext and pair-specific matching tokens to the site's lists endpoint. The key stays in the URL fragment. WordPress stores the pair in a non-autoloaded site option and checks edit permissions and versions before writing. The profile lookup endpoint receives the slugs needed to display the opened list or matches. Middle and family names are excluded. A partner can learn whether a particular name matches by adding it to their own list. Only invite someone you trust. A localhost link requires access to the same demo address.
 
 #### How to share a snapshot
