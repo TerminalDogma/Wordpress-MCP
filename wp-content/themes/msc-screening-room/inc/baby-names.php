@@ -200,14 +200,9 @@ function msc_names_shared_list(): void {
             'La clasificación conjunta suma las dos posiciones. Los totales más bajos van primero y los empates se ordenan alfabéticamente.'
         ) ); ?></p>
         <div class="bn-share-matches" hidden>
-            <button type="button" class="bn-button"
-                data-send="<?php echo esc_attr( msc_names_text( 'Share matches only', 'Compartir solo coincidencias' ) ); ?>"
-                data-copied="<?php echo esc_attr( msc_names_text( 'Link copied with matches only', 'Enlace copiado solo con las coincidencias' ) ); ?>"><?php echo esc_html( msc_names_text( 'Copy link to matches only', 'Copiar solo las coincidencias' ) ); ?></button>
+            <button type="button" class="bn-button"><?php echo esc_html( msc_names_text( 'Email matches only', 'Enviar solo coincidencias por correo' ) ); ?></button>
             <a class="bn-preview" hidden><?php echo esc_html( msc_names_text( 'View combined ranking', 'Ver clasificación conjunta' ) ); ?></a>
             <span aria-live="polite"></span>
-            <label class="bn-manual-link" hidden><?php echo esc_html( msc_names_text( 'Copy this link', 'Copia este enlace' ) ); ?>
-                <input type="url" readonly>
-            </label>
         </div>
         <div class="bn-grid"></div>
         <template>
@@ -262,15 +257,15 @@ function msc_names_shortlist(): void {
                 'Replace the live matches link for both of you? The old link will stop working immediately. You’ll stay connected and both private edit links will still work.',
                 '¿Reemplazar el enlace de coincidencias en vivo para ambos? El anterior dejará de funcionar de inmediato. Seguirán conectados y ambos enlaces privados de edición seguirán funcionando.'
             ) ); ?>"
-            data-live-updated="<?php echo esc_attr( msc_names_text( 'The live matches link has changed. Use the new link below.', 'El enlace de coincidencias en vivo cambió. Usa el nuevo enlace de abajo.' ) ); ?>"
+            data-live-updated="<?php echo esc_attr( msc_names_text( 'The live matches link has changed. You can now email the new link.', 'El enlace de coincidencias en vivo cambió. Ya puedes enviar el nuevo enlace por correo.' ) ); ?>"
             data-rotate-confirm="<?php echo esc_attr( msc_names_text(
-                'Replace your private edit link? The old link will stop working immediately. Your saved names, rankings and partner connection will stay the same. Save the new link when it appears.',
-                '¿Reemplazar tu enlace privado de edición? El enlace anterior dejará de funcionar de inmediato. Conservarás tus nombres, el orden y la conexión con tu pareja. Guarda el nuevo enlace cuando aparezca.'
+                'Replace your private edit link? The old link will stop working immediately. Your saved names, rankings and partner connection will stay the same. Email yourself the new link after confirming.',
+                '¿Reemplazar tu enlace privado de edición? El enlace anterior dejará de funcionar de inmediato. Conservarás tus nombres, el orden y la conexión con tu pareja. Envíate el nuevo enlace después de confirmar.'
             ) ); ?>"
-            data-rotated="<?php echo esc_attr( msc_names_text( 'Save your new private edit link. The old link no longer works.', 'Guarda tu nuevo enlace privado de edición. El anterior ya no funciona.' ) ); ?>"
+            data-rotated="<?php echo esc_attr( msc_names_text( 'Email yourself the new edit link. The old link no longer works.', 'Envíate el nuevo enlace privado de edición. El anterior ya no funciona.' ) ); ?>"
             data-uncertain="<?php echo esc_attr( msc_names_text(
-                'Keep both links. We’ll check whether the new link below is active when the connection returns.',
-                'Conserva ambos enlaces. Comprobaremos si el nuevo enlace está activo cuando vuelva la conexión.'
+                'Keep this tab open. We’ll check your new edit link when the connection returns.',
+                'Mantén esta pestaña abierta. Comprobaremos tu nuevo enlace cuando vuelva la conexión.'
             ) ); ?>"
             data-delete-confirm="<?php echo esc_attr( msc_names_text(
                 'Permanently delete your list? This cannot be undone. Your edit link, any pending invitation and live matches will stop working. Your partner keeps their list. Device favorites and shared snapshots will remain.',
@@ -285,7 +280,7 @@ function msc_names_shortlist(): void {
             data-disconnected="<?php echo esc_attr( msc_names_text( 'Partner disconnected. Both lists are saved separately.', 'Pareja desconectada. Las dos listas se conservan por separado.' ) ); ?>"
             data-revoked="<?php echo esc_attr( msc_names_text( 'This live matches link is no longer active.', 'Este enlace de coincidencias en vivo ya no está activo.' ) ); ?>"
             data-discard="<?php echo esc_attr( msc_names_text( 'Leave without saving your changes?', '¿Salir sin guardar los cambios?' ) ); ?>"
-            data-invitation="<?php echo esc_attr( msc_names_text( 'Invitation to send to your partner', 'Invitación para enviar a tu pareja' ) ); ?>"
+            data-invitation="<?php echo esc_attr( msc_names_text( 'Compare baby names with me', 'Compara nombres de bebés conmigo' ) ); ?>"
             data-live="<?php echo esc_attr( msc_names_text( 'Live matches link', 'Enlace de coincidencias en vivo' ) ); ?>"
             data-private="<?php echo esc_attr( msc_names_text( 'Private edit link for you only', 'Enlace privado de edición solo para ti' ) ); ?>"
             data-cancel-confirm="<?php echo esc_attr( msc_names_text( 'Cancel this invitation? The link will stop working immediately.', '¿Cancelar esta invitación? El enlace dejará de funcionar de inmediato.' ) ); ?>"
@@ -294,12 +289,17 @@ function msc_names_shortlist(): void {
             data-replaced="<?php echo esc_attr( msc_names_text( 'A newer invitation is still active.', 'Hay una invitación más reciente que sigue activa.' ) ); ?>"
             data-expired="<?php echo esc_attr( msc_names_text( 'This invitation was canceled, expired or already used.', 'La invitación se canceló, caducó o ya se usó.' ) ); ?>"
             data-limit="<?php echo esc_attr( msc_names_text( 'Permanent lists support up to 100 names.', 'Las listas permanentes admiten hasta 100 nombres.' ) ); ?>"
-            data-saved="<?php echo esc_attr( msc_names_text( 'Saved. Keep your private edit link.', 'Guardado. Conserva tu enlace privado de edición.' ) ); ?>"
+            data-saved="<?php echo esc_attr( msc_names_text( 'Saved. Email your edit link to yourself.', 'Guardado. Envíate tu enlace de edición por correo.' ) ); ?>"
             data-dirty="<?php echo esc_attr( msc_names_text( 'You have unsaved changes.', 'Tienes cambios sin guardar.' ) ); ?>"
-            data-copied="<?php echo esc_attr( msc_names_text( 'Link copied', 'Enlace copiado' ) ); ?>">
+            data-snapshot="<?php echo esc_attr( msc_names_text( 'Saved baby names', 'Nombres favoritos para bebés' ) ); ?>"
+            data-mutual="<?php echo esc_attr( msc_names_text( 'Our favorite baby names', 'Nuestros nombres favoritos' ) ); ?>"
+            data-draft="<?php echo esc_attr( msc_names_text( 'Choose a recipient and send the draft in your email app.', 'Elige un destinatario y envía el borrador en tu aplicación de correo.' ) ); ?>"
+            data-self="<?php echo esc_attr( msc_names_text( 'Send this draft only to yourself. Anyone with this link can edit your list.', 'Envíate este borrador solo a ti. Quien tenga el enlace podrá editar tu lista.' ) ); ?>"
+            data-invite-body="<?php echo esc_attr( msc_names_text( 'Compare baby names with me. This invitation works once within seven days. Only matches are shared.', 'Compara nombres de bebés conmigo. Esta invitación funciona una vez durante siete días. Solo se comparten las coincidencias.' ) ); ?>"
+            data-edit-body="<?php echo esc_attr( msc_names_text( 'Keep this email private. Use the link below to open and edit your saved names.', 'Guarda este correo en privado. Usa el enlace para abrir y editar tus favoritos.' ) ); ?>">
             <p class="bn-warning"><strong><?php echo esc_html( msc_names_text(
-                'Save your private edit link. You’ll need it to open and update your list again. Anyone with it can edit your list. We can’t recover a lost link.',
-                'Guarda tu enlace privado de edición. Lo necesitarás para volver a abrir y actualizar tu lista. Quien tenga el enlace podrá editarla. No podemos recuperar un enlace perdido.'
+                'Email yourself your private edit link. You’ll need it to open and update your list again. Anyone with it can edit your list. We can’t recover a lost link.',
+                'Envíate tu enlace privado de edición por correo. Lo necesitarás para volver a abrir y actualizar tu lista. Quien tenga el enlace podrá editarla. No podemos recuperar un enlace perdido.'
             ) ); ?></strong></p>
             <p class="bn-join-note" hidden><?php echo esc_html( msc_names_text(
                 'Save and rank your names, then connect your list. Your partner will see only the names you both choose, including future matches.',
@@ -313,7 +313,7 @@ function msc_names_shortlist(): void {
                 'create' => msc_names_text( 'Save permanently', 'Guardar permanentemente' ),
                 'join' => msc_names_text( 'Connect and save my list', 'Conectar y guardar mi lista' ),
                 'save' => msc_names_text( 'Save changes', 'Guardar cambios' ),
-                'edit' => msc_names_text( 'Copy my private edit link', 'Copiar mi enlace privado de edición' ),
+                'edit' => msc_names_text( 'Email my edit link to myself', 'Enviarme mi enlace de edición' ),
                 'rotate' => msc_names_text( 'Replace my private edit link', 'Reemplazar mi enlace privado de edición' ),
                 'exit' => msc_names_text( 'Return to device favorites', 'Volver a los favoritos del dispositivo' ),
             ) as $action => $label ) : ?>
@@ -325,19 +325,16 @@ function msc_names_shortlist(): void {
                     'Invita a tu pareja a comparar en privado. Solo se verán las coincidencias. Cada invitación sustituye a la anterior y funciona una vez durante siete días.'
                 ) ); ?></p>
                 <button type="button" class="bn-button" data-action="invite"><?php echo esc_html( msc_names_text( 'Create partner invitation', 'Crear invitación para mi pareja' ) ); ?></button>
-                <button type="button" hidden class="bn-button" data-action="copy"><?php echo esc_html( msc_names_text( 'Copy invitation', 'Copiar invitación' ) ); ?></button>
+                <button type="button" hidden class="bn-button" data-action="email_invite"><?php echo esc_html( msc_names_text( 'Email invitation', 'Enviar invitación por correo' ) ); ?></button>
                 <button type="button" hidden class="bn-button" data-action="cancel_invite"><?php echo esc_html( msc_names_text( 'Cancel pending invitation', 'Cancelar invitación pendiente' ) ); ?></button>
             </div>
             <div class="bn-paired" hidden>
                 <a class="bn-link" target="_blank" rel="noopener noreferrer"><?php echo esc_html( msc_names_text( 'View live matches', 'Ver coincidencias en vivo' ) ); ?></a>
-                <button type="button" class="bn-button" data-action="partner"><?php echo esc_html( msc_names_text( 'Copy matches-only link', 'Copiar enlace de coincidencias' ) ); ?></button>
+                <button type="button" class="bn-button" data-action="partner"><?php echo esc_html( msc_names_text( 'Email live matches', 'Enviar coincidencias en vivo por correo' ) ); ?></button>
                 <button type="button" class="bn-button" data-action="rotate_live"><?php echo esc_html( msc_names_text( 'Replace live matches link', 'Reemplazar enlace de coincidencias en vivo' ) ); ?></button>
                 <button type="button" class="bn-button" data-action="disconnect"><?php echo esc_html( msc_names_text( 'Disconnect partner', 'Desconectar a mi pareja' ) ); ?></button>
             </div>
             <button type="button" hidden class="bn-button" data-action="delete"><?php echo esc_html( msc_names_text( 'Delete my list permanently', 'Eliminar mi lista para siempre' ) ); ?></button>
-            <label hidden><span class="bn-link-label"></span>
-                <input readonly type="url" autocomplete="off">
-            </label>
             <p role="status"></p>
         </div>
         <div class="bn-share" hidden>
@@ -356,12 +353,8 @@ function msc_names_shortlist(): void {
                 'Anyone with the link can see the names you share. Middle and family names stay private. Send a new link after making changes.',
                 'Quien tenga el enlace podrá ver los nombres que compartas. No se incluyen los segundos nombres ni los apellidos. Envía un enlace nuevo si haces cambios.'
             ) ); ?></p>
-            <button type="button" class="bn-button bn-copy" data-copied="<?php echo esc_attr( msc_names_text( 'Link copied', 'Enlace copiado' ) ); ?>"><?php echo esc_html( msc_names_text( 'Copy link to list', 'Copiar enlace de la lista' ) ); ?></button>
-            <button hidden type="button" class="bn-button bn-send"><?php echo esc_html( msc_names_text( 'Share list', 'Compartir lista' ) ); ?></button>
+            <button type="button" class="bn-button bn-email"><?php echo esc_html( msc_names_text( 'Email this list', 'Enviar lista por correo' ) ); ?></button>
             <span role="status"></span>
-            <label class="bn-manual-link" hidden><?php echo esc_html( msc_names_text( 'Copy this link', 'Copia este enlace' ) ); ?>
-                <input type="url" readonly>
-            </label>
         </div>
     </details>
     <?php

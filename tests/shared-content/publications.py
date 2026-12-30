@@ -78,6 +78,13 @@ def check_finder(brand, snapshot, guides):
     filtered = "bn_q=sofia&bn_length=5"
     assert list(results(filtered + "&bn_sort=za")) == list(reversed(results(filtered + "&bn_sort=az")))
     shuffled = read(directory + "?bn_sort=random&bn_first=A").decode()
+    assert 'class="bn-shuffle"' not in markup
+    assert 'class="bn-shuffle"' not in read(directory + "?bn_sort=za").decode()
+    shuffle_url = html.unescape(re.search(r'class="bn-shuffle">\s*<a[^>]+href="([^"]+)"', shuffled)[1])
+    shuffle = urlsplit(shuffle_url)
+    assert shuffle.fragment == "bn-results" and "bn_first=A" in shuffle.query
+    assert "bn_sort=random" in shuffle.query and "bn_seed=" in shuffle.query and "bn_page=" not in shuffle.query
+    assert list(cards(shuffled)) != list(results(shuffle.query))
     nav = html.unescape(re.search(r'<nav class="bn-pages".*?</nav>', shuffled, re.S)[0])
     queries = [urlsplit(link).query for link in re.findall(r'href="([^"]+)"', nav)]
     assert all("bn_first=A" in q and "bn_sort=random" in q and "bn_seed=" in q for q in queries)

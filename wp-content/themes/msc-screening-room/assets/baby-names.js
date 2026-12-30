@@ -37,8 +37,7 @@
     let favorites = new Map();
 
     const share = panel.querySelector('.bn-share');
-    const copy = share.querySelector('.bn-copy');
-    const send = share.querySelector('.bn-send');
+    const email = share.querySelector('.bn-email');
     const shared = document.querySelector('.bn-shared');
     const mode = share.querySelector('.bn-share-mode');
     const combinedOption = mode.querySelector('[value=combined]');
@@ -63,14 +62,11 @@
         if (shareUrls.get(container) === url) return;
         shareUrls.set(container, url);
         container.querySelector('span').textContent = '';
-        container.querySelector('.bn-manual-link').hidden = true;
-        container.querySelector('input').value = '';
     }
 
     const permanent = panel.querySelector('.bn-permanent');
     const labels = permanent.dataset;
     const status = permanent.querySelector('[role=status]');
-    const field = permanent.querySelector('input');
     const actionButton = action => permanent.querySelector('[data-action="' + action + '"]');
     const tabKey = key + ':editing';
     const directory = panel.dataset.directory;
@@ -145,7 +141,6 @@
         const ended = editor.paired && !state.paired;
         if (!state.waiting || editor.pending !== state.pending) invite = '';
         editor = {...editor, paired: state.paired, connection: state.connection, waiting: state.waiting, pending: state.pending};
-        if (field.value.includes('#join=') || field.value.includes('#live=')) reveal('');
         if (ended) status.textContent = labels.disconnected + (editor.dirty ? ' ' + labels.dirty : '');
         rememberTab();
         permanentControls();
@@ -181,7 +176,7 @@
         actionButton('join').hidden = !joining;
         actionButton('rotate').hidden = actionButton('delete').hidden = actionButton('save').hidden = actionButton('edit').hidden = !editor;
         actionButton('exit').hidden = !editor && !joining;
-        actionButton('copy').hidden = !invite;
+        actionButton('email_invite').hidden = !invite;
         actionButton('cancel_invite').hidden = !editor?.pending || !editor.waiting || editor.paired;
         const issue = !window.crypto?.subtle ? labels.secure : favorites.size > 100 ? labels.limit : '';
         for (const button of permanent.querySelectorAll('button')) {
@@ -194,18 +189,23 @@
         else if (status.textContent === labels.limit) status.textContent = '';
     }
 
-    function reveal(url) {
-        permanent.querySelector('.bn-link-label').textContent = url.includes('#join=') ? labels.invitation :
-            url.includes('#live=') ? labels.live : labels.private;
-        field.value = url;
-        field.parentElement.hidden = !url;
+    function compose(url, notice) {
+        if (!url) return;
+        const type = new URL(url).hash.split('=')[0];
+        const subject = ({'#edit': labels.private, '#join': labels.invitation, '#live': labels.live,
+            '#combined': labels.mutual})[type] || labels.snapshot;
+        const intro = type === '#edit' ? labels.editBody : type === '#join' ? labels.inviteBody : subject;
+        const draft = document.createElement('a');
+        draft.href = 'mailto:?subject=' + encodeURIComponent(subject) +
+            '&body=' + encodeURIComponent(intro + '\r\n\r\n' + url);
+        notice.textContent = type === '#edit' ? labels.self : labels.draft;
+        draft.click();
     }
 
     function leaveEditor(message) {
         clearTimeout(pairingTimer);
         editor = joining = null;
         invite = '';
-        reveal('');
         rememberTab();
         if (/^#(edit|join)=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
         favorites = new Map();
@@ -218,13 +218,12 @@
         const session = editor;
         const replacement = random();
         const next = {...session, key: replacement};
-        const url = listLink('edit', next);
         try {
             await lists('rotate', session, {replacement});
         } catch (error) {
             if (['400', '404', '409', '410'].includes(error.message)) throw error;
             // If the response was lost, check the new key without repeating the write.
-            // Keep the candidate visible until the server can confirm which link is active.
+            // Keep checking without repeating the write during a longer outage.
             while (editor === session) {
                 try {
                     await lists('state', next);
@@ -232,7 +231,6 @@
                 } catch (check) {
                     if (check.message === '404' || check.message === '410') throw error;
                     if (editor !== session) return;
-                    reveal(url);
                     status.textContent = labels.uncertain;
                     await new Promise(resolve => setTimeout(resolve, 5000));
                 }
@@ -242,10 +240,8 @@
         editor = {...session, key: replacement};
         rememberTab();
         watchConnection();
-        reveal(url);
-        if (location.hash.startsWith('#edit=')) history.replaceState(null, '', new URL(url).hash);
+        if (location.hash.startsWith('#edit=')) history.replaceState(null, '', new URL(listLink('edit', editor)).hash);
         status.textContent = labels.rotated + (editor.dirty ? ' ' + labels.dirty : '');
-        field.select();
     }
 
     async function replaceLiveLink() {
@@ -264,9 +260,7 @@
         updateConnection(state);
         watchConnection();
         if (!editor.paired) return;
-        reveal(listLink('live', editor));
         status.textContent = labels.liveUpdated + (editor.dirty ? ' ' + labels.dirty : '');
-        field.select();
     }
 
     async function cancelInvitation() {
@@ -295,7 +289,6 @@
         if (action === 'exit' && editor?.dirty && !window.confirm(labels.discard)) return;
         busy = true;
         status.textContent = '';
-        reveal('');
         permanentControls();
         try {
             if (action === 'cancel_invite') {
@@ -320,7 +313,7 @@
                 leaveEditor('');
                 return;
             }
-            if (['edit', 'copy', 'partner'].includes(action)) {
+            if (['edit', 'email_invite', 'partner'].includes(action)) {
                 if (action === 'partner') {
                     // The other person may have replaced the link since the last refresh.
                     const session = editor;
@@ -329,14 +322,8 @@
                     updateConnection(state);
                     if (!editor.paired) return;
                 }
-                const url = action === 'copy' ? invite : listLink(action === 'partner' ? 'live' : 'edit', editor);
-                try {
-                    await navigator.clipboard.writeText(url);
-                    status.textContent = labels.copied;
-                } catch {
-                    reveal(url);
-                    field.select();
-                }
+                const url = action === 'email_invite' ? invite : listLink(action === 'partner' ? 'live' : 'edit', editor);
+                compose(url, status);
                 return;
             }
             if (action === 'disconnect') {
@@ -356,7 +343,6 @@
                 rememberTab();
                 watchConnection();
                 invite = listLink('join', {secret: editor.secret, key: token});
-                reveal(invite);
                 return;
             }
             const session = editor || {secret: joining?.secret || random(), key: random()};
@@ -369,7 +355,6 @@
             watchConnection();
             rememberTab();
             if (action !== 'save') {
-                reveal(listLink('edit', editor));
                 history.replaceState(null, '', '#edit=' + editor.secret + '.' + editor.key);
                 if (shared) openSharedList();
             }
@@ -394,7 +379,6 @@
         for (const heart of document.querySelectorAll('.bn-heart')) heart.hidden = panel.hidden;
         if (panel.hidden) {
             panel.open = false;
-            reveal('');
             return;
         }
         if (!match) {
@@ -409,7 +393,6 @@
         opening = true;
         list.replaceChildren();
         list.inert = true;
-        reveal('');
         status.textContent = '';
         permanentControls();
         panel.querySelector('summary').focus();
@@ -473,7 +456,7 @@
             url = snapshot('ranked', Array.from(favorites.keys(), profileSlug));
         }
         updateShare(share, url);
-        copy.disabled = send.disabled = !url;
+        email.disabled = !url;
         if (matchShare) {
             const preview = matchShare.querySelector('.bn-preview');
             preview.hidden = !combined;
@@ -485,38 +468,10 @@
     }
     mode.addEventListener('change', updateChoices);
 
-    async function shareList(container, button, native) {
-        const url = shareUrls.get(container);
-        if (!url) return;
-        if (native) {
-            try {
-                await navigator.share({url});
-                return;
-            } catch (error) {
-                if (error.name === 'AbortError' || url !== shareUrls.get(container)) return;
-            }
-        } else {
-            try {
-                await navigator.clipboard.writeText(url);
-                if (url === shareUrls.get(container)) container.querySelector('span').textContent = button.dataset.copied;
-                return;
-            } catch {
-                if (url !== shareUrls.get(container)) return;
-            }
-        }
-        container.querySelector('.bn-manual-link').hidden = false;
-        const input = container.querySelector('input');
-        input.value = url;
-        input.select();
-    }
-
-    copy.addEventListener('click', () => shareList(share, copy, false));
-    send.hidden = !navigator.share;
-    send.addEventListener('click', () => shareList(share, copy, true));
+    email.addEventListener('click', () => compose(shareUrls.get(share), share.querySelector('[role=status]')));
     if (matchShare) {
-        const button = matchShare.querySelector('button');
-        if (navigator.share) button.textContent = button.dataset.send;
-        button.addEventListener('click', () => shareList(matchShare, button, !!navigator.share));
+        matchShare.querySelector('button').addEventListener('click', () =>
+            compose(shareUrls.get(matchShare), matchShare.querySelector('span')));
     }
 
     // Resolve shared snapshots and refresh the matches-only view without moving focus.

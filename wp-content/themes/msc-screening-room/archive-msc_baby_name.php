@@ -121,6 +121,20 @@ get_header( null, array( 'section_layout' => true ) );
             </article>
         <?php endforeach; ?>
     </div>
+    <?php if ( 'random' === $filters['bn_sort'] && $results['total'] > 1 ) :
+        // Keep the search criteria but start a fresh shuffle on page one.
+        $shuffle = $filters;
+        $shuffle['bn_seed'] = wp_rand( 1, 2147483647 );
+        ?>
+        <div class="bn-shuffle">
+            <a class="bn-button" href="<?php echo esc_url( msc_names_url( $shuffle ) . '#bn-results' ); ?>">
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 5h2c6 0 8 14 14 14h2m-3-3 3 3-3 3M3 19h2c2 0 4-2 5-4m4-6c2-3 3-4 5-4h2m-3-3 3 3-3 3"/>
+                </svg>
+                <?php echo esc_html( msc_names_text( 'Shuffle names', 'Mezclar nombres' ) ); ?>
+            </a>
+        </div>
+    <?php endif; ?>
     <?php if ( $results['pages'] > 1 ) : ?>
         <nav class="bn-pages" aria-label="<?php echo esc_attr( msc_names_text( 'Name results', 'Resultados' ) ); ?>">
             <?php foreach ( array_unique( array_merge( array( 1 ), range( max( 1, $page - 2 ), min( $results['pages'], $page + 2 ) ), array( $results['pages'] ) ) ) as $number ) : ?>

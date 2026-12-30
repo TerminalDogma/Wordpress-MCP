@@ -85,6 +85,9 @@
 .bn-heart:hover { border-color: currentColor; }
 .bn-heart[aria-pressed=true] { background: var(--accent); color: white; }
 .bn-heart[aria-pressed=true] svg { fill: currentColor; }
+.bn-shuffle { text-align: center; margin-block: 24px; }
+.bn-shuffle a.bn-button { display: inline-flex; align-items: center; gap: 10px; color: white; text-decoration: none; }
+.bn-shuffle a.bn-button:hover { background: var(--bn-ink); text-decoration: underline; }
 .bn-pages { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 24px 0 48px; }
 .bn-pages a { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 8px; }
 .bn-pages a[aria-current] { color: white; background: var(--bn-ink); }

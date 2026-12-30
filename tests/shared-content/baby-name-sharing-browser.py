@@ -1,6 +1,6 @@
 """Account-free sharing on the local network with the baby name pack installed."""
 import os
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -9,13 +9,34 @@ if urlsplit(base).hostname not in ("localhost", "127.0.0.1"):
     raise SystemExit("Use a local network.")
 
 
+def emailed(page, action):
+    # Capture the draft without opening an email app or contacting a recipient.
+    page.evaluate("""() => {
+        window.draft = null;
+        HTMLAnchorElement.prototype.click = function() {
+            if (this.protocol !== 'mailto:') throw Error('Unexpected navigation');
+            window.draft = this.href;
+        };
+    }""")
+    if isinstance(action, str):
+        action = page.locator(f'.bn-permanent [data-action="{action}"]')
+    action.click()
+    page.wait_for_function("window.draft !== null", timeout=5000)
+    draft = urlsplit(page.evaluate("window.draft"))
+    fields = parse_qs(draft.query)
+    assert draft.scheme == "mailto" and not draft.path and not draft.fragment
+    assert set(fields) == {"subject", "body"} and fields["subject"][0]
+    body = fields["body"][0]
+    assert body.count(base) == 1
+    return body.splitlines()[-1]
+
+
 def check(browser, site, width):
     directory = base + "/" + site + "/baby-names" + ("/" if site == "momtastic" else "")
     sender = browser.new_page()
     partner = browser.new_page(viewport={"width": width, "height": 840})
     for page in (sender, partner):
         page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
-    sender.context.grant_permissions(["clipboard-write", "clipboard-read"], origin=base)
     sender.goto(directory + "?bn_q=sofia&bn_length=5")
     sender.locator(".bn-saved summary").click()
     expect(sender.locator(".bn-share")).to_be_hidden()
@@ -40,14 +61,9 @@ def check(browser, site, width):
         sender.locator(".bn-saved summary").click()
     expect(names).to_have_text(order)
     sender.locator(".bn-saved input[type=text]").fill("Private Family")
-    sender.locator(".bn-copy").click()
-    expect(sender.locator(".bn-share [role=status]")).to_have_text(
-        "Enlace copiado" if site == "mamaslatinas" else "Link copied")
-    link = sender.evaluate("navigator.clipboard.readText()")
+    link = emailed(sender, sender.locator(".bn-email"))
     assert link.startswith(directory + "#ranked=") and "Private" not in link and "?" not in link
     sender.locator(".bn-saved .bn-remove").first.click()
-    partner.context.grant_permissions(["clipboard-write", "clipboard-read"], origin=base)
-    partner.add_init_script("Object.defineProperty(navigator, 'share', {value: undefined, configurable: true})")
 
     # A different browser profile with an existing saved name.
     partner.goto(directory + "?bn_q=emma&bn_length=4")
@@ -77,10 +93,7 @@ def check(browser, site, width):
     expect(partner.locator(".bn-saved li a")).to_have_text(["Emma", order[1]])
     partner.locator(".bn-saved input[type=text]").fill("Private Family")
     expect(match_button).to_be_visible()
-    copy_status = match_share.locator("span")
-    match_button.click()
-    expect(copy_status).not_to_be_empty()
-    reply = partner.evaluate("navigator.clipboard.readText()")
+    reply = emailed(partner, match_button)
     assert reply == directory + "#combined=" + link.split(",")[-1], reply
     assert "emma" not in reply and "Private" not in reply
     assert partner.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -89,18 +102,14 @@ def check(browser, site, width):
     expect(sender.locator(".bn-shared .bn-ranks:visible")).to_have_count(0)
     mode = partner.locator(".bn-share-mode")
     mode.select_option("combined")
-    partner.locator(".bn-copy").click()
-    expect(partner.locator(".bn-share [role=status]")).not_to_be_empty()
-    assert partner.evaluate("navigator.clipboard.readText()") == reply
+    assert emailed(partner, partner.locator(".bn-email")) == reply
     partner.reload()
     expect(shared.locator(".bn-heart").last).to_have_attribute("aria-pressed", "true")
     expect(matches).to_have_text([order[1]])
     expect(shared.locator("h3 a")).to_have_text(order)
     shared.locator(".bn-heart").first.click()
     expect(matches).to_have_text(order)
-    partner.evaluate("Object.defineProperty(navigator, 'share', {value: async ({url}) => window.sent = url})")
-    match_button.click()
-    combined = partner.evaluate("window.sent")
+    combined = emailed(partner, match_button)
     assert combined == link.replace("#ranked=", "#combined=")
     expect(shared.locator(".bn-preview")).to_have_attribute("href", combined)
     sender.goto(combined)
@@ -119,15 +128,12 @@ def check(browser, site, width):
     partner.locator(".bn-rank").nth(1).press("Home")
     expect(matches).to_have_text(order)
     expect(ours).to_have_text(["#3", "#1"])
-    match_button.click()
-    reordered = partner.evaluate("window.sent")
+    reordered = emailed(partner, match_button)
     assert reordered == directory + "#combined=" + ",".join(link.split("#ranked=")[1].split(",")[::-1])
     sender.goto(reordered)
     expect(sender.locator(".bn-shared h3 a")).to_have_text(order[::-1])
     mode.select_option("alpha")
-    partner.locator(".bn-copy").click()
-    expect(partner.locator(".bn-share [role=status]")).not_to_be_empty()
-    alphabetical = partner.evaluate("navigator.clipboard.readText()")
+    alphabetical = emailed(partner, partner.locator(".bn-email"))
     assert alphabetical == directory + "#alpha=emma," + link.split("#ranked=")[1]
     sender.goto(alphabetical)
     expect(sender.locator(".bn-shared h3 a")).to_have_text(["Emma", "Sofia", "Sofía"])
@@ -142,15 +148,14 @@ def check(browser, site, width):
     partner.locator(".bn-saved .bn-remove").last.click()
     expect(shared.locator(".bn-rank-note")).to_be_hidden()
     expect(matches).to_have_text([order[1]])
-    match_button.click()
-    assert partner.evaluate("window.sent") == reply
+    assert emailed(partner, match_button) == reply
     partner.goto(link + ",not-a-real-name,not-a-real-name")
     expect(shared.locator("[role=status]")).not_to_be_empty()
     expect(shared.locator("h3 a")).to_have_text(order)
     shared.locator(".bn-heart").last.press("Enter")
     expect(shared.locator("h3 a")).to_have_text(order)
     expect(shared.locator(".bn-heart").last).to_be_focused()
-    expect(partner.locator(".bn-copy")).to_be_disabled()
+    expect(partner.locator(".bn-email")).to_be_disabled()
     expect(matches).to_have_count(0)
     expect(match_button).to_be_hidden()
     partner.goto(directory + "#names=../invalid")
@@ -176,11 +181,6 @@ def permanent_lists(browser, site, width):
     def button(page, action):
         return page.locator(f'.bn-permanent [data-action="{action}"]')
 
-    def revealed(page):
-        field = page.locator(".bn-permanent input")
-        expect(field).to_be_visible()
-        return field.input_value()
-
     def seed(page, query, length):
         page.goto(directory + f"?bn_q={query}&bn_length={length}")
         for heart in page.locator(".bn-result .bn-heart").all():
@@ -191,15 +191,15 @@ def permanent_lists(browser, site, width):
     a.locator(".bn-saved summary").click()
     a.locator(".bn-saved input[type=text]").fill("Private Family")
     button(a, "create").click()
-    edit_a = revealed(a)
+    edit_a = emailed(a, "edit")
     assert "#edit=" in edit_a
     button(a, "invite").click()
-    invitation = revealed(a)
+    invitation = emailed(a, "email_invite")
     assert "#join=" in invitation
     seed(b, "sofia", 5)
     b.goto(invitation)
     button(b, "join").click()
-    edit_b = revealed(b)
+    edit_b = emailed(b, "edit")
     assert "#edit=" in edit_b and edit_b != edit_a
     live = b.locator(".bn-paired a").get_attribute("href")
     assert "#live=" in live and "." not in live.split("#")[1]
@@ -265,7 +265,7 @@ def permanent_lists(browser, site, width):
     expect(button(b, "invite")).to_be_visible()
     # Create another connection from the second person's original link.
     button(b, "invite").click()
-    viewer.goto(revealed(b))
+    viewer.goto(emailed(b, "email_invite"))
     viewer.locator(".bn-result .bn-heart").first.click()
     button(viewer, "join").click()
     expect(button(viewer, "disconnect")).to_be_visible()
@@ -302,11 +302,6 @@ def delete_lists(browser, site, width):
         expect(page.locator(".bn-permanent [role=status]")).to_have_text(
             page.locator(".bn-permanent").get_attribute("data-" + label))
 
-    def link(page):
-        field = page.locator(".bn-permanent input")
-        expect(field).to_be_visible()
-        return field.input_value()
-
     def delete(page):
         page.once("dialog", lambda dialog: dialog.accept())
         button(page, "delete").click()
@@ -321,11 +316,11 @@ def delete_lists(browser, site, width):
     owner.locator(".bn-saved summary").click()
     expect(button(owner, "delete")).to_be_hidden()
     button(owner, "create").click()
-    edit_owner = link(owner)
+    edit_owner = emailed(owner, "edit")
     button(owner, "invite").click()
-    partner.goto(link(owner))
+    partner.goto(emailed(owner, "email_invite"))
     button(partner, "join").click()
-    edit_partner = link(partner)
+    edit_partner = emailed(partner, "edit")
     live = partner.locator(".bn-paired a").get_attribute("href")
     owner.reload()
     expect(button(owner, "disconnect")).to_be_visible()
@@ -360,7 +355,7 @@ def delete_lists(browser, site, width):
     partner.reload()
     expect(partner.locator(".bn-saved li a")).to_have_text(["Sofía", "Sofia"])
     button(partner, "invite").click()
-    pending = link(partner)
+    pending = emailed(partner, "email_invite")
     delete(partner)
     owner.goto(pending)
     button(owner, "join").click()
@@ -381,18 +376,13 @@ def replace_links(browser, site, width):
     def button(page, action):
         return page.locator(f'.bn-permanent [data-action="{action}"]')
 
-    def link(page):
-        field = page.locator(".bn-permanent input")
-        expect(field).to_be_visible()
-        return field.input_value()
-
     def replace(page):
         old = page.url
         page.once("dialog", lambda dialog: dialog.accept())
         button(page, "rotate").click()
         expect(page.locator(".bn-permanent [role=status]")).to_contain_text(
             page.locator(".bn-permanent").get_attribute("data-rotated"))
-        new = link(page)
+        new = emailed(page, "edit")
         assert new != old and new.startswith(directory + "#edit=") and page.url.endswith(new.split("#")[1])
         return new
 
@@ -412,10 +402,10 @@ def replace_links(browser, site, width):
     owner.locator(".bn-saved summary").click()
     expect(button(owner, "rotate")).to_be_hidden()
     button(owner, "create").click()
-    first = link(owner)
+    first = emailed(owner, "edit")
     owner.once("dialog", lambda dialog: dialog.dismiss())
     button(owner, "rotate").click()
-    assert link(owner) == first
+    assert emailed(owner, "edit") == first
 
     def cancel(page, notice):
         page.once("dialog", lambda dialog: dialog.accept())
@@ -425,10 +415,10 @@ def replace_links(browser, site, width):
 
     expect(button(owner, "cancel_invite")).to_be_hidden()
     button(owner, "invite").click()
-    old_invite = link(owner)
+    old_invite = emailed(owner, "email_invite")
     owner.once("dialog", lambda dialog: dialog.dismiss())
     button(owner, "cancel_invite").click()
-    assert link(owner) == old_invite
+    assert emailed(owner, "email_invite") == old_invite
     partner.goto(old_invite)
     expect(button(partner, "join")).to_be_enabled()
     owner.reload()
@@ -438,7 +428,7 @@ def replace_links(browser, site, width):
     expect(button(owner, "save")).to_be_enabled()
     expect(owner.locator(".bn-saved li a")).to_have_text(["Sofía", "Sofia"])
     expect(button(owner, "cancel_invite")).to_be_hidden()
-    expect(button(owner, "copy")).to_be_hidden()
+    expect(button(owner, "email_invite")).to_be_hidden()
     button(partner, "join").click()
     expect(partner.locator(".bn-permanent [role=status]")).to_have_text(
         partner.locator(".bn-permanent").get_attribute("data-expired"))
@@ -449,17 +439,17 @@ def replace_links(browser, site, width):
 
     # A tab that still has the previous invitation must leave the new one alone.
     button(owner, "invite").click()
-    link(owner)
+    emailed(owner, "email_invite")
     viewer.goto(first)
     expect(button(viewer, "cancel_invite")).to_be_visible()
     button(owner, "invite").click()
-    invitation = link(owner)
+    invitation = emailed(owner, "email_invite")
     cancel(viewer, "replaced")
     second = replace(owner)
     inactive(viewer, first)
     partner.goto(invitation)
     button(partner, "join").click()
-    partner_edit = link(partner)
+    partner_edit = emailed(partner, "edit")
     cancel(owner, "accepted")
     expect(button(owner, "cancel_invite")).to_be_hidden()
     live = partner.locator(".bn-paired a").get_attribute("href")
@@ -496,7 +486,7 @@ def replace_links(browser, site, width):
         button(page, "rotate_live").click()
         expect(page.locator(".bn-permanent [role=status]")).to_contain_text(
             page.locator(".bn-permanent").get_attribute("data-live-updated"))
-        url = link(page)
+        url = emailed(page, "partner")
         assert url.startswith(directory + "#live=")
         expect(page.locator(".bn-paired a")).to_have_attribute("href", url)
         return url
@@ -522,12 +512,8 @@ def replace_links(browser, site, width):
     revoked(live)
     viewer.goto(current)
     expect(viewer.locator(".bn-shared h3 a")).to_have_text(["Sofia", "Sofía"])
-    # Copying from the other tab should use the current URL even before polling.
-    partner.context.grant_permissions(["clipboard-write", "clipboard-read"], origin=base)
-    button(partner, "partner").click()
-    expect(partner.locator(".bn-permanent [role=status]")).to_have_text(
-        partner.locator(".bn-permanent").get_attribute("data-copied"))
-    assert partner.evaluate("navigator.clipboard.readText()") == current
+    # Emailing from the other tab must use the current URL even before polling.
+    assert emailed(partner, "partner") == current
     latest = replace_live(partner)
     assert latest not in (live, current)
     revoked(current)
