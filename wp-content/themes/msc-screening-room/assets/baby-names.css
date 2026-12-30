@@ -216,3 +216,15 @@
 .bn-permanent .bn-link { display: inline-block; margin: 8px 16px 8px 0; }
 .bn-permanent [role=status] { font-weight: bold; }
 .bn-permanent [data-action=delete]:not([hidden]) { display: block; background: transparent; color: #922523; padding-inline: 0; text-decoration: underline; }
+
+.bn-email-dialog {
+    box-sizing: border-box; width: min(440px, 92vw); margin: auto; padding: clamp(18px, 4vw, 32px);
+    border: 1px solid var(--bn-edge); border-radius: 18px; color: var(--bn-ink); background: white;
+}
+.bn-email-dialog::backdrop { background: rgb(14 31 42 / 55%); }
+.bn-email-dialog h2 { margin: 0; font-size: 24px; line-height: 1.2; }
+.bn-email-dialog p { margin: 12px 0; font-size: 16px; line-height: 1.45; }
+.bn-email-dialog input { box-sizing: border-box; display: block; width: 100%; padding: 12px; margin: 6px 0 16px; border: 1px solid; border-radius: 8px; font-size: 16px; }
+.bn-email-dialog .bn-button { padding: 12px 16px; margin-block: 3px; }
+.bn-email-dialog .bn-button:disabled { opacity: .6; cursor: wait; }
+.bn-email-dialog .bn-button[type=button] { background: var(--bn-tint); color: var(--bn-ink); }

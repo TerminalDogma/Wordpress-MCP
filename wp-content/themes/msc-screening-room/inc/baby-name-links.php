@@ -8,10 +8,13 @@ add_action( 'rest_api_init', static function () {
     ) );
 } );
 
-/** Only the browsers have the decryption key. Each row holds two independently editable rankings. */
+/** List storage never needs the link secret. Each row holds two independently editable rankings. */
 function msc_names_lists( WP_REST_Request $request ) {
+    return msc_names_list_action( (array) $request->get_json_params() );
+}
+
+function msc_names_list_action( array $data ) {
     global $wpdb;
-    $data = $request->get_json_params();
     $action = $data['action'] ?? '';
     $valid = static fn( $v ) => is_string( $v ) && preg_match( '/^[a-f0-9]{64}$/D', $v );
     $error = static fn( $code ) => new WP_Error( 'list_unavailable', 'List unavailable.', array( 'status' => $code ) );

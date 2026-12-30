@@ -84,7 +84,7 @@
     const listLink = (type, session) => directory + '#' + type + '=' + session.secret +
         (type === 'live' ? (session.connection ? '.' + session.connection : '') : '.' + session.key);
 
-    // Independent keys for each pair. The server can compare tokens but never receives the secret.
+    // Independent keys for each pair. The lists endpoint compares tokens without receiving the secret.
     async function keysFor(secret) {
         const signing = await crypto.subtle.importKey('raw', bytes(await digest('match:' + secret)),
             {name: 'HMAC', hash: 'SHA-256'}, false, ['sign']);
@@ -189,18 +189,63 @@
         else if (status.textContent === labels.limit) status.textContent = '';
     }
 
-    function compose(url, notice) {
-        if (!url) return;
-        const type = new URL(url).hash.split('=')[0];
-        const subject = ({'#edit': labels.private, '#join': labels.invitation, '#live': labels.live,
-            '#combined': labels.mutual})[type] || labels.snapshot;
-        const intro = type === '#edit' ? labels.editBody : type === '#join' ? labels.inviteBody : subject;
-        const draft = document.createElement('a');
-        draft.href = 'mailto:?subject=' + encodeURIComponent(subject) +
-            '&body=' + encodeURIComponent(intro + '\r\n\r\n' + url);
-        notice.textContent = type === '#edit' ? labels.self : labels.draft;
-        draft.click();
+    const dialog = document.querySelector('.bn-email-dialog');
+    const address = dialog.querySelector('input');
+    const progress = dialog.querySelector('[role=status]');
+    const messages = dialog.dataset;
+    const cancel = dialog.querySelector('[type=button]');
+    const send = dialog.querySelector('[type=submit]');
+    let outgoing = null;
+
+    function openEmailForm(url, notice) {
+        if (!url || dialog.open) return;
+        const fragment = new URL(url).hash;
+        const type = fragment.split('=')[0];
+        const payload = {fragment};
+        if (type === '#join' || type === '#live') payload.key = editor.key;
+        outgoing = {payload, notice};
+        dialog.querySelector('h2').textContent = ({'#edit': labels.private, '#join': labels.invitation,
+            '#live': labels.live, '#combined': labels.mutual})[type] || labels.snapshot;
+        dialog.querySelector('#bn-email-note').textContent = type === '#edit' ? messages.self : messages.other;
+        progress.textContent = notice.textContent = '';
+        address.value = '';
+        dialog.showModal();
     }
+
+    cancel.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('cancel', event => { if (send.disabled) event.preventDefault(); });
+    dialog.addEventListener('close', () => {
+        address.value = '';
+        outgoing = null;
+    });
+    dialog.querySelector('form').addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!outgoing || send.disabled) return;
+        send.disabled = cancel.disabled = address.readOnly = true;
+        progress.textContent = messages.sending;
+        const delivery = new AbortController();
+        const timeout = setTimeout(() => delivery.abort(), 30000);
+        try {
+            const response = await fetch(messages.api, {
+                signal: delivery.signal,
+                method: 'POST', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({...outgoing.payload, email: address.value.trim()})
+            });
+            if (!response.ok || !(await response.json()).sent) {
+                progress.textContent = ({400: messages.invalid, 410: messages.inactive,
+                    429: messages.limited})[response.status] || messages.error;
+                return;
+            }
+            outgoing.notice.textContent = messages.sent;
+            dialog.close();
+        } catch {
+            progress.textContent = messages.error;
+        } finally {
+            clearTimeout(timeout);
+            send.disabled = cancel.disabled = address.readOnly = false;
+        }
+    });
 
     function leaveEditor(message) {
         clearTimeout(pairingTimer);
@@ -323,7 +368,7 @@
                     if (!editor.paired) return;
                 }
                 const url = action === 'email_invite' ? invite : listLink(action === 'partner' ? 'live' : 'edit', editor);
-                compose(url, status);
+                openEmailForm(url, status);
                 return;
             }
             if (action === 'disconnect') {
@@ -468,10 +513,10 @@
     }
     mode.addEventListener('change', updateChoices);
 
-    email.addEventListener('click', () => compose(shareUrls.get(share), share.querySelector('[role=status]')));
+    email.addEventListener('click', () => openEmailForm(shareUrls.get(share), share.querySelector('[role=status]')));
     if (matchShare) {
         matchShare.querySelector('button').addEventListener('click', () =>
-            compose(shareUrls.get(matchShare), matchShare.querySelector('span')));
+            openEmailForm(shareUrls.get(matchShare), matchShare.querySelector('span')));
     }
 
     // Resolve shared snapshots and refresh the matches-only view without moving focus.

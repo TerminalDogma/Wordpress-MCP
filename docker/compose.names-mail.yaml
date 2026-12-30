@@ -1,0 +1,5 @@
+services:
+  wordpress:
+    env_file:
+      - path: .env.names-mail
+        format: raw

@@ -53,11 +53,32 @@ Search for **Sofia** to see both **Sofia** and **Sofía**. Combine **Bilingual**
 
 Open **Saved names** and drag the numbered handles into your preferred order. You can also tap a number and then its destination, or use the arrow keys. Device favorites stay in that browser unless you choose to save a permanent copy.
 
+#### How to email baby name links
+
+On CafeMom, Momtastic and MamásLatinas, choose an email button, enter one address and select **Send email**. WordPress sends the message directly. For a private edit link, enter your own address. For an invitation or a list you want to share, enter the recipient’s address.
+
+For the local demo, run the following command after setup. It starts Mailpit and WordPress. Open [the test inbox](http://localhost:8025) to read the messages. All addresses go to that one local inbox. Use test data because anyone with access to the inbox can use its private edit links. Mailpit keeps up to 200 messages and the inbox is temporary.
+
+```sh
+sh bin/shared-content.sh baby-name-mail
+```
+
+For delivery to actual email addresses, use Docker Compose 2.30 or newer and your provider’s SMTP credentials. Run these commands in the checkout. The first asks for the server, port, verified sender address, username and password. It uses STARTTLS on port 587 and implicit TLS on 465. The second applies the settings to WordPress. These settings only affect baby name emails.
+
+```sh
+python3 bin/configure-name-mail.py
+sh bin/shared-content.sh baby-name-mail
+```
+
+The setup script writes a private, Git-ignored `.env.names-mail` file. Keep it out of support logs and backups you share. To return to the test inbox, move that file outside the checkout and run `sh bin/shared-content.sh baby-name-mail` again. On a regular WordPress installation with no demo settings, the feature uses the existing `wp_mail()` transport.
+
+A successful send means the mail transport accepted the message. Delivery to an inbox can still fail. A link to localhost only opens on the machine running the demo. For partners on different devices, the site needs an HTTPS address both can reach. Disable email click tracking or link rewriting that removes the part after `#`.
+
+When you send a link, WordPress and the mail provider process the full link and recipient address. Avoid logging request bodies or email contents. The feature stores hourly counts under hashed identifiers, with a limit of six messages per recipient and 20 per IP across the network. The local inbox allows up to 300 messages per IP for browser tests. Run `python3 tests/shared-content/baby-name-sharing-browser.py` with Playwright and Chromium installed against the local inbox.
+
 #### How to compare privately without accounts
 
-Email buttons open a draft in the visitor’s configured email app. The visitor chooses the recipient and sends the message. WordPress does not collect recipient addresses or send these emails.
-
-1. Click **Save permanently**, then **Email my edit link to myself**. Send this draft only to yourself. Anyone with this link can read and edit your list. There is no password or account recovery. The link has no scheduled expiration.
+1. Click **Save permanently**, then **Email my edit link to myself**. Use your own email address. Anyone with this link can read and edit your list. There is no password or account recovery. The link has no scheduled expiration.
 2. Choose **Create partner invitation**, then **Email invitation**. Send only the invitation to your partner. It works once within seven days. To revoke it before your partner accepts, open your private edit link and choose **Cancel pending invitation**. Confirm to disable the link immediately without creating another invitation.
 3. Your partner opens the invitation on the same publication, ranks their device favorites, and selects **Connect and save my list**. They should email themselves their own private edit link.
 4. Use **View live matches** or **Email live matches**. Anyone with this separate link can see the current and future matches. Each person uses their own edit link and **Save changes** to update their side. The matches page checks for updates every 30 seconds. The lowest sum of the two positions wins, with ties sorted alphabetically. Neither individual position appears.
@@ -71,7 +92,7 @@ Either person can open their private edit link and choose **Disconnect partner**
 
 To remove your permanent list, open your private edit link, choose **Delete my list permanently**, and confirm. This removes your saved names and rankings from the site and invalidates your edit link, pending invitation and live matches link. Your partner keeps their own list, ranking and edit link. Device favorites and previously shared snapshots are separate and remain available. The site keeps a revocation marker so the old link cannot be reused.
 
-Private links work on HTTPS or localhost in browsers with Web Crypto. Each permanent list supports up to 100 names. The browser encrypts profile slugs and sends ordered ciphertext and pair-specific matching tokens to the site's lists endpoint. The key stays in the URL fragment. WordPress stores the pair in a non-autoloaded site option and checks edit permissions and versions before writing. The profile lookup endpoint receives the slugs needed to display the opened list or matches. Middle and family names are excluded. A partner can learn whether a particular name matches by adding it to their own list. Only invite someone you trust. A localhost link requires access to the same demo address.
+Private links work on HTTPS or localhost in browsers with Web Crypto. Each permanent list supports up to 100 names. The browser encrypts profile slugs and sends ordered ciphertext and pair-specific matching tokens to the site's lists endpoint. When opening a link, the browser reads the secret from the URL fragment. The list storage endpoint does not receive that secret. WordPress stores the pair in a non-autoloaded site option and checks edit permissions and versions before writing. The profile lookup endpoint receives the slugs needed to display the opened list or matches. Middle and family names are excluded. A partner can learn whether a particular name matches by adding it to their own list. Only invite someone you trust. A localhost link requires access to the same demo address.
 
 #### How to share a snapshot
 

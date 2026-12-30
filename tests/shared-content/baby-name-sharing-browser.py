@@ -1,6 +1,9 @@
 """Account-free sharing on the local network with the baby name pack installed."""
+import json
 import os
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlsplit
+from urllib.request import urlopen
+from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -9,26 +12,92 @@ if urlsplit(base).hostname not in ("localhost", "127.0.0.1"):
     raise SystemExit("Use a local network.")
 
 
+def inbox(path):
+    port = int(os.getenv("MSC_NAMES_MAIL_PORT", "8025"))
+    with urlopen(f"http://127.0.0.1:{port}/api/v1/{path}", timeout=5) as response:
+        return json.load(response)
+
+
 def emailed(page, action):
-    # Capture the draft without opening an email app or contacting a recipient.
-    page.evaluate("""() => {
-        window.draft = null;
-        HTMLAnchorElement.prototype.click = function() {
-            if (this.protocol !== 'mailto:') throw Error('Unexpected navigation');
-            window.draft = this.href;
-        };
-    }""")
+    dialog = page.locator(".bn-email-dialog")
+    expect(dialog).to_have_attribute("data-local", "1")
     if isinstance(action, str):
         action = page.locator(f'.bn-permanent [data-action="{action}"]')
     action.click()
-    page.wait_for_function("window.draft !== null", timeout=5000)
-    draft = urlsplit(page.evaluate("window.draft"))
-    fields = parse_qs(draft.query)
-    assert draft.scheme == "mailto" and not draft.path and not draft.fragment
-    assert set(fields) == {"subject", "body"} and fields["subject"][0]
-    body = fields["body"][0]
-    assert body.count(base) == 1
+    address = dialog.locator("input")
+    expect(address).to_be_focused()
+    expect(address).to_have_value("")
+    assert dialog.evaluate("d => d.scrollWidth <= d.clientWidth && d.offsetWidth <= innerWidth")
+    recipient = uuid4().hex + "@example.test"
+    address.fill(recipient)
+    with page.expect_response("**/baby-names/email") as response:
+        dialog.locator("[type=submit]").click()
+    assert response.value.status == 200, response.value.status
+    assert response.value.json() == {"sent": True}
+    expect(dialog).to_be_hidden()
+    messages = inbox("search?query=to:" + recipient)["messages"]
+    assert len(messages) == 1
+    message = inbox("message/" + messages[0]["ID"])
+    assert [entry["Address"] for entry in message["To"]] == [recipient]
+    assert not message["Cc"] and not message["Bcc"]
+    assert ("Nombres de bebés" if "/mamaslatinas/" in page.url else "Baby names") in message["Subject"]
+    body = message["Text"].strip()
+    assert body.count(base) == 1 and "Private Family" not in body
     return body.splitlines()[-1]
+
+
+def mail_checks(browser):
+    page = browser.new_page(viewport={"width": 360, "height": 740})
+    page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
+    page.goto(base + "/cafemom/baby-names?bn_q=emma&bn_length=4")
+    dialog = page.locator(".bn-email-dialog")
+    expect(dialog).to_have_attribute("data-local", "1")
+    endpoint = dialog.get_attribute("data-api")
+    page.locator(".bn-result .bn-heart").click()
+    page.locator(".bn-saved summary").click()
+    recipient = uuid4().hex + "@example.test"
+    page.locator(".bn-email").click()
+    address = dialog.locator("input")
+    address.fill("invalid")
+    dialog.locator("[type=submit]").click()
+    expect(dialog).to_be_visible()
+    address.fill(recipient)
+    dialog.locator("[type=button]").click()
+    expect(dialog).to_be_hidden()
+    page.locator(".bn-email").click()
+    expect(address).to_have_value("")
+    address.fill(recipient)
+    page.route("**/baby-names/email", lambda route: route.fulfill(status=503), times=1)
+    dialog.locator("[type=submit]").click()
+    expect(dialog.locator("[role=status]")).to_have_text(dialog.get_attribute("data-error"))
+    expect(address).to_have_value(recipient)
+    expect(dialog.locator("[type=submit]")).to_be_enabled()
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+
+    def submit(status, fragment="#ranked=emma", email=recipient, origin=base, **extra):
+        response = page.request.post(endpoint, headers={"Origin": origin},
+                                     data={"fragment": fragment, "email": email, **extra})
+        assert response.status == status, response.status
+        assert response.json() == {"sent": status == 200}
+        assert "no-store" in response.headers["cache-control"]
+
+    submit(403, origin="https://example.test")
+    submit(400, email=recipient + ",another@example.test")
+    submit(400, email=recipient + "\r\nBcc: another@example.test")
+    submit(410, fragment="https://example.test")
+    submit(410, fragment="#alpha=nonexistent-name-slug")
+    submit(410, fragment="#edit=" + "0" * 64 + "." + "1" * 64)
+    assert not inbox("search?query=to:" + recipient)["messages"]
+    for _ in range(6):
+        submit(200, subject="Custom subject", body="Custom body")
+    submit(429, email=recipient.upper())
+    messages = inbox("search?query=to:" + recipient)["messages"]
+    assert len(messages) == 6
+    message = inbox("message/" + messages[0]["ID"])
+    assert "Custom" not in message["Subject"] + message["Text"]
+    page.close()
+    print("Mail form, validation and rate limits PASS", flush=True)
 
 
 def check(browser, site, width):
@@ -535,6 +604,7 @@ def replace_links(browser, site, width):
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+    mail_checks(browser)
     for brand, size in (("cafemom", 1280), ("momtastic", 820), ("mamaslatinas", 360)):
         check(browser, brand, size)
         permanent_lists(browser, brand, size)

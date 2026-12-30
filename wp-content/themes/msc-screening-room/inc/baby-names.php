@@ -2,6 +2,7 @@
 use MSC\BabyNames;
 
 require_once __DIR__ . '/baby-name-links.php';
+require_once __DIR__ . '/baby-name-mail.php';
 
 function msc_names_text( string $en, string $es ): string {
     return 'mamaslatinas' === msc_network_homepage_identity() ? $es : $en;
@@ -151,9 +152,20 @@ function msc_names_local_stories( array $sources ): array {
     return $stories;
 }
 
+function msc_names_public_profiles( array $slugs ): array {
+    return get_posts( array(
+        'post_type' => BabyNames::TYPE, 'post_status' => 'publish', 'has_password' => false,
+        'post_name__in' => $slugs, 'orderby' => 'post_name__in', 'numberposts' => count( $slugs ),
+        'cache_results' => false, 'update_post_term_cache' => false, 'update_post_meta_cache' => false,
+    ) );
+}
+
 /** Resolve only this publication's public profiles. No lists or user records are saved. */
 add_action( 'rest_api_init', static function () {
     if ( ! post_type_exists( BabyNames::TYPE ) || ! in_array( msc_network_homepage_identity(), BabyNames::SITES, true ) ) { return; }
+    register_rest_route( 'msc/v1', '/baby-names/email', array(
+        'methods' => 'POST', 'permission_callback' => '__return_true', 'callback' => 'msc_names_email',
+    ) );
     register_rest_route( 'msc/v1', '/baby-names/resolve', array(
         'methods' => 'POST',
         'permission_callback' => '__return_true',
@@ -163,11 +175,7 @@ add_action( 'rest_api_init', static function () {
                 || array_filter( $slugs, static fn( $s ) => ! is_string( $s ) || ! preg_match( '/^[a-z0-9_%~-]{1,200}$/iD', $s ) ) ) {
                 return new WP_Error( 'invalid_names', 'Invalid name list.', array( 'status' => 400 ) );
             }
-            $posts = get_posts( array(
-                'post_type' => BabyNames::TYPE, 'post_status' => 'publish', 'has_password' => false,
-                'post_name__in' => $slugs, 'orderby' => 'post_name__in', 'numberposts' => count( $slugs ),
-                'cache_results' => false, 'update_post_term_cache' => false, 'update_post_meta_cache' => false,
-            ) );
+            $posts = msc_names_public_profiles( $slugs );
             $names = array();
             foreach ( $posts as $post ) {
                 if ( in_array( $post->post_name, $slugs, true ) ) {
@@ -292,11 +300,7 @@ function msc_names_shortlist(): void {
             data-saved="<?php echo esc_attr( msc_names_text( 'Saved. Email your edit link to yourself.', 'Guardado. Envíate tu enlace de edición por correo.' ) ); ?>"
             data-dirty="<?php echo esc_attr( msc_names_text( 'You have unsaved changes.', 'Tienes cambios sin guardar.' ) ); ?>"
             data-snapshot="<?php echo esc_attr( msc_names_text( 'Saved baby names', 'Nombres favoritos para bebés' ) ); ?>"
-            data-mutual="<?php echo esc_attr( msc_names_text( 'Our favorite baby names', 'Nuestros nombres favoritos' ) ); ?>"
-            data-draft="<?php echo esc_attr( msc_names_text( 'Choose a recipient and send the draft in your email app.', 'Elige un destinatario y envía el borrador en tu aplicación de correo.' ) ); ?>"
-            data-self="<?php echo esc_attr( msc_names_text( 'Send this draft only to yourself. Anyone with this link can edit your list.', 'Envíate este borrador solo a ti. Quien tenga el enlace podrá editar tu lista.' ) ); ?>"
-            data-invite-body="<?php echo esc_attr( msc_names_text( 'Compare baby names with me. This invitation works once within seven days. Only matches are shared.', 'Compara nombres de bebés conmigo. Esta invitación funciona una vez durante siete días. Solo se comparten las coincidencias.' ) ); ?>"
-            data-edit-body="<?php echo esc_attr( msc_names_text( 'Keep this email private. Use the link below to open and edit your saved names.', 'Guarda este correo en privado. Usa el enlace para abrir y editar tus favoritos.' ) ); ?>">
+            data-mutual="<?php echo esc_attr( msc_names_text( 'Our favorite baby names', 'Nuestros nombres favoritos' ) ); ?>">
             <p class="bn-warning"><strong><?php echo esc_html( msc_names_text(
                 'Email yourself your private edit link. You’ll need it to open and update your list again. Anyone with it can edit your list. We can’t recover a lost link.',
                 'Envíate tu enlace privado de edición por correo. Lo necesitarás para volver a abrir y actualizar tu lista. Quien tenga el enlace podrá editarla. No podemos recuperar un enlace perdido.'
@@ -357,7 +361,7 @@ function msc_names_shortlist(): void {
             <span role="status"></span>
         </div>
     </details>
-    <?php
+    <?php msc_names_mail_dialog();
 }
 
 function msc_names_url( array $filters ): string {
