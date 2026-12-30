@@ -256,6 +256,12 @@ function msc_names_shortlist(): void {
             data-error="<?php echo esc_attr( msc_names_text( 'Could not open or save this list. Check your link and connection.', 'No se pudo abrir o guardar la lista. Revisa el enlace y la conexión.' ) ); ?>"
             data-secure="<?php echo esc_attr( msc_names_text( 'Private links require HTTPS or localhost and a current browser.', 'Los enlaces privados requieren HTTPS o localhost y un navegador actualizado.' ) ); ?>"
             data-conflict="<?php echo esc_attr( msc_names_text( 'The list changed elsewhere. Reopen your edit link to see the latest version before editing again.', 'La lista cambió en otro dispositivo. Vuelve a abrir tu enlace de edición para ver la última versión.' ) ); ?>"
+            data-confirm="<?php echo esc_attr( msc_names_text(
+                'Disconnect your partner? Both of you will keep your names, rankings and private edit links. The live matches link will stop working permanently. Copies already shared will stay available.',
+                '¿Desconectar a tu pareja? Cada persona conservará sus nombres, su orden y su enlace privado de edición. El enlace de coincidencias en vivo dejará de funcionar para siempre. Las copias ya compartidas seguirán disponibles.'
+            ) ); ?>"
+            data-disconnected="<?php echo esc_attr( msc_names_text( 'Partner disconnected. Both lists are saved separately.', 'Pareja desconectada. Las dos listas se conservan por separado.' ) ); ?>"
+            data-revoked="<?php echo esc_attr( msc_names_text( 'This live matches link is no longer active.', 'Este enlace de coincidencias en vivo ya no está activo.' ) ); ?>"
             data-discard="<?php echo esc_attr( msc_names_text( 'Leave without saving your changes?', '¿Salir sin guardar los cambios?' ) ); ?>"
             data-invitation="<?php echo esc_attr( msc_names_text( 'Invitation to send to your partner', 'Invitación para enviar a tu pareja' ) ); ?>"
             data-live="<?php echo esc_attr( msc_names_text( 'Live matches link', 'Enlace de coincidencias en vivo' ) ); ?>"
@@ -297,6 +303,7 @@ function msc_names_shortlist(): void {
             <div class="bn-paired" hidden>
                 <a class="bn-link" target="_blank" rel="noopener noreferrer"><?php echo esc_html( msc_names_text( 'View live matches', 'Ver coincidencias en vivo' ) ); ?></a>
                 <button type="button" class="bn-button" data-action="partner"><?php echo esc_html( msc_names_text( 'Copy matches-only link', 'Copiar enlace de coincidencias' ) ); ?></button>
+                <button type="button" class="bn-button" data-action="disconnect"><?php echo esc_html( msc_names_text( 'Disconnect partner', 'Desconectar a mi pareja' ) ); ?></button>
             </div>
             <label hidden><span class="bn-link-label"></span>
                 <input readonly type="url" autocomplete="off">

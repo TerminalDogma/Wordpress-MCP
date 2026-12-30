@@ -61,6 +61,8 @@ Open **Saved names** and drag the numbered handles into your preferred order. Yo
 4. Use **View live matches** or **Copy matches-only link**. Anyone with this separate link can see the current and future matches. Each person uses their own edit link and **Save changes** to update their side. The matches page checks for updates every 30 seconds. The lowest sum of the two positions wins, with ties sorted alphabetically. Neither individual position appears.
 5. **Return to device favorites** leaves the linked editor. The original device favorites are independent of the permanent copy.
 
+Either person can open their private edit link and choose **Disconnect partner**. After confirmation, both people keep their saved names, rankings and existing edit links. The server immediately stops serving the old matches link. An open matches page clears its results on the next 30-second check. Each person can invite a partner again and the next connection gets a different live link. Previously shared snapshots remain available.
+
 Private links work on HTTPS or localhost in browsers with Web Crypto. Each permanent list supports up to 100 names. The browser encrypts profile slugs and sends ordered ciphertext and pair-specific matching tokens to the site's lists endpoint. The key stays in the URL fragment. WordPress stores the pair in a non-autoloaded site option and checks edit permissions and versions before writing. The profile lookup endpoint receives the slugs needed to display the opened list or matches. Middle and family names are excluded. A partner can learn whether a particular name matches by adding it to their own list. Only invite someone you trust. A localhost link requires access to the same demo address.
 
 #### How to share a snapshot

@@ -16,7 +16,7 @@ function msc_names_lists( WP_REST_Request $request ) {
     $valid = static fn( $v ) => is_string( $v ) && preg_match( '/^[a-f0-9]{64}$/D', $v );
     $error = static fn( $code ) => new WP_Error( 'list_unavailable', 'List unavailable.', array( 'status' => $code ) );
     $reply = static fn( $value ) => new WP_REST_Response( $value, 200, array( 'Cache-Control' => 'private, no-store' ) );
-    if ( ! $valid( $data['id'] ?? null ) || ! in_array( $action, array( 'create', 'read', 'save', 'invite', 'join', 'matches' ), true ) ) {
+    if ( ! $valid( $data['id'] ?? null ) || ! in_array( $action, array( 'create', 'read', 'save', 'invite', 'join', 'matches', 'disconnect' ), true ) ) {
         return $error( 400 );
     }
     if ( 'matches' !== $action && ! $valid( $data['key'] ?? null ) ) { return $error( 400 ); }
@@ -48,36 +48,69 @@ function msc_names_lists( WP_REST_Request $request ) {
     $raw = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name=%s", $name ) );
     if ( ! $raw ) { return $error( 404 ); }
     $row = json_decode( $raw, true );
-    $paired = isset( $row['lists'][1] );
+    // Older records contain a single pair whose live link has no connection code.
+    // Split that pair in one conditional write so neither private edit link changes.
+    $groups = $row['groups'] ?? array( 'original' => $row );
+    $connection = $data['connection'] ?? 'original';
+    if ( 'original' !== $connection && ! $valid( $connection ) ) { return $error( 400 ); }
+    $group = null;
+    $index = null;
     if ( 'matches' === $action ) {
-        if ( ! $paired ) { return $error( 404 ); }
+        $group = $connection;
+        if ( ! isset( $groups[ $group ]['lists'][1] ) ) { return $error( 410 ); }
+    } elseif ( 'join' === $action ) {
+        if ( ! $valid( $data['invite'] ?? null ) ) { return $error( 400 ); }
+        $invite = hash( 'sha256', $data['invite'] );
+        foreach ( $groups as $code => $candidate ) {
+            if ( hash_equals( $candidate['invite'] ?? '', $invite ) ) { $group = $code; }
+            if ( in_array( $digest, array_column( $candidate['lists'], 'digest' ), true ) ) { return $error( 410 ); }
+        }
+        if ( null === $group ) { return $error( 410 ); }
+    } else {
+        foreach ( $groups as $code => $candidate ) {
+            $index = array_search( $digest, array_column( $candidate['lists'], 'digest' ), true );
+            if ( false !== $index ) {
+                $group = $code;
+                break;
+            }
+        }
+        if ( null === $group ) { return $error( 404 ); }
+    }
+    $row = $groups[ $group ];
+    $paired = isset( $row['lists'][1] );
+    $live = 'original' === $group ? '' : $group;
+    if ( 'matches' === $action ) {
         $positions = array();
         foreach ( $row['lists'][0]['items'] as $i => $item ) {
             $positions[ substr( $item, 0, 64 ) ] = $i;
         }
-        $groups = array();
+        $ties = array();
         foreach ( $row['lists'][1]['items'] as $i => $item ) {
             $token = substr( $item, 0, 64 );
-            if ( isset( $positions[ $token ] ) ) { $groups[ $i + $positions[ $token ] ][] = $item; }
+            if ( isset( $positions[ $token ] ) ) { $ties[ $i + $positions[ $token ] ][] = $item; }
         }
-        ksort( $groups, SORT_NUMERIC );
-        return $reply( array_values( $groups ) );
+        ksort( $ties, SORT_NUMERIC );
+        return $reply( array_values( $ties ) );
     }
     if ( 'join' === $action ) {
-        if ( $paired || ! $valid( $data['invite'] ?? null ) || time() >= ( $row['expires'] ?? 0 )
-            || ! hash_equals( $row['invite'], hash( 'sha256', $data['invite'] ) )
-            || hash_equals( $row['lists'][0]['digest'], $digest ) ) { return $error( 410 ); }
+        if ( $paired || time() >= ( $row['expires'] ?? 0 ) ) { return $error( 410 ); }
         $row['lists'][] = $entry;
         unset( $row['invite'], $row['expires'] );
-        $result = array( 'version' => 1 );
+        $result = array( 'version' => 1, 'connection' => $live );
     } else {
-        $index = array_search( $digest, array_column( $row['lists'], 'digest' ), true );
-        if ( false === $index ) { return $error( 404 ); }
         $list = $row['lists'][ $index ];
         if ( 'read' === $action ) {
-            return $reply( array( 'items' => $list['items'], 'version' => $list['version'], 'paired' => $paired, 'waiting' => time() < ( $row['expires'] ?? 0 ) ) );
+            return $reply( array( 'items' => $list['items'], 'version' => $list['version'], 'paired' => $paired, 'connection' => $paired ? $live : '', 'waiting' => time() < ( $row['expires'] ?? 0 ) ) );
         }
-        if ( 'invite' === $action ) {
+        if ( 'disconnect' === $action ) {
+            // A stale tab must never disconnect a subsequent partner.
+            if ( ! $paired || $connection !== $group ) { return $error( 409 ); }
+            unset( $groups[ $group ] );
+            foreach ( $row['lists'] as $saved ) {
+                $groups[ bin2hex( random_bytes( 32 ) ) ] = array( 'lists' => array( $saved ) );
+            }
+            $result = array( 'paired' => false );
+        } elseif ( 'invite' === $action ) {
             if ( $paired || ! $valid( $data['invite'] ?? null ) ) { return $error( 409 ); }
             $row['invite'] = hash( 'sha256', $data['invite'] );
             $row['expires'] = time() + WEEK_IN_SECONDS;
@@ -86,12 +119,13 @@ function msc_names_lists( WP_REST_Request $request ) {
             if ( ( $data['version'] ?? null ) !== $list['version'] ) { return $error( 409 ); }
             $entry['version'] = $list['version'] + 1;
             $row['lists'][ $index ] = $entry;
-            $result = array( 'version' => $entry['version'], 'paired' => $paired );
+            $result = array( 'version' => $entry['version'], 'paired' => $paired, 'connection' => $paired ? $live : '' );
         }
     }
+    if ( 'disconnect' !== $action ) { $groups[ $group ] = $row; }
     $changed = $wpdb->query( $wpdb->prepare(
         "UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s AND BINARY option_value=%s",
-        wp_json_encode( $row ), $name, $raw
+        wp_json_encode( array( 'groups' => $groups ) ), $name, $raw
     ) );
     return 1 === $changed ? $reply( $result ) : $error( 409 );
 }

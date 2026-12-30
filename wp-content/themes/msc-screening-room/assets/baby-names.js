@@ -86,7 +86,7 @@
     const digest = async value => hex(await crypto.subtle.digest('SHA-256', encoder.encode(value)));
     const slugsOf = () => Array.from(favorites.keys(), profileSlug);
     const listLink = (type, session) => directory + '#' + type + '=' + session.secret +
-        (type === 'live' ? '' : '.' + session.key);
+        (type === 'live' ? (session.connection ? '.' + session.connection : '') : '.' + session.key);
 
     // Independent keys for each pair. The server can compare tokens but never receives the secret.
     async function keysFor(secret) {
@@ -141,23 +141,29 @@
     }
 
     let pairingTimer;
-    function watchInvitation() {
+    function updateConnection(state) {
+        const ended = editor.paired && !state.paired;
+        editor = {...editor, paired: state.paired, connection: state.connection, waiting: state.waiting};
+        if (!editor.waiting) invite = '';
+        if (field.value.includes('#join=') || field.value.includes('#live=')) reveal('');
+        if (ended) status.textContent = labels.disconnected + (editor.dirty ? ' ' + labels.dirty : '');
+        rememberTab();
+        permanentControls();
+    }
+
+    function watchConnection() {
         clearTimeout(pairingTimer);
-        if (!editor || editor.paired || !editor.waiting) return;
+        if (!editor || (!editor.paired && !editor.waiting)) return;
         pairingTimer = setTimeout(async () => {
             const session = editor;
-            if (!session || session.paired || !session.waiting) return;
+            if (!session) return;
             try {
                 const state = await lists('read', session);
-                if (editor === session && state.paired) {
-                    editor.paired = true;
-                    invite = '';
-                    if (field.value.includes('#join=')) reveal('');
-                    rememberTab();
-                    permanentControls();
-                }
+                if (editor === session && !busy && !opening &&
+                    (session.paired !== state.paired || session.waiting !== state.waiting ||
+                        session.connection !== state.connection)) updateConnection(state);
             } catch { /* Retry when the browser reconnects. */ }
-            watchInvitation();
+            watchConnection();
         }, 30000);
     }
 
@@ -168,6 +174,7 @@
         permanent.querySelector('.bn-connect').hidden = !editor || editor.paired;
         permanent.querySelector('.bn-paired').hidden = !editor?.paired;
         if (editor?.paired) permanent.querySelector('.bn-paired a').href = listLink('live', editor);
+        else permanent.querySelector('.bn-paired a').removeAttribute('href');
         actionButton('create').hidden = !!editor || !!joining || opening;
         actionButton('join').hidden = !joining;
         actionButton('save').hidden = actionButton('edit').hidden = !editor;
@@ -193,6 +200,7 @@
 
     async function permanentAction(action) {
         if (busy || opening) return;
+        if (action === 'disconnect' && !window.confirm(labels.confirm)) return;
         if (action === 'exit' && editor?.dirty && !window.confirm(labels.discard)) return;
         busy = true;
         status.textContent = '';
@@ -220,12 +228,20 @@
                 }
                 return;
             }
+            if (action === 'disconnect') {
+                const session = editor;
+                const result = await lists('disconnect', session, {connection: session.connection || 'original'});
+                if (session !== editor) return;
+                updateConnection(result);
+                watchConnection();
+                return;
+            }
             if (action === 'invite') {
                 const token = random();
                 await lists('invite', editor, {invite: token});
                 editor.waiting = true;
                 rememberTab();
-                watchInvitation();
+                watchConnection();
                 invite = listLink('join', {secret: editor.secret, key: token});
                 reveal(invite);
                 return;
@@ -234,9 +250,10 @@
             const slugs = slugsOf();
             const items = await seal(session.secret, slugs);
             const result = await lists(action, session, {items, invite: joining?.key, version: session.version});
-            editor = {...session, version: result.version, paired: action === 'join' || !!result.paired,
+            editor = {...session, connection: result.connection, version: result.version, paired: action === 'join' || !!result.paired,
                 dirty: JSON.stringify(slugs) !== JSON.stringify(slugsOf())};
             joining = null;
+            watchConnection();
             rememberTab();
             if (action !== 'save') {
                 reveal(listLink('edit', editor));
@@ -295,8 +312,8 @@
                 const [slugs] = await unseal(session.secret, [data.items]);
                 const rows = slugs.length ? await resolveNames(slugs) : [];
                 if (hash !== location.hash) return;
-                editor = {...session, paired: data.paired, waiting: data.waiting, version: data.version};
-                watchInvitation();
+                editor = {...session, connection: data.connection, paired: data.paired, waiting: data.waiting, version: data.version};
+                watchConnection();
                 joining = null;
                 favorites = new Map(rows.map(row => [row.link, row.name]));
                 if (rows.length !== slugs.length) status.textContent = labels.error;
@@ -386,7 +403,7 @@
     let lastLive = '';
     async function openSharedList(refresh = false) {
         clearTimeout(liveTimer);
-        const live = /^#live=([a-f0-9]{64})$/.exec(location.hash);
+        const live = /^#live=([a-f0-9]{64})(?:\.([a-f0-9]{64}))?$/.exec(location.hash);
         if (!live) lastLive = '';
         request?.abort();
         if (!refresh) {
@@ -411,7 +428,7 @@
         try {
             let groups;
             if (live) {
-                const encrypted = await lists('matches', {secret: live[1]});
+                const encrypted = await lists('matches', {secret: live[1]}, {connection: live[2]});
                 if (controller.signal.aborted) return;
                 liveTimer = setTimeout(() => openSharedList(true), 30000);
                 const signature = JSON.stringify(encrypted);
@@ -456,15 +473,16 @@
             // A static NodeList keeps the original order even after the cards move.
             snapshotCards = rows.querySelectorAll('.bn-result');
             grid.append(rows);
-        } catch {
+        } catch (error) {
             if (controller.signal.aborted) return;
             clearGrid();
             lastLive = '';
+            const revoked = live && error.message === '410';
             if (live) {
                 clearTimeout(liveTimer);
-                liveTimer = setTimeout(() => openSharedList(true), 30000);
+                if (!revoked) liveTimer = setTimeout(() => openSharedList(true), 30000);
             }
-            message.textContent = shared.dataset.error;
+            message.textContent = revoked ? labels.revoked : shared.dataset.error;
         }
         shared.hidden = false;
         render();
@@ -730,7 +748,7 @@
     window.addEventListener('storage', event => {
         if (event.key === key) { load(); render(); }
     });
-    watchInvitation();
+    watchConnection();
     panel.hidden = false;
     load();
     render();
