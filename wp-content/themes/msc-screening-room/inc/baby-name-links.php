@@ -10,7 +10,12 @@ add_action( 'rest_api_init', static function () {
 
 /** List storage never needs the link secret. Each row holds two independently editable rankings. */
 function msc_names_lists( WP_REST_Request $request ) {
-    return msc_names_list_action( (array) $request->get_json_params() );
+    $data = (array) $request->get_json_params();
+    // New lists must go through the email endpoint, including a partner's first save.
+    if ( in_array( $data['action'] ?? '', array( 'create', 'join' ), true ) ) {
+        return new WP_Error( 'email_required', 'Email required.', array( 'status' => 400 ) );
+    }
+    return msc_names_list_action( $data );
 }
 
 function msc_names_list_action( array $data ) {

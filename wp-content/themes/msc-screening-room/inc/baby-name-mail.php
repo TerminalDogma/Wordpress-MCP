@@ -106,8 +106,38 @@ function msc_names_email( WP_REST_Request $request ): WP_REST_Response {
     $key = $data['key'] ?? '';
     if ( ! is_string( $email ) || strlen( $email ) > 254 || ! is_email( $email ) || preg_match( '/[\s,;]/', $email )
         || ! is_string( $fragment ) || strlen( $fragment ) > 16000 || ! is_string( $key ) ) { return $reply( 400 ); }
+    if ( isset( $data['start'] ) ) {
+        if ( ! in_array( $data['start'], array( 'create', 'join' ), true )
+            || ! preg_match( '/^#edit=([a-f0-9]{64})\.([a-f0-9]{64})$/D', $fragment, $parts ) ) {
+            return $reply( 400 );
+        }
+        if ( ! msc_names_mail_allowed( $email ) ) { return $reply( 429 ); }
+        // Derive the list and editor from the exact link we send. Keep addresses and
+        // link secrets out of list storage. A rejected message must not use up an invite.
+        $list = array(
+            'action' => $data['start'], 'id' => hash( 'sha256', 'pair:' . $parts[1] ),
+            'key' => $parts[2], 'items' => $data['items'] ?? null, 'invite' => $data['invite'] ?? null,
+        );
+        try {
+            return MSC\Database::transaction( static function () use ( $list, $email, $fragment, $reply ) {
+                $result = msc_names_list_action( $list );
+                if ( is_wp_error( $result ) ) { return $reply( $result->get_error_data()['status'] ); }
+                if ( ! msc_names_deliver_link( $email, $fragment ) ) {
+                    throw new RuntimeException( 'Private link send failed.' );
+                }
+                $result->set_data( array( 'sent' => true ) + $result->get_data() );
+                return $result;
+            } );
+        } catch ( Throwable $error ) {
+            return $reply( 503 );
+        }
+    }
     if ( ! msc_names_mail_link_valid( $fragment, $key ) ) { return $reply( 410 ); }
     if ( ! msc_names_mail_allowed( $email ) ) { return $reply( 429 ); }
+    return $reply( msc_names_deliver_link( $email, $fragment ) ? 200 : 503 );
+}
+
+function msc_names_deliver_link( string $email, string $fragment ): bool {
     $kind = explode( '=', $fragment, 2 )[0];
     $intro = match ( $kind ) {
         '#edit' => msc_names_text( 'Keep this email private. Anyone with this link can open and edit your saved names.', 'Guarda este correo en privado. Quien tenga el enlace podrá ver y editar tus favoritos.' ),
@@ -126,7 +156,7 @@ function msc_names_email( WP_REST_Request $request ): WP_REST_Response {
         default => msc_names_text( ' — Shared list', ' — Lista compartida' ),
     };
     $body = $intro . "\n\n" . get_post_type_archive_link( BabyNames::TYPE ) . $fragment;
-    return $reply( msc_names_send_mail( $email, $subject, $body ) ? 200 : 503 );
+    return msc_names_send_mail( $email, $subject, $body );
 }
 
 function msc_names_mail_dialog(): void {
@@ -135,6 +165,11 @@ function msc_names_mail_dialog(): void {
     <dialog class="bn-email-dialog" aria-labelledby="bn-email-title" aria-describedby="bn-email-note"
         data-api="<?php echo esc_url( rest_url( 'msc/v1/baby-names/email' ) ); ?>"
         data-local="<?php echo (int) $local; ?>"
+        data-start="<?php echo esc_attr( msc_names_text( 'Save your names', 'Guarda tus favoritos' ) ); ?>"
+        data-start-note="<?php echo esc_attr( msc_names_text( 'Enter your email to save your list. We’ll send you a private link to open and edit it. Keep that email.', 'Escribe tu correo para guardar tus favoritos. Te enviaremos un enlace privado para abrir y editar la lista. Guarda ese correo.' ) ); ?>"
+        data-new-note="<?php echo esc_attr( msc_names_text( 'Enter your email to save these favorites as a new list. To change an existing list, open the private link from your earlier email.', 'Escribe tu correo para guardar estos favoritos como una lista nueva. Para cambiar una lista existente, abre el enlace privado del correo anterior.' ) ); ?>"
+        data-connect-note="<?php echo esc_attr( msc_names_text( 'Enter your email to connect your list and receive your private edit link. Your partner will see only the names you both like.', 'Escribe tu correo para conectar tu lista y recibir tu enlace privado de edición. Tu pareja solo verá las coincidencias.' ) ); ?>"
+        data-submit="<?php echo esc_attr( msc_names_text( 'Save and email me', 'Guardar y enviarme el enlace' ) ); ?>"
         data-self="<?php echo esc_attr( msc_names_text( 'Use your own email address. Anyone with this link can edit your list.', 'Usa tu propio correo electrónico. Quien tenga el enlace podrá editar tu lista.' ) ); ?>"
         data-other="<?php echo esc_attr( msc_names_text( 'Check the address before sending. Anyone with the link can open it.', 'Revisa la dirección antes de enviar. Cualquier persona con el enlace puede abrirlo.' ) ); ?>"
         data-sending="<?php echo esc_attr( msc_names_text( 'Sending…', 'Enviando…' ) ); ?>"

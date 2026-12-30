@@ -248,7 +248,7 @@ function msc_names_shortlist(): void {
     ?>
     <details hidden class="bn-saved" data-directory="<?php echo esc_url( get_post_type_archive_link( BabyNames::TYPE ) ); ?>" data-remove="<?php echo esc_attr( msc_names_text( 'Remove', 'Quitar' ) ); ?>">
         <summary><?php echo esc_html( msc_names_text( 'Saved names', 'Mis favoritos' ) ); ?> (<span>0</span>)</summary>
-        <p><?php echo esc_html( msc_names_text( 'Use the heart to save names in this browser. Add a middle or family name to compare the initials.', 'Usa el corazón para guardar tus favoritos en este navegador. Añade un segundo nombre o los apellidos para comparar las iniciales.' ) ); ?></p>
+        <p><?php echo esc_html( msc_names_text( 'Enter your email the first time you tap a heart. Changes save automatically. Add a middle or family name to compare the initials.', 'Escribe tu correo la primera vez que toques un corazón. Los cambios se guardan automáticamente. Añade un segundo nombre o los apellidos para comparar las iniciales.' ) ); ?></p>
         <label><?php echo esc_html( msc_names_text( 'Middle and family names', 'Segundo nombre y apellidos' ) ); ?>
             <input type="text" maxlength="100" autocomplete="off" placeholder="García López">
         </label>
@@ -297,26 +297,27 @@ function msc_names_shortlist(): void {
             data-replaced="<?php echo esc_attr( msc_names_text( 'A newer invitation is still active.', 'Hay una invitación más reciente que sigue activa.' ) ); ?>"
             data-expired="<?php echo esc_attr( msc_names_text( 'This invitation was canceled, expired or already used.', 'La invitación se canceló, caducó o ya se usó.' ) ); ?>"
             data-limit="<?php echo esc_attr( msc_names_text( 'Permanent lists support up to 100 names.', 'Las listas permanentes admiten hasta 100 nombres.' ) ); ?>"
-            data-saved="<?php echo esc_attr( msc_names_text( 'Saved. Email your edit link to yourself.', 'Guardado. Envíate tu enlace de edición por correo.' ) ); ?>"
+            data-saved="<?php echo esc_attr( msc_names_text( 'List saved.', 'Lista guardada.' ) ); ?>"
+            data-saving="<?php echo esc_attr( msc_names_text( 'Saving…', 'Guardando…' ) ); ?>"
             data-dirty="<?php echo esc_attr( msc_names_text( 'You have unsaved changes.', 'Tienes cambios sin guardar.' ) ); ?>"
             data-snapshot="<?php echo esc_attr( msc_names_text( 'Saved baby names', 'Nombres favoritos para bebés' ) ); ?>"
             data-mutual="<?php echo esc_attr( msc_names_text( 'Our favorite baby names', 'Nuestros nombres favoritos' ) ); ?>">
             <p class="bn-warning"><strong><?php echo esc_html( msc_names_text(
-                'Email yourself your private edit link. You’ll need it to open and update your list again. Anyone with it can edit your list. We can’t recover a lost link.',
-                'Envíate tu enlace privado de edición por correo. Lo necesitarás para volver a abrir y actualizar tu lista. Quien tenga el enlace podrá editarla. No podemos recuperar un enlace perdido.'
+                'Keep the email with your private edit link. Use it to reopen your list after closing this tab. Anyone with the link can edit your list.',
+                'Guarda el correo con tu enlace privado de edición. Úsalo para abrir tu lista cuando cierres esta pestaña. Quien tenga el enlace podrá editarla.'
             ) ); ?></strong></p>
             <p class="bn-join-note" hidden><?php echo esc_html( msc_names_text(
-                'Save and rank your names, then connect your list. Your partner will see only the names you both choose, including future matches.',
-                'Guarda y ordena tus favoritos y conecta tu lista. Tu pareja solo verá las coincidencias actuales y futuras.'
+                'Tap a heart or connect your existing favorites. Your partner will see only the names you both choose, including future matches.',
+                'Toca un corazón o conecta tus favoritos. Tu pareja solo verá las coincidencias actuales y futuras.'
             ) ); ?></p>
             <p class="bn-create-note"><?php echo esc_html( msc_names_text(
-                'Save your ranked names on this site without an account. Middle and family names stay on this device.',
-                'Guarda tus favoritos en este sitio sin crear una cuenta. Los segundos nombres y apellidos se quedan en este dispositivo.'
+                'To update an existing list, open its emailed edit link. You can also save these favorites as a new list.',
+                'Para actualizar una lista, usa el enlace que recibiste por correo. También puedes guardar estos favoritos como una lista nueva.'
             ) ); ?></p>
             <?php foreach ( array(
-                'create' => msc_names_text( 'Save permanently', 'Guardar permanentemente' ),
+                'create' => msc_names_text( 'Save as a new list', 'Guardar como lista nueva' ),
                 'join' => msc_names_text( 'Connect and save my list', 'Conectar y guardar mi lista' ),
-                'save' => msc_names_text( 'Save changes', 'Guardar cambios' ),
+                'save' => msc_names_text( 'Retry save', 'Volver a guardar' ),
                 'edit' => msc_names_text( 'Email my edit link to myself', 'Enviarme mi enlace de edición' ),
                 'rotate' => msc_names_text( 'Replace my private edit link', 'Reemplazar mi enlace privado de edición' ),
                 'exit' => msc_names_text( 'Return to device favorites', 'Volver a los favoritos del dispositivo' ),

@@ -74,6 +74,7 @@
     let joining = null;
     let invite = '';
     let busy = false;
+    let syncQueued = false;
     let opening = false;
     const hex = data => Array.from(new Uint8Array(data), byte => byte.toString(16).padStart(2, '0')).join('');
     const bytes = string => Uint8Array.from(string.match(/../g), pair => parseInt(pair, 16));
@@ -120,6 +121,7 @@
     async function lists(action, session, data = {}) {
         const id = await digest('pair:' + session.secret);
         const response = await fetch(labels.api, {
+            keepalive: action === 'save',
             method: 'POST', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({action, id, key: session.key, ...data})
@@ -174,7 +176,8 @@
         else permanent.querySelector('.bn-paired a').removeAttribute('href');
         actionButton('create').hidden = !!editor || !!joining || opening;
         actionButton('join').hidden = !joining;
-        actionButton('rotate').hidden = actionButton('delete').hidden = actionButton('save').hidden = actionButton('edit').hidden = !editor;
+        actionButton('rotate').hidden = actionButton('delete').hidden = actionButton('edit').hidden = !editor;
+        actionButton('save').hidden = !editor?.dirty || busy;
         actionButton('exit').hidden = !editor && !joining;
         actionButton('email_invite').hidden = !invite;
         actionButton('cancel_invite').hidden = !editor?.pending || !editor.waiting || editor.paired;
@@ -195,7 +198,43 @@
     const messages = dialog.dataset;
     const cancel = dialog.querySelector('[type=button]');
     const send = dialog.querySelector('[type=submit]');
+    const sendLabel = send.textContent;
     let outgoing = null;
+
+    // Keep the proposed selection in memory until WordPress accepts its edit-link email.
+    function startList(entries) {
+        if (dialog.open || opening || editor || !entries.size) return;
+        if (!window.crypto?.subtle || entries.size > 100) {
+            panel.open = true;
+            status.textContent = entries.size > 100 ? labels.limit : labels.secure;
+            permanentControls();
+            return;
+        }
+        const session = {secret: joining?.secret || random(), key: random()};
+        const payload = {
+            fragment: new URL(listLink('edit', session)).hash,
+            start: joining ? 'join' : 'create', invite: joining?.key
+        };
+        outgoing = {session, payload, entries, notice: status};
+        dialog.querySelector('h2').textContent = joining ? actionButton('join').textContent : messages.start;
+        dialog.querySelector('#bn-email-note').textContent = joining ? messages.connectNote :
+            favorites.size ? messages.newNote : messages.startNote;
+        progress.textContent = address.value = '';
+        send.textContent = joining ? actionButton('join').textContent : messages.submit;
+        dialog.showModal();
+    }
+
+    function finishList(pending, result) {
+        const paired = pending.payload.start === 'join';
+        favorites = pending.entries;
+        editor = {...pending.session, version: result.version, paired, connection: result.connection, device: true};
+        joining = null;
+        rememberTab();
+        rememberDevice();
+        watchConnection();
+        if (paired) history.replaceState(null, '', location.pathname + location.search);
+        render();
+    }
 
     function openEmailForm(url, notice) {
         if (!url || dialog.open) return;
@@ -204,6 +243,7 @@
         const payload = {fragment};
         if (type === '#join' || type === '#live') payload.key = editor.key;
         outgoing = {payload, notice};
+        send.textContent = sendLabel;
         dialog.querySelector('h2').textContent = ({'#edit': labels.private, '#join': labels.invitation,
             '#live': labels.live, '#combined': labels.mutual})[type] || labels.snapshot;
         dialog.querySelector('#bn-email-note').textContent = type === '#edit' ? messages.self : messages.other;
@@ -223,24 +263,47 @@
         if (!outgoing || send.disabled) return;
         send.disabled = cancel.disabled = address.readOnly = true;
         progress.textContent = messages.sending;
+        const pending = outgoing;
         const delivery = new AbortController();
         const timeout = setTimeout(() => delivery.abort(), 30000);
         try {
+            if (pending.session) {
+                const slugs = Array.from(pending.entries.keys(), profileSlug);
+                pending.payload.items = await seal(pending.session.secret, slugs);
+            }
             const response = await fetch(messages.api, {
                 signal: delivery.signal,
                 method: 'POST', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
                 headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({...outgoing.payload, email: address.value.trim()})
+                body: JSON.stringify({...pending.payload, email: address.value.trim()})
             });
-            if (!response.ok || !(await response.json()).sent) {
+            const result = response.ok ? await response.json() : null;
+            if (pending.payload.start === 'join' && response.status === 410) {
+                status.textContent = labels.expired;
+                dialog.close();
+                return;
+            }
+            if (!result?.sent) {
                 progress.textContent = ({400: messages.invalid, 410: messages.inactive,
                     429: messages.limited})[response.status] || messages.error;
                 return;
             }
-            outgoing.notice.textContent = messages.sent;
+            if (pending.session) finishList(pending, result);
+            pending.notice.textContent = pending.session ? labels.saved + ' ' + messages.sent : messages.sent;
             dialog.close();
         } catch {
             progress.textContent = messages.error;
+            // A lost response can follow a successful send. Never send another email automatically.
+            if (pending.session && pending.payload.items) {
+                try {
+                    const state = await lists('read', pending.session);
+                    if (JSON.stringify(state.items) === JSON.stringify(pending.payload.items)) {
+                        finishList(pending, state);
+                        pending.notice.textContent = labels.saved + ' ' + messages.sent;
+                        dialog.close();
+                    }
+                } catch { /* Keep the form open for retry. */ }
+            }
         } finally {
             clearTimeout(timeout);
             send.disabled = cancel.disabled = address.readOnly = false;
@@ -326,6 +389,7 @@
 
     async function permanentAction(action) {
         if (busy || opening) return;
+        if (action === 'create' || action === 'join') return startList(new Map(favorites));
         if (action === 'cancel_invite' && (!editor?.pending || !window.confirm(labels.cancelConfirm))) return;
         if (action === 'rotate_live' && (!editor?.paired || !window.confirm(labels.liveConfirm))) return;
         if (action === 'rotate' && (!editor || !window.confirm(labels.rotateConfirm))) return;
@@ -333,7 +397,7 @@
         if (action === 'disconnect' && !window.confirm(labels.confirm)) return;
         if (action === 'exit' && editor?.dirty && !window.confirm(labels.discard)) return;
         busy = true;
-        status.textContent = '';
+        status.textContent = action === 'save' ? labels.saving : '';
         permanentControls();
         try {
             if (action === 'cancel_invite') {
@@ -390,26 +454,40 @@
                 invite = listLink('join', {secret: editor.secret, key: token});
                 return;
             }
-            const session = editor || {secret: joining?.secret || random(), key: random()};
+            if (action !== 'save' || !editor?.dirty) return;
+            const session = editor;
+            syncQueued = false;
             const slugs = slugsOf();
             const items = await seal(session.secret, slugs);
-            const result = await lists(action, session, {items, invite: joining?.key, version: session.version});
-            editor = {...session, connection: result.connection, version: result.version, paired: action === 'join' || !!result.paired,
-                dirty: JSON.stringify(slugs) !== JSON.stringify(slugsOf())};
-            joining = null;
-            watchConnection();
-            rememberTab();
-            if (action !== 'save') {
-                history.replaceState(null, '', '#edit=' + editor.secret + '.' + editor.key);
-                if (shared) openSharedList();
+            let result;
+            try {
+                result = await lists('save', session, {items, version: session.version});
+            } catch (error) {
+                // Navigation or a lost response can leave this tab one version behind.
+                // Accept only the exact ordered selection, never overwrite a conflicting edit.
+                if (error.message !== '409' && !(error instanceof TypeError)) throw error;
+                const latest = await lists('read', session);
+                if (latest.version <= session.version || latest.items.length !== items.length ||
+                    items.some((item, index) => item.slice(0, 64) !== latest.items[index].slice(0, 64))) throw error;
+                result = latest;
             }
-            status.textContent = editor.dirty ? labels.dirty : labels.saved;
+            if (editor !== session) return;
+            editor = {...session, connection: result.connection, version: result.version, paired: result.paired,
+                dirty: JSON.stringify(slugs) !== JSON.stringify(slugsOf())};
+            rememberTab();
+            status.textContent = editor.dirty ? labels.saving : labels.saved;
         } catch (error) {
+            if (action === 'save') {
+                syncQueued = false;
+                panel.open = true;
+            }
             if (error.message === '410' && editor) return leaveEditor(labels.inactive);
             status.textContent = ({409: labels.conflict, 410: labels.expired})[error.message] || labels.error;
         } finally {
             busy = false;
             permanentControls();
+            // Serialize rapid edits against the last acknowledged version.
+            if (syncQueued && editor?.dirty) permanentAction('save');
         }
     }
     permanent.addEventListener('click', event => {
@@ -457,7 +535,8 @@
                 const [slugs] = await unseal(session.secret, [data.items]);
                 const rows = slugs.length ? await resolveNames(slugs) : [];
                 if (hash !== location.hash) return;
-                editor = {...session, connection: data.connection, paired: data.paired, waiting: data.waiting, pending: data.pending, version: data.version};
+                const device = editor?.device && editor.key === session.key;
+                editor = {...session, device, connection: data.connection, paired: data.paired, waiting: data.waiting, pending: data.pending, version: data.version};
                 watchConnection();
                 joining = null;
                 favorites = new Map(rows.map(row => [row.link, row.name]));
@@ -829,15 +908,19 @@
         }
     }
 
+    function rememberDevice() {
+        try { localStorage.setItem(key, JSON.stringify([...favorites])); } catch { /* Private browsing. */ }
+    }
+
     function save() {
+        if (!editor || editor.device) rememberDevice();
         if (editor) {
             editor.dirty = true;
-            status.textContent = labels.dirty;
+            status.textContent = labels.saving;
             rememberTab();
-            render();
-            return;
+            syncQueued = true;
+            if (!busy) permanentAction('save');
         }
-        try { localStorage.setItem(key, JSON.stringify([...favorites])); } catch { /* Private browsing. */ }
         render();
     }
 
@@ -846,7 +929,12 @@
         if (!button || opening) return;
         const {link, name} = button.dataset;
         if (favorites.has(link)) favorites.delete(link);
-        else favorites.set(link, name);
+        else if (!editor) return startList(new Map(favorites).set(link, name));
+        else if (favorites.size >= 100) {
+            panel.open = true;
+            status.textContent = labels.limit;
+            return;
+        } else favorites.set(link, name);
         save();
     });
     if (!/^#(edit|join|live)=/.test(location.hash)) {
@@ -877,4 +965,5 @@
     load();
     render();
     openPermanent();
+    if (editor?.dirty && !opening && !panel.hidden) permanentAction('save');
 })();
