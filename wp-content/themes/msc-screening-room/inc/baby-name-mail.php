@@ -184,6 +184,10 @@ function msc_names_mail_dialog(): void {
             <?php if ( $local ) : ?>
                 <p><?php echo esc_html( msc_names_text( 'This demo sends only to the local test inbox.', 'Esta demo solo envía al buzón de prueba local.' ) ); ?></p>
             <?php endif; ?>
+            <p class="bn-remember" hidden><?php echo esc_html( msc_names_text(
+                'Anyone using this browser can edit your list until you sign out.',
+                'Quien use este navegador podrá editar tu lista hasta que cierres sesión.'
+            ) ); ?></p>
             <label><?php echo esc_html( msc_names_text( 'Email address', 'Correo electrónico' ) ); ?>
                 <input type="email" maxlength="254" autocomplete="email" required autofocus>
             </label>

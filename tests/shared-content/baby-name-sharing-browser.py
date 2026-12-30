@@ -176,6 +176,38 @@ def lost_responses(browser):
     print("Profile first save and autosave after lost responses PASS", flush=True)
 
 
+def remembered_access(browser):
+    context = browser.new_context(viewport={"width": 360, "height": 800})
+    context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
+    directory = base + "/cafemom/baby-names"
+    page = context.new_page()
+    page.goto(directory + "?bn_q=emma&bn_length=4")
+    private = emailed(page, page.locator(".bn-result .bn-heart"))
+    page.close()
+
+    page = context.new_page()
+    page.goto(directory + "?bn_q=sofia&bn_length=5")
+    expect(page.locator(".bn-saved li a")).to_have_text(["Emma"])
+    page.locator(".bn-result .bn-heart").first.click()
+    saved(page)
+    other = context.new_page()
+    other.goto(private)
+    expect(other.locator(".bn-saved li a")).to_have_text(["Emma", "Sofia"])
+    page.locator(".bn-saved summary").click()
+    page.locator('.bn-permanent [data-action="exit"]').click()
+    for tab in (page, other):
+        expect(tab.locator('.bn-permanent [data-action="edit"]')).to_be_hidden()
+        expect(tab.locator(".bn-saved li")).to_have_count(0)
+        assert "#edit=" not in tab.url
+        assert tab.evaluate("() => ![...Object.keys(localStorage), ...Object.keys(sessionStorage)].some(k => k.startsWith('msc-names:'))")
+    other.reload()
+    expect(other.locator(".bn-saved summary span")).to_have_text("0")
+    other.goto(private)
+    expect(other.locator(".bn-saved li a")).to_have_text(["Emma", "Sofia"])
+    context.close()
+    print("Browser access, cross-tab sign-out and link reopening PASS", flush=True)
+
+
 def check(browser, site, width):
     directory = base + "/" + site + "/baby-names" + ("/" if site == "momtastic" else "")
     sender = browser.new_page()
@@ -391,9 +423,9 @@ def permanent_lists(browser, site, width):
     expect(viewer.locator(".bn-shared [role=status]")).not_to_be_empty()
     expect(matches).to_have_count(0)
     button(a, "exit").click()
-    expect(a.locator(".bn-saved li a")).to_have_text(["Emma", "Sofia", "Sofía"])
+    expect(a.locator(".bn-saved li a")).to_have_count(0)
     a.goto(invitation)
-    emailed(a, "join", expired=True)
+    emailed(a, a.locator(".bn-result .bn-heart").first, expired=True)
     expect(a.locator(".bn-permanent [role=status]")).to_have_text(a.locator(".bn-permanent").get_attribute("data-expired"))
     assert a.evaluate("document.documentElement.scrollWidth <= innerWidth")
     # Either edit link can end sharing. Cancelling leaves the connection intact.
@@ -684,6 +716,7 @@ with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
     mail_checks(browser)
     lost_responses(browser)
+    remembered_access(browser)
     for brand, size in (("cafemom", 1280), ("momtastic", 820), ("mamaslatinas", 360)):
         check(browser, brand, size)
         permanent_lists(browser, brand, size)

@@ -287,6 +287,10 @@ function msc_names_shortlist(): void {
             ) ); ?>"
             data-disconnected="<?php echo esc_attr( msc_names_text( 'Partner disconnected. Both lists are saved separately.', 'Pareja desconectada. Las dos listas se conservan por separado.' ) ); ?>"
             data-revoked="<?php echo esc_attr( msc_names_text( 'This live matches link is no longer active.', 'Este enlace de coincidencias en vivo ya no está activo.' ) ); ?>"
+            data-sign-out="<?php echo esc_attr( msc_names_text( 'Sign out', 'Cerrar sesión' ) ); ?>"
+            data-signed-out="<?php echo esc_attr( msc_names_text( 'Signed out of this browser. Use your emailed link to open your list again.', 'Cerraste sesión en este navegador. Usa el enlace de tu correo para abrir la lista de nuevo.' ) ); ?>"
+            data-leave-invite="<?php echo esc_attr( msc_names_text( 'Leave invitation', 'Salir de la invitación' ) ); ?>"
+            data-storage="<?php echo esc_attr( msc_names_text( 'This browser cannot remember access. Keep your emailed link.', 'Este navegador no puede recordar el acceso. Guarda el enlace de tu correo.' ) ); ?>"
             data-discard="<?php echo esc_attr( msc_names_text( 'Leave without saving your changes?', '¿Salir sin guardar los cambios?' ) ); ?>"
             data-invitation="<?php echo esc_attr( msc_names_text( 'Compare baby names with me', 'Compara nombres de bebés conmigo' ) ); ?>"
             data-live="<?php echo esc_attr( msc_names_text( 'Live matches link', 'Enlace de coincidencias en vivo' ) ); ?>"
@@ -303,8 +307,8 @@ function msc_names_shortlist(): void {
             data-snapshot="<?php echo esc_attr( msc_names_text( 'Saved baby names', 'Nombres favoritos para bebés' ) ); ?>"
             data-mutual="<?php echo esc_attr( msc_names_text( 'Our favorite baby names', 'Nuestros nombres favoritos' ) ); ?>">
             <p class="bn-warning"><strong><?php echo esc_html( msc_names_text(
-                'Keep the email with your private edit link. Use it to reopen your list after closing this tab. Anyone with the link can edit your list.',
-                'Guarda el correo con tu enlace privado de edición. Úsalo para abrir tu lista cuando cierres esta pestaña. Quien tenga el enlace podrá editarla.'
+                'Keep your private edit link. Anyone with it can edit your list. This browser remembers you until you sign out.',
+                'Guarda tu enlace privado. Quien tenga el enlace podrá editar tu lista. Este navegador recordará tu acceso hasta que cierres sesión.'
             ) ); ?></strong></p>
             <p class="bn-join-note" hidden><?php echo esc_html( msc_names_text(
                 'Tap a heart or connect your existing favorites. Your partner will see only the names you both choose, including future matches.',
@@ -320,7 +324,7 @@ function msc_names_shortlist(): void {
                 'save' => msc_names_text( 'Retry save', 'Volver a guardar' ),
                 'edit' => msc_names_text( 'Email my edit link to myself', 'Enviarme mi enlace de edición' ),
                 'rotate' => msc_names_text( 'Replace my private edit link', 'Reemplazar mi enlace privado de edición' ),
-                'exit' => msc_names_text( 'Return to device favorites', 'Volver a los favoritos del dispositivo' ),
+                'exit' => msc_names_text( 'Sign out', 'Cerrar sesión' ),
             ) as $action => $label ) : ?>
                 <button type="button" hidden class="bn-button" data-action="<?php echo esc_attr( $action ); ?>"><?php echo esc_html( $label ); ?></button>
             <?php endforeach; ?>

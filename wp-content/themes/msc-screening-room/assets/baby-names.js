@@ -69,6 +69,8 @@
     const status = permanent.querySelector('[role=status]');
     const actionButton = action => permanent.querySelector('[data-action="' + action + '"]');
     const tabKey = key + ':editing';
+    const accessKey = key + ':access';
+    let accessGeneration = 0;
     const directory = panel.dataset.directory;
     let editor = null;
     let joining = null;
@@ -130,10 +132,37 @@
         return response.json();
     }
 
-    function rememberTab() {
+    function browserAccess() {
         try {
-            if (editor || joining) {
-                sessionStorage.setItem(tabKey, JSON.stringify({editor, joining, entries: editor ? [...favorites] : []}));
+            const access = JSON.parse(localStorage.getItem(accessKey));
+            if (/^[a-f0-9]{64}$/.test(access?.secret) && /^[a-f0-9]{64}$/.test(access?.key)) return access;
+        } catch { /* A private link can still open in this tab. */ }
+        return null;
+    }
+
+    function rememberAccess() {
+        const previous = browserAccess();
+        // Keep the grant separate from device favorites. Reload the ranking on a new visit.
+        if (previous?.key === editor.key && previous.secret === editor.secret) {
+            editor.device = previous.device;
+            editor.browser = previous.browser;
+            return;
+        }
+        editor.browser = random();
+        const {key, secret, device, browser} = editor;
+        try {
+            localStorage.setItem(accessKey, JSON.stringify({key, secret, device, browser}));
+        } catch { status.textContent = labels.storage; }
+    }
+
+    function rememberTab() {
+        // A tab may carry unacknowledged edits through page navigation. Signing out
+        // invalidates that draft too, without leaving a second copy of the private key.
+        try {
+            if (joining) sessionStorage.setItem(tabKey, JSON.stringify({joining}));
+            else if (editor?.dirty) {
+                const {version, browser} = editor;
+                sessionStorage.setItem(tabKey, JSON.stringify({version, browser, entries: [...favorites]}));
             } else sessionStorage.removeItem(tabKey);
         } catch { /* Direct edit links still work without session storage. */ }
     }
@@ -174,11 +203,12 @@
         permanent.querySelector('.bn-paired').hidden = !editor?.paired;
         if (editor?.paired) permanent.querySelector('.bn-paired a').href = listLink('live', editor);
         else permanent.querySelector('.bn-paired a').removeAttribute('href');
-        actionButton('create').hidden = !!editor || !!joining || opening;
+        actionButton('create').hidden = !!editor || !!joining || opening || !!browserAccess();
         actionButton('join').hidden = !joining;
         actionButton('rotate').hidden = actionButton('delete').hidden = actionButton('edit').hidden = !editor;
         actionButton('save').hidden = !editor?.dirty || busy;
-        actionButton('exit').hidden = !editor && !joining;
+        actionButton('exit').hidden = !editor && !joining && !browserAccess();
+        actionButton('exit').textContent = joining ? labels.leaveInvite : labels.signOut;
         actionButton('email_invite').hidden = !invite;
         actionButton('cancel_invite').hidden = !editor?.pending || !editor.waiting || editor.paired;
         const issue = !window.crypto?.subtle ? labels.secure : favorites.size > 100 ? labels.limit : '';
@@ -204,6 +234,7 @@
     // Keep the proposed selection in memory until WordPress accepts its edit-link email.
     function startList(entries) {
         if (dialog.open || opening || editor || !entries.size) return;
+        if (browserAccess() && !joining) return openPermanent();
         if (!window.crypto?.subtle || entries.size > 100) {
             panel.open = true;
             status.textContent = entries.size > 100 ? labels.limit : labels.secure;
@@ -216,6 +247,7 @@
             start: joining ? 'join' : 'create', invite: joining?.key
         };
         outgoing = {session, payload, entries, notice: status};
+        dialog.querySelector('.bn-remember').hidden = false;
         dialog.querySelector('h2').textContent = joining ? actionButton('join').textContent : messages.start;
         dialog.querySelector('#bn-email-note').textContent = joining ? messages.connectNote :
             favorites.size ? messages.newNote : messages.startNote;
@@ -226,11 +258,14 @@
 
     function finishList(pending, result) {
         const paired = pending.payload.start === 'join';
+        // Keep older, independent device favorites intact when importing them.
+        const device = !favorites.size || !!browserAccess()?.device;
         favorites = pending.entries;
-        editor = {...pending.session, version: result.version, paired, connection: result.connection, device: true};
+        editor = {...pending.session, version: result.version, paired, connection: result.connection, device};
         joining = null;
+        rememberAccess();
         rememberTab();
-        rememberDevice();
+        if (device) rememberDevice();
         watchConnection();
         if (paired) history.replaceState(null, '', location.pathname + location.search);
         render();
@@ -243,6 +278,7 @@
         const payload = {fragment};
         if (type === '#join' || type === '#live') payload.key = editor.key;
         outgoing = {payload, notice};
+        dialog.querySelector('.bn-remember').hidden = true;
         send.textContent = sendLabel;
         dialog.querySelector('h2').textContent = ({'#edit': labels.private, '#join': labels.invitation,
             '#live': labels.live, '#combined': labels.mutual})[type] || labels.snapshot;
@@ -289,7 +325,8 @@
                 return;
             }
             if (pending.session) finishList(pending, result);
-            pending.notice.textContent = pending.session ? labels.saved + ' ' + messages.sent : messages.sent;
+            pending.notice.textContent = pending.session ?
+                labels.saved + ' ' + messages.sent + (browserAccess() ? '' : ' ' + labels.storage) : messages.sent;
             dialog.close();
         } catch {
             progress.textContent = messages.error;
@@ -310,8 +347,22 @@
         }
     });
 
-    function leaveEditor(message) {
+    function leaveEditor(message, forget = true) {
+        ++accessGeneration;
         clearTimeout(pairingTimer);
+        syncQueued = false;
+        if (forget) {
+            const access = browserAccess();
+            if (!editor || access?.key === editor.key) {
+                try {
+                    if (message === labels.signedOut && access?.device) localStorage.removeItem(key);
+                    localStorage.removeItem(accessKey);
+                } catch { /* No persistent access in this browser. */ }
+            }
+        }
+        if (dialog.open) dialog.close();
+        opening = false;
+        list.inert = false;
         editor = joining = null;
         invite = '';
         rememberTab();
@@ -346,6 +397,7 @@
         }
         if (editor !== session) return;
         editor = {...session, key: replacement};
+        rememberAccess();
         rememberTab();
         watchConnection();
         if (location.hash.startsWith('#edit=')) history.replaceState(null, '', new URL(listLink('edit', editor)).hash);
@@ -419,7 +471,10 @@
                 return;
             }
             if (action === 'exit') {
-                leaveEditor('');
+                if (joining) {
+                    leaveEditor('', false);
+                    await openPermanent();
+                } else leaveEditor(labels.signedOut);
                 return;
             }
             if (['edit', 'email_invite', 'partner'].includes(action)) {
@@ -497,14 +552,22 @@
 
     async function openPermanent() {
         const hash = location.hash;
-        const match = /^#(edit|join)=([a-f0-9]{64})\.([a-f0-9]{64})$/.exec(hash);
+        const explicit = /^#(edit|join)=([a-f0-9]{64})\.([a-f0-9]{64})$/.exec(hash);
+        const session = explicit ? {secret: explicit[2], key: explicit[3]} :
+            (!editor && !joining ? browserAccess() : null);
+        const generation = ++accessGeneration;
+        if (opening) {
+            opening = false;
+            list.inert = false;
+            render();
+        }
         panel.hidden = hash.startsWith('#live=');
         for (const heart of document.querySelectorAll('.bn-heart')) heart.hidden = panel.hidden;
         if (panel.hidden) {
             panel.open = false;
             return;
         }
-        if (!match) {
+        if (!session) {
             if (/^#(edit|join)=/.test(hash)) {
                 panel.open = true;
                 status.textContent = labels.error;
@@ -512,16 +575,16 @@
             }
             return;
         }
-        panel.open = true;
+        if (explicit) panel.open = true;
         opening = true;
+        for (const heart of document.querySelectorAll('.bn-heart')) heart.disabled = true;
         list.replaceChildren();
         list.inert = true;
         status.textContent = '';
         permanentControls();
-        panel.querySelector('summary').focus();
+        if (explicit) panel.querySelector('summary').focus();
         try {
-            const session = {secret: match[2], key: match[3]};
-            if (match[1] === 'join') {
+            if (explicit?.[1] === 'join') {
                 if (editor?.secret === session.secret) throw new Error('Already connected');
                 joining = session;
                 // Switching invitations in this tab must preserve device favorites.
@@ -534,9 +597,9 @@
                 const data = await lists('read', session);
                 const [slugs] = await unseal(session.secret, [data.items]);
                 const rows = slugs.length ? await resolveNames(slugs) : [];
-                if (hash !== location.hash) return;
-                const device = editor?.device && editor.key === session.key;
-                editor = {...session, device, connection: data.connection, paired: data.paired, waiting: data.waiting, pending: data.pending, version: data.version};
+                if (generation !== accessGeneration || hash !== location.hash) return;
+                editor = {...session, connection: data.connection, paired: data.paired, waiting: data.waiting, pending: data.pending, version: data.version};
+                rememberAccess();
                 watchConnection();
                 joining = null;
                 favorites = new Map(rows.map(row => [row.link, row.name]));
@@ -545,15 +608,19 @@
             invite = '';
             rememberTab();
         } catch (error) {
-            if (hash !== location.hash) return;
-            if (match[1] === 'edit' && error.message === '410') {
-                opening = false;
-                leaveEditor(labels.inactive);
-            } else status.textContent = labels.error;
+            if (hash !== location.hash || generation !== accessGeneration) return;
+            if (explicit?.[1] !== 'join' && ['404', '410'].includes(error.message)) {
+                leaveEditor(labels.inactive, browserAccess()?.key === session.key);
+            } else {
+                status.textContent = labels.error;
+                panel.open = true;
+            }
         } finally {
-            opening = false;
-            list.inert = false;
-            render();
+            if (generation === accessGeneration) {
+                opening = false;
+                list.inert = false;
+                render();
+            }
         }
     }
 
@@ -872,6 +939,7 @@
         combined = '';
         for (const button of document.querySelectorAll('.bn-heart')) {
             button.hidden = location.hash.startsWith('#live=');
+            button.disabled = false;
             button.setAttribute('aria-pressed', favorites.has(button.dataset.link));
         }
         if (shared && !shared.hidden) compareFavorites();
@@ -940,10 +1008,11 @@
     if (!/^#(edit|join|live)=/.test(location.hash)) {
         try {
             const tab = JSON.parse(sessionStorage.getItem(tabKey));
-            if (tab?.editor) {
-                editor = tab.editor;
+            const access = browserAccess();
+            if (access && tab?.browser === access.browser && tab?.entries) {
+                editor = {...access, version: tab.version, dirty: true};
                 favorites = new Map(tab.entries);
-                if (editor.dirty) status.textContent = labels.dirty;
+                status.textContent = labels.dirty;
             }
             joining = tab?.joining || null;
         } catch { /* No active tab session. */ }
@@ -956,8 +1025,20 @@
         openSharedList();
     }
     extra.addEventListener('input', render);
-    window.addEventListener('pageshow', () => { load(); render(); });
+    function checkBrowserAccess() {
+        if (editor && editor.browser !== browserAccess()?.browser) leaveEditor(labels.signedOut, false);
+    }
+    window.addEventListener('pageshow', event => {
+        if (event.persisted) checkBrowserAccess();
+        load();
+        render();
+    });
     window.addEventListener('storage', event => {
+        if (event.key === accessKey || event.key === null) {
+            if (opening && !browserAccess()) leaveEditor(labels.signedOut, false);
+            else checkBrowserAccess();
+            if (!editor && !joining && !opening && browserAccess()) openPermanent();
+        }
         if (event.key === key) { load(); render(); }
     });
     watchConnection();
