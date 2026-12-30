@@ -54,10 +54,32 @@ def emailed(page, action, *, expired=False):
     assert ("Nombres de bebés" if "/mamaslatinas/" in page.url else "Baby names") in message["Subject"]
     body = message["Text"].strip()
     assert body.count(base) == 1 and "Private Family" not in body
+    site = urlsplit(page.url).path.split("/")[1]
+    brand = {"cafemom": "CafeMom", "momtastic": "Momtastic", "mamaslatinas": "MamásLatinas"}[site]
+    assert len(message["Inline"]) == 1 and not message["Attachments"]
+    header = message["Inline"][0]
+    assert header["ContentType"] == "image/png" and header["FileName"] == f"baby-names-{site}.png"
+    html = message["HTML"]
+    assert "Private Family" not in html and html.count(base) == 1
+    rendered = page.evaluate("""html => {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        return {
+            lang: doc.documentElement.lang,
+            images: [...doc.images].map(image => [image.getAttribute('src'), image.alt]),
+            links: [...doc.links].map(link => link.getAttribute('href')),
+            button: doc.querySelector('a').textContent.trim(),
+            note: doc.querySelector('strong').textContent.trim()
+        };
+    }""", html)
+    assert rendered["lang"] == ("es" if site == "mamaslatinas" else "en")
+    assert rendered["images"] == [["cid:" + header["ContentID"], brand]]
+    assert rendered["links"] == [body.splitlines()[-1]]
+    assert rendered["button"].startswith(body.splitlines()[-2])
+    assert rendered["note"] and rendered["note"] in body
     if starting:
         assert "#edit=" in body
         assert not page.evaluate("email => [localStorage,sessionStorage].some(s => JSON.stringify(s).includes(email))", recipient)
-    return body.splitlines()[-1]
+    return rendered["links"][0]
 
 
 def saved(page):

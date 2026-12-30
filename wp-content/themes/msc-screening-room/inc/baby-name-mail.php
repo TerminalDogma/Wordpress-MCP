@@ -53,13 +53,13 @@ function msc_names_mail_allowed( string $email ): bool {
 }
 
 /** Apply demo SMTP settings only to this message. A regular installation can use its existing mail transport. */
-function msc_names_send_mail( string $email, string $subject, string $body ): bool {
+function msc_names_send_mail( string $email, string $subject, array $content ): bool {
     global $phpmailer;
     $local = msc_names_mail_local();
     $host = $local ? 'mailpit' : getenv( 'MSC_NAMES_SMTP_HOST' );
     $security = $local ? '' : ( getenv( 'MSC_NAMES_SMTP_SECURITY' ) ?: 'tls' );
     $port = $local ? 1025 : (int) ( getenv( 'MSC_NAMES_SMTP_PORT' ) ?: 587 );
-    $headers = array( 'Content-Type: text/plain; charset=UTF-8' );
+    $headers = array( 'Content-Type: text/html; charset=UTF-8' );
     if ( $host ) {
         $from = $local ? 'names@example.test' : getenv( 'MSC_NAMES_SMTP_FROM' );
         if ( ! is_email( $from ) || $port < 1 || $port > 65535 || ! filter_var( $host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME )
@@ -68,7 +68,9 @@ function msc_names_send_mail( string $email, string $subject, string $body ): bo
         }
         $headers[] = 'From: ' . $from;
     }
-    $configure = static function ( $mailer ) use ( $host, $local, $security, $port ) {
+    $plain = $content['plain'];
+    $configure = static function ( $mailer ) use ( $host, $local, $security, $port, $plain ) {
+        $mailer->AltBody = $plain;
         // Keep long snapshot URLs intact even when the SMTP server wraps lines.
         $mailer->Encoding = 'base64';
         if ( ! $host ) { return; }
@@ -89,7 +91,7 @@ function msc_names_send_mail( string $email, string $subject, string $body ): bo
     $phpmailer = null;
     add_action( 'phpmailer_init', $configure, 100 );
     try {
-        return wp_mail( $email, $subject, $body, $headers );
+        return wp_mail( $email, $subject, $content['html'], $headers, array(), $content['embeds'] );
     } finally {
         remove_action( 'phpmailer_init', $configure, 100 );
         $phpmailer = $original;
@@ -139,13 +141,6 @@ function msc_names_email( WP_REST_Request $request ): WP_REST_Response {
 
 function msc_names_deliver_link( string $email, string $fragment ): bool {
     $kind = explode( '=', $fragment, 2 )[0];
-    $intro = match ( $kind ) {
-        '#edit' => msc_names_text( 'Keep this email private. Anyone with this link can open and edit your saved names.', 'Guarda este correo en privado. Quien tenga el enlace podrá ver y editar tus favoritos.' ),
-        '#join' => msc_names_text( 'Your partner invited you to compare baby names. This invitation works once within seven days of creation. Only matches are shared.', 'Tu pareja te invita a comparar nombres de bebés. La invitación funciona una vez durante siete días desde su creación. Solo se comparten las coincidencias.' ),
-        '#live' => msc_names_text( 'View the names you both like. This link updates as you save changes.', 'Consulta los nombres que les gustan a ambos. Este enlace se actualiza al guardar cambios.' ),
-        '#combined' => msc_names_text( 'Here are the names you both like, in combined order.', 'Estos son los nombres que les gustan a ambos en orden conjunto.' ),
-        default => msc_names_text( 'Someone shared a list of baby names with you.', 'Alguien compartió una lista de nombres de bebés contigo.' ),
-    };
     $subject = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) . ' — ' . msc_names_text( 'Baby names', 'Nombres de bebés' );
     // Make private access easy to distinguish from invitations in an inbox.
     $subject .= match ( $kind ) {
@@ -155,8 +150,9 @@ function msc_names_deliver_link( string $email, string $fragment ): bool {
         '#combined' => msc_names_text( ' — Shared favorites', ' — Favoritos en común' ),
         default => msc_names_text( ' — Shared list', ' — Lista compartida' ),
     };
-    $body = $intro . "\n\n" . get_post_type_archive_link( BabyNames::TYPE ) . $fragment;
-    return msc_names_send_mail( $email, $subject, $body );
+    require_once __DIR__ . '/baby-name-email-template.php';
+    $url = get_post_type_archive_link( BabyNames::TYPE ) . $fragment;
+    return msc_names_send_mail( $email, $subject, msc_names_mail_content( $kind, $url ) );
 }
 
 function msc_names_mail_dialog(): void {
