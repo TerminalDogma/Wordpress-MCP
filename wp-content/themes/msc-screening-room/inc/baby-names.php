@@ -256,6 +256,15 @@ function msc_names_shortlist(): void {
             data-error="<?php echo esc_attr( msc_names_text( 'Could not open or save this list. Check your link and connection.', 'No se pudo abrir o guardar la lista. Revisa el enlace y la conexión.' ) ); ?>"
             data-secure="<?php echo esc_attr( msc_names_text( 'Private links require HTTPS or localhost and a current browser.', 'Los enlaces privados requieren HTTPS o localhost y un navegador actualizado.' ) ); ?>"
             data-conflict="<?php echo esc_attr( msc_names_text( 'The list changed elsewhere. Reopen your edit link to see the latest version before editing again.', 'La lista cambió en otro dispositivo. Vuelve a abrir tu enlace de edición para ver la última versión.' ) ); ?>"
+            data-rotate-confirm="<?php echo esc_attr( msc_names_text(
+                'Replace your private edit link? The old link will stop working immediately. Your saved names, rankings and partner connection will stay the same. Save the new link when it appears.',
+                '¿Reemplazar tu enlace privado de edición? El enlace anterior dejará de funcionar de inmediato. Conservarás tus nombres, el orden y la conexión con tu pareja. Guarda el nuevo enlace cuando aparezca.'
+            ) ); ?>"
+            data-rotated="<?php echo esc_attr( msc_names_text( 'Save your new private edit link. The old link no longer works.', 'Guarda tu nuevo enlace privado de edición. El anterior ya no funciona.' ) ); ?>"
+            data-uncertain="<?php echo esc_attr( msc_names_text(
+                'Keep both links. We’ll check whether the new link below is active when the connection returns.',
+                'Conserva ambos enlaces. Comprobaremos si el nuevo enlace está activo cuando vuelva la conexión.'
+            ) ); ?>"
             data-delete-confirm="<?php echo esc_attr( msc_names_text(
                 'Permanently delete your list? This cannot be undone. Your edit link, any pending invitation and live matches will stop working. Your partner keeps their list. Device favorites and shared snapshots will remain.',
                 '¿Eliminar tu lista para siempre? No se puede deshacer. Tu enlace de edición, las invitaciones pendientes y las coincidencias en vivo dejarán de funcionar. Tu pareja conservará su lista. Los favoritos del dispositivo y las copias compartidas se mantendrán.'
@@ -294,6 +303,7 @@ function msc_names_shortlist(): void {
                 'join' => msc_names_text( 'Connect and save my list', 'Conectar y guardar mi lista' ),
                 'save' => msc_names_text( 'Save changes', 'Guardar cambios' ),
                 'edit' => msc_names_text( 'Copy my private edit link', 'Copiar mi enlace privado de edición' ),
+                'rotate' => msc_names_text( 'Replace my private edit link', 'Reemplazar mi enlace privado de edición' ),
                 'exit' => msc_names_text( 'Return to device favorites', 'Volver a los favoritos del dispositivo' ),
             ) as $action => $label ) : ?>
                 <button type="button" hidden class="bn-button" data-action="<?php echo esc_attr( $action ); ?>"><?php echo esc_html( $label ); ?></button>

@@ -372,10 +372,94 @@ def delete_lists(browser, site, width):
     print(site, "list deletion PASS", flush=True)
 
 
+def replace_links(browser, site, width):
+    directory = base + "/" + site + "/baby-names" + ("/" if site == "momtastic" else "")
+    owner, partner, viewer = pages = [browser.new_page(viewport={"width": width, "height": 840}) for _ in range(3)]
+    for page in pages:
+        page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
+
+    def button(page, action):
+        return page.locator(f'.bn-permanent [data-action="{action}"]')
+
+    def link(page):
+        field = page.locator(".bn-permanent input")
+        expect(field).to_be_visible()
+        return field.input_value()
+
+    def replace(page):
+        old = page.url
+        page.once("dialog", lambda dialog: dialog.accept())
+        button(page, "rotate").click()
+        expect(page.locator(".bn-permanent [role=status]")).to_contain_text(
+            page.locator(".bn-permanent").get_attribute("data-rotated"))
+        new = link(page)
+        assert new != old and new.startswith(directory + "#edit=") and page.url.endswith(new.split("#")[1])
+        return new
+
+    def inactive(page, old):
+        page.goto(old)
+        expect(page.locator(".bn-permanent [role=status]")).to_have_text(
+            page.locator(".bn-permanent").get_attribute("data-inactive"))
+        expect(button(page, "rotate")).to_be_hidden()
+
+    for page in (owner, partner):
+        page.goto(directory + "?bn_q=sofia&bn_length=5")
+        for heart in page.locator(".bn-result .bn-heart").all():
+            heart.click()
+    owner.locator(".bn-saved summary").click()
+    expect(button(owner, "rotate")).to_be_hidden()
+    button(owner, "create").click()
+    first = link(owner)
+    owner.once("dialog", lambda dialog: dialog.dismiss())
+    button(owner, "rotate").click()
+    assert link(owner) == first
+    button(owner, "invite").click()
+    invitation = link(owner)
+    second = replace(owner)
+    inactive(viewer, first)
+    partner.goto(invitation)
+    button(partner, "join").click()
+    partner_edit = link(partner)
+    live = partner.locator(".bn-paired a").get_attribute("href")
+    owner.reload()
+    expect(owner.locator(".bn-paired a")).to_have_attribute("href", live)
+    owner.locator(".bn-rank").last.press("Home")
+
+    # Lose the successful response and recover the new link without repeating the change.
+    def lose_response(route):
+        assert route.fetch().ok
+        route.abort()
+    owner.route("**/baby-names/lists", lose_response, times=1)
+    newest = replace(owner)
+    expect(owner.locator(".bn-saved li a")).to_have_text(["Sofía", "Sofia"])
+    expect(button(owner, "save")).to_be_enabled()
+    inactive(viewer, second)
+    viewer.goto(newest)
+    expect(viewer.locator(".bn-saved li a")).to_have_text(["Sofia", "Sofía"])
+    button(owner, "save").click()
+    expect(owner.locator(".bn-permanent [role=status]")).to_have_text(
+        owner.locator(".bn-permanent").get_attribute("data-saved"))
+    viewer.reload()
+    expect(viewer.locator(".bn-saved li a")).to_have_text(["Sofía", "Sofia"])
+    expect(viewer.locator(".bn-paired a")).to_have_attribute("href", live)
+    partner.reload()
+    expect(partner.locator(".bn-saved li a")).to_have_text(["Sofia", "Sofía"])
+    expect(partner.locator(".bn-paired a")).to_have_attribute("href", live)
+    replace(partner)
+    inactive(viewer, partner_edit)
+    viewer.goto(live)
+    expect(viewer.locator(".bn-shared h3 a")).to_have_text(["Sofia", "Sofía"])
+    assert owner.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    for page in pages:
+        page.close()
+    print(site, "edit link replacement PASS", flush=True)
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
     for brand, size in (("cafemom", 1280), ("momtastic", 820), ("mamaslatinas", 360)):
         check(browser, brand, size)
         permanent_lists(browser, brand, size)
         delete_lists(browser, brand, size)
+        replace_links(browser, brand, size)
     browser.close()

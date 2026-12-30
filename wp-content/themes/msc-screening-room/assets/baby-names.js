@@ -179,7 +179,7 @@
         else permanent.querySelector('.bn-paired a').removeAttribute('href');
         actionButton('create').hidden = !!editor || !!joining || opening;
         actionButton('join').hidden = !joining;
-        actionButton('delete').hidden = actionButton('save').hidden = actionButton('edit').hidden = !editor;
+        actionButton('rotate').hidden = actionButton('delete').hidden = actionButton('save').hidden = actionButton('edit').hidden = !editor;
         actionButton('exit').hidden = !editor && !joining;
         actionButton('copy').hidden = !invite;
         const issue = !window.crypto?.subtle ? labels.secure : favorites.size > 100 ? labels.limit : '';
@@ -213,8 +213,43 @@
         render();
     }
 
+    async function replaceEditLink() {
+        const session = editor;
+        const replacement = random();
+        const next = {...session, key: replacement};
+        const url = listLink('edit', next);
+        try {
+            await lists('rotate', session, {replacement});
+        } catch (error) {
+            if (['400', '404', '409', '410'].includes(error.message)) throw error;
+            // If the response was lost, check the new key without repeating the write.
+            // Keep the candidate visible until the server can confirm which link is active.
+            while (editor === session) {
+                try {
+                    await lists('state', next);
+                    break;
+                } catch (check) {
+                    if (check.message === '404' || check.message === '410') throw error;
+                    if (editor !== session) return;
+                    reveal(url);
+                    status.textContent = labels.uncertain;
+                    await new Promise(resolve => setTimeout(resolve, 5000));
+                }
+            }
+        }
+        if (editor !== session) return;
+        editor = {...session, key: replacement};
+        rememberTab();
+        watchConnection();
+        reveal(url);
+        if (location.hash.startsWith('#edit=')) history.replaceState(null, '', new URL(url).hash);
+        status.textContent = labels.rotated + (editor.dirty ? ' ' + labels.dirty : '');
+        field.select();
+    }
+
     async function permanentAction(action) {
         if (busy || opening) return;
+        if (action === 'rotate' && (!editor || !window.confirm(labels.rotateConfirm))) return;
         if (action === 'delete' && (!editor || !window.confirm(labels.deleteConfirm))) return;
         if (action === 'disconnect' && !window.confirm(labels.confirm)) return;
         if (action === 'exit' && editor?.dirty && !window.confirm(labels.discard)) return;
@@ -223,6 +258,10 @@
         reveal('');
         permanentControls();
         try {
+            if (action === 'rotate') {
+                await replaceEditLink();
+                return;
+            }
             if (action === 'delete') {
                 const session = editor;
                 await lists('delete', session, {confirm: true, version: session.version});
