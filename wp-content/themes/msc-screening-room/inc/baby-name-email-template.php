@@ -43,57 +43,86 @@ function msc_names_mail_content( string $kind, string $url ): array {
 
     $site = msc_network_homepage_identity();
     $brand = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
-    [ $ink, $accent, $tint ] = match ( $site ) {
-        'mamaslatinas' => array( '#552043', '#883d6b', '#fff2f6' ),
-        'momtastic' => array( '#115358', '#115358', '#fff5ec' ),
-        default => array( '#093d43', '#00747b', '#e6faf7' ),
+    [ $ink, $accent, $tint, $highlight, $panel ] = match ( $site ) {
+        'mamaslatinas' => array( '#552043', '#883d6b', '#fff2f6', '#ffbfda', '#422338' ),
+        'momtastic' => array( '#115358', '#115358', '#fff5ec', '#fdc8ad', '#36302d' ),
+        default => array( '#093d43', '#00747b', '#e6faf7', '#60e4df', '#16373c' ),
     };
     // Email clients cannot reliably display SVGs or fetch a logo from localhost.
     $cid = "baby-names-$site@msc.local";
     $image = get_template_directory() . "/assets/network/baby-names-$site.png";
     $embeds = is_readable( $image ) ? array( $cid => $image ) : array();
     $plain = "$heading\n\n$description\n\n$note $detail\n\n$button\n$url";
+    $lang = msc_names_text( 'en', 'es' );
     ob_start();
     ?>
 <!doctype html>
-<html lang="<?php echo msc_names_text( 'en', 'es' ); ?>">
+<html lang="<?php echo $lang; ?>" dir="ltr">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<meta name="x-apple-disable-message-reformatting">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?php echo esc_html( $heading ); ?></title>
+<!--[if mso]>
+<xml xmlns:o="urn:schemas-microsoft-com:office:office"><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml>
+<![endif]-->
 <style>
+:root { color-scheme:light dark; }
+.bn-action:focus { outline:3px solid <?php echo $ink; ?>; outline-offset:4px; }
 @media only screen and (max-width:480px) {
-    .outer { padding:12px 8px !important; }
-    .content { padding:18px 20px 24px !important; }
-    h1 { font-size:28px !important; line-height:34px !important; }
+    .bn-outer { padding:12px 8px !important; }
+    .bn-content { padding:18px 20px 24px !important; }
+}
+@media only screen and (min-width:481px) {
+    .bn-heading { font-size:34px !important; }
+}
+@media (prefers-color-scheme: dark) {
+    .bn-canvas { background-color:#101619 !important; }
+    .bn-card { background-color:#1c2529 !important; }
+    .bn-title, .bn-heading { color:#ffffff !important; }
+    .bn-copy { color:#e2e9ec !important; }
+    .bn-label { color:<?php echo $highlight; ?> !important; }
+    .bn-button, .bn-action { background-color:<?php echo $highlight; ?> !important; color:<?php echo $ink; ?> !important; }
+    .bn-action:focus { outline-color:#ffffff !important; }
+    .bn-note { background-color:<?php echo $panel; ?> !important; color:#f5f8fa !important; }
+}
+@media (forced-colors: active) {
+    .bn-action { border:2px solid LinkText; text-decoration:underline !important; }
 }
 </style>
 </head>
-<body style="margin:0;padding:0;background:#f3f5f6">
-<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" bgcolor="#f3f5f6">
-<tr><td class="outer" align="center" style="padding:32px 12px">
+<body class="bn-canvas" style="margin:0;padding:0;background-color:#f3f5f6">
+<div role="article" aria-roledescription="<?php echo msc_names_text( 'email', 'correo electrónico' ); ?>" aria-label="<?php echo esc_attr( $heading ); ?>" lang="<?php echo $lang; ?>" dir="ltr">
+<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" class="bn-canvas" bgcolor="#f3f5f6">
+<tr><td class="bn-outer" align="center" style="padding:32px 12px">
 <!--[if mso]><table role="presentation" width="560" border="0" cellspacing="0" cellpadding="0"><tr><td><![endif]-->
-<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" bgcolor="#ffffff" style="max-width:560px;border-radius:22px">
-<tr><td align="center" style="font:bold 24px/42px Arial,sans-serif;color:<?php echo $ink; ?>">
+<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" class="bn-card" bgcolor="#ffffff" style="max-width:560px;table-layout:fixed;border-radius:22px">
+<tr><td class="bn-title" align="center" style="font:bold 24px/1.5 Arial,sans-serif;color:<?php echo $ink; ?>">
     <?php if ( $embeds ) : ?>
     <img src="cid:<?php echo esc_attr( $cid ); ?>" alt="<?php echo esc_attr( $brand ); ?>" width="560" style="display:block;width:100%;max-width:560px;height:auto;border:0;border-radius:22px 22px 0 0">
     <?php else : ?>
     <?php echo esc_html( $brand ); ?>
     <?php endif; ?>
 </td></tr>
-<tr><td class="content" align="center" style="padding:20px 42px 36px;font-family:Arial,Helvetica,sans-serif;color:<?php echo $ink; ?>">
-    <p style="margin:0 0 8px;font-size:12px;line-height:18px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:<?php echo $accent; ?>"><?php echo msc_names_text( 'Baby names', 'Nombres de bebés' ); ?></p>
-    <h1 style="margin:0 0 14px;font:bold 34px/40px Georgia,serif;text-wrap:balance;color:<?php echo $ink; ?>"><?php echo esc_html( $heading ); ?></h1>
-    <p style="margin:0 0 24px;font-size:17px;line-height:26px;color:#35454b"><?php echo esc_html( $description ); ?></p>
+<tr><td class="bn-content" align="center" style="padding:20px 7% 36px;word-wrap:break-word;overflow-wrap:anywhere;font-family:Arial,Helvetica,sans-serif;color:<?php echo $ink; ?>">
+    <p class="bn-label" style="margin:0 0 8px;font-size:12px;line-height:1.5;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:<?php echo $accent; ?>"><?php echo msc_names_text( 'Baby names', 'Nombres de bebés' ); ?></p>
+    <h1 class="bn-heading" style="margin:0 0 14px;font:bold 28px/1.2 Georgia,serif;text-wrap:balance;color:<?php echo $ink; ?>"><?php echo esc_html( $heading ); ?></h1>
+    <p class="bn-copy" style="margin:0 0 24px;font-size:17px;line-height:1.55;color:#35454b"><?php echo esc_html( $description ); ?></p>
     <table role="presentation" border="0" cellspacing="0" cellpadding="0">
-    <tr><td align="center" bgcolor="<?php echo $accent; ?>" style="border-radius:30px;mso-padding-alt:15px 26px">
-        <a href="<?php echo esc_url( $url ); ?>" style="display:inline-block;background:<?php echo $accent; ?>;border-radius:30px;padding:15px 26px;font:bold 16px/22px Arial,sans-serif;color:#ffffff;text-decoration:none"><?php echo esc_html( $button ); ?>&nbsp;&nbsp;<span aria-hidden="true">&rarr;</span></a>
+    <tr><td class="bn-button" align="center" bgcolor="<?php echo $accent; ?>" style="border-radius:30px">
+        <a class="bn-action" href="<?php echo esc_url( $url ); ?>" style="display:inline-block;background-color:<?php echo $accent; ?>;border-radius:30px;padding:15px 26px;font:bold 16px/1.4 Arial,sans-serif;color:#ffffff;text-decoration:none">
+            <!--[if mso]><i style="mso-font-width:150%;mso-text-raise:30pt" hidden>&emsp;</i><span style="mso-text-raise:50%"><![endif]-->
+            <span style="mso-text-raise:15pt"><?php echo esc_html( $button ); ?>&nbsp;<span aria-hidden="true">&rarr;</span></span>
+            <!--[if mso]></span><i style="mso-font-width:150%" hidden>&emsp;&#8203;</i><![endif]-->
+        </a>
     </td></tr>
     </table>
     <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
     <tr><td style="padding-top:30px">
-        <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" bgcolor="<?php echo $tint; ?>" style="border-radius:14px">
-        <tr><td align="center" style="padding:18px 20px;font:15px/22px Arial,sans-serif;color:<?php echo $ink; ?>">
+        <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" class="bn-note" bgcolor="<?php echo $tint; ?>" style="border-radius:14px">
+        <tr><td class="bn-note" align="center" style="border-radius:14px;padding:18px 5%;font:16px/1.5 Arial,sans-serif;color:<?php echo $ink; ?>">
             <strong style="display:block;margin-bottom:4px"><?php echo esc_html( $note ); ?></strong>
             <?php echo esc_html( $detail ); ?>
         </td></tr>
@@ -105,6 +134,7 @@ function msc_names_mail_content( string $kind, string $url ): array {
 <!--[if mso]></td></tr></table><![endif]-->
 </td></tr>
 </table>
+</div>
 </body>
 </html>
     <?php

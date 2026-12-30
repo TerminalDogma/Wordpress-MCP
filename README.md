@@ -115,6 +115,7 @@ To verify the installed collection before editing, run the following checks from
 ```sh
 python3 tests/shared-content/publications.py ~/Downloads/wordpress-baby-names.zip --name-details
 # Requires Python Playwright and Chromium
+python3 tests/shared-content/baby-name-email-layout.py
 python3 tests/shared-content/baby-name-sharing-browser.py
 sh bin/shared-content.sh wp --user=1 eval-file /msc-tests/baby-names.php
 sh bin/shared-content.sh wp --url=http://localhost:8080/cafemom --user=1 eval-file /msc-tests/baby-name-details.php
