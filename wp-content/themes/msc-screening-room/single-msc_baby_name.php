@@ -30,7 +30,7 @@ while ( have_posts() ) :
         <div class="bn-hero">
             <div>
                 <p class="bn-overline"><?php echo esc_html( msc_names_text( 'Baby names', 'Nombres para bebés' ) ); ?></p>
-                <h1><?php the_title(); ?></h1>
+                <h1 tabindex="-1"><?php the_title(); ?></h1>
                 <?php if ( $collections ) : ?>
                     <div class="bn-pills">
                         <?php foreach ( $collections as $en => $es ) : ?>

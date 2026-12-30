@@ -41,7 +41,7 @@ get_header( null, array( 'section_layout' => true ) );
         <div>
             <p class="bn-overline"><?php bloginfo( 'name' ); ?></p>
             <h1><?php echo esc_html( msc_names_text( 'Baby names', 'Nombres para bebés' ) ); ?></h1>
-            <p><?php echo esc_html( msc_names_text( 'Search by name, origin or meaning. Save your favorites and compare initials.', 'Busca por nombre, origen o significado. Guarda tus favoritos y compara las iniciales.' ) ); ?></p>
+            <p><?php echo esc_html( msc_names_text( 'Search by name, origin or meaning.', 'Busca por nombre, origen o significado.' ) ); ?></p>
             <?php if ( $stories ) : ?><a href="#bn-stories"><?php echo esc_html( msc_names_text( 'Browse name guides', 'Explorar las guías de nombres' ) ); ?> ↓</a><?php endif; ?>
         </div>
         <div class="bn-art" aria-hidden="true"><span>A</span><span>ñ</span><span>Z</span></div>
@@ -103,45 +103,50 @@ get_header( null, array( 'section_layout' => true ) );
             </label>
         </div>
     </form>
-    <h2 id="bn-results" tabindex="-1"><?php echo esc_html( number_format_i18n( $results['total'] ) . ' ' . ( 1 === $results['total'] ? msc_names_text( 'name', 'nombre' ) : msc_names_text( 'names', 'nombres' ) ) ); ?></h2>
-    <?php if ( ! $results['total'] ) : ?>
-        <p><?php echo esc_html( msc_names_text( 'Try a shorter spelling or remove a filter.', 'Prueba con menos letras o quita un filtro.' ) ); ?></p>
-    <?php endif; ?>
-    <div class="bn-grid">
-        <?php foreach ( $results['rows'] as $row ) : ?>
-            <article class="bn-result">
-                <div><h3><a href="<?php echo esc_url( get_permalink( $row->ID ) ); ?>"><?php echo esc_html( $row->post_title ); ?></a></h3>
-                    <?php if ( $row->origin ) : ?>
-                        <p class="bn-origin"><?php echo esc_html( implode( ', ', array_map( static fn( $o ) => $origins[ $o ] ?? $o, msc_names_origin_parts( $row->origin ) ) ) ); ?></p>
-                    <?php endif; ?>
-                    <?php if ( $row->meaning ) : ?><p class="bn-meaning"><?php echo esc_html( $row->meaning ); ?></p><?php endif; ?>
-                    <p><?php echo esc_html( sprintf( msc_names_text( '%d letters', '%d letras' ), $row->letters ) ); ?></p>
-                </div>
-                <?php msc_names_save( $row->ID ); ?>
-            </article>
-        <?php endforeach; ?>
-    </div>
-    <?php if ( 'random' === $filters['bn_sort'] && $results['total'] > 1 ) :
-        // Keep the search criteria but start a fresh shuffle on page one.
-        $shuffle = $filters;
-        $shuffle['bn_seed'] = wp_rand( 1, 2147483647 );
-        ?>
-        <div class="bn-shuffle">
-            <a class="bn-button" href="<?php echo esc_url( msc_names_url( $shuffle ) . '#bn-results' ); ?>">
-                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M3 5h2c6 0 8 14 14 14h2m-3-3 3 3-3 3M3 19h2c2 0 4-2 5-4m4-6c2-3 3-4 5-4h2m-3-3 3 3-3 3"/>
-                </svg>
-                <?php echo esc_html( msc_names_text( 'Shuffle names', 'Mezclar nombres' ) ); ?>
-            </a>
+    <section class="bn-results" aria-labelledby="bn-results">
+        <div class="bn-results-bar">
+            <h2 id="bn-results" tabindex="-1"><?php echo esc_html( number_format_i18n( $results['total'] ) . ' ' . ( 1 === $results['total'] ? msc_names_text( 'name', 'nombre' ) : msc_names_text( 'names', 'nombres' ) ) ); ?></h2>
+            <button hidden type="button" class="bn-open-list" aria-controls="bn-saved"><?php msc_names_saved_label(); ?></button>
         </div>
-    <?php endif; ?>
-    <?php if ( $results['pages'] > 1 ) : ?>
-        <nav class="bn-pages" aria-label="<?php echo esc_attr( msc_names_text( 'Name results', 'Resultados' ) ); ?>">
-            <?php foreach ( array_unique( array_merge( array( 1 ), range( max( 1, $page - 2 ), min( $results['pages'], $page + 2 ) ), array( $results['pages'] ) ) ) as $number ) : ?>
-                <a <?php if ( $page === $number ) { echo 'aria-current="page"'; } ?> href="<?php echo esc_url( msc_names_url( $filters + array( 'bn_page' => $number ) ) . '#bn-results' ); ?>"><?php echo (int) $number; ?></a>
+        <?php if ( ! $results['total'] ) : ?>
+            <p><?php echo esc_html( msc_names_text( 'Try a shorter spelling or remove a filter.', 'Prueba con menos letras o quita un filtro.' ) ); ?></p>
+        <?php endif; ?>
+        <div class="bn-grid">
+            <?php foreach ( $results['rows'] as $row ) : ?>
+                <article class="bn-result">
+                    <div><h3><a href="<?php echo esc_url( get_permalink( $row->ID ) ); ?>"><?php echo esc_html( $row->post_title ); ?></a></h3>
+                        <?php if ( $row->origin ) : ?>
+                            <p class="bn-origin"><?php echo esc_html( implode( ', ', array_map( static fn( $o ) => $origins[ $o ] ?? $o, msc_names_origin_parts( $row->origin ) ) ) ); ?></p>
+                        <?php endif; ?>
+                        <?php if ( $row->meaning ) : ?><p class="bn-meaning"><?php echo esc_html( $row->meaning ); ?></p><?php endif; ?>
+                        <p><?php echo esc_html( sprintf( msc_names_text( '%d letters', '%d letras' ), $row->letters ) ); ?></p>
+                    </div>
+                    <?php msc_names_save( $row->ID ); ?>
+                </article>
             <?php endforeach; ?>
-        </nav>
-    <?php endif; ?>
+        </div>
+        <?php if ( 'random' === $filters['bn_sort'] && $results['total'] > 1 ) :
+            // Keep the search criteria but start a fresh shuffle on page one.
+            $shuffle = $filters;
+            $shuffle['bn_seed'] = wp_rand( 1, 2147483647 );
+            ?>
+            <div class="bn-shuffle">
+                <a class="bn-button" href="<?php echo esc_url( msc_names_url( $shuffle ) . '#bn-results' ); ?>">
+                    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 5h2c6 0 8 14 14 14h2m-3-3 3 3-3 3M3 19h2c2 0 4-2 5-4m4-6c2-3 3-4 5-4h2m-3-3 3 3-3 3"/>
+                    </svg>
+                    <?php echo esc_html( msc_names_text( 'Shuffle names', 'Mezclar nombres' ) ); ?>
+                </a>
+            </div>
+        <?php endif; ?>
+        <?php if ( $results['pages'] > 1 ) : ?>
+            <nav class="bn-pages" aria-label="<?php echo esc_attr( msc_names_text( 'Name results', 'Resultados' ) ); ?>">
+                <?php foreach ( array_unique( array_merge( array( 1 ), range( max( 1, $page - 2 ), min( $results['pages'], $page + 2 ) ), array( $results['pages'] ) ) ) as $number ) : ?>
+                    <a <?php if ( $page === $number ) { echo 'aria-current="page"'; } ?> href="<?php echo esc_url( msc_names_url( $filters + array( 'bn_page' => $number ) ) . '#bn-results' ); ?>"><?php echo (int) $number; ?></a>
+                <?php endforeach; ?>
+            </nav>
+        <?php endif; ?>
+    </section>
     <?php if ( $stories ) : ?>
         <h2 id="bn-stories"><?php echo esc_html( msc_names_text( 'Baby name guides', 'Guías de nombres' ) ); ?></h2>
         <div class="bn-grid bn-guides">

@@ -233,37 +233,67 @@ function msc_names_save( int $id ): void {
     msc_names_heart( get_post_field( 'post_title', $id, 'raw' ), get_permalink( $id ) );
 }
 
+function msc_names_icon( string $icon ): void {
+    $path = match ( $icon ) {
+        'heart'   => 'M12 21 3.8 13C-3 6 6-2 12 5.3 18-2 27 6 20.2 13Z',
+        'down'    => 'm6 9 6 6 6-6',
+        'mail'    => 'M4 4.5h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Zm-1 2 9 7 9-7',
+        'privacy' => 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3',
+        'partner' => 'M6 4a3 3 0 1 0 .01 6A3 3 0 0 0 6 4Zm12 0a3 3 0 1 0 .01 6A3 3 0 0 0 18 4ZM1 19v-2a5 5 0 0 1 9-3m4 0a5 5 0 0 1 9 3v2m-7-1-4 4-4-4c-2-2 1-5 4-2 3-3 6 0 4 2Z',
+    };
+    ?>
+    <svg class="bn-icon" aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="<?php echo esc_attr( $path ); ?>"/></svg>
+    <?php
+}
+
 function msc_names_heart( string $name, string $link ): void {
     ?>
     <button type="button" hidden class="bn-heart" aria-pressed="false" data-name="<?php echo esc_attr( $name ); ?>"
         data-link="<?php echo esc_url( $link ); ?>"
         aria-label="<?php echo esc_attr( msc_names_text( 'Save ', 'Guardar ' ) . $name ); ?>">
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21 3.8 13C-3 6 6-2 12 5.3 18-2 27 6 20.2 13Z"/></svg>
+        <?php msc_names_icon( 'heart' ); ?>
     </button>
+    <?php
+}
+
+function msc_names_saved_label(): void {
+    msc_names_icon( 'heart' );
+    echo esc_html( msc_names_text( 'Saved names', 'Mis favoritos' ) );
+    ?>
+    <span class="bn-count">0</span>
     <?php
 }
 
 function msc_names_shortlist(): void {
     ?>
-    <details hidden class="bn-saved" data-directory="<?php echo esc_url( get_post_type_archive_link( BabyNames::TYPE ) ); ?>" data-remove="<?php echo esc_attr( msc_names_text( 'Remove', 'Quitar' ) ); ?>">
-        <summary><?php echo esc_html( msc_names_text( 'Saved names', 'Mis favoritos' ) ); ?> (<span>0</span>)</summary>
+    <details hidden class="bn-saved" id="bn-saved" data-directory="<?php echo esc_url( get_post_type_archive_link( BabyNames::TYPE ) ); ?>" data-remove="<?php echo esc_attr( msc_names_text( 'Remove', 'Quitar' ) ); ?>">
+        <summary>
+            <strong><?php msc_names_saved_label(); ?></strong>
+            <small class="bn-empty-hint"><?php echo esc_html( msc_names_text( 'Tap the heart next to a name to save it here.', 'Toca el corazón junto a un nombre para guardarlo aquí.' ) ); ?></small>
+            <small class="bn-list-hint"><?php echo esc_html( msc_names_text( 'Rank your favorites and compare with a partner.', 'Ordena tus favoritos y compáralos con tu pareja.' ) ); ?></small>
+            <?php msc_names_icon( 'down' ); ?>
+        </summary>
         <p class="bn-join-note" hidden><?php echo esc_html( msc_names_text(
             'Your partner invited you to compare names. Tap a heart or connect your saved favorites. Only matches will be shared.',
             'Tu pareja te invitó a comparar nombres. Toca un corazón o conecta tus favoritos. Solo se compartirán las coincidencias.'
         ) ); ?></p>
         <p class="bn-start-note"><?php echo esc_html( msc_names_text( 'Tap the heart beside a name to save it. The first time, we’ll ask for your email so you can come back to your list.', 'Toca el corazón junto a un nombre para guardarlo. La primera vez te pediremos tu correo para que puedas volver a tu lista.' ) ); ?></p>
-        <p class="bn-auto-note" hidden><?php echo esc_html( msc_names_text(
-            'Your changes save automatically. Tap × to remove a name. You can add it again with the heart.',
-            'Tus cambios se guardan automáticamente. Toca × para quitar un nombre. Puedes volver a añadirlo con el corazón.'
-        ) ); ?></p>
-        <label class="bn-initials"><?php echo esc_html( msc_names_text( 'Middle and family names', 'Segundo nombre y apellidos' ) ); ?>
-            <input type="text" maxlength="100" autocomplete="off" placeholder="García López">
-            <span><?php echo esc_html( msc_names_text( 'Try out initials. What you type here isn’t saved or shared.', 'Prueba las iniciales. Lo que escribas aquí no se guarda ni se comparte.' ) ); ?></span>
-        </label>
-        <p hidden id="bn-rank-help" class="bn-rank-help" data-rank="<?php echo esc_attr( msc_names_text( 'Rank', 'Posición' ) ); ?>"><?php echo esc_html( msc_names_text(
-            'Put your favorite first. Drag its number or tap the number and then its new spot. You can also use the arrow keys.',
-            'Coloca tu favorito al principio. Arrastra un número, toca dos posiciones seguidas o usa las flechas del teclado.'
-        ) ); ?></p>
+        <div class="bn-list-tools">
+            <div>
+                <p hidden id="bn-rank-help" class="bn-rank-help" data-rank="<?php echo esc_attr( msc_names_text( 'Rank', 'Posición' ) ); ?>"><?php echo esc_html( msc_names_text(
+                    'Put your favorite first. Drag its number or tap the number and then its new spot. You can also use the arrow keys.',
+                    'Pon tu favorito primero. Arrastra su número o tócalo y luego toca su nueva posición. También puedes usar las flechas del teclado.'
+                ) ); ?></p>
+                <p class="bn-auto-note" hidden><?php echo esc_html( msc_names_text(
+                    'Changes save automatically. Tap × to remove a name or the heart to add it back.',
+                    'Los cambios se guardan solos. Toca × para quitar un nombre o el corazón para volver a guardarlo.'
+                ) ); ?></p>
+            </div>
+            <label class="bn-initials"><?php echo esc_html( msc_names_text( 'Middle and family names', 'Segundo nombre y apellidos' ) ); ?>
+                <input type="text" maxlength="100" autocomplete="off" placeholder="García López">
+                <span><?php echo esc_html( msc_names_text( 'Try out initials. What you type here isn’t saved or shared.', 'Prueba las iniciales. Lo que escribas aquí no se guarda ni se comparte.' ) ); ?></span>
+            </label>
+        </div>
         <ul aria-live="polite"></ul>
         <div class="bn-permanent" hidden data-api="<?php echo esc_url( rest_url( 'msc/v1/baby-names/lists' ) ); ?>"
             data-error="<?php echo esc_attr( msc_names_text( 'Could not open or save this list. Check your link and connection.', 'No se pudo abrir o guardar la lista. Revisa el enlace y la conexión.' ) ); ?>"
@@ -323,7 +353,7 @@ function msc_names_shortlist(): void {
                 <section class="bn-connect bn-option" hidden
                     data-replace="<?php echo esc_attr( msc_names_text( 'Replace invitation', 'Reemplazar invitación' ) ); ?>"
                     data-expires="<?php echo esc_attr( msc_names_text( 'Expires %s.', 'Vence el %s.' ) ); ?>">
-                    <h3><?php echo esc_html( msc_names_text( 'Compare with a partner', 'Comparar con tu pareja' ) ); ?></h3>
+                    <h3><?php msc_names_icon( 'partner' ); echo esc_html( msc_names_text( 'Compare with a partner', 'Comparar con tu pareja' ) ); ?></h3>
                     <p><?php echo esc_html( msc_names_text(
                         'You each keep a private list. You’ll see only the names you both save. Your matches update whenever either list changes.',
                         'Cada uno tiene su lista privada. Solo verán los nombres que guarden los dos. Las coincidencias se actualizan cuando cambian las listas.'
@@ -345,7 +375,7 @@ function msc_names_shortlist(): void {
                     <button type="button" hidden class="bn-button bn-secondary" data-action="cancel_invite"><?php echo esc_html( msc_names_text( 'Cancel invitation', 'Cancelar invitación' ) ); ?></button>
                 </section>
                 <section class="bn-paired bn-option" hidden>
-                    <h3><?php echo esc_html( msc_names_text( 'Names you both like', 'Nombres en común' ) ); ?></h3>
+                    <h3><?php msc_names_icon( 'partner' ); echo esc_html( msc_names_text( 'Names you both like', 'Nombres en común' ) ); ?></h3>
                     <p><?php echo esc_html( msc_names_text(
                         'You’re connected. See the names you both saved, with your top choices first. Your other names stay private.',
                         'Ya están conectados. Ve los nombres que guardaron los dos, con sus favoritos al principio. Los demás nombres son privados.'
@@ -358,7 +388,7 @@ function msc_names_shortlist(): void {
                     <button type="button" class="bn-button" data-action="partner" aria-describedby="bn-live-help"><?php echo esc_html( msc_names_text( 'Email live matches', 'Enviar coincidencias en vivo' ) ); ?></button>
                 </section>
                 <section class="bn-share bn-option" hidden>
-                    <h3><?php echo esc_html( msc_names_text( 'Email a copy', 'Enviar una copia' ) ); ?></h3>
+                    <h3><?php msc_names_icon( 'mail' ); echo esc_html( msc_names_text( 'Email a copy', 'Enviar una copia' ) ); ?></h3>
                     <p id="bn-copy-help"><?php echo esc_html( msc_names_text(
                         'Anyone with the link can view this copy. It won’t show later changes, and you can’t take it back.',
                         'Quien tenga el enlace podrá ver la copia. No mostrará cambios posteriores y no podrás retirarla.'
@@ -398,7 +428,7 @@ function msc_names_shortlist(): void {
                 </section>
             </div>
             <section class="bn-manage" hidden>
-                <h3><?php echo esc_html( msc_names_text( 'Your list and privacy', 'Tu lista y tu privacidad' ) ); ?></h3>
+                <h3><?php msc_names_icon( 'privacy' ); echo esc_html( msc_names_text( 'Your list and privacy', 'Tu lista y tu privacidad' ) ); ?></h3>
                 <div class="bn-setting bn-exit">
                     <button type="button" class="bn-button bn-secondary" data-action="exit" aria-describedby="bn-exit-help"></button>
                     <p id="bn-exit-help" data-sign-out="<?php echo esc_attr( msc_names_text(
@@ -438,6 +468,14 @@ function msc_names_shortlist(): void {
                 <?php endforeach; ?>
             </section>
         </div>
+        <button type="button" class="bn-resume">
+            <?php
+            echo esc_html( is_singular( BabyNames::TYPE )
+                ? sprintf( msc_names_text( 'Back to %s', 'Volver a %s' ), get_the_title() )
+                : msc_names_text( 'Keep browsing names', 'Seguir explorando nombres' ) );
+            msc_names_icon( 'down' );
+            ?>
+        </button>
     </details>
     <?php msc_names_mail_dialog();
 }

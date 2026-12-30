@@ -257,6 +257,56 @@ def remembered_access(browser):
     print("Browser access, cross-tab sign-out and link reopening PASS", flush=True)
 
 
+def browse_favorites(browser, site, width):
+    # A local list exercises both entry points without sending another email.
+    directory = base + "/" + site + "/baby-names" + ("/" if site == "momtastic" else "")
+    page = browser.new_page(viewport={"width": width, "height": 720})
+    page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
+    address = directory + "?bn_first=A&bn_sort=random&bn_seed=321#bn-results"
+    page.goto(address)
+    page.evaluate("document.fonts.ready")
+    results = page.locator(".bn-results")
+    shortcut = results.locator(".bn-open-list")
+    counts = page.locator(".bn-count")
+    names = results.locator(".bn-result h3 a")
+    expect(names).to_have_count(18)
+    order = names.all_text_contents()
+    expect(counts).to_have_text(["0", "0"])
+    expect(page.locator(".bn-empty-hint")).to_be_visible()
+    legacy_favorites(page)
+    expect(counts).to_have_text(["18", "18"])
+    expect(page.locator(".bn-list-hint")).to_be_visible()
+    names.nth(12).evaluate("a => a.scrollIntoView({block:'center', behavior:'instant'})")
+    expect(shortcut).to_be_in_viewport()
+    top = names.nth(12).bounding_box()["y"]
+    shortcut.focus()
+    shortcut.press("Enter")
+    summary = page.locator(".bn-saved summary")
+    expect(summary).to_be_focused()
+    expect(page.locator(".bn-saved li a").first).to_be_in_viewport()
+    page.locator(".bn-remove").first.click()
+    expect(counts).to_have_text(["17", "17"])
+    expect(results.locator(".bn-heart").first).to_have_attribute("aria-pressed", "false")
+    expect(results.locator(".bn-heart").nth(1)).to_have_attribute("aria-pressed", "true")
+    page.locator(".bn-resume").click()
+    expect(shortcut).to_be_focused()
+    assert abs(names.nth(12).bounding_box()["y"] - top) <= 1
+    assert page.url == address and names.all_text_contents() == order
+    expect(page.locator("select[name=bn_first]")).to_have_value("A")
+    shortcut.click()
+    summary.press("Enter")
+    expect(shortcut).to_be_focused()
+    assert abs(names.nth(12).bounding_box()["y"] - top) <= 1
+    page.goto(names.nth(1).get_attribute("href"))
+    expect(page.locator(".bn-profile .bn-heart")).to_have_attribute("aria-pressed", "true")
+    expect(counts).to_have_text(["17"])
+    summary.click()
+    page.locator(".bn-resume").click()
+    expect(page.locator(".bn-profile h1")).to_be_focused()
+    page.close()
+    print(site, "browsing and favorites PASS", flush=True)
+
+
 def check(browser, site, width):
     directory = base + "/" + site + "/baby-names" + ("/" if site == "momtastic" else "")
     sender = browser.new_page()
@@ -460,6 +510,7 @@ def permanent_lists(browser, site, width):
     matches = viewer.locator(".bn-shared h3 a")
     expect(matches).to_have_text(["Sofia", "Sofía"])
     expect(viewer.locator(".bn-saved")).to_be_hidden()
+    expect(viewer.locator(".bn-open-list")).to_be_hidden()
     expect(viewer.locator(".bn-shared .bn-heart:visible")).to_have_count(0)
     assert "key" not in requests[-1] and requests[-1]["action"] == "matches"
     expect(viewer.locator(".bn-ranks:visible")).to_have_count(0)
@@ -782,6 +833,7 @@ with sync_playwright() as playwright:
     lost_responses(browser)
     remembered_access(browser)
     for brand, size in (("cafemom", 1280), ("momtastic", 820), ("mamaslatinas", 360)):
+        browse_favorites(browser, brand, size)
         check(browser, brand, size)
         permanent_lists(browser, brand, size)
         delete_lists(browser, brand, size)

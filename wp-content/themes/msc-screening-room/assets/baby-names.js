@@ -33,7 +33,10 @@
     const key = 'msc-names:' + new URL(panel.dataset.directory).pathname;
     const extra = panel.querySelector('input[type=text]');
     const list = panel.querySelector('ul');
-    const count = panel.querySelector('summary span');
+    const counts = document.querySelectorAll('.bn-count');
+    const results = document.querySelector('.bn-results');
+    const openList = results?.querySelector('.bn-open-list');
+    const heading = panel.querySelector('summary');
     let favorites = new Map();
 
     const share = panel.querySelector('.bn-share');
@@ -269,16 +272,39 @@
     const preview = dialog.querySelector('.bn-mail-preview');
     let outgoing = null;
 
-    function showList() {
+    // Use the same panel from the results and from an email. Don't change the
+    // URL fragment, which can hold a private list link or the current comparison.
+    let browsePosition = null;
+    function showList(fromResults = false) {
+        browsePosition = fromResults ? results.getBoundingClientRect().top : null;
         panel.open = true;
-        const heading = panel.querySelector('summary');
         heading.focus({preventScroll: true});
         heading.scrollIntoView({block: 'start', behavior: 'instant'});
     }
 
+    function resumeBrowsing() {
+        panel.open = false;
+        if (browsePosition !== null) {
+            openList.focus({preventScroll: true});
+            window.scrollBy({top: results.getBoundingClientRect().top - browsePosition, behavior: 'instant'});
+            browsePosition = null;
+        } else {
+            const target = document.getElementById('bn-results') || document.querySelector('.bn-profile h1') || heading;
+            target.focus({preventScroll: true});
+            target.scrollIntoView({block: 'start', behavior: 'instant'});
+        }
+    }
+    openList?.addEventListener('click', () => showList(true));
+    panel.querySelector('.bn-resume').addEventListener('click', resumeBrowsing);
+    heading.addEventListener('click', event => {
+        if (panel.open && browsePosition !== null) {
+            event.preventDefault();
+            resumeBrowsing();
+        }
+    });
     viewList.addEventListener('click', () => {
         receipt.hidden = true;
-        showList();
+        showList(!!results?.contains(receipt));
     });
 
     function presentMail(pending, form, names = []) {
@@ -655,6 +681,7 @@
 
     async function openPermanent() {
         receipt.hidden = true;
+        browsePosition = null;
         const hash = location.hash;
         const explicit = /^#(edit|join)=([a-f0-9]{64})\.([a-f0-9]{64})$/.exec(hash);
         const session = explicit ? {secret: explicit[2], key: explicit[3]} :
@@ -666,6 +693,7 @@
             render();
         }
         panel.hidden = hash.startsWith('#live=');
+        if (openList) openList.hidden = panel.hidden;
         for (const heart of document.querySelectorAll('.bn-heart')) heart.hidden = panel.hidden;
         if (panel.hidden) {
             panel.open = false;
@@ -1047,7 +1075,8 @@
         stopDrag();
         selectRank(null);
         rankHelp.hidden = favorites.size < 2;
-        count.textContent = favorites.size;
+        for (const count of counts) count.textContent = favorites.size;
+        panel.classList.toggle('bn-has-names', favorites.size > 0);
         combined = '';
         for (const button of document.querySelectorAll('.bn-heart')) {
             button.hidden = location.hash.startsWith('#live=');
