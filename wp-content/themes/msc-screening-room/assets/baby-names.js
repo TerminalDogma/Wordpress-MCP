@@ -247,8 +247,30 @@
         field.select();
     }
 
+    async function replaceLiveLink() {
+        const session = editor;
+        let state;
+        try {
+            state = await lists('rotate_live', session, {connection: session.connection || 'original'});
+        } catch (error) {
+            // A partner may have replaced it first, or the successful response may have been lost.
+            // Read the current link without issuing a second replacement.
+            if (error.message === '410') throw error;
+            state = await lists('state', session);
+            if (state.paired && state.connection === (session.connection || '')) throw error;
+        }
+        if (session !== editor) return;
+        updateConnection(state);
+        watchConnection();
+        if (!editor.paired) return;
+        reveal(listLink('live', editor));
+        status.textContent = labels.liveUpdated + (editor.dirty ? ' ' + labels.dirty : '');
+        field.select();
+    }
+
     async function permanentAction(action) {
         if (busy || opening) return;
+        if (action === 'rotate_live' && (!editor?.paired || !window.confirm(labels.liveConfirm))) return;
         if (action === 'rotate' && (!editor || !window.confirm(labels.rotateConfirm))) return;
         if (action === 'delete' && (!editor || !window.confirm(labels.deleteConfirm))) return;
         if (action === 'disconnect' && !window.confirm(labels.confirm)) return;
@@ -258,6 +280,10 @@
         reveal('');
         permanentControls();
         try {
+            if (action === 'rotate_live') {
+                await replaceLiveLink();
+                return;
+            }
             if (action === 'rotate') {
                 await replaceEditLink();
                 return;
@@ -273,6 +299,14 @@
                 return;
             }
             if (['edit', 'copy', 'partner'].includes(action)) {
+                if (action === 'partner') {
+                    // The other person may have replaced the link since the last refresh.
+                    const session = editor;
+                    const state = await lists('state', session);
+                    if (session !== editor) return;
+                    updateConnection(state);
+                    if (!editor.paired) return;
+                }
                 const url = action === 'copy' ? invite : listLink(action === 'partner' ? 'live' : 'edit', editor);
                 try {
                     await navigator.clipboard.writeText(url);

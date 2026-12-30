@@ -445,14 +445,64 @@ def replace_links(browser, site, width):
     partner.reload()
     expect(partner.locator(".bn-saved li a")).to_have_text(["Sofia", "Sofía"])
     expect(partner.locator(".bn-paired a")).to_have_attribute("href", live)
-    replace(partner)
+    partner_newest = replace(partner)
     inactive(viewer, partner_edit)
     viewer.goto(live)
     expect(viewer.locator(".bn-shared h3 a")).to_have_text(["Sofia", "Sofía"])
+    def replace_live(page):
+        page.once("dialog", lambda dialog: dialog.accept())
+        button(page, "rotate_live").click()
+        expect(page.locator(".bn-permanent [role=status]")).to_contain_text(
+            page.locator(".bn-permanent").get_attribute("data-live-updated"))
+        url = link(page)
+        assert url.startswith(directory + "#live=")
+        expect(page.locator(".bn-paired a")).to_have_attribute("href", url)
+        return url
+
+    def revoked(url):
+        if viewer.url == url:
+            viewer.reload()
+        else:
+            viewer.goto(url)
+        expect(viewer.locator(".bn-shared [role=status]")).to_have_text(
+            viewer.locator(".bn-permanent").get_attribute("data-revoked"))
+        expect(viewer.locator(".bn-shared h3 a")).to_have_count(0)
+
+    owner.once("dialog", lambda dialog: dialog.dismiss())
+    button(owner, "rotate_live").click()
+    expect(owner.locator(".bn-paired a")).to_have_attribute("href", live)
+    owner.locator(".bn-rank").last.press("Home")
+    owner.route("**/baby-names/lists", lose_response, times=1)
+    current = replace_live(owner)
+    assert live != current
+    expect(button(owner, "save")).to_be_enabled()
+    expect(owner.locator(".bn-saved li a")).to_have_text(["Sofia", "Sofía"])
+    revoked(live)
+    viewer.goto(current)
+    expect(viewer.locator(".bn-shared h3 a")).to_have_text(["Sofia", "Sofía"])
+    # Copying from the other tab should use the current URL even before polling.
+    partner.context.grant_permissions(["clipboard-write", "clipboard-read"], origin=base)
+    button(partner, "partner").click()
+    expect(partner.locator(".bn-permanent [role=status]")).to_have_text(
+        partner.locator(".bn-permanent").get_attribute("data-copied"))
+    assert partner.evaluate("navigator.clipboard.readText()") == current
+    latest = replace_live(partner)
+    assert latest not in (live, current)
+    revoked(current)
+    revoked(live)
+    viewer.goto(latest)
+    expect(viewer.locator(".bn-shared h3 a")).to_have_text(["Sofia", "Sofía"])
+    for page, private, ranking in ((owner, newest, ["Sofía", "Sofia"]),
+                                   (partner, partner_newest, ["Sofia", "Sofía"])):
+        assert page.url.endswith(private.split("#")[1])
+        page.reload()
+        expect(page.locator(".bn-saved li a")).to_have_text(ranking)
+        expect(page.locator(".bn-paired a")).to_have_attribute("href", latest)
+        expect(button(page, "disconnect")).to_be_visible()
     assert owner.evaluate("document.documentElement.scrollWidth <= innerWidth")
     for page in pages:
         page.close()
-    print(site, "edit link replacement PASS", flush=True)
+    print(site, "edit and live link replacement PASS", flush=True)
 
 
 with sync_playwright() as playwright:

@@ -256,6 +256,11 @@ function msc_names_shortlist(): void {
             data-error="<?php echo esc_attr( msc_names_text( 'Could not open or save this list. Check your link and connection.', 'No se pudo abrir o guardar la lista. Revisa el enlace y la conexión.' ) ); ?>"
             data-secure="<?php echo esc_attr( msc_names_text( 'Private links require HTTPS or localhost and a current browser.', 'Los enlaces privados requieren HTTPS o localhost y un navegador actualizado.' ) ); ?>"
             data-conflict="<?php echo esc_attr( msc_names_text( 'The list changed elsewhere. Reopen your edit link to see the latest version before editing again.', 'La lista cambió en otro dispositivo. Vuelve a abrir tu enlace de edición para ver la última versión.' ) ); ?>"
+            data-live-confirm="<?php echo esc_attr( msc_names_text(
+                'Replace the live matches link for both of you? The old link will stop working immediately. You’ll stay connected and both private edit links will still work.',
+                '¿Reemplazar el enlace de coincidencias en vivo para ambos? El anterior dejará de funcionar de inmediato. Seguirán conectados y ambos enlaces privados de edición seguirán funcionando.'
+            ) ); ?>"
+            data-live-updated="<?php echo esc_attr( msc_names_text( 'The live matches link has changed. Use the new link below.', 'El enlace de coincidencias en vivo cambió. Usa el nuevo enlace de abajo.' ) ); ?>"
             data-rotate-confirm="<?php echo esc_attr( msc_names_text(
                 'Replace your private edit link? The old link will stop working immediately. Your saved names, rankings and partner connection will stay the same. Save the new link when it appears.',
                 '¿Reemplazar tu enlace privado de edición? El enlace anterior dejará de funcionar de inmediato. Conservarás tus nombres, el orden y la conexión con tu pareja. Guarda el nuevo enlace cuando aparezca.'
@@ -319,6 +324,7 @@ function msc_names_shortlist(): void {
             <div class="bn-paired" hidden>
                 <a class="bn-link" target="_blank" rel="noopener noreferrer"><?php echo esc_html( msc_names_text( 'View live matches', 'Ver coincidencias en vivo' ) ); ?></a>
                 <button type="button" class="bn-button" data-action="partner"><?php echo esc_html( msc_names_text( 'Copy matches-only link', 'Copiar enlace de coincidencias' ) ); ?></button>
+                <button type="button" class="bn-button" data-action="rotate_live"><?php echo esc_html( msc_names_text( 'Replace live matches link', 'Reemplazar enlace de coincidencias en vivo' ) ); ?></button>
                 <button type="button" class="bn-button" data-action="disconnect"><?php echo esc_html( msc_names_text( 'Disconnect partner', 'Desconectar a mi pareja' ) ); ?></button>
             </div>
             <button type="button" hidden class="bn-button" data-action="delete"><?php echo esc_html( msc_names_text( 'Delete my list permanently', 'Eliminar mi lista para siempre' ) ); ?></button>

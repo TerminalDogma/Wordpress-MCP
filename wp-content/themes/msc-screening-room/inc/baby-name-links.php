@@ -16,7 +16,7 @@ function msc_names_lists( WP_REST_Request $request ) {
     $valid = static fn( $v ) => is_string( $v ) && preg_match( '/^[a-f0-9]{64}$/D', $v );
     $error = static fn( $code ) => new WP_Error( 'list_unavailable', 'List unavailable.', array( 'status' => $code ) );
     $reply = static fn( $value ) => new WP_REST_Response( $value, 200, array( 'Cache-Control' => 'private, no-store' ) );
-    if ( ! $valid( $data['id'] ?? null ) || ! in_array( $action, array( 'create', 'read', 'save', 'invite', 'join', 'matches', 'disconnect', 'delete', 'state', 'rotate' ), true ) ) {
+    if ( ! $valid( $data['id'] ?? null ) || ! in_array( $action, array( 'create', 'read', 'save', 'invite', 'join', 'matches', 'disconnect', 'delete', 'state', 'rotate', 'rotate_live' ), true ) ) {
         return $error( 400 );
     }
     if ( 'matches' !== $action && ! $valid( $data['key'] ?? null ) ) { return $error( 400 ); }
@@ -110,7 +110,14 @@ function msc_names_lists( WP_REST_Request $request ) {
             if ( 'read' === $action ) { $state['items'] = $list['items']; }
             return $reply( $state );
         }
-        if ( 'rotate' === $action ) {
+        if ( 'rotate_live' === $action ) {
+            // Retire the exact live link the editor saw, leaving both list records untouched.
+            if ( ! $paired || $connection !== $group ) { return $error( 409 ); }
+            $new_code = bin2hex( random_bytes( 32 ) );
+            unset( $groups[ $group ] );
+            $groups[ $new_code ] = $row;
+            $result = array( 'paired' => true, 'waiting' => false, 'connection' => $new_code );
+        } elseif ( 'rotate' === $action ) {
             if ( ! $valid( $data['replacement'] ?? null ) ) { return $error( 400 ); }
             $replacement = hash( 'sha256', $data['replacement'] );
             if ( isset( $revoked[ $replacement ] ) ) { return $error( 409 ); }
