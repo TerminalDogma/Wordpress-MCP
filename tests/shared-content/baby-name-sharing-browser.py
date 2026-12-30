@@ -21,6 +21,8 @@ def inbox(path):
 def emailed(page, action, *, expired=False):
     dialog = page.locator(".bn-email-dialog")
     expect(dialog).to_have_attribute("data-local", "1")
+    if action == "email_invite":
+        assert page.evaluate("getComputedStyle(document.documentElement).scrollBehavior") == "auto"
     if isinstance(action, str):
         action = page.locator(f'.bn-permanent [data-action="{action}"]')
     action.click()

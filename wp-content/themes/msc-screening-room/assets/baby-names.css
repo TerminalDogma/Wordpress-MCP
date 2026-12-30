@@ -37,6 +37,8 @@
 .bn-art span:first-child { transform: translate(8%, -9%) rotate(-14deg); }
 .bn-art span:nth-child(2) { background: var(--bn-ink); color: var(--bn-tint); transform: translateY(13%) rotate(-3deg); z-index: 1; }
 .bn-art span:last-child { background: var(--bn-pop); transform: translate(-8%,-10%) rotate(14deg); }
+/* Keep the invitation controls still when focus moves in the open list. */
+html:has(.bn-saved[open]) { scroll-behavior: auto; }
 .bn-saved { margin: 12px 0 18px; border-bottom: 1px solid var(--bn-edge); }
 .bn-saved summary { width: fit-content; padding: 12px 2px; cursor: pointer; font-size: 17px; font-weight: 700; color: var(--bn-ink); }
 .bn-saved label { display: block; max-width: 34em; margin: 16px 0; }
