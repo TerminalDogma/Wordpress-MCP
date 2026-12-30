@@ -186,3 +186,15 @@
 }
 
 .bn-sender-rank { font: 700 15px/1.2 'Open Sans', sans-serif; color: var(--bn-ink); vertical-align: middle; }
+
+.bn-shared .bn-rank-note { font-size: 14px; }
+.bn-shared .bn-match { display: grid; grid-template-columns: minmax(0,1fr) auto; align-content: space-between; }
+.bn-ranks {
+    grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+    margin: 4px 0 0; padding-top: 10px; border-top: 1px solid var(--bn-edge);
+    text-align: center; color: var(--bn-ink);
+}
+.bn-ranks div { display: grid; grid-template-rows: 1fr auto; padding: 0 5px; }
+.bn-ranks div + div { border-inline-start: 1px solid var(--bn-edge); }
+.bn-ranks dt { font-size: 13px; line-height: 1.3; font-weight: 600; }
+.bn-ranks dd { margin: 4px 0 0; font: 700 21px/1.2 Georgia, serif; }

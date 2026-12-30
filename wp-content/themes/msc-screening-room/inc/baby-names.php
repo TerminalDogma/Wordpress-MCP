@@ -188,6 +188,10 @@ function msc_names_shared_list(): void {
             data-none="<?php echo esc_attr( msc_names_text( 'No names in common yet.', 'Aún no tienen nombres en común.' ) ); ?>"
             data-one="<?php echo esc_attr( msc_names_text( 'You have one name in common.', 'Tienen un nombre en común.' ) ); ?>"
             data-many="<?php echo esc_attr( msc_names_text( 'You have %d names in common.', 'Tienen %d nombres en común.' ) ); ?>"></p>
+        <p hidden class="bn-rank-note"><?php echo esc_html( msc_names_text(
+            'We add both ranks and show the lowest totals first. Ties follow your partner’s order.',
+            'Sumamos las dos posiciones y mostramos primero los totales más bajos. En caso de empate, seguimos el orden de tu pareja.'
+        ) ); ?></p>
         <div class="bn-share-matches" hidden>
             <button type="button" class="bn-button"
                 data-send="<?php echo esc_attr( msc_names_text( 'Share matches only', 'Compartir solo coincidencias' ) ); ?>"
@@ -205,6 +209,10 @@ function msc_names_shared_list(): void {
                     <span class="bn-match-label" hidden><?php echo esc_html( msc_names_text( 'You both like this', 'Les gusta a ambos' ) ); ?></span>
                 </div>
                 <?php msc_names_heart( '', '' ); ?>
+                <dl class="bn-ranks" hidden>
+                    <div><dt><?php echo esc_html( msc_names_text( 'Your rank', 'Tu posición' ) ); ?></dt><dd class="bn-yours"></dd></div>
+                    <div><dt><?php echo esc_html( msc_names_text( 'Partner’s rank', 'Posición de tu pareja' ) ); ?></dt><dd class="bn-partner"></dd></div>
+                </dl>
             </div>
         </template>
     </section>

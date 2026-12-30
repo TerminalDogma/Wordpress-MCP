@@ -121,8 +121,10 @@
                 if (!response.ok) throw new Error('Lookup failed');
                 for (const {name, link} of await response.json()) {
                     const row = shared.querySelector('template').content.cloneNode(true);
-                    const rank = positions.get(profileSlug(link));
-                    row.querySelector('.bn-sender-rank').textContent = rank ? '#' + rank : '';
+                    const rank = positions.get(profileSlug(link)) ?? rows.childElementCount + 1;
+                    row.querySelector('.bn-result').dataset.partnerRank = rank;
+                    row.querySelector('.bn-partner').textContent = '#' + rank;
+                    row.querySelector('.bn-sender-rank').textContent = '#' + rank;
                     const anchor = row.querySelector('a');
                     anchor.href = link;
                     anchor.textContent = name;
@@ -161,17 +163,29 @@
     function compareFavorites() {
         const summary = shared.querySelector('.bn-comparison');
         const grid = shared.querySelector('.bn-grid');
+        const ranks = new Map(Array.from(favorites.keys(), (link, i) => [link, i + 1]));
         const mutual = [];
         const remaining = [];
         for (const card of snapshotCards) {
-            const match = favorites.has(card.querySelector('.bn-heart').dataset.link);
+            const rank = ranks.get(card.querySelector('.bn-heart').dataset.link);
+            const match = rank !== undefined;
             card.classList.toggle('bn-match', match);
             card.querySelector('.bn-match-label').hidden = !match;
-            (match ? mutual : remaining).push(card);
+            card.querySelector('.bn-sender-rank').hidden = match;
+            card.querySelector('.bn-ranks').hidden = !match;
+            if (match) {
+                card.querySelector('.bn-yours').textContent = '#' + rank;
+                mutual.push({card, total: rank + Number(card.dataset.partnerRank)});
+            } else {
+                remaining.push(card);
+            }
         }
+        // Stable sorting preserves the sender's order for equal totals.
+        mutual.sort((a, b) => a.total - b.total);
+        shared.querySelector('.bn-rank-note').hidden = mutual.length < 2;
 
         // Keep keyboard and screen reader order consistent with the visible grid.
-        const ordered = mutual.concat(remaining);
+        const ordered = mutual.map(item => item.card).concat(remaining);
         if (ordered.some((card, index) => card !== grid.children[index])) {
             const active = document.activeElement;
             const restoreFocus = grid.contains(active);
@@ -180,7 +194,7 @@
             if (restoreFocus) active.focus({preventScroll: !keyboard});
         }
         // A reply follows this reader's ranking and includes only the shared matches.
-        const matchingLinks = new Set(mutual.map(card => card.querySelector('.bn-heart').dataset.link));
+        const matchingLinks = new Set(mutual.map(({card}) => card.querySelector('.bn-heart').dataset.link));
         updateShare(matchShare, [...favorites.keys()].filter(link => matchingLinks.has(link)));
         const matches = mutual.length;
         const labels = summary.dataset;
