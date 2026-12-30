@@ -79,17 +79,17 @@ function msc_names_fold( string $value ): string {
 /** Read only the public site's projections, so drafts, private entries and other sites' overrides never leak. */
 function msc_names_find( array $filters, int $page, int $size = 18 ): array {
     global $wpdb;
-    $sql = "SELECT p.ID, p.post_title, c.meta_value AS collections, l.meta_value AS lists,
+    $sql = "SELECT p.ID, p.post_title,
         o.meta_value AS origin, m.meta_value AS meaning
         FROM {$wpdb->posts} p
         LEFT JOIN {$wpdb->postmeta} c ON c.post_id=p.ID AND c.meta_key='msc_name_collections'
-        LEFT JOIN {$wpdb->postmeta} l ON l.post_id=p.ID AND l.meta_key='msc_name_lists'
         LEFT JOIN {$wpdb->postmeta} o ON o.post_id=p.ID AND o.meta_key='msc_origin'
         LEFT JOIN {$wpdb->postmeta} m ON m.post_id=p.ID AND m.meta_key='msc_meaning'
         WHERE p.post_type=%s AND p.post_status='publish' AND p.post_password=''";
     $args = array( BabyNames::TYPE );
     if ( ! empty( $filters['bn_list'] ) ) {
-        $sql .= ' AND l.meta_value LIKE %s';
+        $sql .= " AND EXISTS (SELECT 1 FROM {$wpdb->postmeta} l
+            WHERE l.post_id=p.ID AND l.meta_key='msc_name_lists' AND l.meta_value LIKE %s)";
         $args[] = '%"' . $wpdb->esc_like( $filters['bn_list'] ) . '"%';
     }
     foreach ( $filters['bn_in'] ?? array() as $collection ) {
@@ -97,8 +97,6 @@ function msc_names_find( array $filters, int $page, int $size = 18 ): array {
         $args[] = '%"' . $wpdb->esc_like( $collection ) . '"%';
     }
     $sql .= ' ORDER BY p.post_title, p.ID';
-    $site_lists = msc_names_site_lists();
-    $belongs_here = static fn( $ref ) => is_string( $ref ) && isset( $site_lists[ $ref ] );
     $matches = array();
     $needle = msc_names_fold( $filters['bn_q'] ?? '' );
     $origin = $filters['bn_origin'] ?? '';
@@ -119,11 +117,15 @@ function msc_names_find( array $filters, int $page, int $size = 18 ): array {
         $row->meaning = $translations[ $original ] ?? $original;
         if ( '' !== $meaning && ! str_contains( msc_names_fold( $row->meaning ), $meaning )
             && ! str_contains( msc_names_fold( $original ), $meaning ) ) { continue; }
-        $row->count = count( array_filter( (array) maybe_unserialize( $row->lists ), $belongs_here ) );
         $matches[] = $row;
     }
-    if ( 'lists' === ( $filters['bn_sort'] ?? '' ) ) {
-        usort( $matches, static fn( $a, $b ) => $b->count <=> $a->count );
+    $sort = $filters['bn_sort'] ?? 'az';
+    if ( 'za' === $sort ) {
+        $matches = array_reverse( $matches );
+    } elseif ( 'random' === $sort ) {
+        // Shuffle before slicing and reuse the same order for every page of this search.
+        $random = new Random\Randomizer( new Random\Engine\Mt19937( $filters['bn_seed'] ?? null ) );
+        $matches = $random->shuffleArray( $matches );
     }
     $total = count( $matches );
     $pages = max( 1, (int) ceil( $total / $size ) );

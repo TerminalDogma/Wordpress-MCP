@@ -16,12 +16,18 @@ $labels = array(
     'marks' => msc_names_text( 'Spelling', 'Escritura' ),
 );
 $selected = array_intersect( array_keys( BabyNames::COLLECTIONS ), array_filter( (array) ( $_GET['bn_in'] ?? array() ), 'is_string' ) );
+$orders = array( 'az' => 'A–Z', 'za' => 'Z–A', 'random' => msc_names_text( 'Random', 'Aleatorio' ) );
+$sort = msc_names_param( 'sort' );
 $filters = array(
     'bn_origin' => isset( $origins[ msc_names_param( 'origin' ) ] ) ? msc_names_param( 'origin' ) : '',
     'bn_meaning' => msc_names_param( 'meaning' ),
     'bn_q' => msc_names_param( 'q' ), 'bn_list' => isset( $sources[ $ref ] ) ? $ref : '',
-    'bn_in' => array_values( $selected ), 'bn_sort' => 'az' === msc_names_param( 'sort' ) ? 'az' : 'lists',
+    'bn_in' => array_values( $selected ), 'bn_sort' => isset( $orders[ $sort ] ) ? $sort : 'az',
 );
+if ( 'random' === $filters['bn_sort'] ) {
+    $seed = filter_var( msc_names_param( 'seed' ), FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1, 'max_range' => 2147483647 ) ) );
+    $filters['bn_seed'] = $seed ?: wp_rand( 1, 2147483647 );
+}
 foreach ( $choices as $field => $values ) {
     $param = msc_names_param( $field );
     $filters[ 'bn_' . $field ] = isset( $values[ $param ] ) ? $param : '';
@@ -90,8 +96,9 @@ get_header( null, array( 'section_layout' => true ) );
             <a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( msc_names_text( 'Reset', 'Restablecer' ) ); ?></a>
             <label><?php echo esc_html( msc_names_text( 'Order', 'Orden' ) ); ?>
                 <select name="bn_sort">
-                    <option value="lists"><?php echo esc_html( msc_names_text( 'Most lists first', 'Más listas primero' ) ); ?></option>
-                    <option value="az" <?php selected( $filters['bn_sort'], 'az' ); ?>>A – Z</option>
+                    <?php foreach ( $orders as $value => $label ) : ?>
+                        <option value="<?php echo esc_attr( $value ); ?>" <?php selected( $filters['bn_sort'], $value ); ?>><?php echo esc_html( $label ); ?></option>
+                    <?php endforeach; ?>
                 </select>
             </label>
         </div>
@@ -108,8 +115,7 @@ get_header( null, array( 'section_layout' => true ) );
                         <p class="bn-origin"><?php echo esc_html( implode( ', ', array_map( static fn( $o ) => $origins[ $o ] ?? $o, msc_names_origin_parts( $row->origin ) ) ) ); ?></p>
                     <?php endif; ?>
                     <?php if ( $row->meaning ) : ?><p class="bn-meaning"><?php echo esc_html( $row->meaning ); ?></p><?php endif; ?>
-                    <p><?php echo esc_html( sprintf( msc_names_text( '%d letters', '%d letras' ), $row->letters ) ); ?>
-                    <?php if ( $row->count ) { echo ' · ' . esc_html( 1 === $row->count ? msc_names_text( '1 list', '1 lista' ) : sprintf( msc_names_text( '%d lists', '%d listas' ), $row->count ) ); } ?></p>
+                    <p><?php echo esc_html( sprintf( msc_names_text( '%d letters', '%d letras' ), $row->letters ) ); ?></p>
                 </div>
                 <?php msc_names_save( $row->ID ); ?>
             </article>

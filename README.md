@@ -49,7 +49,7 @@ The import publishes 5,655 shared spellings on those three sites and processes 3
 
 Allow time for WordPress to create nearly 17,000 site posts. The importer reports progress every 250 names. If interrupted, run the same command again. It skips previously imported names and keeps local publication choices and field overrides. The snapshot is for local demos only.
 
-Search for **Sofia** to see both **Sofia** and **Sofía**. Combine **Bilingual** and **Vintage** to see names that appeared in both kinds of lists. Each guide links to the names it covers. Each profile shows five lists at a time from the current publication. List counts and sorting also use that publication’s articles. Hearts save favorites in the current browser for that publication. The initials preview keeps the surname out of the URL and browser storage.
+Search for **Sofia** to see both **Sofia** and **Sofía**. Combine **Bilingual** and **Vintage** to see names that appeared in both kinds of lists. Each guide links to the names it covers. Each profile shows five lists at a time from the current publication. The directory defaults to **A–Z**. Choose **Z–A** to reverse the order or **Random** to shuffle all matching names. The shuffle stays consistent across pages. Submit the search again for a new shuffle. Hearts save favorites in the current browser for that publication. The initials preview keeps the surname out of the URL and browser storage.
 
 Open **Saved names** and drag the numbered handles into your preferred order. You can also tap a number and then its destination, or use the arrow keys. Device favorites stay in that browser unless you choose to save a permanent copy.
 

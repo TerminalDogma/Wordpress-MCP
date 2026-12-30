@@ -62,11 +62,29 @@ def check_finder(brand, snapshot, guides):
     assert "bn-saved" in markup
     assert "CafeMom, Momtastic" not in markup
 
-    def results(query):
-        page = read(directory + "?" + query).decode()
+    def cards(page):
         return {html.unescape(label): href for href, label in re.findall(
             r'<h3><a href="([^"]+)">([^<]+)</a></h3>', page
         ) if href.startswith(base + "/")}
+
+    def results(query):
+        return cards(read(directory + "?" + query).decode())
+
+    order = re.search(r'<select name="bn_sort">(.*?)</select>', markup, re.S)[1]
+    assert re.findall(r'<option value="(.*?)"', order) == ["az", "za", "random"]
+    assert ("Aleatorio" if brand == "mamaslatinas" else "Random") in order
+    assert list(cards(markup)) == list(results("bn_sort=az")) == list(results("bn_sort=lists"))
+    assert list(cards(markup))[0].startswith("A") and list(results("bn_sort=za"))[0].startswith("Z")
+    filtered = "bn_q=sofia&bn_length=5"
+    assert list(results(filtered + "&bn_sort=za")) == list(reversed(results(filtered + "&bn_sort=az")))
+    shuffled = read(directory + "?bn_sort=random&bn_first=A").decode()
+    nav = html.unescape(re.search(r'<nav class="bn-pages".*?</nav>', shuffled, re.S)[0])
+    queries = [urlsplit(link).query for link in re.findall(r'href="([^"]+)"', nav)]
+    assert all("bn_first=A" in q and "bn_sort=random" in q and "bn_seed=" in q for q in queries)
+    first, second = results(queries[0]), results(queries[1])
+    assert list(first) == list(cards(shuffled)) and len(first) == len(second) == 18
+    assert not set(first).intersection(second)
+    assert list(first) != list(results("bn_first=A&bn_sort=az"))
 
     variants = results("bn_q=Sof%C3%ADa&bn_length=5")
     assert variants.keys() == {"Sofia", "Sofía"} and len(set(variants.values())) == 2
@@ -113,7 +131,7 @@ def check_finder(brand, snapshot, guides):
     foreign = next(ref for ref in refs if ref not in expected)
     assert 'class="bn-focus"' not in read(directory + "?bn_list=" + foreign).decode()
     label = "listas" if brand == "mamaslatinas" else "lists"
-    assert f"· {len(expected)} {label}" in read(directory + "?bn_q=Emma&bn_length=4").decode()
+    assert f"· {len(expected)} {label}" not in read(directory + "?bn_q=Emma&bn_length=4").decode()
     seen = set()
     for offset in range(0, len(expected), 5):
         if offset:
