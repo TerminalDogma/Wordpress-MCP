@@ -50,7 +50,9 @@
     const email = share.querySelector('.bn-email');
     const shared = document.querySelector('.bn-shared');
     const mode = share.querySelector('.bn-share-mode');
-    const combinedOption = mode.querySelector('[value=combined]');
+    const combinedOption = new Option(mode.dataset.matches, 'combined');
+    const chooseFormat = new Option(mode.dataset.choose, '');
+    chooseFormat.disabled = true;
     const shareHelp = share.querySelector('.bn-share-help');
     const alphabet = new Intl.Collator(panel.closest('[lang]').lang);
     let incoming = '';
@@ -1001,37 +1003,43 @@
 
     function matchesHelp() {
         const hints = shareHelp.dataset;
-        if (shared && !shared.hidden) {
-            if (!snapshotCards.length) return shared.dataset.error;
-            if (incoming === 'alpha') return hints.alpha;
-            if (incoming === 'combined') return hints.combined;
-            return hints.ranked;
-        }
-        if (editor?.paired) {
-            if (editor.dirty) return hints.saving;
-            if (pairStatus.textContent === pair.dataset.error) return pair.dataset.error;
-            if (!displayedPair) return hints.checking;
-        }
+        if (incoming) return shared.hidden ? hints.checking : hints.ranked;
+        if (editor.dirty) return hints.saving;
+        if (pairStatus.textContent === pair.dataset.error) return pair.dataset.error;
+        if (!displayedPair) return hints.checking;
         return hints.common;
     }
 
     function updateChoices() {
-        // Never fall back to sharing all names if the last match disappears.
-        if (!shared || shared.hidden) combined = editor?.dirty ? '' : snapshot('combined', matchedNames);
+        // A ranked copy can be compared without connecting the two lists permanently.
+        const canCompare = incoming
+            ? ['ranked', 'names'].includes(incoming) && (shared.hidden || snapshotCards.length > 0)
+            : !!editor?.paired;
+        if (!incoming) combined = editor?.dirty ? '' : snapshot('combined', matchedNames);
+        if (canCompare && !combinedOption.parentNode) mode.append(combinedOption);
+        if (!canCompare && combinedOption.parentNode) {
+            // Removing a selected option normally selects the full list. Require a new choice instead.
+            if (combinedOption.selected) {
+                mode.prepend(chooseFormat);
+                chooseFormat.selected = true;
+            }
+            combinedOption.remove();
+        }
+        if (mode.value) chooseFormat.remove();
         combinedOption.disabled = !combined;
         permanentControls();
         share.hidden = !favorites.size || !!joining || opening;
         const selectedMode = mode.value;
         // A disabled option cannot be selected to reveal its explanation.
-        shareHelp.hidden = !combinedOption.disabled;
-        if (combinedOption.disabled) {
+        shareHelp.hidden = !canCompare || !combinedOption.disabled;
+        if (!shareHelp.hidden) {
             const reason = matchesHelp();
             if (shareHelp.textContent !== reason) shareHelp.textContent = reason;
             mode.setAttribute('aria-describedby', shareHelp.id);
         } else {
             mode.removeAttribute('aria-describedby');
         }
-        let url = combined;
+        let url = selectedMode === 'combined' ? combined : '';
         if (selectedMode === 'alpha') {
             const sorted = [...favorites].sort((a, b) => alphabet.compare(a[1], b[1]));
             url = snapshot('alpha', sorted.map(([link]) => profileSlug(link)));
@@ -1066,20 +1074,18 @@
     async function openSharedList(refresh = false) {
         clearTimeout(liveTimer);
         const live = /^#live=([a-f0-9]{64})(?:\.([a-f0-9]{64}))?$/.exec(location.hash);
+        const fragment = /^#(names|ranked|alpha|combined)=(.*)$/.exec(location.hash);
         if (!live) lastLive = '';
         request?.abort();
         if (!refresh) {
+            incoming = live ? 'combined' : fragment?.[1] || '';
             shared.hidden = true;
             combined = '';
             updateChoices();
-        }
-        const fragment = /^#(names|ranked|alpha|combined)=(.*)$/.exec(location.hash);
-        if (!refresh) {
             shared.querySelector('.bn-quit-copy').hidden = !!live;
             copyMatchesOnly = false;
         }
         if (!fragment && !live) return;
-        incoming = live ? 'combined' : fragment[1];
         shared.querySelector('h2').textContent = shared.dataset[incoming] || shared.dataset.title;
         let slugs = live ? [] : [...new Set(fragment[2].split(','))];
         const grid = shared.querySelector('.bn-grid');

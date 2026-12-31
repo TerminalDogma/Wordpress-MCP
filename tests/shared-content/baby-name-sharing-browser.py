@@ -370,6 +370,14 @@ def browse_favorites(browser, site, width):
     print(site, "inline saved names, ranking and profile PASS", flush=True)
 
 
+def no_matches_option(page):
+    mode = page.locator(".bn-share-mode")
+    expect(mode.locator("[value=combined]")).to_have_count(0)
+    expect(mode.locator("option:enabled")).to_have_count(2)
+    expect(page.locator(".bn-share-help")).to_be_hidden()
+    expect(mode).to_have_accessible_description("")
+
+
 def matches_option(page, reason=None):
     mode = page.locator(".bn-share-mode")
     hint = page.locator(".bn-share-help")
@@ -397,10 +405,9 @@ def check(browser, site, width):
     private = emailed(sender, hearts.nth(1))
     expect(hearts.nth(1)).to_have_attribute("aria-pressed", "true")
     spanish = site == "mamaslatinas"
-    # The explanation must be available before anyone tries to choose the disabled option.
     expect(sender.locator(".bn-share-mode")).to_have_value("ranked")
-    matches_option(sender, "Podrás elegir «Solo coincidencias» cuando ambos guarden el mismo nombre." if spanish
-                   else "You can choose “Matches only” once you both save the same name.")
+    no_matches_option(sender)
+    expect(sender.locator(".bn-invite-help")).to_contain_text("automáticamente" if spanish else "automatically")
     expect(sender.locator(".bn-manage")).to_be_visible()
     settings(sender)
     actions = sender.locator(".bn-setting:visible button[data-action]")
@@ -477,8 +484,7 @@ def check(browser, site, width):
     sender.goto(reply)
     expect(sender.locator(".bn-shared h3 a")).to_have_text([order[1]])
     expect(sender.locator(".bn-shared .bn-ranks:visible")).to_have_count(0)
-    matches_option(sender, "Esta copia ya incluye solo coincidencias." if spanish
-                   else "This copy already contains only matches.")
+    no_matches_option(sender)
     mode = partner.locator(".bn-share-mode")
     mode.select_option("combined")
     assert emailed(partner, partner.locator(".bn-email")) == reply
@@ -516,8 +522,7 @@ def check(browser, site, width):
     assert alphabetical == directory + "#alpha=emma," + link.split("#ranked=")[1]
     sender.goto(alphabetical)
     expect(sender.locator(".bn-shared h3 a")).to_have_text(["Emma", "Sofia", "Sofía"])
-    matches_option(sender, "«Solo coincidencias» requiere una lista ordenada por preferencia. Esta es alfabética." if spanish
-                   else "“Matches only” needs a ranked list. This one is alphabetical.")
+    no_matches_option(sender)
     expect(sender.locator(".bn-sender-rank:visible")).to_have_count(0)
     expect(sender.locator(".bn-ranks:visible")).to_have_count(0)
     sender.close()
@@ -541,12 +546,21 @@ def check(browser, site, width):
     matches_option(partner, ranked_hint)
     expect(matches).to_have_count(0)
     expect(match_button).to_be_hidden()
+    # Closing a comparison must not silently switch to sending the full private list.
+    shared.locator(".bn-quit-copy").click()
+    no_matches_option(partner)
+    expect(mode).to_have_value("")
+    expect(partner.locator(".bn-email")).to_be_disabled()
+    mode.select_option("alpha")
+    expect(partner.locator(".bn-email")).to_be_enabled()
     partner.goto(directory + "#names=../invalid")
     expect(shared.locator("h3 a")).to_have_count(0)
     expect(summary).to_be_empty()
     expect(shared.locator("[role=status]")).not_to_be_empty()
+    no_matches_option(partner)
     partner.goto(link.replace("#ranked=", "#names="))
     expect(shared.locator("h3 a")).to_have_text(order)
+    matches_option(partner, ranked_hint)
     partner.close()
     print(site, "PASS", flush=True)
 
@@ -584,6 +598,7 @@ def permanent_lists(browser, site, width):
     expect(pending).to_contain_text(pending.get_attribute("data-ready"))
     invitation = emailed(a, "email_invite")
     expect(pending).to_contain_text(pending.get_attribute("data-sent"))
+    no_matches_option(a)
     expect(button(a, "email_invite")).to_have_text(button(a, "email_invite").get_attribute("data-resend"))
     assert "#join=" in invitation
     seed(b, "sofia", 5)
@@ -681,12 +696,16 @@ def permanent_lists(browser, site, width):
     a.goto(edit_a)
     settings(a)
     expect(button(a, "disconnect")).to_be_visible()
+    expect(a.locator(".bn-pair-empty")).to_be_visible()
+    matches_option(a, "Podrás elegir «Solo coincidencias» cuando ambos guarden el mismo nombre." if site == "mamaslatinas"
+                   else "You can choose “Matches only” once you both save the same name.")
     a.once("dialog", lambda dialog: dialog.dismiss())
     button(a, "disconnect").click()
     expect(button(a, "disconnect")).to_be_visible()
     a.once("dialog", lambda dialog: dialog.accept())
     button(a, "disconnect").click()
     expect(button(a, "invite")).to_be_visible()
+    no_matches_option(a)
     expect(a.locator(".bn-live-tools .bn-link")).not_to_have_attribute("href", live)
     viewer.reload()
     revoked = viewer.locator(".bn-permanent").get_attribute("data-revoked")

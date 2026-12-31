@@ -175,7 +175,7 @@ function msc_names_mail_dialog(): void {
         ),
         'join' => array(
             'title' => msc_names_text( 'Invite your partner', 'Invita a tu pareja' ),
-            'note' => msc_names_text( 'This one-use invitation starts with matches only.', 'Esta invitación de un solo uso empieza solo con coincidencias.' ),
+            'note' => msc_names_text( 'This link works once. At first, you’ll see only the names you both save.', 'El enlace es de un solo uso. Al principio solo verán los nombres que ambos guarden.' ),
             'label' => msc_names_text( 'Your partner’s email address', 'Correo de tu pareja' ),
             'button' => msc_names_text( 'Send invitation', 'Enviar invitación' ),
         ),

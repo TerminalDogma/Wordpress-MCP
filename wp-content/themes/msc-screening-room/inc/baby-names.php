@@ -431,7 +431,7 @@ function msc_names_shortlist(): void {
                 ) ); ?></p>
                 <button type="button" class="bn-button" data-action="invite"><?php echo esc_html( msc_names_text( 'Invite partner', 'Invitar a mi pareja' ) ); ?></button>
                 <button type="button" hidden class="bn-button bn-secondary" data-action="cancel_invite"><?php echo esc_html( msc_names_text( 'Cancel invitation', 'Cancelar invitación' ) ); ?></button>
-                <p class="bn-invite-help"><?php echo esc_html( msc_names_text( 'Only matches show unless you both agree.', 'Solo se ven coincidencias hasta que ambos acepten.' ) ); ?></p>
+                <p class="bn-invite-help"><?php echo esc_html( msc_names_text( 'Once you connect, names you both save appear here automatically.', 'Al conectarse, los nombres que ambos guarden aparecerán aquí automáticamente.' ) ); ?></p>
             </section>
             <div class="bn-live-tools" hidden>
                 <button type="button" class="bn-button" data-action="partner"><?php echo esc_html( msc_names_text( 'Email live matches', 'Enviar coincidencias' ) ); ?></button>
@@ -440,18 +440,17 @@ function msc_names_shortlist(): void {
             <div class="bn-share" hidden>
                 <label class="bn-share-format">
                     <span><?php echo esc_html( msc_names_text( 'Send as', 'Enviar en' ) ); ?></span>
-                    <select class="bn-share-mode" autocomplete="off">
+                    <select class="bn-share-mode" autocomplete="off"
+                        data-matches="<?php echo esc_attr( msc_names_text( 'Matches only', 'Solo coincidencias' ) ); ?>"
+                        data-choose="<?php echo esc_attr( msc_names_text( 'Choose format', 'Elige formato' ) ); ?>">
                         <option value="ranked"><?php echo esc_html( msc_names_text( 'My ranking', 'Mi orden' ) ); ?></option>
                         <option value="alpha"><?php echo esc_html( msc_names_text( 'A to Z', 'De la A a la Z' ) ); ?></option>
-                        <option value="combined" disabled><?php echo esc_html( msc_names_text( 'Matches only', 'Solo coincidencias' ) ); ?></option>
                     </select>
                 </label>
                 <button type="button" class="bn-button bn-secondary bn-email"><?php msc_names_icon( 'mail' ); echo esc_html( msc_names_text( 'Email a copy', 'Enviar copia' ) ); ?></button>
                 <p id="bn-share-help" class="bn-share-help" hidden
                     data-common="<?php echo esc_attr( msc_names_text( 'You can choose “Matches only” once you both save the same name.', 'Podrás elegir «Solo coincidencias» cuando ambos guarden el mismo nombre.' ) ); ?>"
                     data-ranked="<?php echo esc_attr( msc_names_text( 'To use “Matches only,” save a name from this list.', 'Guarda un nombre de esta lista para usar «Solo coincidencias».' ) ); ?>"
-                    data-alpha="<?php echo esc_attr( msc_names_text( '“Matches only” needs a ranked list. This one is alphabetical.', '«Solo coincidencias» requiere una lista ordenada por preferencia. Esta es alfabética.' ) ); ?>"
-                    data-combined="<?php echo esc_attr( msc_names_text( 'This copy already contains only matches.', 'Esta copia ya incluye solo coincidencias.' ) ); ?>"
                     data-saving="<?php echo esc_attr( msc_names_text( 'Matches update after your list is saved.', 'Las coincidencias se actualizan al guardar tu lista.' ) ); ?>"
                     data-checking="<?php echo esc_attr( msc_names_text( 'Checking for matches…', 'Buscando coincidencias…' ) ); ?>"></p>
             </div>

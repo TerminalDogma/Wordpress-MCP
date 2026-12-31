@@ -109,7 +109,7 @@ Private links work on HTTPS or localhost in browsers with Web Crypto. Each perma
 
 - **My ranking** preserves your exact order. Your partner sees both positions side by side for names you both saved.
 - **A to Z** sorts all your saved names alphabetically and hides your preferences.
-- **Matches only** creates a fixed snapshot from a connected partner or a shared ranked list. It contains only mutual favorites in their combined order.
+- **Matches only** appears once you connect with a partner or open a ranked list someone sent you. When you’ve both saved the same name, you can email a copy of just your matches in their combined order.
 
 Choose **Email a copy** or **Email matches only**. Expand the name count in the email form to review the exact names and order before sending. Anyone with the snapshot can see its names. The link contains the ordered public profile slugs and does not change after an edit. Previously sent snapshots cannot be revoked. Different spellings such as Sofia and Sofía count separately.
 
