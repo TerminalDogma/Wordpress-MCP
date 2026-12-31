@@ -68,7 +68,9 @@ def emailed(page, action, *, expired=False, preview=None):
     assert not message["Cc"] and not message["Bcc"]
     assert ("Nombres de bebés" if "/mamaslatinas/" in page.url else "Baby names") in message["Subject"]
     body = message["Text"].strip()
-    assert body.count(base) == 1 and "Private Family" not in body
+    policy = page.locator(".bn-mail-privacy a").get_attribute("href")
+    local_links = 1 + int(policy.startswith(base + "/"))
+    assert body.count(base + "/") == local_links and "Private Family" not in body
     site = urlsplit(page.url).path.split("/")[1]
     brand = {"cafemom": "CafeMom", "momtastic": "Momtastic", "mamaslatinas": "MamásLatinas"}[site]
     assert message["Subject"].endswith(" · " + brand)
@@ -78,7 +80,7 @@ def emailed(page, action, *, expired=False, preview=None):
     header = message["Inline"][0]
     assert header["ContentType"] == "image/png" and header["FileName"] == f"baby-names-{site}.png"
     html = message["HTML"]
-    assert "Private Family" not in html and html.count(base) == 1
+    assert "Private Family" not in html and html.count(base + "/") == local_links
     rendered = page.evaluate("""html => {
         const doc = new DOMParser().parseFromString(html, 'text/html');
         return {
@@ -93,13 +95,18 @@ def emailed(page, action, *, expired=False, preview=None):
     assert rendered["lang"] == ("es" if site == "mamaslatinas" else "en")
     assert rendered["preview"] and base not in rendered["preview"] and recipient not in rendered["preview"]
     assert rendered["images"] == [["cid:" + header["ContentID"], brand]]
-    assert rendered["links"] == [body.splitlines()[-1]]
+    assert policy in body and policy.startswith((base + "/" + site + "/", "https://cafemom.com/", "https://www.momtastic.com/"))
+    assert rendered["links"] == [body.splitlines()[-1], policy]
     assert rendered["button"].startswith(body.splitlines()[-2])
     assert rendered["note"] and rendered["note"] in body
     if starting:
         assert "#edit=" in body
         assert not page.evaluate("email => [localStorage,sessionStorage].some(s => JSON.stringify(s).includes(email))", recipient)
     return rendered["links"][0]
+
+
+def view(page, key):
+    page.locator(f'.bn-switch [data-view="{key}"]').click()
 
 
 def saved(page):
@@ -128,7 +135,7 @@ def mail_checks(browser):
     heart = page.locator(".bn-result .bn-heart")
     def unsaved():
         expect(heart).to_have_attribute("aria-pressed", "false")
-        expect(page.locator(".bn-saved summary span")).to_have_text("0")
+        expect(page.locator(".bn-count")).to_have_text("0")
         assert page.evaluate("() => ![...Object.keys(localStorage), ...Object.keys(sessionStorage)].some(k => k.startsWith('msc-names:'))")
     recipient = uuid4().hex + "@example.test"
     unsaved()
@@ -215,10 +222,54 @@ def lost_responses(browser):
     saved(page)
     page.goto(private)
     expect(page.locator(".bn-permanent [data-action=edit]")).to_be_visible()
-    expect(page.locator(".bn-saved li")).to_have_count(0)
+    expect(page.locator(".bn-personal li")).to_have_count(0)
     assert len(inbox("search?query=to:" + recipient)["messages"]) == 1
     page.close()
     print("Profile first save and autosave after lost responses PASS", flush=True)
+
+
+def link_refresh_during_email(browser):
+    # Pause the explicit send's state read while a stale background comparison
+    # learns the same new link. No messages or real edit keys are used.
+    page = browser.new_page()
+    page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base + "/") else r.abort())
+    page.add_init_script("""
+        const realFetch = window.fetch;
+        let releaseComparison, releaseState;
+        const sending = new Promise(resolve => { releaseComparison = resolve; });
+        const refreshed = new Promise(resolve => { releaseState = resolve; });
+        const state = {version: 1, paired: true, waiting: false, connection: 'a'.repeat(64)};
+        window.fetch = async (url, opts) => {
+            if (!String(url).endsWith('/baby-names/lists')) return realFetch(url, opts);
+            const data = JSON.parse(opts.body);
+            if (data.action === 'read') return Response.json({...state, connection: '', items: []});
+            if (data.action === 'compare') {
+                if (data.connection === 'original') {
+                    window.checking = true;
+                    await sending;
+                    return Response.json({}, {status: 409});
+                }
+                return Response.json({allowed: false, both: false, revision: 0, matches: []});
+            }
+            if (data.action === 'state' && !window.sendingLink) {
+                window.sendingLink = true;
+                releaseComparison();
+                await refreshed;
+            } else if (data.action === 'state') {
+                setTimeout(releaseState, 50);
+            }
+            return Response.json(state);
+        };
+    """)
+    page.goto(base + "/cafemom/baby-names#edit=" + "b" * 64 + "." + "c" * 64)
+    expect(page.locator(".bn-download")).to_be_visible()
+    view(page, "compare")
+    page.wait_for_function("window.checking", timeout=5000)
+    page.locator('[data-action="partner"]').click()
+    expect(page.locator(".bn-email-dialog input")).to_be_focused()
+    assert page.locator(".bn-paired .bn-link").get_attribute("href").endswith("." + "a" * 64)
+    page.close()
+    print("Concurrent comparison and live email refresh PASS", flush=True)
 
 
 def remembered_access(browser):
@@ -230,29 +281,33 @@ def remembered_access(browser):
     private = emailed(page, page.locator(".bn-result .bn-heart"))
     expect(page.locator(".bn-result .bn-mail-receipt")).to_be_in_viewport()
     page.locator(".bn-mail-receipt button").click()
-    expect(page.locator(".bn-saved summary")).to_be_focused()
-    expect(page.locator(".bn-saved li a")).to_be_in_viewport()
+    expect(page.locator(".bn-open-list")).to_be_focused()
+    expect(page.locator(".bn-personal li a")).to_be_in_viewport()
+    with page.expect_download() as export:
+        page.locator(".bn-download").click()
+    with open(export.value.path()) as file:
+        assert json.load(file) == [{"name": "Emma", "rank": 1}]
     page.close()
 
     page = context.new_page()
     page.goto(directory + "?bn_q=sofia&bn_length=5&bn_sort=az")
-    expect(page.locator(".bn-saved li a")).to_have_text(["Emma"])
+    expect(page.locator(".bn-personal li a")).to_have_text(["Emma"])
     page.locator(".bn-result .bn-heart").first.click()
     saved(page)
     other = context.new_page()
     other.goto(private)
-    expect(other.locator(".bn-saved li a")).to_have_text(["Emma", "Sofia"])
-    page.locator(".bn-saved summary").click()
+    expect(other.locator(".bn-personal li a")).to_have_text(["Emma", "Sofia"])
+    page.locator(".bn-open-list").click()
     page.locator('.bn-permanent [data-action="exit"]').click()
     for tab in (page, other):
         expect(tab.locator('.bn-permanent [data-action="edit"]')).to_be_hidden()
-        expect(tab.locator(".bn-saved li")).to_have_count(0)
+        expect(tab.locator(".bn-personal li")).to_have_count(0)
         assert "#edit=" not in tab.url
         assert tab.evaluate("() => ![...Object.keys(localStorage), ...Object.keys(sessionStorage)].some(k => k.startsWith('msc-names:'))")
     other.reload()
-    expect(other.locator(".bn-saved summary span")).to_have_text("0")
+    expect(other.locator(".bn-count")).to_have_text("0")
     other.goto(private)
-    expect(other.locator(".bn-saved li a")).to_have_text(["Emma", "Sofia"])
+    expect(other.locator(".bn-personal li a")).to_have_text(["Emma", "Sofia"])
     context.close()
     print("Browser access, cross-tab sign-out and link reopening PASS", flush=True)
 
@@ -266,43 +321,43 @@ def browse_favorites(browser, site, width):
     page.goto(address)
     page.evaluate("document.fonts.ready")
     results = page.locator(".bn-results")
-    shortcut = results.locator(".bn-open-list")
+    shortcut = page.locator(".bn-open-list")
     counts = page.locator(".bn-count")
     names = results.locator(".bn-result h3 a")
     expect(names).to_have_count(18)
     order = names.all_text_contents()
-    expect(counts).to_have_text(["0", "0"])
-    expect(page.locator(".bn-empty-hint")).to_be_visible()
+    expect(counts).to_have_text(["0"])
+    expect(page.locator(".bn-personal")).to_be_hidden()
     legacy_favorites(page)
-    expect(counts).to_have_text(["18", "18"])
-    expect(page.locator(".bn-list-hint")).to_be_visible()
+    expect(counts).to_have_text(["18"])
+    expect(shortcut).to_be_visible()
     names.nth(12).evaluate("a => a.scrollIntoView({block:'center', behavior:'instant'})")
     expect(shortcut).to_be_in_viewport()
     top = names.nth(12).bounding_box()["y"]
     shortcut.focus()
     shortcut.press("Enter")
-    summary = page.locator(".bn-saved summary")
+    summary = page.locator(".bn-open-list")
     expect(summary).to_be_focused()
-    expect(page.locator(".bn-saved li a").first).to_be_in_viewport()
+    expect(page.locator(".bn-personal li a").first).to_be_in_viewport()
     page.locator(".bn-remove").first.click()
-    expect(counts).to_have_text(["17", "17"])
+    expect(counts).to_have_text(["17"])
     expect(results.locator(".bn-heart").first).to_have_attribute("aria-pressed", "false")
     expect(results.locator(".bn-heart").nth(1)).to_have_attribute("aria-pressed", "true")
     page.locator(".bn-resume").click()
-    expect(shortcut).to_be_focused()
+    expect(page.locator('.bn-switch [data-view="browse"]')).to_be_focused()
     assert abs(names.nth(12).bounding_box()["y"] - top) <= 1
     assert page.url == address and names.all_text_contents() == order
     expect(page.locator("select[name=bn_first]")).to_have_value("A")
     shortcut.click()
-    summary.press("Enter")
-    expect(shortcut).to_be_focused()
+    page.locator('.bn-switch [data-view="browse"]').press("Enter")
+    expect(page.locator('.bn-switch [data-view="browse"]')).to_be_focused()
     assert abs(names.nth(12).bounding_box()["y"] - top) <= 1
     page.goto(names.nth(1).get_attribute("href"))
     expect(page.locator(".bn-profile .bn-heart")).to_have_attribute("aria-pressed", "true")
     expect(counts).to_have_text(["17"])
     summary.click()
     page.locator(".bn-resume").click()
-    expect(page.locator(".bn-profile h1")).to_be_focused()
+    expect(page.locator('.bn-switch [data-view="browse"]')).to_be_focused()
     page.close()
     print(site, "browsing and favorites PASS", flush=True)
 
@@ -314,13 +369,15 @@ def check(browser, site, width):
     for page in (sender, partner):
         page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
     sender.goto(directory + "?bn_q=sofia&bn_length=5&bn_sort=az")
-    sender.locator(".bn-saved summary").click()
+    sender.locator(".bn-open-list").click()
     expect(sender.locator(".bn-share")).to_be_hidden()
     expect(sender.locator(".bn-manage")).to_be_hidden()
     hearts = sender.locator(".bn-result .bn-heart")
+    view(sender, "browse")
     expect(hearts).to_have_count(2)
     private = emailed(sender, hearts.nth(1))
     expect(hearts.nth(1)).to_have_attribute("aria-pressed", "true")
+    view(sender, "list")
     expect(sender.locator(".bn-share-help")).to_be_visible()
     expect(sender.locator(".bn-share [value=combined]")).to_be_disabled()
     expect(sender.locator(".bn-manage")).to_be_visible()
@@ -329,12 +386,14 @@ def check(browser, site, width):
     expect(actions.last).to_have_attribute("data-action", "delete")
     for button in actions.all():
         expect(sender.locator("#" + button.get_attribute("aria-describedby"))).to_be_visible()
+    view(sender, "browse")
     hearts.nth(0).click()
     saved(sender)
-    order = sender.locator(".bn-saved li a").all_text_contents()
+    view(sender, "list")
+    order = sender.locator(".bn-personal li a").all_text_contents()
     assert set(order) == {"Sofia", "Sofía"}
     ranks = sender.locator(".bn-rank")
-    names = sender.locator(".bn-saved li a")
+    names = sender.locator(".bn-personal li a")
     ranks.last.drag_to(ranks.first)
     order.reverse()
     expect(names).to_have_text(order)
@@ -347,11 +406,10 @@ def check(browser, site, width):
     reopened = browser.new_page()
     reopened.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
     reopened.goto(private)
-    expect(reopened.locator(".bn-saved li a")).to_have_text(order)
+    expect(reopened.locator(".bn-personal li a")).to_have_text(order)
     reopened.close()
     sender.reload()
-    if not sender.locator(".bn-saved").evaluate("panel => panel.open"):
-        sender.locator(".bn-saved summary").click()
+    view(sender, "list")
     expect(names).to_have_text(order)
     sender.locator(".bn-saved input[type=text]").fill("Private Family")
     link = emailed(sender, sender.locator(".bn-email"), preview=order)
@@ -364,7 +422,7 @@ def check(browser, site, width):
     partner.goto(link)
     shared = partner.locator(".bn-shared")
     expect(shared.locator("h3 a")).to_have_text(order)
-    expect(partner.locator(".bn-saved summary span")).to_have_text("1")
+    expect(partner.locator(".bn-count")).to_have_text("1")
     match_share = shared.locator(".bn-share-matches")
     match_button = match_share.locator("button")
     expect(match_button).to_be_hidden()
@@ -382,9 +440,15 @@ def check(browser, site, width):
     expect(shared.locator(".bn-ranks:visible")).to_have_count(1)
     expect(shared.locator(".bn-match-label:visible")).to_have_text("Les gusta a ambos" if spanish else "You both like this")
     expect(summary).to_have_text("Tienen un nombre en común." if spanish else "You have one name in common.")
-    partner.locator(".bn-saved summary").click()
-    expect(partner.locator(".bn-saved li a")).to_have_text(["Emma", order[1]])
+    expect(shared.locator('[data-show="all"]')).to_have_attribute("aria-pressed", "true")
+    shared.locator('[data-show="matches"]').click()
+    expect(shared.locator("h3:visible a")).to_have_text([order[1]])
+    shared.locator('[data-show="all"]').click()
+    expect(shared.locator("h3:visible a")).to_have_text(order)
+    partner.locator(".bn-open-list").click()
+    expect(partner.locator(".bn-personal li a")).to_have_text(["Emma", order[1]])
     partner.locator(".bn-saved input[type=text]").fill("Private Family")
+    view(partner, "compare")
     expect(match_button).to_be_visible()
     reply = emailed(partner, match_button, preview=[order[1]])
     assert reply == directory + "#combined=" + link.split(",")[-1], reply
@@ -394,6 +458,7 @@ def check(browser, site, width):
     expect(sender.locator(".bn-shared h3 a")).to_have_text([order[1]])
     expect(sender.locator(".bn-shared .bn-ranks:visible")).to_have_count(0)
     mode = partner.locator(".bn-share-mode")
+    view(partner, "list")
     mode.locator('[value="combined"]').check()
     assert emailed(partner, partner.locator(".bn-email")) == reply
     saved(partner)
@@ -411,21 +476,25 @@ def check(browser, site, width):
     expect(sender.locator(".bn-sender-rank")).to_have_text(["#1", "#2"])
     expect(sender.locator(".bn-ranks:visible")).to_have_count(0)
     expect(summary).to_have_text("Tienen 2 nombres en común." if spanish else "You have 2 names in common.")
-    partner.locator(".bn-saved summary").click()
+    partner.locator(".bn-open-list").click()
     # The original totals tie at four. Move the second
     # choice ahead of private favorite Emma and it wins by three to four.
     ours = shared.locator(".bn-match .bn-yours")
     theirs = shared.locator(".bn-match .bn-partner")
     expect(ours).to_have_text(["#3", "#2"])
     expect(theirs).to_have_text(["#1", "#2"])
+    view(partner, "compare")
     expect(shared.locator(".bn-rank-note")).to_be_visible()
+    view(partner, "list")
     partner.locator(".bn-rank").nth(1).press("Home")
     expect(matches).to_have_text(order)
     expect(ours).to_have_text(["#3", "#1"])
+    view(partner, "compare")
     reordered = emailed(partner, match_button, preview=order[::-1])
     assert reordered == directory + "#combined=" + ",".join(link.split("#ranked=")[1].split(",")[::-1])
     sender.goto(reordered)
     expect(sender.locator(".bn-shared h3 a")).to_have_text(order[::-1])
+    view(partner, "list")
     mode.locator('[value="alpha"]').check()
     alphabetical = emailed(partner, partner.locator(".bn-email"), preview=["Emma", "Sofia", "Sofía"])
     assert alphabetical == directory + "#alpha=emma," + link.split("#ranked=")[1]
@@ -442,6 +511,7 @@ def check(browser, site, width):
     partner.locator(".bn-saved .bn-remove").last.click()
     expect(shared.locator(".bn-rank-note")).to_be_hidden()
     expect(matches).to_have_text([order[1]])
+    view(partner, "compare")
     assert emailed(partner, match_button) == reply
     partner.goto(link + ",not-a-real-name,not-a-real-name")
     expect(shared.locator("[role=status]")).not_to_be_empty()
@@ -449,6 +519,7 @@ def check(browser, site, width):
     shared.locator(".bn-heart").last.press("Enter")
     expect(shared.locator("h3 a")).to_have_text(order)
     expect(shared.locator(".bn-heart").last).to_be_focused()
+    view(partner, "list")
     expect(partner.locator(".bn-email")).to_be_disabled()
     expect(mode.locator('[value="combined"]')).to_be_checked()
     expect(partner.locator(".bn-share-help")).to_be_visible()
@@ -487,10 +558,11 @@ def permanent_lists(browser, site, width):
     for heart in a.locator(".bn-result .bn-heart").all():
         heart.click()
     saved(a)
-    a.locator(".bn-saved summary").click()
+    a.locator(".bn-open-list").click()
     a.locator(".bn-saved input[type=text]").fill("Private Family")
     assert emailed(a, "edit") == edit_a
     assert "#edit=" in edit_a
+    view(a, "compare")
     button(a, "invite").click()
     pending = a.locator(".bn-pending")
     expect(pending).to_contain_text(pending.get_attribute("data-ready"))
@@ -502,7 +574,7 @@ def permanent_lists(browser, site, width):
     b.goto(invitation)
     edit_b = emailed(b, "join")
     assert "#edit=" in edit_b and edit_b != edit_a
-    live = b.locator(".bn-paired a").get_attribute("href")
+    live = b.locator(".bn-paired .bn-link").get_attribute("href")
     assert "#live=" in live and "." not in live.split("#")[1]
     assert all("emma" not in url and "sofia" not in url for url in (edit_a, edit_b, live, invitation))
     assert all("Private" not in str(req) and "emma" not in str(req) and "sofia" not in str(req) for req in requests)
@@ -515,10 +587,36 @@ def permanent_lists(browser, site, width):
     assert "key" not in requests[-1] and requests[-1]["action"] == "matches"
     expect(viewer.locator(".bn-ranks:visible")).to_have_count(0)
     a.goto(edit_a)
-    expect(a.locator(".bn-paired a")).to_have_attribute("href", live)
-    expect(a.locator(".bn-saved li a")).to_have_text(["Emma", "Sofia", "Sofía"])
+    expect(a.locator(".bn-paired .bn-link")).to_have_attribute("href", live)
+    expect(a.locator(".bn-personal li a")).to_have_text(["Emma", "Sofia", "Sofía"])
+    # Only the two editors can opt in. A forwarded matches link never receives unmatched names.
+    for page in (a, b):
+        view(page, "compare")
+        expect(page.locator(".bn-choice input")).to_be_enabled()
+        expect(page.locator(".bn-pair-main ol a")).to_have_text(["Sofia", "Sofía"])
+        expect(page.locator(".bn-pair-main table")).to_be_hidden()
+        page.locator(".bn-choice input").check()
+        expect(page.locator(".bn-choice input")).to_be_enabled()
+    view(a, "list")
+    view(a, "compare")
+    for page in (a, b):
+        pair = page.locator(".bn-pair-main")
+        expect(pair.locator('[data-show="all"]')).to_have_attribute("aria-pressed", "true")
+        expect(pair.locator("tbody tr:visible a")).to_have_text(["Sofia", "Sofía", "Emma"])
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        pair.locator('[data-show="matches"]').click()
+        expect(pair.locator("tbody tr:visible a")).to_have_text(["Sofia", "Sofía"])
+    viewer.reload()
+    expect(matches).to_have_text(["Sofia", "Sofía"])
+    b.locator(".bn-choice input").uncheck()
+    expect(b.locator(".bn-pair-main ol a")).to_have_text(["Sofia", "Sofía"])
+    view(a, "list")
+    view(a, "compare")
+    expect(a.locator(".bn-pair-main ol a")).to_have_text(["Sofia", "Sofía"])
+    expect(a.locator(".bn-pair-main tbody tr")).to_have_count(0)
+    view(a, "list")
     viewer.goto(edit_a)
-    expect(viewer.locator(".bn-saved li a")).to_have_text(["Emma", "Sofia", "Sofía"])
+    expect(viewer.locator(".bn-personal li a")).to_have_text(["Emma", "Sofia", "Sofía"])
     a.route("**/baby-names/lists", lambda route: route.abort(), times=1)
     a.locator(".bn-remove").last.click()
     expect(a.locator(".bn-permanent [role=status]")).to_have_text(a.locator(".bn-permanent").get_attribute("data-error"))
@@ -531,14 +629,14 @@ def permanent_lists(browser, site, width):
     viewer.goto(live)
     expect(matches).to_have_text(["Sofia"])
     viewer.goto(edit_b)
-    expect(viewer.locator(".bn-saved li a")).to_have_text(["Sofia", "Sofía"])
+    expect(viewer.locator(".bn-personal li a")).to_have_text(["Sofia", "Sofía"])
     viewer.locator(".bn-remove").first.click()
     expect(viewer.locator(".bn-permanent [role=status]")).to_have_text(viewer.locator(".bn-permanent").get_attribute("data-saved"))
     viewer.goto(live)
     expect(viewer.locator(".bn-shared [role=status]")).not_to_be_empty()
     expect(matches).to_have_count(0)
     button(a, "exit").click()
-    expect(a.locator(".bn-saved li a")).to_have_count(0)
+    expect(a.locator(".bn-personal li a")).to_have_count(0)
     a.goto(invitation)
     emailed(a, a.locator(".bn-result .bn-heart").first, expired=True)
     expect(a.locator(".bn-permanent [role=status]")).to_have_text(a.locator(".bn-permanent").get_attribute("data-expired"))
@@ -551,37 +649,41 @@ def permanent_lists(browser, site, width):
     expect(button(a, "disconnect")).to_be_visible()
     a.once("dialog", lambda dialog: dialog.accept())
     button(a, "disconnect").click()
+    view(a, "compare")
     expect(button(a, "invite")).to_be_visible()
-    expect(a.locator(".bn-paired a")).not_to_have_attribute("href", live)
+    expect(a.locator(".bn-paired .bn-link")).not_to_have_attribute("href", live)
     viewer.reload()
     revoked = viewer.locator(".bn-permanent").get_attribute("data-revoked")
     expect(viewer.locator(".bn-shared [role=status]")).to_have_text(revoked)
     expect(matches).to_have_count(0)
     a.reload()
     b.goto(edit_b)
-    expect(a.locator(".bn-saved li a")).to_have_text(["Emma", "Sofia"])
-    expect(b.locator(".bn-saved li a")).to_have_text(["Sofía"])
+    expect(a.locator(".bn-personal li a")).to_have_text(["Emma", "Sofia"])
+    expect(b.locator(".bn-personal li a")).to_have_text(["Sofía"])
+    view(b, "compare")
     expect(button(b, "invite")).to_be_visible()
     # Create another connection from the second person's original link.
     button(b, "invite").click()
     viewer.goto(emailed(b, "email_invite"))
     emailed(viewer, viewer.locator(".bn-result .bn-heart").first)
+    view(viewer, "list")
     expect(button(viewer, "disconnect")).to_be_visible()
-    replacement = viewer.locator(".bn-paired a").get_attribute("href")
+    replacement = viewer.locator(".bn-paired .bn-link").get_attribute("href")
     assert replacement and replacement != live
     b.reload()
-    expect(b.locator(".bn-paired a")).to_have_attribute("href", replacement)
+    expect(b.locator(".bn-paired .bn-link")).to_have_attribute("href", replacement)
     a.goto(live)
     expect(a.locator(".bn-shared [role=status]")).to_have_text(revoked)
     a.goto(replacement)
     expect(a.locator(".bn-shared [role=status]")).not_to_have_text(revoked)
     viewer.once("dialog", lambda dialog: dialog.accept())
     button(viewer, "disconnect").click()
+    view(viewer, "compare")
     expect(button(viewer, "invite")).to_be_visible()
     a.reload()
     expect(a.locator(".bn-shared [role=status]")).to_have_text(revoked)
     a.goto(edit_a)
-    expect(a.locator(".bn-saved li a")).to_have_text(["Emma", "Sofia"])
+    expect(a.locator(".bn-personal li a")).to_have_text(["Emma", "Sofia"])
     for page in pages:
         page.close()
     print(site, "permanent links PASS", flush=True)
@@ -610,15 +712,16 @@ def delete_lists(browser, site, width):
     for page in (owner, partner):
         page.goto(directory + "?bn_q=sofia&bn_length=5&bn_sort=az")
         legacy_favorites(page)
-    owner.locator(".bn-saved summary").click()
+    owner.locator(".bn-open-list").click()
     expect(button(owner, "delete")).to_be_hidden()
     edit_owner = emailed(owner, "create")
     owner.goto(edit_owner)
+    view(owner, "compare")
     button(owner, "invite").click()
     partner.goto(emailed(owner, "email_invite"))
     edit_partner = emailed(partner, "join")
     partner.goto(edit_partner)
-    live = partner.locator(".bn-paired a").get_attribute("href")
+    live = partner.locator(".bn-paired .bn-link").get_attribute("href")
     owner.reload()
     expect(button(owner, "disconnect")).to_be_visible()
     owner.once("dialog", lambda dialog: dialog.dismiss())
@@ -634,7 +737,7 @@ def delete_lists(browser, site, width):
     button(viewer, "delete").click()
     message(viewer, "conflict")
     delete(owner)
-    expect(owner.locator(".bn-saved li a")).to_have_text(["Sofia", "Sofía"])
+    expect(owner.locator(".bn-personal li a")).to_have_text(["Sofia", "Sofía"])
     viewer.reload()
     message(viewer, "inactive")
     expect(button(viewer, "edit")).to_be_hidden()
@@ -643,14 +746,18 @@ def delete_lists(browser, site, width):
         viewer.locator(".bn-permanent").get_attribute("data-revoked"))
     expect(viewer.locator(".bn-shared h3 a")).to_have_count(0)
     partner.reload()
+    view(partner, "compare")
     expect(button(partner, "invite")).to_be_visible()
-    expect(partner.locator(".bn-saved li a")).to_have_text(["Sofia", "Sofía"])
+    expect(partner.locator(".bn-personal li a")).to_have_text(["Sofia", "Sofía"])
+    view(partner, "list")
     partner.locator(".bn-rank").last.press("Home")
     message(partner, "saved")
     partner.reload()
-    expect(partner.locator(".bn-saved li a")).to_have_text(["Sofía", "Sofia"])
+    expect(partner.locator(".bn-personal li a")).to_have_text(["Sofía", "Sofia"])
+    view(partner, "compare")
     button(partner, "invite").click()
     pending = emailed(partner, "email_invite")
+    view(partner, "list")
     delete(partner)
     owner.goto(pending)
     emailed(owner, "join", expired=True)
@@ -693,7 +800,7 @@ def replace_links(browser, site, width):
     for page in (owner, partner):
         page.goto(directory + "?bn_q=sofia&bn_length=5&bn_sort=az")
         legacy_favorites(page)
-    owner.locator(".bn-saved summary").click()
+    owner.locator(".bn-open-list").click()
     expect(button(owner, "rotate")).to_be_hidden()
     first = emailed(owner, "create")
     owner.goto(first)
@@ -707,6 +814,7 @@ def replace_links(browser, site, width):
         expect(page.locator(".bn-permanent [role=status]")).to_contain_text(
             page.locator(".bn-permanent").get_attribute("data-" + notice))
 
+    view(owner, "compare")
     expect(button(owner, "cancel_invite")).to_be_hidden()
     button(owner, "invite").click()
     old_invite = emailed(owner, "email_invite")
@@ -716,40 +824,47 @@ def replace_links(browser, site, width):
     partner.goto(old_invite)
     expect(button(partner, "join")).to_be_enabled()
     owner.reload()
+    view(owner, "compare")
     expect(button(owner, "cancel_invite")).to_be_visible()
+    view(owner, "list")
     owner.locator(".bn-rank").last.press("Home")
     saved(owner)
+    view(owner, "compare")
     cancel(owner, "canceled")
     expect(button(owner, "save")).to_be_hidden()
-    expect(owner.locator(".bn-saved li a")).to_have_text(["Sofía", "Sofia"])
+    expect(owner.locator(".bn-personal li a")).to_have_text(["Sofía", "Sofia"])
     expect(button(owner, "cancel_invite")).to_be_hidden()
     expect(button(owner, "email_invite")).to_be_hidden()
     emailed(partner, "join", expired=True)
     expect(partner.locator(".bn-permanent [role=status]")).to_have_text(
         partner.locator(".bn-permanent").get_attribute("data-expired"))
     owner.reload()
+    view(owner, "compare")
     expect(button(owner, "invite")).to_be_visible()
     expect(button(owner, "cancel_invite")).to_be_hidden()
-    expect(owner.locator(".bn-saved li a")).to_have_text(["Sofía", "Sofia"])
+    expect(owner.locator(".bn-personal li a")).to_have_text(["Sofía", "Sofia"])
 
     # A tab that still has the previous invitation must leave the new one alone.
     button(owner, "invite").click()
     emailed(owner, "email_invite")
     viewer.goto(first)
+    view(viewer, "compare")
     expect(button(viewer, "cancel_invite")).to_be_visible()
     button(owner, "invite").click()
     invitation = emailed(owner, "email_invite")
     cancel(viewer, "replaced")
+    view(owner, "list")
     second = replace(owner)
     inactive(viewer, first)
     partner.goto(invitation)
     partner_edit = emailed(partner, "join")
     partner.goto(partner_edit)
+    view(owner, "compare")
     cancel(owner, "accepted")
     expect(button(owner, "cancel_invite")).to_be_hidden()
-    live = partner.locator(".bn-paired a").get_attribute("href")
+    live = partner.locator(".bn-paired .bn-link").get_attribute("href")
     owner.reload()
-    expect(owner.locator(".bn-paired a")).to_have_attribute("href", live)
+    expect(owner.locator(".bn-paired .bn-link")).to_have_attribute("href", live)
     owner.locator(".bn-rank").last.press("Home")
     saved(owner)
 
@@ -759,17 +874,17 @@ def replace_links(browser, site, width):
         route.abort()
     owner.route("**/baby-names/lists", lose_response, times=1)
     newest = replace(owner)
-    expect(owner.locator(".bn-saved li a")).to_have_text(["Sofia", "Sofía"])
+    expect(owner.locator(".bn-personal li a")).to_have_text(["Sofia", "Sofía"])
     expect(button(owner, "save")).to_be_hidden()
     inactive(viewer, second)
     viewer.goto(newest)
-    expect(viewer.locator(".bn-saved li a")).to_have_text(["Sofia", "Sofía"])
+    expect(viewer.locator(".bn-personal li a")).to_have_text(["Sofia", "Sofía"])
     viewer.reload()
-    expect(viewer.locator(".bn-saved li a")).to_have_text(["Sofia", "Sofía"])
-    expect(viewer.locator(".bn-paired a")).to_have_attribute("href", live)
+    expect(viewer.locator(".bn-personal li a")).to_have_text(["Sofia", "Sofía"])
+    expect(viewer.locator(".bn-paired .bn-link")).to_have_attribute("href", live)
     partner.reload()
-    expect(partner.locator(".bn-saved li a")).to_have_text(["Sofia", "Sofía"])
-    expect(partner.locator(".bn-paired a")).to_have_attribute("href", live)
+    expect(partner.locator(".bn-personal li a")).to_have_text(["Sofia", "Sofía"])
+    expect(partner.locator(".bn-paired .bn-link")).to_have_attribute("href", live)
     partner_newest = replace(partner)
     inactive(viewer, partner_edit)
     viewer.goto(live)
@@ -779,9 +894,10 @@ def replace_links(browser, site, width):
         button(page, "rotate_live").click()
         expect(page.locator(".bn-permanent [role=status]")).to_contain_text(
             page.locator(".bn-permanent").get_attribute("data-live-updated"))
+        view(page, "compare")
         url = emailed(page, "partner")
         assert url.startswith(directory + "#live=")
-        expect(page.locator(".bn-paired a")).to_have_attribute("href", url)
+        expect(page.locator(".bn-paired .bn-link")).to_have_attribute("href", url)
         return url
 
     def revoked(url):
@@ -795,19 +911,21 @@ def replace_links(browser, site, width):
 
     owner.once("dialog", lambda dialog: dialog.dismiss())
     button(owner, "rotate_live").click()
-    expect(owner.locator(".bn-paired a")).to_have_attribute("href", live)
+    expect(owner.locator(".bn-paired .bn-link")).to_have_attribute("href", live)
     owner.locator(".bn-rank").last.press("Home")
     saved(owner)
     owner.route("**/baby-names/lists", lose_response, times=1)
     current = replace_live(owner)
     assert live != current
     expect(button(owner, "save")).to_be_hidden()
-    expect(owner.locator(".bn-saved li a")).to_have_text(["Sofía", "Sofia"])
+    expect(owner.locator(".bn-personal li a")).to_have_text(["Sofía", "Sofia"])
     revoked(live)
     viewer.goto(current)
     expect(viewer.locator(".bn-shared h3 a")).to_have_text(["Sofia", "Sofía"])
     # Emailing from the other tab must use the current URL even before polling.
+    view(partner, "compare")
     assert emailed(partner, "partner") == current
+    view(partner, "list")
     latest = replace_live(partner)
     assert latest not in (live, current)
     revoked(current)
@@ -818,8 +936,8 @@ def replace_links(browser, site, width):
                                    (partner, partner_newest, ["Sofia", "Sofía"])):
         assert page.url.endswith(private.split("#")[1])
         page.reload()
-        expect(page.locator(".bn-saved li a")).to_have_text(ranking)
-        expect(page.locator(".bn-paired a")).to_have_attribute("href", latest)
+        expect(page.locator(".bn-personal li a")).to_have_text(ranking)
+        expect(page.locator(".bn-paired .bn-link")).to_have_attribute("href", latest)
         expect(button(page, "disconnect")).to_be_visible()
     assert owner.evaluate("document.documentElement.scrollWidth <= innerWidth")
     for page in pages:
@@ -829,6 +947,7 @@ def replace_links(browser, site, width):
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+    link_refresh_during_email(browser)
     mail_checks(browser)
     lost_responses(browser)
     remembered_access(browser)

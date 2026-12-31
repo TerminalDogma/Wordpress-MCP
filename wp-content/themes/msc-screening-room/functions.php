@@ -20,6 +20,20 @@ require_once __DIR__ . '/inc/dogtime.php';
 require_once __DIR__ . '/inc/comingsoon-releases.php';
 require_once __DIR__ . '/inc/comingsoon-homepage-d.php';
 require_once __DIR__ . '/inc/across-the-network.php';
+add_action( 'wp_enqueue_scripts', static function (): void {
+    if ( is_privacy_policy() ) {
+        $asset = '/assets/privacy-policy.css';
+        wp_enqueue_style( 'msc-privacy-policy', get_template_directory_uri() . $asset, array(), (string) filemtime( get_template_directory() . $asset ) );
+    }
+}, 30 );
+
+function msc_network_privacy_link(): void {
+    if ( $url = get_privacy_policy_url() ) {
+        printf( '<a rel="privacy-policy" href="%s">%s</a>', esc_url( $url ),
+            'mamaslatinas' === msc_network_homepage_identity() ? 'Política de privacidad' : 'Privacy Policy' );
+    }
+}
+
 function msc_screen_movie_view(): bool {
     return is_singular( 'msc_movie' ) || ( is_page() && ( is_page_template( 'template-comingsoon-detail-preview.php' ) || ( is_page_template( 'template-comingsoon-studio.php' ) && 'movie-page' === get_post_meta( get_queried_object_id(), '_msc_studio_kind', true ) ) ) );
 }

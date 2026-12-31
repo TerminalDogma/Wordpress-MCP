@@ -13,7 +13,7 @@ function msc_names_mail_content( string $kind, string $url, ?int $expires = null
         '#join' => array(
             msc_names_text( 'Compare names without sharing your full list. No account needed.', 'Compara nombres sin compartir toda tu lista. No necesitas una cuenta.' ),
             msc_names_text( 'Compare your favorites', 'Comparen sus favoritos' ),
-            msc_names_text( 'Open the invitation and tap a heart to save a name. Your partner will only see the names you both like.', 'Abre la invitación y toca un corazón para guardar un nombre. Tu pareja solo verá los nombres que les gusten a ambos.' ),
+            msc_names_text( 'Open the invitation and tap a heart to save a name. You’ll see matches unless you both choose to share full lists.', 'Abre la invitación y toca un corazón para guardar un nombre. Solo verán coincidencias a menos que ambos decidan compartir sus listas.' ),
             msc_names_text( 'Open invitation', 'Abrir invitación' ),
             msc_names_text( 'This invitation works once.', 'Esta invitación es de un solo uso.' ),
             $expires
@@ -61,7 +61,10 @@ function msc_names_mail_content( string $kind, string $url, ?int $expires = null
     $cid = "baby-names-$site@msc.local";
     $image = get_template_directory() . "/assets/network/baby-names-$site.png";
     $embeds = is_readable( $image ) ? array( $cid => $image ) : array();
-    $plain = "$heading\n\n$description\n\n$note $detail\n\n$button\n$url";
+    $privacy = msc_names_privacy_url();
+    $notice = msc_names_text( 'Someone requested this link for your email address.', 'Alguien solicitó este enlace para tu correo.' );
+    $policy = msc_names_text( 'Privacy policy', 'Política de privacidad' );
+    $plain = "$heading\n\n$description\n\n$note $detail\n\n$notice\n$policy\n$privacy\n\n$button\n$url";
     $lang = msc_names_text( 'en', 'es' );
     ob_start();
     ?>
@@ -139,6 +142,10 @@ function msc_names_mail_content( string $kind, string $url, ?int $expires = null
         </table>
     </td></tr>
     </table>
+    <p class="bn-copy" style="margin:22px 0 0;font:14px/1.5 Arial,sans-serif;text-align:center;color:#35454b">
+        <?php echo esc_html( $notice ); ?><br>
+        <a class="bn-heading" style="color:<?php echo $ink; ?>;text-decoration:underline" href="<?php echo esc_url( $privacy ); ?>"><?php echo esc_html( $policy ); ?></a>
+    </p>
 </td></tr>
 </table>
 <!--[if mso]></td></tr></table><![endif]-->

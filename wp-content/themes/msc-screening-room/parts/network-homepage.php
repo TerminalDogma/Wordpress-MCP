@@ -334,7 +334,7 @@ if ( $spotlight_preview ) {
 <footer class="csd-footer">
 	<div class="csd-frame">
 		<a href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php echo esc_html( $brand ); ?></a><span><?php echo esc_html( $settings['desk'] ); ?></span>
-		<?php if ( ! $preview ) { ?><nav aria-label="Prototype sites"><?php msc_network_switcher(); ?></nav><?php } ?>
+		<?php if ( ! $preview ) { ?><nav aria-label="Prototype sites"><?php msc_network_switcher(); msc_network_privacy_link(); ?></nav><?php } ?>
 		<?php echo Attribution::footer(); ?>
 	</div>
 </footer>

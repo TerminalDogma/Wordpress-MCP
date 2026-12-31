@@ -1,0 +1,22 @@
+/* Applies only to the local policy snapshots, including the separate DogTime theme. */
+.privacy-policy .reading-width:has(#msc-policy) {
+    box-sizing: border-box;
+    width: min(100%, 48rem);
+    margin: 2rem auto 4rem;
+    padding-inline: 1rem;
+    overflow-wrap: anywhere;
+    font-size: 1.0625rem;
+    line-height: 1.65;
+}
+.privacy-policy .reading-width:has(#msc-policy) h2 {
+    font-size: clamp(1.35rem, 3vw, 1.75rem);
+    margin: 1.8em 0 .6em;
+    line-height: 1.25;
+    scroll-margin-top: 5rem;
+}
+.privacy-policy .reading-width:has(#msc-policy) a { text-decoration: underline; text-underline-offset: .15em; }
+#msc-policy { border-top: 1px solid #aaa; margin-top: 1.25rem; padding-top: .5rem; }
+#msc-policy table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+#msc-policy :is(td,th) { border: 1px solid #ccc; padding: .65rem; text-align: left; vertical-align: top; white-space: normal; }
+#msc-policy thead { font-weight: bold; }
+#msc-policy :is(ol,ul) { padding-inline-start: 1.35rem; }

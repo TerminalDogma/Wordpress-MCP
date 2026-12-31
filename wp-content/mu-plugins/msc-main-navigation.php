@@ -28,3 +28,14 @@ add_action( 'wp_enqueue_scripts', static function (): void {
             }' );
     }
 }, 20 );
+
+// The network root uses the stock block theme, separate from the publication footers.
+add_filter( 'render_block_core/template-part', static function ( string $html, array $block ): string {
+    if ( 'local' === wp_get_environment_type() && is_multisite() && is_main_site()
+        && 'footer' === ( $block['attrs']['slug'] ?? '' ) && ( $policy = get_privacy_policy_url() )
+        && ! str_contains( $html, esc_url( $policy ) ) ) {
+        $link = '<p style="text-align:center">' . get_the_privacy_policy_link() . '</p>';
+        return str_replace( '</footer>', $link . '</footer>', $html );
+    }
+    return $html;
+}, 10, 2 );

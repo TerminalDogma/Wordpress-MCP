@@ -62,7 +62,8 @@ with sync_playwright() as playwright:
                     assert color != light, key
             page.keyboard.press("Tab")
             assert page.evaluate("document.activeElement === document.querySelector('a')"), (key, mode)
-            assert page.locator("a").bounding_box()["height"] >= 44, (key, mode)
+            assert page.locator("a").count() == 2
+            assert page.locator("a").first.bounding_box()["height"] >= 44, (key, mode)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (key, mode)
             if width == 320:
                 # Double text independently of viewport width, including inline font sizes.

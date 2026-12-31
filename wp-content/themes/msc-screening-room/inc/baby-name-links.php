@@ -24,7 +24,7 @@ function msc_names_list_action( array $data ) {
     $valid = static fn( $v ) => is_string( $v ) && preg_match( '/^[a-f0-9]{64}$/D', $v );
     $error = static fn( $code ) => new WP_Error( 'list_unavailable', 'List unavailable.', array( 'status' => $code ) );
     $reply = static fn( $value ) => new WP_REST_Response( $value, 200, array( 'Cache-Control' => 'private, no-store' ) );
-    if ( ! $valid( $data['id'] ?? null ) || ! in_array( $action, array( 'create', 'read', 'save', 'invite', 'cancel_invite', 'join', 'matches', 'disconnect', 'delete', 'state', 'rotate', 'rotate_live' ), true ) ) {
+    if ( ! $valid( $data['id'] ?? null ) || ! in_array( $action, array( 'create', 'read', 'save', 'invite', 'cancel_invite', 'join', 'matches', 'compare', 'share_list', 'disconnect', 'delete', 'state', 'rotate', 'rotate_live' ), true ) ) {
         return $error( 400 );
     }
     if ( 'matches' !== $action && ! $valid( $data['key'] ?? null ) ) { return $error( 400 ); }
@@ -90,7 +90,32 @@ function msc_names_list_action( array $data ) {
     $row = $groups[ $group ];
     $paired = isset( $row['lists'][1] );
     $live = 'original' === $group ? '' : $group;
-    if ( 'matches' === $action ) {
+    // Only a private editor can request both lists. Consent belongs to this pair,
+    // not the individual list, so splitting the pair always discards it.
+    if ( in_array( $action, array( 'compare', 'share_list' ), true ) ) {
+        if ( ! $paired || $group !== $connection ) { return $error( 409 ); }
+        $choice = $row['sharing'][ $index ] ?? array();
+        $revision = $choice['revision'] ?? 0;
+        if ( 'share_list' === $action ) {
+            if ( ! is_bool( $data['allow'] ?? null ) ) { return $error( 400 ); }
+            if ( ( $data['revision'] ?? null ) !== $revision ) { return $error( 409 ); }
+            $row['sharing'][ $index ] = array(
+                'allow' => $data['allow'], 'revision' => $revision + 1,
+                'changed' => time(), 'notice' => 1,
+            );
+            $result = array( 'allowed' => $data['allow'] );
+        } else {
+            $mine = ! empty( $choice['allow'] );
+            $both = $mine && ! empty( $row['sharing'][ 1 - $index ]['allow'] );
+            $comparison = array( 'allowed' => $mine, 'revision' => $revision, 'both' => $both );
+            if ( $both ) {
+                return $reply( $comparison + array(
+                    'lists' => array( $row['lists'][ $index ]['items'], $row['lists'][ 1 - $index ]['items'] ),
+                ) );
+            }
+        }
+    }
+    if ( 'matches' === $action || 'compare' === $action ) {
         $positions = array();
         foreach ( $row['lists'][0]['items'] as $i => $item ) {
             $positions[ substr( $item, 0, 64 ) ] = $i;
@@ -101,14 +126,15 @@ function msc_names_list_action( array $data ) {
             if ( isset( $positions[ $token ] ) ) { $ties[ $i + $positions[ $token ] ][] = $item; }
         }
         ksort( $ties, SORT_NUMERIC );
-        return $reply( array_values( $ties ) );
+        $matches = array_values( $ties );
+        return $reply( 'matches' === $action ? $matches : $comparison + array( 'matches' => $matches ) );
     }
     if ( 'join' === $action ) {
         if ( $paired || time() >= ( $row['expires'] ?? 0 ) ) { return $error( 410 ); }
         $row['lists'][] = $entry;
         unset( $row['invite'], $row['expires'] );
         $result = array( 'version' => 1, 'connection' => $live );
-    } else {
+    } elseif ( 'share_list' !== $action ) {
         $list = $row['lists'][ $index ];
         if ( 'read' === $action || 'state' === $action ) {
             $state = array(

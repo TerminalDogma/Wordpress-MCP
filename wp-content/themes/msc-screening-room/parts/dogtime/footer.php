@@ -6,7 +6,7 @@
             <nav class="xe-footer-nav" aria-label="Footer menu">
                 <ul class="xe-footer-nav__menu">
                     <?php foreach ( array( 'about-us' => 'About us', 'contact' => 'Contact us', 'advertiser-info' => 'Advertising', 'cookies' => 'AD Choices', 'privacy-policy' => 'Privacy Policy', 'terms' => 'Terms & Conditions' ) as $path => $label ) : ?>
-                        <li class="menu-item"><a href="<?php echo esc_url( 'https://dogtime.com/' . $path ); ?>"><?php echo esc_html( $label ); ?></a></li>
+                        <li class="menu-item"><a href="<?php echo esc_url( 'privacy-policy' === $path && get_privacy_policy_url() ? get_privacy_policy_url() : 'https://dogtime.com/' . $path ); ?>"><?php echo esc_html( $label ); ?></a></li>
                     <?php endforeach; ?>
                 </ul>
             </nav>

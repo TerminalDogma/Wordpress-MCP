@@ -175,7 +175,7 @@ function msc_names_mail_dialog(): void {
         ),
         'join' => array(
             'title' => msc_names_text( 'Invite your partner', 'Invita a tu pareja' ),
-            'note' => msc_names_text( 'Only the names you both like will be visible. This invitation can be used once.', 'Solo se verán los nombres que les gusten a ambos. La invitación es de un solo uso.' ),
+            'note' => msc_names_text( 'This one-use invitation starts with matches only.', 'Esta invitación de un solo uso empieza solo con coincidencias.' ),
             'label' => msc_names_text( 'Your partner’s email address', 'Correo de tu pareja' ),
             'button' => msc_names_text( 'Send invitation', 'Enviar invitación' ),
         ),
@@ -215,7 +215,7 @@ function msc_names_mail_dialog(): void {
         data-many="<?php echo esc_attr( msc_names_text( 'Review %d names', 'Revisar %d nombres' ) ); ?>"
         data-start-note="<?php echo esc_attr( msc_names_text( 'We’ll email you a private link. Keep it to open your list on any device. Future changes save automatically.', 'Te enviaremos un enlace privado. Guárdalo para abrir tu lista en cualquier dispositivo. Los cambios se guardan automáticamente.' ) ); ?>"
         data-new-note="<?php echo esc_attr( msc_names_text( 'We’ll email you a private link for this new list. To edit an existing list, use the link in your earlier email.', 'Te enviaremos un enlace privado para esta lista nueva. Para editar otra lista, usa el enlace de tu correo anterior.' ) ); ?>"
-        data-connect-note="<?php echo esc_attr( msc_names_text( 'We’ll email you a private edit link. Your partner will see only the names you both like.', 'Te enviaremos un enlace privado de edición. Tu pareja solo verá las coincidencias.' ) ); ?>"
+        data-connect-note="<?php echo esc_attr( msc_names_text( 'We’ll email you a private edit link. You’ll start with matches only.', 'Te enviaremos un enlace privado de edición. Al principio solo verán las coincidencias.' ) ); ?>"
         data-submit="<?php echo esc_attr( msc_names_text( 'Save and email me', 'Guardar y enviarme el enlace' ) ); ?>"
         data-sending="<?php echo esc_attr( msc_names_text( 'Sending…', 'Enviando…' ) ); ?>"
         data-sent="<?php echo esc_attr( $local ? msc_names_text( 'Email sent to the test inbox.', 'Correo enviado al buzón de prueba.' ) : msc_names_text( 'Email sent.', 'Correo enviado.' ) ); ?>"
@@ -242,6 +242,17 @@ function msc_names_mail_dialog(): void {
                 'Anyone using this browser can edit your list until you sign out.',
                 'Quien use este navegador podrá editar tu lista hasta que cierres sesión.'
             ) ); ?></p>
+            <div class="bn-mail-privacy">
+                <p><?php echo esc_html( msc_names_text( 'We use the address to send this link and prevent abuse.', 'Usamos el correo para enviar el enlace y prevenir abusos.' ) ); ?>
+                    <?php msc_names_privacy_link(); ?></p>
+                <details>
+                    <summary><?php echo esc_html( msc_names_text( 'How we store lists', 'Cómo guardamos las listas' ) ); ?></summary>
+                    <p><?php echo esc_html( msc_names_text(
+                        'We keep encrypted names in your chosen order until you delete the list. Download or delete it in My list. Sent copies can’t be recalled.',
+                        'Guardamos los nombres cifrados en el orden que elijas hasta que borres la lista. En Mi lista puedes descargarla o borrarla. Las copias enviadas no se pueden retirar.'
+                    ) ); ?></p>
+                </details>
+            </div>
             <p id="bn-email-status" role="status"></p>
             <div class="bn-mail-actions">
                 <button type="submit" class="bn-button"></button>

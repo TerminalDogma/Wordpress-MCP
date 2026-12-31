@@ -35,6 +35,12 @@ network_homepages() {
   wp --user=1 eval-file /msc-examples/network-homepages.php
 }
 case "${1:-setup}" in
+  privacy-policies)
+    docker compose up -d --no-build --no-recreate --wait wordpress
+    docker compose exec -T --user 33:33 wordpress sh -ec '
+      wp --url="$WORDPRESS_URL" --user=1 eval-file wp-content/plugins/multisite-shared-content/examples/privacy-policies.php
+    '
+    ;;
   baby-name-mail)
     if [ -f .env.names-mail ]; then
       docker compose up -d --no-build --wait wordpress
@@ -307,5 +313,5 @@ case "${1:-setup}" in
     docker compose run --rm -T -e MSC_DISPOSABLE_TESTS=1 cli --url="$site_a_url" --user=1 eval-file /msc-tests/reality-routing.php
     ;;
   stop) docker compose --profile mail down ;;
-  *) echo 'Usage: sh bin/shared-content.sh setup|publications|baby-name-mail|baby-name-details|network-homepages|category-demo|guides-demo|coverage-demo|comingsoon-weekly-demo|tv-demo|catalog-from-docs|catalog-import|affiliate-demo|realitytea-catalog|realitytea-artwork|dogtime-demo|dogtime-breeds|gamerevolution-demo|takeover-demo|star-wars-demo|comingsoon-preview|comingsoon-preview-b|comingsoon-preview-c|comingsoon-preview-d|comingsoon-abc-previews|comingsoon-detail-previews|comingsoon-research-previews|comingsoon-studio-previews|comingsoon-layout-previews|comingsoon-release-previews|restore-demo-genres|training|timeline|movie-preview|movie-portraits|iron-man-coverage|dark-knight-reviews|movie-spotlight-posts|franchise-demo|demo|style|queue|test|stop|syndication|crossposts|trash-uncategorized [apply]|wp [WP-CLI arguments]' >&2; exit 2 ;;
+  *) echo 'Usage: sh bin/shared-content.sh setup|publications|privacy-policies|baby-name-mail|baby-name-details|network-homepages|category-demo|guides-demo|coverage-demo|comingsoon-weekly-demo|tv-demo|catalog-from-docs|catalog-import|affiliate-demo|realitytea-catalog|realitytea-artwork|dogtime-demo|dogtime-breeds|gamerevolution-demo|takeover-demo|star-wars-demo|comingsoon-preview|comingsoon-preview-b|comingsoon-preview-c|comingsoon-preview-d|comingsoon-abc-previews|comingsoon-detail-previews|comingsoon-research-previews|comingsoon-studio-previews|comingsoon-layout-previews|comingsoon-release-previews|restore-demo-genres|training|timeline|movie-preview|movie-portraits|iron-man-coverage|dark-knight-reviews|movie-spotlight-posts|franchise-demo|demo|style|queue|test|stop|syndication|crossposts|trash-uncategorized [apply]|wp [WP-CLI arguments]' >&2; exit 2 ;;
 esac

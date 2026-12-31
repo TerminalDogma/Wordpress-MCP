@@ -68,6 +68,32 @@ try {
         $raw = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name=%s", 'msc_name_pair_' . $id ) );
         $check( $raw && ! str_contains( $raw, $email ) && ! str_contains( $raw, $secret ) && ! str_contains( $raw, $owner )
             && ! str_contains( $raw, $partner ), 'The list stores no email address or private edit credentials.' );
+        // The fixture lists contain two different items, so the public result must stay empty.
+        $act = static fn( $key, $action, $extras = array() ) => msc_names_list_action( compact( 'key', 'action' ) + array( 'id' => $id ) + $extras );
+        $grant = static fn( $key, $allow, $revision ) => $act( $key, 'share_list', compact( 'allow', 'revision' ) );
+        $private = $act( $owner, 'compare' )->get_data();
+        $check( ! $private['both'] && ! $private['allowed'] && ! isset( $private['lists'] ) && array() === $private['matches'],
+            'Partners initially receive matches only.' );
+        $check( is_wp_error( $act( '', 'compare' ) ) && is_wp_error( $grant( $token(), true, 0 ) )
+            && is_wp_error( $grant( $owner, 'false', 0 ) ) && is_wp_error( $act( $partner, 'compare', array( 'connection' => $token() ) ) ),
+            'Comparison needs editor access, the current pair and an explicit choice.' );
+        $grant( $owner, true, 0 );
+        $check( ! isset( $act( $partner, 'compare' )->get_data()['lists'] ) && ! isset( $act( $owner, 'compare' )->get_data()['lists'] ),
+            'One choice cannot expose either full list.' );
+        $grant( $partner, true, 0 );
+        $both = $act( $owner, 'compare' )->get_data();
+        $check( $both['both'] && $both['lists'] === array( $act( $owner, 'read' )->get_data()['items'], $act( $partner, 'read' )->get_data()['items'] )
+            && array_reverse( $both['lists'] ) === $act( $partner, 'compare' )->get_data()['lists']
+            && array() === $act( '', 'matches' )->get_data(), 'Only private editors see full lists after both agree.' );
+        $grant( $owner, false, 1 );
+        $check( is_wp_error( $grant( $owner, true, 1 ) ) && ! isset( $act( $partner, 'compare' )->get_data()['lists'] ),
+            'Withdrawal survives a stale tab.' );
+        $act( $owner, 'disconnect' );
+        $next = $token();
+        $act( $partner, 'invite', array( 'invite' => $next ) );
+        $new = $act( $token(), 'join', array( 'invite' => $next, 'items' => array( $token() . ':' . $token() ) ) )->get_data();
+        $again = $act( $partner, 'compare', array( 'connection' => $new['connection'] ) )->get_data();
+        $check( ! $again['allowed'] && ! $again['both'] && ! isset( $again['lists'] ), 'Permissions reset for a new partner.' );
         throw $rollback;
     } );
 } catch ( RuntimeException $error ) {

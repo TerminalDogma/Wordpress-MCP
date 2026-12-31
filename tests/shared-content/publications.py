@@ -70,7 +70,7 @@ def check_finder(brand, snapshot, guides):
     def results(query):
         return cards(read(directory + "?" + query).decode())
 
-    order = re.search(r'<select name="bn_sort">(.*?)</select>', markup, re.S)[1]
+    order = re.search(r'<select name="bn_sort" form="bn-filter">(.*?)</select>', markup, re.S)[1]
     assert re.findall(r'<option value="(.*?)"', order) == ["az", "za", "random"]
     assert ("Aleatorio" if brand == "mamaslatinas" else "Random") in order
     assert re.search(r'value="random"\s+selected=', order) and 'class="bn-shuffle"' in markup

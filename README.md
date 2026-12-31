@@ -33,6 +33,16 @@ The package includes the article text and featured images. Inline photos still l
 
 To check the articles, photos and both archives on each site, run `python3 tests/shared-content/publications.py ~/Downloads/wordpress-features-guides.zip`.
 
+### Set up privacy pages on the local network
+
+Run `sh bin/shared-content.sh privacy-policies` after installing the publications. Check **Settings → Privacy** on each site. This configures a public WordPress page and a footer link. It keeps published policies and editor changes. The original WordPress starter draft stays in Pages.
+
+The snapshots in `multisite-shared-content/examples/privacy-policies.json` include source URLs. MamásLatinas uses the Evolve Media policy published by CafeMom, which lists both domains. Music Feeds uses its Australian policy. The administrative root has a local demo notice. The three parenting sites explain the name list feature separately from the copied text.
+
+Before production, have the privacy owner review the policy dates, controller and contact details, language, lawful bases, recipients, international transfers, cookies, retention and deletion in logs and backups. Confirm how to handle access requests when someone loses an edit link. Check the mail provider and analytics settings. Never send private links to trackers or enable click tracking. Keep the test inbox private and use test addresses only.
+
+Run `python3 tests/shared-content/privacy-policies.py` with Playwright and Chromium to check the default demo pages, links and mobile layout.
+
 ### Install the shared baby name database
 
 Start with the 17-site installation. Download `wordpress-baby-names.zip` and keep it zipped. The earlier features and guides package is optional.
@@ -51,7 +61,7 @@ Allow time for WordPress to create nearly 17,000 site posts. The importer report
 
 Search for **Sofia** to see both **Sofia** and **Sofía**. Combine **Bilingual** and **Vintage** to see names that appeared in both kinds of lists. Each guide links to the names it covers. Each profile shows five lists at a time from the current publication. The directory defaults to **Random**. Choose **A–Z** or **Z–A** to browse alphabetically. The shuffle stays consistent across pages. Use **Shuffle names** below the results to reshuffle without changing your filters. The first heart prompts for an email address. WordPress saves the name and sends a private edit link when the mail transport accepts the message. Canceling or a rejected send leaves the name unsaved. No inbox confirmation or account is needed. This browser remembers edit access for the publication until you sign out or clear site data. Anyone using that browser can edit the list, so sign out on a shared device. Keep your private email link for other browsers or devices. The initials preview keeps the surname out of the URL and browser storage.
 
-Open **Saved names** and drag the numbered handles into your preferred order. You can also tap a number and then its destination, or use the arrow keys. Later hearts, removals and ranking changes save automatically to the same list. If a save fails, check the message in **Saved names** and use **Try saving again**. If another tab changed the list, reopen your emailed link to see the latest order.
+Open **My list** and drag the numbered handles into your preferred order. You can also tap a number and then its destination, or use the arrow keys. Later hearts, removals and ranking changes save automatically to the same list. If a save fails, check the message in **My list** and use **Try saving again**. If another tab changed the list, reopen your emailed link to see the latest order.
 
 #### How to email baby name links
 
@@ -78,11 +88,12 @@ When you send a link, WordPress and the mail provider process the full link and 
 
 #### How to compare privately without accounts
 
-1. Tap a heart and enter your own email address. Keep the private edit link WordPress emails you. To send it again, open **Saved names** and choose **Email me my private link**. Anyone with this link can read and edit your list. There is no password or account recovery. The link has no scheduled expiration.
-2. Under **Compare with a partner**, choose **Create partner invitation**, then **Email invitation**. Send only the invitation to your partner. It works once within seven days. To revoke it before your partner accepts, open your private edit link and choose **Cancel invitation**. Confirm to disable the link immediately without creating another invitation.
+1. Tap a heart and enter your own email address. Keep the private edit link WordPress emails you. To send it again, open **My list** and choose **Email me my private link**. Anyone with this link can read and edit your list. There is no password or account recovery. The link has no scheduled expiration.
+2. Under **Compare**, choose **Create invitation**, then **Email invitation**. Send only the invitation to your partner. It works once within seven days. To revoke it before your partner accepts, open your private edit link and choose **Cancel invitation**. Confirm to disable the link immediately without creating another invitation.
 3. Your partner opens the invitation on the same publication. They can select **Connect and save my list** with existing device favorites or tap a heart to start. They enter their own email address and confirm the connection. WordPress sends them a separate private edit link.
-4. Use **View live matches** or **Email live matches**. Anyone with this separate link can see the current and future matches. Each person uses their own edit link to update their side. Changes save automatically. The matches page checks for updates every 30 seconds. The lowest sum of the two positions wins, with ties sorted alphabetically. Neither individual position appears.
-5. **Sign out** removes remembered edit access for this publication across open tabs. It leaves the saved list and your partner connection in place. Use your emailed link to sign back in. Older, independent device favorites remain separate.
+4. Open **Compare** to see matches. Both people must independently select **Share my full list with my partner** before either can see the two full rankings. **All names** then opens by default with mutual picks first. **Matches only** filters this view. Uncheck sharing to withdraw permission. This stops new full-list requests immediately. Open comparisons check for changes every ten seconds. Disconnecting clears both choices.
+5. Use **View matches link** or **Email live matches**. Anyone with this separate link can see the current and future matches. Each person uses their own edit link to update their side. Changes save automatically. The matches page checks for updates every 30 seconds. The lowest sum of the two positions wins, with ties sorted alphabetically. Neither individual position appears.
+6. **Sign out** removes remembered edit access for this publication across open tabs. It leaves the saved list and your partner connection in place. Use your emailed link to sign back in. Older, independent device favorites remain separate.
 
 Either partner can open their private edit link and choose **Replace matches link**. Confirm to immediately disable the old link. Both partners can then email the new one. Both lists, rankings and private edit links stay the same. Already-open matches pages clear on their next 30-second check. Previously shared snapshots remain separate.
 
@@ -90,7 +101,7 @@ To change who can edit your list, open the current link and choose **Replace my 
 
 Either person can open their private edit link and choose **Disconnect partner**. After confirmation, both people keep their saved names, rankings and existing edit links. The server immediately stops serving the old matches link. An open matches page clears its results on the next 30-second check. Each person can invite a partner again and the next connection gets a different live link. Previously shared snapshots remain available.
 
-To remove your permanent list, open your private edit link, choose **Delete my list permanently**, and confirm. This removes your saved names and rankings from the site and invalidates your edit link, pending invitation and live matches link. Your partner keeps their own list, ranking and edit link. Device favorites and previously shared snapshots are separate and remain available. The site keeps a revocation marker so the old link cannot be reused.
+In **My list**, use **Download my names and rankings** to save a JSON file containing your own choices. To remove your permanent list, open your private edit link, choose **Delete my list permanently**, and confirm. This removes your saved names and rankings from the site and invalidates your edit link, pending invitation and live matches link. Your partner keeps their own list, ranking and edit link. Device favorites and previously shared snapshots are separate and remain available. The site keeps a revocation marker so the old link cannot be reused.
 
 Private links work on HTTPS or localhost in browsers with Web Crypto. Each permanent list supports up to 100 names. The browser encrypts profile slugs and sends ordered ciphertext and pair-specific matching tokens to the site's lists endpoint. When opening a link, the browser reads the secret from the URL fragment. The list storage endpoint does not receive that secret. The browser keeps the edit credentials in local storage for that publication. WordPress stores the pair in a non-autoloaded site option and checks edit permissions and versions before writing. The profile lookup endpoint receives the slugs needed to display the opened list or matches. Middle and family names are excluded. A partner can learn whether a particular name matches by adding it to their own list. Only invite someone you trust. A localhost link requires access to the same demo address.
 
