@@ -35,9 +35,14 @@
     const list = panel.querySelector('ul');
     const counts = document.querySelectorAll('.bn-count');
     const root = panel.closest('.bn');
-    const navigation = root.querySelector('.bn-switch');
-    root.dataset.view = 'browse';
-    navigation.hidden = false;
+    const listHeading = panel.querySelector('#bn-list-heading');
+    const personal = panel.querySelector('.bn-personal');
+    const autosave = personal.querySelector('.bn-autosave');
+    const savedLabel = autosave.textContent;
+    const cards = root.querySelectorAll('.bn-results .bn-result, .bn-profile .bn-hero');
+    const skipResults = root.querySelector('.bn-skip-results');
+    const paired = root.querySelector('.bn-paired');
+    const compact = matchMedia('(max-width: 840px)');
     let copyMatchesOnly = false;
     let favorites = new Map();
 
@@ -217,10 +222,13 @@
         permanent.hidden = !editor && !joining && !favorites.size && !opening && !status.textContent;
         panel.querySelector('.bn-join-note').hidden = !joining;
         panel.querySelector('.bn-start-note').hidden = !!favorites.size || !!joining || opening;
-        panel.querySelector('.bn-before-pair').hidden = !!editor || !!joining || !!favorites.size || opening;
         panel.querySelector('.bn-download').hidden = !editor;
-        root.classList.toggle('bn-joining', !!joining);
-        panel.querySelector('.bn-auto-note').hidden = !editor || !favorites.size;
+        const saving = status.textContent === labels.saving;
+        autosave.hidden = !editor || (editor.dirty && !saving) || !favorites.size || opening;
+        autosave.classList.toggle('bn-saving', saving);
+        autosave.textContent = saving ? labels.saving : savedLabel;
+        status.classList.toggle('bn-confirmed', saving || status.textContent === labels.saved);
+        panel.setAttribute('aria-busy', String(opening));
         permanent.querySelector('.bn-create-note').hidden = !!editor || !!joining || !favorites.size || opening;
         panel.querySelector('.bn-initials').hidden = !favorites.size;
         permanent.querySelector('.bn-manage').hidden = !editor && !joining && !browserAccess();
@@ -243,9 +251,10 @@
         connect.querySelector('.bn-invite-change').hidden = !waiting;
         actionButton('invite').textContent = waiting ? connect.dataset.replace : createInvitation;
         actionButton('invite').classList.toggle('bn-secondary', waiting);
-        permanent.querySelector('.bn-paired').hidden = !editor?.paired;
-        if (editor?.paired) permanent.querySelector('.bn-paired .bn-link').href = listLink('live', editor);
-        else permanent.querySelector('.bn-paired .bn-link').removeAttribute('href');
+        paired.hidden = !editor?.paired || panel.hidden || opening;
+        permanent.querySelector('.bn-live-tools').hidden = !editor?.paired;
+        if (editor?.paired) permanent.querySelector('.bn-live-tools .bn-link').href = listLink('live', editor);
+        else permanent.querySelector('.bn-live-tools .bn-link').removeAttribute('href');
         actionButton('create').hidden = !!editor || !!joining || opening || !!browserAccess();
         actionButton('join').hidden = !joining || !favorites.size;
         actionButton('rotate').hidden = actionButton('delete').hidden = actionButton('edit').hidden = !editor;
@@ -279,17 +288,42 @@
     let outgoing = null;
 
     // Public live links never call this private, editor-authenticated comparison.
-    const pair = permanent.querySelector('.bn-pair-main');
-    const grant = permanent.querySelector('.bn-choice input');
+    const pair = paired.querySelector('.bn-pair-main');
+    const grant = paired.querySelector('.bn-choice input');
     const pairStatus = pair.querySelector('.bn-pair-status');
     const pairEmpty = pair.querySelector('.bn-pair-empty');
     const pairTable = pair.querySelector('table');
     const pairList = pair.querySelector('ol');
     let pairTimer, pairRequest, sharing, displayedPair;
     let matchesOnly = false;
+    let partnerPicks = new Set();
+    let matchedNames = [];
+
+    // Use the same ranks on the directory, a name profile and the editable list.
+    function markPicks() {
+        const order = new Map([...favorites.keys()].map((link, index) => [link, index + 1]));
+        for (const card of cards) {
+            const heart = card.querySelector('.bn-heart');
+            const rank = order.get(heart.dataset.link);
+            const partner = partnerPicks.has(profileSlug(heart.dataset.link));
+            const tag = card.querySelector('.bn-pick');
+            tag.hidden = !rank && !partner;
+            tag.textContent = [rank ? pair.dataset.rank.replace('%d', rank) : '',
+                partner ? (rank ? pair.dataset.match : pair.dataset.partner) : ''].filter(Boolean).join('\n');
+            card.classList.toggle('bn-mutual', !!rank && partner);
+        }
+        for (const row of list.children) {
+            const match = partnerPicks.has(profileSlug(row.querySelector('a').href));
+            row.querySelector('.bn-mutual-label').hidden = !match;
+        }
+    }
 
     function clearPair() {
         displayedPair = null;
+        partnerPicks.clear();
+        matchedNames = [];
+        updateChoices();
+        markPicks();
         pairTable.hidden = pairList.hidden = pairEmpty.hidden = true;
         pairTable.querySelector('tbody').replaceChildren();
         pairList.replaceChildren();
@@ -355,6 +389,9 @@
         pairEmpty.textContent = pair.dataset.empty;
         if (!data.both) {
             const items = groups.flatMap(group => group.sort(byName)).filter(slug => names.has(slug));
+            partnerPicks = new Set(items);
+            matchedNames = items;
+            markPicks();
             pairList.replaceChildren(...items.map(slug => {
                 const li = document.createElement('li');
                 li.append(linkTo(slug));
@@ -370,6 +407,11 @@
         const mutual = slug => mine.has(slug) && theirs.has(slug);
         const items = slugs.filter(slug => names.has(slug)).sort((a, b) =>
             Number(mutual(b)) - Number(mutual(a)) || total(a) - total(b) || byName(a, b));
+        partnerPicks = new Set(theirs.keys());
+        matchedNames = items.filter(mutual);
+        markPicks();
+        const focusedLink = pairTable.contains(document.activeElement)
+            ? document.activeElement.dataset.link || document.activeElement.href : null;
         pairTable.querySelector('tbody').replaceChildren(...items.map(slug => {
             const row = document.createElement('tr');
             row.classList.toggle('bn-match', mutual(slug));
@@ -377,18 +419,29 @@
             label.scope = 'row';
             label.append(linkTo(slug));
             row.append(label);
-            for (const rank of [mine.get(slug), theirs.get(slug)]) {
-                row.insertCell().textContent = rank ? '#' + rank : '—';
+            const mineCell = row.insertCell();
+            if (mine.has(slug)) mineCell.textContent = '#' + mine.get(slug);
+            else {
+                const save = pair.querySelector('template').content.firstElementChild.cloneNode(true);
+                save.hidden = false;
+                save.dataset.link = names.get(slug).link;
+                save.dataset.name = names.get(slug).name;
+                save.setAttribute('aria-label', save.getAttribute('aria-label') + save.dataset.name);
+                mineCell.append(save);
             }
+            row.insertCell().textContent = theirs.has(slug) ? '#' + theirs.get(slug) : '—';
             return row;
         }));
         showPairRows();
+        if (focusedLink) {
+            const anchor = [...pairTable.querySelectorAll('a')].find(a => a.href === focusedLink);
+            anchor?.focus({preventScroll: true});
+        }
     }
 
     async function refreshPair(change) {
         clearTimeout(pairTimer);
-        if (!editor?.paired || root.dataset.view !== 'compare' || root.classList.contains('bn-copy')
-            || document.hidden || opening) return closePair();
+        if (!editor?.paired || panel.hidden || document.hidden || opening) return closePair();
         pairRequest?.abort();
         pairRequest = new AbortController();
         const {signal} = pairRequest;
@@ -416,8 +469,11 @@
             pairStatus.textContent = data.both ? pair.dataset.both : data.allowed ? pair.dataset.wait : pair.dataset.private;
             if (signature !== displayedPair) {
                 await drawPair(session, data, signal);
-                if (!signal.aborted) displayedPair = signature;
+                if (signal.aborted) return;
+                displayedPair = signature;
             }
+            // A successful save can leave the matches unchanged. Restore the share option too.
+            updateChoices();
         } catch (error) {
             if (signal.aborted) return;
             clearPair();
@@ -439,37 +495,21 @@
     document.addEventListener('visibilitychange', () => refreshPair());
     window.addEventListener('pagehide', closePair);
 
-    // Switching views leaves the current search, random seed and private URL intact.
-    let browsePosition = null;
-    function showView(view, focus = true) {
-        if (root.dataset.view === 'browse' && view !== 'browse') {
-            browsePosition = navigation.getBoundingClientRect().top <= 48 ?
-                root.getBoundingClientRect().top : null;
-        }
-        root.dataset.view = view;
-        const current = navigation.querySelector('[data-view="' + view + '"]');
-        for (const button of navigation.querySelectorAll('button')) {
-            if (button === current) button.setAttribute('aria-current', 'page');
-            else button.removeAttribute('aria-current');
-        }
-        if (view === 'compare') refreshPair();
-        else closePair();
-        if (!focus) return;
-        current.focus({preventScroll: true});
-        if (view === 'browse' && browsePosition !== null) {
-            window.scrollBy({top: root.getBoundingClientRect().top - browsePosition, behavior: 'instant'});
-            browsePosition = null;
-        } else {
-            // Temporarily unstick the bar so its real position anchors the new view.
-            navigation.style.position = 'static';
-            navigation.scrollIntoView({block: 'start', behavior: 'instant'});
-            navigation.style.removeProperty('position');
-        }
+    function showList() {
+        listHeading.focus({preventScroll: true});
+        personal.scrollIntoView({block: 'nearest', behavior: 'instant'});
     }
-    function showList() { showView('list'); }
-    root.addEventListener('click', event => {
-        const button = event.target.closest('button[data-view]');
-        if (button) showView(button.dataset.view);
+
+    // A sticky strip on phones takes only the height of the visible picks.
+    const sizeStrip = () => root.style.setProperty('--bn-strip', (compact.matches && favorites.size ? personal.offsetHeight : 0) + 'px');
+    if (window.ResizeObserver) new ResizeObserver(sizeStrip).observe(personal);
+    compact.addEventListener('change', sizeStrip);
+
+    // Let keyboard users bypass long rankings without replacing a private URL fragment.
+    skipResults?.addEventListener('click', () => {
+        const results = root.querySelector('#bn-results');
+        results.focus({preventScroll: true});
+        results.scrollIntoView({block: 'start', behavior: 'instant'});
     });
     root.querySelector('select[name=bn_sort]')?.addEventListener('change', event => event.target.form.requestSubmit());
     viewList.addEventListener('click', () => {
@@ -660,6 +700,7 @@
 
     function leaveEditor(message, forget = true) {
         receipt.hidden = true;
+        permanent.querySelector('.bn-manage').open = false;
         ++accessGeneration;
         closePair();
         clearTimeout(pairingTimer);
@@ -821,6 +862,8 @@
                 rememberTab();
                 watchConnection();
                 invite = listLink('join', {secret: editor.secret, key: token});
+                permanentControls();
+                openEmailForm(invite, actionButton('email_invite'));
                 return;
             }
             if (action !== 'save' || !editor?.dirty) return;
@@ -845,16 +888,17 @@
                 dirty: JSON.stringify(slugs) !== JSON.stringify(slugsOf())};
             rememberTab();
             status.textContent = editor.dirty ? labels.saving : labels.saved;
+            if (!editor.dirty && (editor.paired || session.paired)) refreshPair();
         } catch (error) {
-            if (action === 'save') {
-                syncQueued = false;
-                showList();
-            }
+            if (action === 'save') syncQueued = false;
             if (error.message === '410' && editor) return leaveEditor(labels.inactive);
             status.textContent = ({409: labels.conflict, 410: labels.expired})[error.message] || labels.error;
         } finally {
             busy = false;
             permanentControls();
+            if (action === 'save' && editor?.dirty && !syncQueued) {
+                actionButton('save').scrollIntoView({block: 'center', behavior: 'instant'});
+            }
             // Serialize rapid edits against the last acknowledged version.
             if (syncQueued && editor?.dirty) permanentAction('save');
         }
@@ -866,7 +910,6 @@
 
     async function openPermanent() {
         receipt.hidden = true;
-        browsePosition = null;
         const hash = location.hash;
         const explicit = /^#(edit|join)=([a-f0-9]{64})\.([a-f0-9]{64})$/.exec(hash);
         const session = explicit ? {secret: explicit[2], key: explicit[3]} :
@@ -878,13 +921,16 @@
             render();
         }
         panel.hidden = hash.startsWith('#live=');
-        navigation.hidden = panel.hidden;
+        if (skipResults) skipResults.hidden = panel.hidden;
+        root.classList.toggle('bn-live-only', panel.hidden);
+        paired.hidden = !editor?.paired || panel.hidden;
         for (const heart of document.querySelectorAll('.bn-heart')) heart.hidden = panel.hidden;
         if (panel.hidden) {
-            showView('compare', false);
+            closePair();
             return;
         }
         if (!session) {
+            if (editor?.paired) refreshPair();
             if (/^#(edit|join)=/.test(hash)) {
                 showList();
                 status.textContent = labels.error;
@@ -910,7 +956,7 @@
                     favorites = new Map();
                     loadDeviceFavorites();
                 }
-                showView(favorites.size ? 'list' : 'browse');
+                showList();
             } else {
                 const data = await lists('read', session);
                 const [slugs] = await unseal(session.secret, [data.items]);
@@ -954,11 +1000,12 @@
 
     function updateChoices() {
         // Never fall back to sharing all names if the last match disappears.
+        if (!shared || shared.hidden) combined = editor?.dirty ? '' : snapshot('combined', matchedNames);
         combinedOption.disabled = !combined;
         permanentControls();
         share.hidden = !favorites.size || !!joining || opening;
-        share.querySelector('.bn-share-help').hidden = !!combined;
-        const selectedMode = mode.querySelector('input:checked').value;
+        const selectedMode = mode.value;
+        share.querySelector('.bn-share-help').hidden = selectedMode !== 'combined' || !!combined;
         let url = combined;
         if (selectedMode === 'alpha') {
             const sorted = [...favorites].sort((a, b) => alphabet.compare(a[1], b[1]));
@@ -968,7 +1015,7 @@
         }
         updateShare(share, url);
         email.disabled = !url;
-        if (matchShare) {
+        if (matchShare && !shared.hidden) {
             const preview = matchShare.querySelector('.bn-preview');
             preview.hidden = !combined;
             if (combined) preview.href = combined;
@@ -1003,10 +1050,8 @@
         }
         const fragment = /^#(names|ranked|alpha|combined)=(.*)$/.exec(location.hash);
         if (!refresh) {
-            root.classList.toggle('bn-copy', !!fragment || !!live);
             shared.querySelector('.bn-quit-copy').hidden = !!live;
             copyMatchesOnly = false;
-            if (!fragment && !live && !/^#(edit|join)=/.test(location.hash)) showView('browse', false);
         }
         if (!fragment && !live) return;
         incoming = live ? 'combined' : fragment[1];
@@ -1083,7 +1128,6 @@
         shared.hidden = false;
         render();
         if (!refresh) {
-            showView('compare', false);
             const heading = shared.querySelector('h2');
             heading.focus({preventScroll: true});
             heading.scrollIntoView({block: 'start', behavior: 'instant'});
@@ -1171,7 +1215,18 @@
         entries.splice(to, 0, entry);
         favorites = new Map(entries);
         save();
-        list.children[to].querySelector('.bn-rank').focus();
+        focusRow(to, '.bn-rank');
+    }
+
+    function focusRow(index, control) {
+        const row = list.children[index];
+        if (!row) return listHeading.focus({preventScroll: true});
+        row.querySelector(control).focus({preventScroll: true});
+        // Scroll only the list. Focusing the sticky row must not move the search results.
+        const box = list.getBoundingClientRect();
+        const item = row.getBoundingClientRect();
+        const offset = (start, end) => Math.min(0, item[start] - box[start]) || Math.max(0, item[end] - box[end]);
+        list.scrollBy({left: offset('left', 'right'), top: offset('top', 'bottom'), behavior: 'instant'});
     }
 
     function selectRank(handle) {
@@ -1215,12 +1270,20 @@
 
     function trackDrag() {
         const d = drag;
-        const edge = d.y < 48 ? -10 : d.y > innerHeight - 48 ? 10 : 0;
-        if (edge) window.scrollBy({top: edge, behavior: 'instant'});
-        const dx = d.x - d.startX;
-        const dy = d.y - d.startY + window.scrollY - d.scroll;
+        const rect = list.getBoundingClientRect();
+        const horizontal = compact.matches;
+        const pointer = horizontal ? d.x : d.y;
+        const start = horizontal ? rect.left : rect.top;
+        const end = horizontal ? rect.right : rect.bottom;
+        const edge = pointer < start + 24 ? -9 : pointer > end - 24 ? 9 : 0;
+        if (edge) list.scrollBy({left: horizontal ? edge : 0, top: horizontal ? 0 : edge, behavior: 'instant'});
+        const dx = d.x - d.startX + list.scrollLeft - d.left;
+        const dy = d.y - d.startY + list.scrollTop - d.top;
         d.row.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
-        const hit = document.elementFromPoint(d.x, d.y)?.closest('li');
+        const hit = document.elementFromPoint(
+            Math.min(rect.right - 8, Math.max(rect.left + 8, d.x)),
+            Math.min(rect.bottom - 8, Math.max(rect.top + 8, d.y))
+        )?.closest('li');
         d.target?.classList.remove('bn-drop');
         d.target = hit?.parentElement === list ? hit : null;
         d.target?.classList.add('bn-drop');
@@ -1233,7 +1296,7 @@
         ignoreClick = false;
         handle.setPointerCapture(event.pointerId);
         drag = {id: event.pointerId, row: handle.parentElement, startX: event.clientX,
-            startY: event.clientY, scroll: window.scrollY, from: position(handle)};
+            startY: event.clientY, left: list.scrollLeft, top: list.scrollTop, from: position(handle)};
     });
 
     list.addEventListener('pointermove', event => {
@@ -1273,6 +1336,7 @@
         rankHelp.hidden = favorites.size < 2;
         for (const count of counts) count.textContent = favorites.size;
         panel.classList.toggle('bn-has-names', favorites.size > 0);
+        panel.classList.toggle('bn-previewing', !!extra.value.trim());
         combined = '';
         for (const button of document.querySelectorAll('.bn-heart')) {
             button.hidden = location.hash.startsWith('#live=');
@@ -1304,13 +1368,19 @@
             remove.textContent = '×';
             remove.setAttribute('aria-label', panel.dataset.remove + ' ' + name);
             remove.addEventListener('click', () => {
+                const index = position(remove);
                 favorites.delete(link);
                 save();
-                (list.querySelector('.bn-remove') || navigation.querySelector('.bn-open-list')).focus();
+                focusRow(Math.min(index, favorites.size - 1), '.bn-remove');
             });
-            row.append(rank, initials, profile, remove);
+            const mutual = document.createElement('span');
+            mutual.className = 'bn-mutual-label';
+            mutual.textContent = pair.dataset.match;
+            row.append(rank, initials, profile, mutual, remove);
             list.append(row);
         }
+        markPicks();
+        sizeStrip();
     }
 
     function rememberDevice() {
@@ -1341,7 +1411,12 @@
             status.textContent = labels.limit;
             return;
         } else favorites.set(link, name);
+        const adding = favorites.has(link);
         save();
+        if (adding) {
+            if (compact.matches) list.scrollLeft = list.scrollWidth;
+            else list.scrollTop = list.scrollHeight;
+        }
     });
     if (!/^#(edit|join|live)=/.test(location.hash)) {
         try {
@@ -1369,7 +1444,7 @@
         shared.querySelector('.bn-quit-copy').addEventListener('click', () => {
             history.replaceState(null, '', location.pathname + location.search);
             openSharedList();
-            showView('compare');
+            (paired.hidden ? listHeading : pair.querySelector('h2')).focus();
         });
         openSharedList();
     }
