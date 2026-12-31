@@ -51,6 +51,7 @@
     const shared = document.querySelector('.bn-shared');
     const mode = share.querySelector('.bn-share-mode');
     const combinedOption = mode.querySelector('[value=combined]');
+    const shareHelp = share.querySelector('.bn-share-help');
     const alphabet = new Intl.Collator(panel.closest('[lang]').lang);
     let incoming = '';
     let combined = '';
@@ -476,9 +477,9 @@
             updateChoices();
         } catch (error) {
             if (signal.aborted) return;
-            clearPair();
             grant.disabled = true;
             pairStatus.textContent = pair.dataset.error;
+            clearPair();
             if (error.message === '410' && session === editor) return leaveEditor(labels.inactive);
             if (error.message === '409') {
                 try {
@@ -998,6 +999,22 @@
         return response.json();
     }
 
+    function matchesHelp() {
+        const hints = shareHelp.dataset;
+        if (shared && !shared.hidden) {
+            if (!snapshotCards.length) return shared.dataset.error;
+            if (incoming === 'alpha') return hints.alpha;
+            if (incoming === 'combined') return hints.combined;
+            return hints.ranked;
+        }
+        if (editor?.paired) {
+            if (editor.dirty) return hints.saving;
+            if (pairStatus.textContent === pair.dataset.error) return pair.dataset.error;
+            if (!displayedPair) return hints.checking;
+        }
+        return hints.common;
+    }
+
     function updateChoices() {
         // Never fall back to sharing all names if the last match disappears.
         if (!shared || shared.hidden) combined = editor?.dirty ? '' : snapshot('combined', matchedNames);
@@ -1005,7 +1022,15 @@
         permanentControls();
         share.hidden = !favorites.size || !!joining || opening;
         const selectedMode = mode.value;
-        share.querySelector('.bn-share-help').hidden = selectedMode !== 'combined' || !!combined;
+        // A disabled option cannot be selected to reveal its explanation.
+        shareHelp.hidden = !combinedOption.disabled;
+        if (combinedOption.disabled) {
+            const reason = matchesHelp();
+            if (shareHelp.textContent !== reason) shareHelp.textContent = reason;
+            mode.setAttribute('aria-describedby', shareHelp.id);
+        } else {
+            mode.removeAttribute('aria-describedby');
+        }
         let url = combined;
         if (selectedMode === 'alpha') {
             const sorted = [...favorites].sort((a, b) => alphabet.compare(a[1], b[1]));

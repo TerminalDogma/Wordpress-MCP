@@ -370,6 +370,19 @@ def browse_favorites(browser, site, width):
     print(site, "inline saved names, ranking and profile PASS", flush=True)
 
 
+def matches_option(page, reason=None):
+    mode = page.locator(".bn-share-mode")
+    hint = page.locator(".bn-share-help")
+    expect(mode.locator("[value=combined]")).to_have_js_property("disabled", reason is not None)
+    if reason is None:
+        expect(hint).to_be_hidden()
+        expect(mode).to_have_accessible_description("")
+    else:
+        expect(hint).to_be_visible()
+        expect(hint).to_have_text(reason)
+        expect(mode).to_have_accessible_description(reason)
+
+
 def check(browser, site, width):
     directory = base + "/" + site + "/baby-names" + ("/" if site == "momtastic" else "")
     sender = browser.new_page()
@@ -383,8 +396,11 @@ def check(browser, site, width):
     expect(hearts).to_have_count(2)
     private = emailed(sender, hearts.nth(1))
     expect(hearts.nth(1)).to_have_attribute("aria-pressed", "true")
-    expect(sender.locator(".bn-share-help")).to_be_hidden()
-    expect(sender.locator(".bn-share [value=combined]")).to_have_js_property("disabled", True)
+    spanish = site == "mamaslatinas"
+    # The explanation must be available before anyone tries to choose the disabled option.
+    expect(sender.locator(".bn-share-mode")).to_have_value("ranked")
+    matches_option(sender, "Podrás elegir «Solo coincidencias» cuando ambos guarden el mismo nombre." if spanish
+                   else "You can choose “Matches only” once you both save the same name.")
     expect(sender.locator(".bn-manage")).to_be_visible()
     settings(sender)
     actions = sender.locator(".bn-setting:visible button[data-action]")
@@ -431,7 +447,9 @@ def check(browser, site, width):
     expect(match_button).to_be_hidden()
     summary = shared.locator(".bn-comparison")
     matches = shared.locator(".bn-match h3 a")
-    spanish = site == "mamaslatinas"
+    ranked_hint = ("Guarda un nombre de esta lista para usar «Solo coincidencias»." if spanish
+                   else "To use “Matches only,” save a name from this list.")
+    matches_option(partner, ranked_hint)
     expect(summary).to_have_text("Aún no tienen nombres en común." if spanish else "No names in common yet.")
     expect(matches).to_have_count(0)
     expect(shared.locator(".bn-ranks:visible")).to_have_count(0)
@@ -440,6 +458,7 @@ def check(browser, site, width):
     expect(shared.locator(".bn-sender-rank")).to_have_text(["#1", "#2"])
     expect(shared.locator(".bn-heart").last).to_be_focused()
     expect(matches).to_have_text([order[1]])
+    matches_option(partner)
     expect(shared.locator(".bn-ranks:visible")).to_have_count(1)
     expect(shared.locator(".bn-match-label:visible")).to_have_text("Les gusta a ambos" if spanish else "You both like this")
     expect(summary).to_have_text("Tienen un nombre en común." if spanish else "You have one name in common.")
@@ -458,6 +477,8 @@ def check(browser, site, width):
     sender.goto(reply)
     expect(sender.locator(".bn-shared h3 a")).to_have_text([order[1]])
     expect(sender.locator(".bn-shared .bn-ranks:visible")).to_have_count(0)
+    matches_option(sender, "Esta copia ya incluye solo coincidencias." if spanish
+                   else "This copy already contains only matches.")
     mode = partner.locator(".bn-share-mode")
     mode.select_option("combined")
     assert emailed(partner, partner.locator(".bn-email")) == reply
@@ -495,6 +516,8 @@ def check(browser, site, width):
     assert alphabetical == directory + "#alpha=emma," + link.split("#ranked=")[1]
     sender.goto(alphabetical)
     expect(sender.locator(".bn-shared h3 a")).to_have_text(["Emma", "Sofia", "Sofía"])
+    matches_option(sender, "«Solo coincidencias» requiere una lista ordenada por preferencia. Esta es alfabética." if spanish
+                   else "“Matches only” needs a ranked list. This one is alphabetical.")
     expect(sender.locator(".bn-sender-rank:visible")).to_have_count(0)
     expect(sender.locator(".bn-ranks:visible")).to_have_count(0)
     sender.close()
@@ -515,7 +538,7 @@ def check(browser, site, width):
     expect(shared.locator(".bn-heart").last).to_be_focused()
     expect(partner.locator(".bn-email")).to_be_disabled()
     expect(mode).to_have_value("combined")
-    expect(partner.locator(".bn-share-help")).to_be_visible()
+    matches_option(partner, ranked_hint)
     expect(matches).to_have_count(0)
     expect(match_button).to_be_hidden()
     partner.goto(directory + "#names=../invalid")
@@ -591,6 +614,7 @@ def permanent_lists(browser, site, width):
         expect(page.locator(".bn-pair-main ol a")).to_have_text(["Sofia", "Sofía"])
         expect(page.locator(".bn-pair-main table")).to_be_hidden()
         expect(page.locator(".bn-personal .bn-mutual-label:visible")).to_have_count(2)
+        matches_option(page)
         page.locator(".bn-choice input").check()
         expect(page.locator(".bn-choice input")).to_be_enabled()
     for page in (a, b):
@@ -628,10 +652,13 @@ def permanent_lists(browser, site, width):
     a.locator(".bn-remove").last.click()
     expect(a.locator(".bn-permanent [role=status]")).to_have_text(a.locator(".bn-permanent").get_attribute("data-error"))
     a.unroute("**/baby-names/lists", fail_save)
+    matches_option(a, "Las coincidencias se actualizan al guardar tu lista." if site == "mamaslatinas"
+                   else "Matches update after your list is saved.")
     expect(button(a, "save")).to_be_enabled()
     button(a, "save").click()
     expect(button(a, "save")).to_be_disabled()
     expect(a.locator(".bn-permanent [role=status]")).to_have_text(a.locator(".bn-permanent").get_attribute("data-saved"))
+    matches_option(a)
     viewer.locator(".bn-remove").first.click()
     expect(viewer.locator(".bn-permanent [role=status]")).to_have_text(viewer.locator(".bn-permanent").get_attribute("data-conflict"))
     viewer.goto(live)
