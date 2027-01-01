@@ -1,6 +1,6 @@
 <?php
 /** Read-only local network inventory. Run after delivery has settled. */
-use MSC\{Database, GamePolicy, Plugin, Queue, Schema};
+use MSC\{Database, NetworkSites, Plugin, Queue, Schema};
 if ( ! defined( 'WP_CLI' ) || ! is_multisite() || 'local' !== wp_get_environment_type() ) {
     throw new RuntimeException( 'Run on a local Multisite installation.' );
 }
@@ -82,7 +82,8 @@ foreach ( $sites as $site ) {
         foreach ( $records as $rid ) {
             $record = Plugin::store()->get( $rid );
             $record['data'] = array_replace( $record['data'], Plugin::store()->overrides( (int) $rid, $id ) );
-            $eligible = Schema::enabled( $record['type'], $id ) && GamePolicy::accepts( $record, $id );
+            // Delivery also filters Reality Tea shows and episodes by the effective show genre.
+            $eligible = Schema::enabled( $record['type'], $id ) && NetworkSites::accepts( $record, $id );
             $map = Plugin::store()->mapping( (int) $rid, $id );
             if ( ! $map ) { $problems['missing_projections'] += (int) $eligible; continue; }
             if ( $map['suppressed'] ) { continue; }
