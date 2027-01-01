@@ -224,11 +224,39 @@
     function markPicks() {
         const order = new Map([...favorites.keys()].map((link, index) => [link, index + 1]));
         for (const card of cards) {
-            const rank = order.get(card.querySelector('.bn-heart').dataset.link);
+            const chooser = card.querySelector('.bn-choose');
+            if (chooser) chooser.hidden = false;
+            const saved = [];
+            for (const heart of card.querySelectorAll('.bn-heart')) {
+                const rank = order.get(heart.dataset.link);
+                if (!rank) continue;
+                const label = panel.dataset.rank.replace('%d', rank);
+                saved.push(chooser ? heart.dataset.name + ' · ' + label : label);
+            }
             const tag = card.querySelector('.bn-pick');
-            tag.hidden = !rank;
-            tag.textContent = rank ? panel.dataset.rank.replace('%d', rank) : '';
+            tag.hidden = !saved.length;
+            tag.textContent = saved.join('   /   ');
         }
+    }
+
+    for (const chooser of root.querySelectorAll('.bn-choose')) {
+        const options = document.getElementById(chooser.getAttribute('aria-controls'));
+        const toggle = open => {
+            chooser.setAttribute('aria-expanded', String(open));
+            options.hidden = !open;
+        };
+        chooser.addEventListener('click', () => toggle(options.hidden));
+        chooser.parentElement.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !options.hidden) {
+                toggle(false);
+                chooser.focus();
+            }
+        });
+        options.addEventListener('click', event => {
+            if (!event.target.closest('.bn-heart')) return;
+            toggle(false);
+            chooser.focus({preventScroll: true});
+        });
     }
 
     function showList() {
@@ -692,7 +720,7 @@
     }
 
     // Match the finder's accent groups. Keep the original names and links for sharing and editing.
-    const accentKey = row => row?.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const accentKey = row => row?.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replaceAll('ø', 'o');
 
     function compareFavorites() {
         const summary = shared.querySelector('.bn-comparison');

@@ -306,12 +306,13 @@ function msc_names_icon( string $icon ): void {
     <?php
 }
 
-function msc_names_heart( string $name, string $link ): void {
+function msc_names_heart( string $name, string $link, bool $show_name = false ): void {
     ?>
     <button type="button" hidden class="bn-heart" aria-pressed="false" data-name="<?php echo esc_attr( $name ); ?>"
         data-link="<?php echo esc_url( $link ); ?>"
         aria-label="<?php echo esc_attr( msc_names_text( 'Save ', 'Guardar ' ) . $name ); ?>">
         <?php msc_names_icon( 'heart' ); ?>
+        <?php if ( $show_name ) : ?><span><?php echo esc_html( $name ); ?></span><?php endif; ?>
     </button>
     <?php
 }

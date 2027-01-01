@@ -61,7 +61,7 @@ def check_finder(brand, snapshot, guides):
     assert ("Nombres para bebés" if brand == "mamaslatinas" else "Baby names") in markup
 
     def keys(names):
-        return {re.sub(r"[\u0300-\u036f]", "", unicodedata.normalize("NFD", name)).lower() for name in names}
+        return {re.sub(r"[\u0300-\u036f]", "", unicodedata.normalize("NFD", name)).lower().replace("ø", "o") for name in names}
 
     total = len(keys(row["title"] for row in snapshot["names"]))
     assert f'id="bn-results" tabindex="-1">{total:,} ' in markup, brand
@@ -69,9 +69,9 @@ def check_finder(brand, snapshot, guides):
     assert "CafeMom, Momtastic" not in markup
 
     def cards(page):
-        return {html.unescape(label): href for href, label in re.findall(
-            r'<h3><a href="([^"]+)">([^<]+)</a></h3>', page
-        ) if href.startswith(base + "/")}
+        return {html.unescape(label): href for heading in re.findall(r"<h3>(.*?)</h3>", page, re.S)
+                for href, label in re.findall(r'<a href="([^"]+)">([^<]+)</a>', heading)
+                if href.startswith(base + "/")}
 
     def results(query):
         return cards(read(directory + "?" + query).decode())
@@ -85,7 +85,23 @@ def check_finder(brand, snapshot, guides):
     assert list(results("bn_seed=1234")) == list(seeded) == list(results("bn_sort=lists&bn_seed=1234"))
     filtered = "bn_q=sofia&bn_length=5"
     pair = read(directory + "?" + filtered + "&bn_sort=az").decode()
-    assert pair.count('class="bn-result"') == 1 and pair.count('class="bn-spelling"') == 2
+    def grouped_heading(page, first, second):
+        assert page.count('class="bn-result"') == 1 and page.count('class="bn-spelling"') == 1
+        card = re.search(r'<article class="bn-result">(.*?)</article>', page, re.S)[1]
+        assert card.count('class="bn-choose"') == 1 and card.count('class="bn-heart"') == 2
+        links = cards(page)
+        assert list(links) == [first, second] and links[first] != links[second]
+        assert f'<h3><a href="{links[first]}">{first}</a>, <a href="{links[second]}">{second}</a></h3>' in page
+        return links
+
+    grouped_heading(pair, "Sofia", "Sofía")
+    bjorn = grouped_heading(read(directory + "?bn_q=Bj%C3%B8rn").decode(), "Bjorn", "Bjørn")
+    assert results("bn_q=Bjorn") == bjorn
+    assert results("bn_q=bjorn&bn_marks=yes") == {"Bjørn": bjorn["Bjørn"]}
+    assert results("bn_q=bjorn&bn_marks=no") == {"Bjorn": bjorn["Bjorn"]}
+    for name, other in [("Bjorn", "Bjørn"), ("Bjørn", "Bjorn")]:
+        html_page = read(bjorn[name]).decode()
+        assert f'<a href="{bjorn[other]}">{other}</a>' in html_page
     assert 'id="bn-results" tabindex="-1">1 ' in pair and 'class="bn-shuffle"' not in pair
     assert list(results(filtered + "&bn_sort=za")) == list(cards(pair))
     # Reversing all results changes card order without separating accent variants.
@@ -127,7 +143,10 @@ def check_finder(brand, snapshot, guides):
         meaning = "Sabiduría" if spanish else "Wisdom"
         origin = "Griego" if spanish else "Greek"
         assert f'value="Greek" >{origin}</option>' in markup and 'name="bn_meaning"' in markup
-        assert ('Significado común' if spanish else 'Shared meaning') in pair and pair.count(meaning) == 1
+        assert pair.count('class="bn-meaning"') == 1 and pair.count(meaning) == 1
+        distinct = read(directory + "?bn_q=elian&bn_length=5").decode()
+        grouped_heading(distinct, "Elian", "Elián")
+        assert distinct.count('class="bn-meaning"') == 2 and "(Elian)" in distinct and "(Elián)" in distinct
         assert 'class="bn-facts"' in profile and meaning in profile and "Sofi, Chofi" in profile
         assert 'class="bn-references"' in profile and 'behindthename.com/name/sofi10a' in profile
         assert 'class="bn-name-history"' in profile and ('La tilde indica' if spanish else 'The accent marks') in profile

@@ -6,10 +6,12 @@ $entries = BabyNames::research();
 $es = json_decode( file_get_contents( WP_CONTENT_DIR . '/themes/msc-screening-room/inc/baby-names-es.json' ), true, 8, JSON_THROW_ON_ERROR );
 if ( 5655 !== count( $entries ) ) { throw new RuntimeException( 'Incomplete name reference set.' ); }
 $keys = array_unique( array_map( array( BabyNames::class, 'accent_key' ), array_keys( $entries ) ) );
-if ( count( $keys ) !== 5580 || 'sofia' !== BabyNames::accent_key( "Sofi\u{0301}a" )
+if ( count( $keys ) !== 5579 || 'sofia' !== BabyNames::accent_key( "Sofi\u{0301}a" )
     || 'miguel angel' !== BabyNames::accent_key( 'Miguel Ángel' )
     || BabyNames::accent_key( 'Noé' ) !== BabyNames::accent_key( 'Noe' )
-    || BabyNames::accent_key( 'Bjorn' ) === BabyNames::accent_key( 'Bjørn' )
+    || BabyNames::accent_key( 'Bjorn' ) !== BabyNames::accent_key( 'Bjørn' )
+    || 'bjorn' !== BabyNames::accent_key( 'BJØRN' )
+    || BabyNames::accent_key( 'Ægir' ) === BabyNames::accent_key( 'Aegir' )
     || BabyNames::accent_key( "Ry'Lee" ) === BabyNames::accent_key( 'Rylee' ) ) {
     throw new RuntimeException( 'Accented spellings were separated or unrelated spellings were grouped.' );
 }

@@ -87,7 +87,8 @@ foreach ( BabyNames::SITES as $brand ) {
                 $grouped[ $key ][] = $item->post_title;
             }
         }
-        $check( 5580 === $directory['total'] && 5655 === count( $directory['rows'] )
+        $check( 5579 === $directory['total'] && 5655 === count( $directory['rows'] )
+            && array( 'Bjorn', 'Bjørn' ) === $grouped['bjorn']
             && array( 'Sofia', 'Sofía' ) === $grouped['sofia'], "Incorrect spelling groups on $brand." );
         unset( $directory, $grouped );
         WP_CLI::log( "PASS $brand. Checked " . count( $expected ) . ' public profiles with meanings and origins.' );

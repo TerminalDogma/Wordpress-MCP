@@ -67,13 +67,13 @@
 }
 .bn-spelling > div { min-width: 0; }
 .bn-result p { margin-top: 4px; color: #555b65; font-size: 14px; }
-.bn-heart {
+.bn-heart,.bn-choose {
     display: grid; place-items: center; border: 1px solid var(--bn-edge); border-radius: 50%;
     width: 44px; height: 44px; flex: none; color: var(--accent); background: #fff; cursor: pointer; padding: 0;
 }
-.bn-heart:hover { border-color: var(--bn-ink); }
-.bn-heart[aria-pressed=true] { background: var(--accent); color: white; }
-.bn-heart[aria-pressed=true] svg { fill: currentColor; }
+.bn-heart:hover,.bn-choose:hover,.bn-choose[aria-expanded=true] { border-color: var(--bn-ink); }
+.bn-heart[aria-pressed=true],.bn-spelling:has(.bn-heart[aria-pressed=true]) .bn-choose { background: var(--accent); color: white; }
+.bn-heart[aria-pressed=true] svg,.bn-spelling:has(.bn-heart[aria-pressed=true]) .bn-choose svg { fill: currentColor; }
 .bn-shuffle { text-align: center; margin-block: 24px; }
 .bn-shuffle a.bn-button { display: inline-flex; align-items: center; gap: 10px; color: white; text-decoration: none; }
 .bn-shuffle a.bn-button:hover { background: var(--bn-ink); text-decoration: underline; }
@@ -324,14 +324,19 @@ html:has(.bn-workspace) { scroll-behavior: auto; }
 .bn-workspace .bn-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
 .bn .bn-results .bn-result { padding: 18px 20px; }
 .bn-spelling { display: grid; grid-template-columns: minmax(0,1fr) auto; grid-template-rows: auto 1fr; gap: 4px 8px; }
-.bn-spelling + .bn-spelling { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--bn-edge); }
-.bn-spelling > div { grid-column: 1; grid-row: 1 / span 2; }
-.bn-result .bn-shared-meaning { margin: 12px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--bn-paper); }
-.bn-shared-meaning strong { display: block; color: var(--bn-ink); font-size: 13px; }
+.bn-spelling > div:first-child { grid-column: 1; grid-row: 1 / span 2; }
+.bn-choices { display: flex; flex-wrap: wrap; gap: 8px; grid-column: 1/-1; }
+.bn-choices .bn-heart {
+    display: inline-flex; align-items: center; gap: 7px; min-width: 44px; width: auto; max-width: 100%;
+    min-height: 44px; height: auto; border-radius: 24px; padding: 7px 12px; font: 700 15px/1.3 'Open Sans',sans-serif;
+}
+.bn-choices .bn-icon { width: 17px; height: 17px; }
+.bn-results .bn-choices ~ .bn-pick { grid-column: 1/-1; grid-row: auto; justify-self: start; text-align: left; max-width: none; }
+.bn-result .bn-meaning:has(+ .bn-meaning) { margin-bottom: 0; }
 .bn-hero .bn-other-spellings { margin-top: 6px; font-size: 15px; }
 .bn-hero .bn-other-spellings a { text-decoration: underline; text-underline-offset: .15em; }
 .bn-hero .bn-other-spellings a + a { margin-inline-start: 8px; }
-.bn-results .bn-heart { grid-column: 2; grid-row: 1; }
+.bn-spelling > :is(.bn-heart,.bn-choose) { grid-column: 2; grid-row: 1; }
 .bn-pick { white-space: pre-line; }
 .bn-results .bn-pick { grid-column: 2; grid-row: 2; max-width: 72px; text-align: center; }
 .bn-results :is(.bn-pick,.bn-heart) { justify-self: center; }
