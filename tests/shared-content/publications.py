@@ -116,8 +116,15 @@ def check_finder(brand, snapshot, guides):
         assert f'value="Greek" >{origin}</option>' in markup and 'name="bn_meaning"' in markup
         assert 'class="bn-facts"' in profile and meaning in profile and "Sofi, Chofi" in profile
         assert 'class="bn-references"' in profile and 'behindthename.com/name/sofi10a' in profile
+        assert 'class="bn-name-history"' in profile and ('La tilde indica' if spanish else 'The accent marks') in profile
+        kaj = read(results('bn_q=Kaj&bn_length=3')['Kaj']).decode()
+        assert ('Significado literal incierto' if spanish else 'Literal meaning uncertain') in kaj
+        assert ('grafía danesa' if spanish else 'Danish spelling') in kaj
+        assert 'Kaj' not in results('bn_q=Kaj&bn_origin=Hawaiian')
+        assert 'Aadhya' in results('bn_q=Aadhya&bn_origin=Sanskrit&bn_meaning=' + ('comienzo' if spanish else 'beginning'))
         assert "bn_origin=Spanish" in profile and "bn_origin=Greek" in profile
-        query = "bn_q=sofia&bn_meaning=Wisdom&bn_origin="
+        assert results("bn_q=sofia&bn_meaning=Wisdom&bn_origin=Greek").keys() == {"Sofia", "Sofía", "Sofía Andrea"}
+        query = "bn_q=sofia&bn_length=5&bn_meaning=Wisdom&bn_origin="
         assert results(query + "Greek") == variants
         assert results(query + "Spanish") == {"Sofía": variants["Sofía"]}
         assert not results(query + "Hebrew")
@@ -125,7 +132,7 @@ def check_finder(brand, snapshot, guides):
         assert not results("bn_origin=German&bn_q=Emma&bn_length=4")
         assert "Emma" in results("bn_origin=Germanic&bn_q=Emma&bn_length=4")
         if spanish:
-            assert results("bn_origin=Greek&bn_meaning=SABIDURIA&bn_q=sofia") == variants
+            assert results("bn_origin=Greek&bn_meaning=SABIDURIA&bn_q=sofia&bn_length=5") == variants
         combined = "bn_origin=Hebrew&bn_meaning=god&bn_sort=az"
         page = read(directory + "?" + combined).decode()
         assert "bn_origin=Hebrew" in page and 'class="bn-meaning"' in page

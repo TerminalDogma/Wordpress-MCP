@@ -16,6 +16,18 @@ final class BabyNames {
 		return $data ??= is_readable( $path ) ? json_decode( file_get_contents( $path ), true, 16, JSON_THROW_ON_ERROR ) : array();
 	}
 
+	/** Only describe the researched spelling and the exact pair of facts the note explains. */
+	public static function history( string $title, array $values ): array {
+		$entry = self::research()[ $title ] ?? array();
+		foreach ( array( 'origin', 'meaning' ) as $field ) {
+			if ( empty( $entry[ $field ] ) || $entry[ $field ] !== ( $values[ $field ] ?? null ) ) { return array(); }
+		}
+		static $history;
+		$path = dirname( __DIR__ ) . '/data/baby-name-references/history.json';
+		$history ??= is_readable( $path ) ? json_decode( file_get_contents( $path ), true, 8, JSON_THROW_ON_ERROR ) : array();
+		return $history[ $title ] ?? array();
+	}
+
 	public static function missing_details( array $data, array $entry ): array {
 		$changes = array();
 		foreach ( self::DETAILS as $field ) {

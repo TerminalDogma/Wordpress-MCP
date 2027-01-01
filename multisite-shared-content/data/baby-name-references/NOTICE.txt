@@ -3,10 +3,41 @@ Baby name reference notes
 Each spelling in details.json has one or more field values and a refs map.
 The map describes the evidence for each value. The profile links to the
 sources of the fields that still match. This is a local demo reference set.
-It is incomplete. Meanings can describe one particular derivation of a name,
+Meanings can describe one particular derivation of a name,
 the literal sense of an English word, or a documented interpretation. Origin
 can include both an older root and a more recent language of transmission.
 An article mentioning a name is not by itself evidence of its meaning.
+
+The 5,655 imported spellings have entries in details.json and history.json.
+The latter contains explanatory notes in English and Spanish. The notes
+combine dictionary entries, word senses and usage in the original articles.
+Spelling comparisons and possible derivations are editorial interpretations.
+An article's gloss may be a traditional, disputed or symbolic reading.
+A place, family name or fictional character can explain the choice of a name
+without establishing a literal translation. Where only a modern example is
+documented, the origin label can describe that use. A romanized spelling
+alone may correspond to several different sets of characters. A name can
+have other histories in other languages. These notes were assembled with
+automated assistance and need editorial review before production use.
+
+ssa refers to the U.S. Social Security Administration national baby name
+files for 1880–2017, consulted via Hadley Wickham's babynames package.
+A year identifies an exact spelling in the published data for that birth
+year. The data omit very small counts and cannot establish when a name was
+first used or where it originated. No dates were inferred from accent or
+spelling variants.
+https://www.ssa.gov/oact/babynames/limits.html
+https://github.com/hadley/babynames/blob/master/data/babynames.rda
+
+s:<name> identifies a family name in the surname section of the same
+dictionary snapshots as b: and q: below. Entries can include submissions.
+Some links are searches, as name spellings can have several entries.
+https://surnames.behindthename.com/
+
+w:mariposa and tadashi refer to Wiktionary and Wikipedia contributors,
+respectively, under the same Wikimedia terms described below.
+https://en.wiktionary.org/wiki/mariposa#Spanish
+https://en.wikipedia.org/wiki/Tadashi
 
 a:<list ID> refers to the articles indexed in the network's
 msc_baby_name_sources directory. Some spellings have a pronunciation guide

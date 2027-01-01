@@ -12,13 +12,14 @@ $bundle = BabyNames::research();
 $fields = array_flip( BabyNames::DETAILS );
 $sources = get_network_option( get_current_network_id(), BabyNames::SOURCES, array() );
 $translations = json_decode( file_get_contents( WP_CONTENT_DIR . '/themes/msc-screening-room/inc/baby-names-es.json' ), true, 8, JSON_THROW_ON_ERROR );
-$check( count( $bundle ) >= 4800, 'Missing reference data.' );
+$check( count( $bundle ) === 5655, 'The reference set must cover the entire imported snapshot.' );
 $check( array( 'origin' => 'Greek, Spanish', 'nicknames' => 'Sofi, Chofi' ) ===
     BabyNames::missing_details( array( 'meaning' => 'Editorial', 'pronunciation' => 'Manual' ), $bundle['Sofía'] ),
     'A missing field update would overwrite a manual value.' );
 $check( ! BabyNames::missing_details( array(), array( 'meaning' => 'Unsourced' ) ), 'Unsourced value accepted.' );
 $check( 'Basque' === $bundle['Eider']['origin'] && 'Beautiful' === $bundle['Eider']['meaning']
-    && ! isset( $bundle['Kaj']['meaning'] ) && 'Hebrew, English' === $bundle['Ann']['origin'], 'Unrelated derivations were mixed.' );
+    && 'Literal meaning uncertain' === $bundle['Kaj']['meaning'] && 'Sea in Hawaiian' === $bundle['Kai']['meaning']
+    && 'Hebrew, English' === $bundle['Ann']['origin'], 'Unrelated derivations were mixed.' );
 $expected = array();
 $counts = array_fill_keys( BabyNames::DETAILS, 0 );
 foreach ( $wpdb->get_col( $wpdb->prepare( 'SELECT data FROM ' . Database::table( 'records' ) . " WHERE type=%s AND state='active'", BabyNames::TYPE ) ) as $json ) {
@@ -27,19 +28,23 @@ foreach ( $wpdb->get_col( $wpdb->prepare( 'SELECT data FROM ' . Database::table(
     if ( empty( $row['name_key'] ) ) { continue; }
     $entry = $bundle[ $title ] ?? array();
     $values = array_intersect_key( $entry, $fields );
+    $history = BabyNames::history( $title, $values );
+    $check( ! empty( $history['en'] ) && ! empty( $history['es'] ) && ! empty( $history['refs'] ), "Missing bilingual history for $title." );
     $check( ! isset( $expected[ $title ] ) && mb_strtolower( $title ) === $row['name_key'], "Duplicate or changed name $title." );
     $expected[ $title ] = $values;
     $check( ! BabyNames::missing_details( $row, $entry ), "Rerunning would change $title." );
-    foreach ( $values as $field => $value ) {
-        $check( $value === ( $row[ $field ] ?? null ) && ! empty( $entry['refs'][ $field ] ), "Missing $field or source on $title." );
-        foreach ( $entry['refs'][ $field ] as $ref ) {
+    foreach ( $entry['refs'] + array( 'history' => $history['refs'] ) as $refs ) {
+        foreach ( $refs as $ref ) {
             if ( str_starts_with( $ref, 'a:' ) ) {
                 $key = substr( $ref, 2 );
                 $check( isset( $sources[ $key ] ) && in_array( $key, $row['name_lists'], true ), "Unrelated article source for $title." );
-            } else {
-                $check( (bool) preg_match( '/^(?:wordnet|cmu|mx|wikien|wikies|nick|sofia|jose|q:.+|b:[a-z0-9-]+:.+)$/uD', $ref ), "Unknown ref $ref." );
             }
+            $link = msc_names_reference( $ref, $sources );
+            $check( ! empty( $link[0] ) && str_starts_with( $link[1], 'https://' ), "Unknown ref $ref for $title." );
         }
+    }
+    foreach ( $values as $field => $value ) {
+        $check( $value === ( $row[ $field ] ?? null ) && ! empty( $entry['refs'][ $field ] ), "Missing $field or source on $title." );
         ++$counts[ $field ];
     }
     if ( isset( $values['meaning'] ) ) { $check( ! empty( $translations['meanings'][ $values['meaning'] ] ), "Missing translation for $title." ); }
@@ -49,7 +54,8 @@ foreach ( $wpdb->get_col( $wpdb->prepare( 'SELECT data FROM ' . Database::table(
         }
     }
 }
-$check( ! array_diff_key( $bundle, $expected ) && count( $expected ) > count( $bundle ), 'Unmatched spellings or missing profiles without research.' );
+$check( ! array_diff_key( $bundle, $expected ) && ! array_diff_key( $expected, $bundle ), 'Unmatched spellings.' );
+$check( count( $expected ) === $counts['meaning'] && count( $expected ) === $counts['origin'], 'Incomplete coverage.' );
 WP_CLI::log( 'Shared values, attribution, translations and repeat import verified. ' . wp_json_encode( $counts ) );
 foreach ( BabyNames::SITES as $brand ) {
     $site = get_site_by_path( get_network()->domain, "/$brand/" );
@@ -71,7 +77,7 @@ foreach ( BabyNames::SITES as $brand ) {
         foreach ( $expected as $title => $values ) {
             $check( isset( $actual[ $title ] ) && $values == $actual[ $title ], "$brand has different fields for $title." );
         }
-        WP_CLI::log( "PASS $brand. Checked " . count( $expected ) . ' public profiles including blank fields.' );
+        WP_CLI::log( "PASS $brand. Checked " . count( $expected ) . ' public profiles with meanings and origins.' );
     } finally { restore_current_blog(); }
 }
 
@@ -98,6 +104,7 @@ try {
         ob_start();
         msc_names_details( $post, array_combine( BabyNames::DETAILS, BabyNames::DETAILS ), $sources );
         $profile = ob_get_clean();
+        $check( ! str_contains( $profile, 'bn-name-history' ), 'Overridden text still has the shared explanation.' );
         $check( str_contains( $profile, 'Lumière' ) && ! str_contains( $profile, '/name/emma"' ) && str_contains( $profile, 'CMUdict' ), 'References should track unchanged fields only.' );
         foreach ( array( array( 'post_password' => 'hidden' ), array( 'post_password' => '', 'post_status' => 'draft' ) ) as $hidden ) {
             Database::check( $wpdb->update( $wpdb->posts, $hidden, array( 'ID' => $post ) ) );

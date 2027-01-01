@@ -277,6 +277,7 @@ case "${1:-setup}" in
   test)
     [ "${MSC_DISPOSABLE_TESTS:-}" = 1 ] || { echo 'Tests create fixtures. Use MSC_DISPOSABLE_TESTS=1 only in a disposable test network.' >&2; exit 2; }
     python3 tests/shared-content/editorial-catalog.py
+    wp eval-file /msc-tests/baby-name-references.php
     docker compose stop shared-worker
     wp eval-file /msc-tests/worker-contention.php
     wp eval-file /msc-tests/legacy-participation.php

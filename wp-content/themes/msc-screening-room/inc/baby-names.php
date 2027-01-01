@@ -427,11 +427,15 @@ function msc_names_reference( string $ref, array $sources ): array {
         'wikies'  => array( 'Wikipedia · Hipocorísticos en español', 'https://es.wikipedia.org/wiki/Anexo:Hipocor%C3%ADsticos_en_espa%C3%B1ol' ),
         'sofia'   => array( 'Wiktionary · Sofía', 'https://en.wiktionary.org/wiki/Sof%C3%ADa#Spanish' ),
         'jose'    => array( 'Wiktionary · José', 'https://en.wiktionary.org/wiki/Jos%C3%A9#Spanish' ),
+        'ssa'     => array( 'Social Security Administration · 1880–2017', 'https://www.ssa.gov/oact/babynames/limits.html' ),
+        'w:mariposa' => array( 'Wiktionary · mariposa', 'https://en.wiktionary.org/wiki/mariposa#Spanish' ),
+        'tadashi' => array( 'Wikipedia · Tadashi', 'https://en.wikipedia.org/wiki/Tadashi' ),
     );
     if ( isset( $fixed[ $ref ] ) ) { return $fixed[ $ref ]; }
     [ $type, $key, $title ] = array_pad( explode( ':', $ref, 3 ), 3, '' );
     if ( 'b' === $type ) { return array( 'Behind the Name · ' . $title, 'https://www.behindthename.com/name/' . rawurlencode( $key ) ); }
     if ( 'q' === $type ) { return array( 'Behind the Name · ' . $key, 'https://www.behindthename.com/names/search.php?terms=' . rawurlencode( $key ) ); }
+    if ( 's' === $type ) { return array( 'Behind the Name · ' . $key, 'https://surnames.behindthename.com/names/search.php?terms=' . rawurlencode( $key ) ); }
     if ( 'a' === $type && isset( $sources[ $key ] ) ) { return array( $sources[ $key ]['title'], $sources[ $key ]['url'] ); }
     return array();
 }
@@ -448,13 +452,19 @@ function msc_names_details( int $id, array $labels, array $sources ): void {
     $entry = get_post_meta( $id, 'msc_name_key', true ) === mb_strtolower( $title ) ? ( BabyNames::research()[ $title ] ?? array() ) : array();
     $es = msc_names_spanish();
     $references = array();
+    $history = $entry ? BabyNames::history( $title, $values ) : array();
+    $labels['history'] = msc_names_text( 'Name history', 'Historia del nombre' );
+    $cited = array();
     ?>
     <dl class="bn-facts">
         <?php foreach ( $values as $field => $value ) :
             if ( ( $entry[ $field ] ?? null ) === $value ) {
                 foreach ( $entry['refs'][ $field ] as $ref ) {
                     $link = msc_names_reference( $ref, $sources );
-                    if ( $link ) { $references[ $field ][] = $link; }
+                    if ( $link ) {
+                        $references[ $field ][] = $link;
+                        $cited[ $ref ] = true;
+                    }
                 }
             }
             ?>
@@ -476,6 +486,15 @@ function msc_names_details( int $id, array $labels, array $sources ): void {
             </div>
         <?php endforeach; ?>
     </dl>
+    <?php if ( $history ) :
+        foreach ( $history['refs'] as $ref ) {
+            if ( isset( $cited[ $ref ] ) ) { continue; }
+            $link = msc_names_reference( $ref, $sources );
+            if ( $link ) { $references['history'][] = $link; }
+        }
+        ?>
+        <p class="bn-name-history"><?php echo esc_html( msc_names_text( $history['en'], $history['es'] ) ); ?></p>
+    <?php endif; ?>
     <?php if ( isset( $references['pronunciation'] ) && str_contains( $values['pronunciation'], '/' ) ) : ?>
         <p class="bn-pronunciation-note"><?php echo esc_html( msc_names_text(
             'The phonetic spelling (IPA) gives an approximate US English (US) or Spanish (ES) reading. Pronunciation can vary by region and family.',
