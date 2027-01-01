@@ -7,6 +7,7 @@ while ( have_posts() ) :
     $url = get_post_type_archive_link( BabyNames::TYPE );
     $id = get_the_ID();
     if ( post_password_required() ) { echo get_the_password_form(); continue; }
+    $spellings = msc_names_other_spellings( $id );
     $sources = msc_names_site_lists();
     $refs = array_intersect_key( $sources, array_flip( array_filter( (array) get_post_meta( $id, 'msc_name_lists', true ), 'is_string' ) ) );
     $notes = (array) get_post_meta( $id, 'msc_name_notes', true );
@@ -33,6 +34,14 @@ while ( have_posts() ) :
                     <div>
                         <p class="bn-overline"><?php echo esc_html( msc_names_text( 'Baby names', 'Nombres para bebés' ) ); ?></p>
                         <h1 tabindex="-1"><?php the_title(); ?></h1>
+                        <?php if ( $spellings ) : ?>
+                            <p class="bn-other-spellings">
+                                <?php echo esc_html( msc_names_text( 'Also spelled', 'También se escribe' ) ); ?>
+                                <?php foreach ( $spellings as $spelling ) : ?>
+                                    <a href="<?php echo esc_url( get_permalink( $spelling ) ); ?>"><?php echo esc_html( $spelling->post_title ); ?></a>
+                                <?php endforeach; ?>
+                            </p>
+                        <?php endif; ?>
                         <?php if ( $collections ) : ?>
                             <div class="bn-pills">
                                 <?php foreach ( $collections as $en => $es ) : ?>

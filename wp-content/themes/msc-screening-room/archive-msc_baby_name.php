@@ -114,17 +114,30 @@ get_header( null, array( 'section_layout' => true ) );
                     <p><?php echo esc_html( msc_names_text( 'Try a shorter spelling or remove a filter.', 'Prueba con menos letras o quita un filtro.' ) ); ?></p>
                 <?php endif; ?>
                 <div class="bn-grid">
-                    <?php foreach ( $results['rows'] as $row ) : ?>
+                    <?php foreach ( $results['groups'] as $group ) :
+                        $shared_meaning = count( $group ) > 1 && count( array_unique( array_column( $group, 'meaning' ) ) ) === 1;
+                        ?>
                         <article class="bn-result">
-                            <div><h3><a href="<?php echo esc_url( get_permalink( $row->ID ) ); ?>"><?php echo esc_html( $row->post_title ); ?></a></h3>
-                                <?php if ( $row->origin ) : ?>
-                                    <p class="bn-origin"><?php echo esc_html( implode( ', ', array_map( static fn( $o ) => $origins[ $o ] ?? $o, msc_names_origin_parts( $row->origin ) ) ) ); ?></p>
-                                <?php endif; ?>
-                                <?php if ( $row->meaning ) : ?><p class="bn-meaning"><?php echo esc_html( $row->meaning ); ?></p><?php endif; ?>
-                                <p class="bn-letters"><?php echo esc_html( sprintf( msc_names_text( '%d letters', '%d letras' ), $row->letters ) ); ?></p>
-                            </div>
-                            <span hidden class="bn-pick"></span>
-                            <?php msc_names_save( $row->ID ); ?>
+                            <?php foreach ( $group as $row ) : ?>
+                                <div class="bn-spelling">
+                                    <div>
+                                        <h3><a href="<?php echo esc_url( get_permalink( $row->ID ) ); ?>"><?php echo esc_html( $row->post_title ); ?></a></h3>
+                                        <?php if ( $row->origin ) : ?>
+                                            <p class="bn-origin"><?php echo esc_html( implode( ', ', array_map( static fn( $o ) => $origins[ $o ] ?? $o, msc_names_origin_parts( $row->origin ) ) ) ); ?></p>
+                                        <?php endif; ?>
+                                        <?php if ( $row->meaning && ! $shared_meaning ) : ?><p class="bn-meaning"><?php echo esc_html( $row->meaning ); ?></p><?php endif; ?>
+                                    </div>
+                                    <span hidden class="bn-pick"></span>
+                                    <?php msc_names_save( $row->ID ); ?>
+                                </div>
+                            <?php endforeach; ?>
+                            <?php if ( $shared_meaning && $group[0]->meaning ) : ?>
+                                <p class="bn-meaning bn-shared-meaning">
+                                    <strong><?php echo esc_html( msc_names_text( 'Shared meaning', 'Significado común' ) ); ?></strong>
+                                    <?php echo esc_html( $group[0]->meaning ); ?>
+                                </p>
+                            <?php endif; ?>
+                            <p class="bn-letters"><?php echo esc_html( sprintf( msc_names_text( '%d letters', '%d letras' ), $group[0]->letters ) ); ?></p>
                         </article>
                     <?php endforeach; ?>
                 </div>

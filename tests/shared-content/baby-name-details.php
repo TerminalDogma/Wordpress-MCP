@@ -77,6 +77,19 @@ foreach ( BabyNames::SITES as $brand ) {
         foreach ( $expected as $title => $values ) {
             $check( isset( $actual[ $title ] ) && $values == $actual[ $title ], "$brand has different fields for $title." );
         }
+        $directory = msc_names_find( array(), 1, count( $expected ) );
+        $grouped = array();
+        foreach ( $directory['groups'] as $group ) {
+            $key = BabyNames::accent_key( $group[0]->post_title );
+            $check( ! isset( $grouped[ $key ] ), "Split group on $brand for $key." );
+            foreach ( $group as $item ) {
+                $check( BabyNames::accent_key( $item->post_title ) === $key, "Mixed spelling group on $brand." );
+                $grouped[ $key ][] = $item->post_title;
+            }
+        }
+        $check( 5580 === $directory['total'] && 5655 === count( $directory['rows'] )
+            && array( 'Sofia', 'Sofía' ) === $grouped['sofia'], "Incorrect spelling groups on $brand." );
+        unset( $directory, $grouped );
         WP_CLI::log( "PASS $brand. Checked " . count( $expected ) . ' public profiles with meanings and origins.' );
     } finally { restore_current_blog(); }
 }
@@ -109,6 +122,15 @@ try {
         foreach ( array( array( 'post_password' => 'hidden' ), array( 'post_password' => '', 'post_status' => 'draft' ) ) as $hidden ) {
             Database::check( $wpdb->update( $wpdb->posts, $hidden, array( 'ID' => $post ) ) );
             $check( ! isset( msc_names_origins()[ $origin ] ) && ! msc_names_find( $filters, 1 )['total'], 'A nonpublic name or origin leaked.' );
+        }
+        $pair = msc_names_find( array( 'bn_q' => 'sofia', 'bn_length' => '5' ), 1, 1 );
+        $check( 1 === $pair['total'] && 1 === $pair['pages'] && 2 === count( $pair['groups'][0] ), 'Pair split across pages.' );
+        [ $plain, $accent ] = $pair['groups'][0];
+        foreach ( array( array( 'post_password' => 'hidden' ), array( 'post_password' => '', 'post_status' => 'draft' ) ) as $hidden ) {
+            Database::check( $wpdb->update( $wpdb->posts, $hidden, array( 'ID' => $accent->ID ) ) );
+            $visible = msc_names_find( array( 'bn_q' => 'sofia', 'bn_length' => '5' ), 1 );
+            $check( array( 'Sofia' ) === array_column( $visible['groups'][0], 'post_title' )
+                && ! msc_names_other_spellings( $plain->ID ), 'A nonpublic alternate spelling leaked.' );
         }
         throw $rollback;
     } );

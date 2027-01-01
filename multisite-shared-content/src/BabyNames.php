@@ -9,6 +9,18 @@ final class BabyNames {
 
 	public const DETAILS = array( 'meaning', 'origin', 'pronunciation', 'nicknames' );
 
+	/** A display and comparison key only. Never change the saved spelling, slug or editorial identity. */
+	public static function accent_key( string $name ): string {
+		// Use canonical decomposition so ligatures, punctuation and other distinct letters stay distinct.
+		if ( class_exists( \Normalizer::class ) ) {
+			$decomposed = \Normalizer::normalize( $name, \Normalizer::FORM_D );
+		} else {
+			// WordPress also transliterates distinct letters such as ø and æ. Preserve them without intl.
+			$decomposed = preg_replace_callback( '/[^\x00-\x7fÆæØøÞþÐðßĐđŁłŒœ]+/u', static fn( $m ) => remove_accents( $m[0], 'en_US' ), $name );
+		}
+		return mb_strtolower( preg_replace( '/[\x{0300}-\x{036f}]+/u', '', $decomposed ?: $name ) );
+	}
+
 	/** Static reference data, separate from the editable records and their local overrides. */
 	public static function research(): array {
 		static $data;

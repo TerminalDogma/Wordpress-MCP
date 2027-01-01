@@ -39,7 +39,7 @@
     const personal = panel.querySelector('.bn-personal');
     const autosave = personal.querySelector('.bn-autosave');
     const savedLabel = autosave.textContent;
-    const cards = root.querySelectorAll('.bn-results .bn-result, .bn-profile .bn-hero');
+    const cards = root.querySelectorAll('.bn-results .bn-spelling, .bn-profile .bn-hero');
     const skipResults = root.querySelector('.bn-skip-results');
     const compact = matchMedia('(max-width: 840px)');
     let favorites = new Map();
@@ -691,7 +691,9 @@
         } catch { /* Keep the list usable in memory when storage is blocked. */ }
     }
 
-    // Match by public profile, including accents. Never change either list's order.
+    // Match the finder's accent groups. Keep the original names and links for sharing and editing.
+    const accentKey = row => row?.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
     function compareFavorites() {
         const summary = shared.querySelector('.bn-comparison');
         const table = shared.querySelector('table');
@@ -701,9 +703,15 @@
         const legacy = incoming === 'combined';
         const compare = !legacy && received.length && mine.length;
         if (!ranked) mine.sort(byName);
-        const theirLinks = new Set(received.map(row => row?.link));
-        const matches = mine.filter(row => theirLinks.has(row.link)).length;
-        const exact = ranked ? mine.filter((row, i) => row.link === received[i]?.link).length : 0;
+        // A list may contain both spellings. Count the name once, but mark each matching position.
+        const mineKeys = mine.map(accentKey);
+        const theirKeys = received.map(accentKey);
+        const theirs = new Set(theirKeys);
+        const common = new Set(mineKeys.filter(key => theirs.has(key)));
+        const matches = common.size;
+        const sameRank = i => ranked && mineKeys[i] !== undefined && mineKeys[i] === theirKeys[i];
+        const exact = mineKeys.some((_, i) => sameRank(i));
+        const other = [mineKeys, theirKeys].some(keys => keys.some((key, i) => common.has(key) && !sameRank(i)));
         shared.querySelector('h2').textContent = legacy ? shared.dataset.combined :
             compare ? shared.dataset.compare : shared.dataset.title;
         const text = summary.dataset;
@@ -712,20 +720,20 @@
         const legend = shared.querySelector('.bn-key');
         legend.hidden = !compare || !matches;
         legend.querySelector('.bn-same').hidden = !exact;
-        legend.querySelector('.bn-both').hidden = matches === exact;
+        legend.querySelector('.bn-both').hidden = !other;
         table.hidden = !received.length;
         table.tHead.hidden = !compare;
         body.replaceChildren();
         const count = compare ? Math.max(mine.length, received.length) : received.length;
         for (let i = 0; i < count; ++i) {
             const row = body.insertRow();
-            const same = compare && ranked && mine[i] && mine[i].link === received[i]?.link;
+            const same = compare && sameRank(i);
             if (same) row.className = 'bn-joined';
             const columns = compare ? [mine[i], received[i]] : [received[i]];
             columns.forEach((item, column) => {
                 const cell = row.insertCell();
                 if (!item) return;
-                const match = compare && (column ? favorites.has(item.link) : theirLinks.has(item.link));
+                const match = compare && common.has(column ? theirKeys[i] : mineKeys[i]);
                 const box = document.createElement('div');
                 box.className = 'bn-cell ' + (same ? 'bn-same' : match ? 'bn-both' : 'bn-solo');
                 cell.append(box);

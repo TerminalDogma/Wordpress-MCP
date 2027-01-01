@@ -115,7 +115,7 @@ function msc_names_find( array $filters, int $page, int $size = 18 ): array {
         $sql .= ' AND c.meta_value LIKE %s';
         $args[] = '%"' . $wpdb->esc_like( $collection ) . '"%';
     }
-    $sql .= ' ORDER BY p.post_title, p.ID';
+    $sql .= ' ORDER BY p.post_title, BINARY p.post_title, p.ID';
     $matches = array();
     $needle = msc_names_fold( $filters['bn_q'] ?? '' );
     $origin = $filters['bn_origin'] ?? '';
@@ -136,8 +136,10 @@ function msc_names_find( array $filters, int $page, int $size = 18 ): array {
         $row->meaning = $translations[ $original ] ?? $original;
         if ( '' !== $meaning && ! str_contains( msc_names_fold( $row->meaning ), $meaning )
             && ! str_contains( msc_names_fold( $original ), $meaning ) ) { continue; }
-        $matches[] = $row;
+        // Group after filtering, before ordering and pagination. Keep each spelling's own facts and URL.
+        $matches[ BabyNames::accent_key( $row->post_title ) ][] = $row;
     }
+    $matches = array_values( $matches );
     $sort = $filters['bn_sort'] ?? 'az';
     if ( 'za' === $sort ) {
         $matches = array_reverse( $matches );
@@ -149,9 +151,23 @@ function msc_names_find( array $filters, int $page, int $size = 18 ): array {
     $total = count( $matches );
     $pages = max( 1, (int) ceil( $total / $size ) );
     $page = max( 1, min( $pages, $page ) );
-    $rows = array_slice( $matches, ( $page - 1 ) * $size, $size );
+    $groups = array_slice( $matches, ( $page - 1 ) * $size, $size );
+    $rows = array_merge( ...$groups );
     _prime_post_caches( array_column( $rows, 'ID' ), false, false );
-    return compact( 'rows', 'total', 'pages', 'page' );
+    return compact( 'groups', 'rows', 'total', 'pages', 'page' );
+}
+
+/** Link the public spellings of the current name on this publication. */
+function msc_names_other_spellings( int $id ): array {
+    $title = get_post_field( 'post_title', $id, 'raw' );
+    $key = BabyNames::accent_key( $title );
+    // WordPress's default collation finds candidate titles. Exclude looser matches like ligatures.
+    $posts = get_posts( array(
+        'post_type' => BabyNames::TYPE, 'post_status' => 'publish', 'has_password' => false,
+        'post__not_in' => array( $id ), 'title' => $title, 'numberposts' => -1,
+        'update_post_term_cache' => false, 'update_post_meta_cache' => false,
+    ) );
+    return array_filter( $posts, static fn( $p ) => BabyNames::accent_key( $p->post_title ) === $key );
 }
 
 /** Check the original URL as well as the ID before linking to a local copy. */

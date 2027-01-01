@@ -4,6 +4,7 @@ import hashlib
 import html
 import json
 import re
+import unicodedata
 import zipfile
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -58,7 +59,12 @@ def check_finder(brand, snapshot, guides):
     assert markup.count('class="bn-link"') >= len(guides)
     assert all(urlsplit(article["url"]).path in markup for article in guides)
     assert ("Nombres para bebés" if brand == "mamaslatinas" else "Baby names") in markup
-    assert f'{len(snapshot["names"]):,} ' in markup, brand
+
+    def keys(names):
+        return {re.sub(r"[\u0300-\u036f]", "", unicodedata.normalize("NFD", name)).lower() for name in names}
+
+    total = len(keys(row["title"] for row in snapshot["names"]))
+    assert f'id="bn-results" tabindex="-1">{total:,} ' in markup, brand
     assert "bn-saved" in markup
     assert "CafeMom, Momtastic" not in markup
 
@@ -78,7 +84,12 @@ def check_finder(brand, snapshot, guides):
     seeded = results("bn_sort=random&bn_seed=1234")
     assert list(results("bn_seed=1234")) == list(seeded) == list(results("bn_sort=lists&bn_seed=1234"))
     filtered = "bn_q=sofia&bn_length=5"
-    assert list(results(filtered + "&bn_sort=za")) == list(reversed(results(filtered + "&bn_sort=az")))
+    pair = read(directory + "?" + filtered + "&bn_sort=az").decode()
+    assert pair.count('class="bn-result"') == 1 and pair.count('class="bn-spelling"') == 2
+    assert 'id="bn-results" tabindex="-1">1 ' in pair and 'class="bn-shuffle"' not in pair
+    assert list(results(filtered + "&bn_sort=za")) == list(cards(pair))
+    # Reversing all results changes card order without separating accent variants.
+    assert list(results("bn_q=sofia&bn_sort=za")) == ["Sofía Andrea", "Sofia", "Sofía"]
     shuffled = read(directory + "?bn_first=A").decode()
     assert 'class="bn-shuffle"' not in read(directory + "?bn_sort=az").decode()
     assert 'class="bn-shuffle"' not in read(directory + "?bn_sort=za").decode()
@@ -91,8 +102,8 @@ def check_finder(brand, snapshot, guides):
     queries = [urlsplit(link).query for link in re.findall(r'href="([^"]+)"', nav)]
     assert all("bn_first=A" in q and "bn_sort=random" in q and "bn_seed=" in q for q in queries)
     first, second = results(queries[0]), results(queries[1])
-    assert list(first) == list(cards(shuffled)) and len(first) == len(second) == 18
-    assert not set(first).intersection(second)
+    assert list(first) == list(cards(shuffled)) and len(keys(first)) == len(keys(second)) == 18
+    assert not keys(first).intersection(keys(second))
     assert list(first) != list(results("bn_first=A&bn_sort=az"))
 
     variants = results("bn_q=Sof%C3%ADa&bn_length=5")
@@ -106,14 +117,17 @@ def check_finder(brand, snapshot, guides):
                 if {"Vintage", "Bilingual"}.issubset(row["name_collections"])}
     assert set(overlap) <= expected
     second = results("bn_sort=az&bn_page=2")
-    assert len(second) == 18 and not set(second).intersection(results("bn_sort=az"))
+    assert len(keys(second)) == 18 and not keys(second).intersection(keys(results("bn_sort=az")))
     profile = read(variants["Sofía"]).decode()
+    assert f'<a href="{variants["Sofia"]}">Sofia</a>' in profile
+    assert f'<a href="{variants["Sofía"]}">Sofía</a>' in read(variants["Sofia"]).decode()
     assert ('class="bn-citations"' in profile) == (brand == "mamaslatinas")
     if args.name_details:
         spanish = brand == "mamaslatinas"
         meaning = "Sabiduría" if spanish else "Wisdom"
         origin = "Griego" if spanish else "Greek"
         assert f'value="Greek" >{origin}</option>' in markup and 'name="bn_meaning"' in markup
+        assert ('Significado común' if spanish else 'Shared meaning') in pair and pair.count(meaning) == 1
         assert 'class="bn-facts"' in profile and meaning in profile and "Sofi, Chofi" in profile
         assert 'class="bn-references"' in profile and 'behindthename.com/name/sofi10a' in profile
         assert 'class="bn-name-history"' in profile and ('La tilde indica' if spanish else 'The accent marks') in profile
@@ -139,7 +153,7 @@ def check_finder(brand, snapshot, guides):
         pagination = html.unescape(re.search(r'<nav class="bn-pages".*?</nav>', page, re.S)[0])
         assert "bn_origin=Hebrew&bn_meaning=god" in pagination and "bn_page=2" in pagination
         first, second = results(combined), results(combined + "&bn_page=2")
-        assert len(first) == len(second) == 18 and not set(first).intersection(second)
+        assert len(keys(first)) == len(keys(second)) == 18 and not keys(first).intersection(keys(second))
     emma = results("bn_q=Emma&bn_length=4")["Emma"]
     profile = read(emma).decode()
     refs = next(row["name_lists"] for row in snapshot["names"] if row["title"] == "Emma")
