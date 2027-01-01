@@ -16,7 +16,22 @@ if urlparse(base).hostname not in ('localhost', '127.0.0.1'):
     raise SystemExit('Local network required.')
 def wp(code):
     return subprocess.check_output(['sh', 'bin/shared-content.sh', 'wp', '--user=1', 'eval', code], cwd=root, text=True)
-data = json.loads(wp('echo wp_json_encode(["demo"=>get_network_option(get_current_network_id(),"msc_network_demo_200"),"seed"=>get_network_option(get_current_network_id(),"msc_igdb_fixture_seed"),"month"=>wp_date("Y-m")]);'))
+# The root creates the fixtures in its own time zone. A publication can still be
+# in the previous month, and setup preserves releases from earlier runs.
+data = json.loads(wp(r'''
+$demo = get_network_option(get_current_network_id(), "msc_network_demo_200");
+$store = \MSC\Plugin::store();
+echo wp_json_encode([
+    "show" => $store->get($demo["show"])["data"],
+    "handheld" => $store->get($demo["handheld"])["data"],
+    "seed" => get_network_option(get_current_network_id(), "msc_igdb_fixture_seed"),
+]);
+'''))
+
+def calendar_url(key):
+    date = data['show']['premiere_date'] if key in ('a', 'b') else data['handheld']['release_date']
+    return f'{base}/site-{key}/release-calendar/?calendar_month={date[:7]}'
+
 shots = Path('/tmp/msc-four-site-screenshots'); shots.mkdir(exist_ok=True)
 
 async def main():
@@ -57,8 +72,9 @@ async def main():
             assert links == types + ['Upcoming Releases'], (key, links)
             await page.locator('.csd-masthead-inner nav a').nth(1).click()
             await expect(page.locator('.archive-heading h1')).to_be_visible()
-            await page.goto(base + '/site-' + key + '/release-calendar/')
-            assert await page.locator('.calendar-event').count() > 0
+            await page.goto(calendar_url(key))
+            fixture = data['show'] if key in ('a', 'b') else data['handheld']
+            assert fixture['title'] in await page.locator('.calendar-event strong').all_text_contents(), (key, page.url)
             assert not await page.locator('.calendar-event.type-msc_person').count()
             if key in ('c', 'd'):
                 assert await page.locator('select[name=release_type] option').all_text_contents() == ['All release types', 'Video Games', 'Game Consoles and Platforms']
@@ -72,7 +88,7 @@ async def main():
                 await expect(page.locator('.kind-msc_game h1')).to_be_visible()
                 assert await page.locator('.release-table tbody tr').count() >= 1
                 if key == 'd': assert 'PC (Microsoft Windows)' not in await page.locator('.story-section').inner_text()
-                await page.goto(base + '/site-' + key + '/release-calendar/')
+                await page.goto(calendar_url(key))
             old_heading = await page.locator('.calendar-heading h2').inner_text()
             await page.locator('#release-calendar').evaluate("el => el.dataset.endpoint = '?rest_route=/msc/v1/calendar'")
             await page.get_by_role('link', name='Next month', exact=True).press('Enter')
@@ -102,7 +118,7 @@ async def main():
         assert await target.locator('select').input_value() == 'sony_all'
         checkbox = target.locator('input[value=msc_game]'); await checkbox.uncheck()
         await page.get_by_role('button', name='Save site content types', exact=True).click(); await page.wait_for_url('**saved=1')
-        await page.goto(base + '/site-d/release-calendar/')
+        await page.goto(calendar_url('d'))
         assert await page.locator('.calendar-event').count() == 0
         await page.goto(base + '/wp-admin/network/admin.php?page=msc-sites')
         await page.locator('.msc-site-matrix tbody tr').filter(has_text='PlayStation LifeStyle').locator('input[value=msc_game]').check()
@@ -139,13 +155,13 @@ async def main():
         assert await page.locator('.msc-media-previews img').first.evaluate('(el) => el.complete && el.naturalWidth > 0')
         # Edit exact platform dates through the structured editor and verify the public calendar updates.
         row = page.locator('.msc-game-date-row').first
-        await row.locator('[data-field=date]').fill(data['month'] + '-16')
+        await row.locator('[data-field=date]').fill(data['handheld']['release_date'][:7] + '-16')
         await page.get_by_role('button', name='Save global record', exact=True).click()
         await page.wait_for_url('**mode=global', timeout=60000)
         await page.get_by_role('link', name='Switch to local overrides', exact=True).click()
         await page.locator('select[name=status]').select_option('publish')
         await page.get_by_role('button', name='Save local overrides', exact=True).click()
-        await page.goto(base + '/site-c/release-calendar/')
+        await page.goto(calendar_url('c'))
         assert await page.locator('.calendar-event').filter(has_text='Fixture IGDB Game ' + str(data['seed'])).count() == 1
         await page.screenshot(path=str(shots / 'game-import-calendar.png'), full_page=True)
         # Site D gets its own Sony date; the PC override must stay off that calendar.
