@@ -38,15 +38,11 @@ get_header( null, array( 'section_layout' => true ) );
 ?>
 <section class="bn" lang="<?php echo msc_names_text( 'en', 'es' ); ?>">
     <header class="bn-mast">
-        <svg aria-hidden="true" viewBox="0 0 104 84" width="94" height="76" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path fill="var(--bn-pop)" d="M54 10a33 33 0 1 0 26 48C53 64 33 37 54 10Z"/>
-            <path d="M29 41q4 6 9 0m-11 8q7 9 17 2"/>
-            <path fill="#ffcf70" d="M73 9q0 14 12 15-12 2-12 15-2-13-13-15 11-1 13-15ZM93 36q0 7 7 8-7 1-7 8-1-7-7-8 6-1 7-8Z"/>
-            <path d="M8 17h10m-5-5v10m50 20v6m-3-3h6M9 61v6m-3-3h6"/>
-        </svg>
+        <?php msc_names_moon(); ?>
         <h1><?php echo esc_html( msc_names_text( 'Baby names', 'Nombres para bebés' ) ); ?></h1>
         <?php if ( $stories ) : ?><a class="bn-link" href="#bn-stories"><?php echo esc_html( msc_names_text( 'Name guides', 'Guías de nombres' ) ); ?> ↓</a><?php endif; ?>
     </header>
+    <?php msc_names_shared_list(); ?>
     <form id="bn-filter" class="bn-filter" action="<?php echo esc_url( $url ); ?>#bn-results" method="get">
         <?php if ( $filters['bn_list'] ) : ?>
             <input type="hidden" name="bn_list" value="<?php echo esc_attr( $ref ); ?>">
@@ -102,8 +98,6 @@ get_header( null, array( 'section_layout' => true ) );
     <div class="bn-workspace">
         <?php msc_names_shortlist(); ?>
         <div id="bn-browse">
-            <?php msc_names_shared_list(); ?>
-            <?php msc_names_comparison(); ?>
             <section class="bn-results" aria-labelledby="bn-results">
                 <div class="bn-results-bar">
                     <h2 id="bn-results" tabindex="-1"><?php echo esc_html( number_format_i18n( $results['total'] ) . ' ' . ( 1 === $results['total'] ? msc_names_text( 'name', 'nombre' ) : msc_names_text( 'names', 'nombres' ) ) ); ?></h2>

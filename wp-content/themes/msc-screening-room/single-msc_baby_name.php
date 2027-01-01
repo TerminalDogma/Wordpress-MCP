@@ -49,7 +49,6 @@ while ( have_posts() ) :
             </div>
             <?php msc_names_shortlist(); ?>
             <div id="bn-browse">
-                <?php msc_names_comparison(); ?>
                 <?php if ( $refs ) : ?>
                     <h2 id="bn-lists"><?php echo esc_html( sprintf( msc_names_text( 'Lists featuring %s', 'Listas que incluyen a %s' ), get_the_title() ) ); ?></h2>
                     <?php if ( $list_page > 1 ) : ?>

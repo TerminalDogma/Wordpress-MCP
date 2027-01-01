@@ -16,7 +16,7 @@ foreach ( array( 'cafemom', 'momtastic', 'mamaslatinas' ) as $site ) {
     $blog = get_sites( array( "path" => "/$site/", "number" => 1 ) )[0] ?? null;
     if ( ! $blog || "/$site/" !== $blog->path ) { WP_CLI::error( "Missing $site" ); }
     switch_to_blog( $blog->blog_id );
-    foreach ( array( 'edit', 'join', 'combined', 'live', 'alpha', 'ranked' ) as $kind ) {
+    foreach ( array( 'edit', 'alpha', 'ranked' ) as $kind ) {
         $message = msc_names_mail_content( "#$kind", "https://example.test/#$kind=sample" );
         $cid = array_key_first( $message['embeds'] );
         $image = base64_encode( file_get_contents( $message['embeds'][ $cid ] ) );
@@ -32,7 +32,7 @@ result = subprocess.run(
     cwd=Path(__file__).resolve().parents[2], input=fixtures, text=True, stdout=subprocess.PIPE, check=True,
 )
 messages = json.loads(result.stdout)
-assert len(messages) == 18
+assert len(messages) == 9
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
